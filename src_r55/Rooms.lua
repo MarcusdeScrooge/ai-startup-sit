@@ -18,11 +18,11 @@ local function part(parent,cf,size,name)
 end
 function Rooms.mark(name,cf,key) local m=Data[name] and Data[name].marks[key] return m and cf*C(m[1],m[2],m[3])*A(0,m[4] or 0,0) end
 -- the meshes of the model, set where the room stands
-function Rooms.dress(model,source,cf)
+function Rooms.dress(model,source,cf,rest) -- rest: called between two pieces, so that a big house is not put together in one frame (R119)
     local ref=source:FindFirstChild("REF",true) if not ref or ref.Size.Y<=0 then return 0 end
     local k,n=.2/ref.Size.Y,0
     for _,q in ipairs(source:GetDescendants()) do if q:IsA("MeshPart") and q~=ref and not q.Name:find("REF",1,true) then
-        local rel=ref.CFrame:ToObjectSpace(q.CFrame) local p=q:Clone()
+        if rest then rest() end local rel=ref.CFrame:ToObjectSpace(q.CFrame) local p=q:Clone()
         p.Size=q.Size*k p.CFrame=cf*TURN*C(rel.Position*k)*rel.Rotation p.Anchored=true p.CanCollide=false p.CanTouch=false p.CanQuery=false p.CastShadow=false
         p.Material=Enum.Material.SmoothPlastic p.Color=Color3.new(1,1,1) p.Reflectance=0 p.Name="Baked" p.Parent=model n+=1
     end end
@@ -44,7 +44,7 @@ function Rooms.raise(name,cf,o)
     if (d.asset or 0)>0 then task.spawn(function()
         local shelf=game:GetService("ReplicatedStorage"):WaitForChild("NYDAssets",60) local source=shelf and shelf:WaitForChild(name,900)
         if not source or not m.Parent then return end
-        task.wait() local n=Rooms.dress(m,source,cf)
+        task.wait() local n=Rooms.dress(m,source,cf,o.rest)
         if n>0 then for _,p in ipairs(solid) do p.Transparency=1 end m:SetAttribute("Baked",n) end
         if o.ready then o.ready(m) end
     end) end

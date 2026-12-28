@@ -41,12 +41,12 @@ function View.client(c)
     local things=Coral.things() for i,s in ipairs(Coral.SHADES) do things[#things+1]={model="bay_shade",cf=C(s[1],0,s[2])*A(0,s[3]+pi,0),far=300,small=i} end
     for i=1,4 do things[#things+1]={model="bay_ski",cf=C(4470+(i<3 and -1 or 1)*37,-6,1274+(i%2)*14)*A(0,(i<3 and -1 or 1)*pi/2,0),far=300} end
     for i,g in ipairs(Coral.GATES) do for _,s in ipairs({-1,1}) do things[#things+1]={model="bay_buoy",cf=C(g[1]-g.dz*Coral.WIDE*s,-6,g[2]+g.dx*Coral.WIDE*s)*A(0,i,0),far=900} end end
-    local function dress(t) local src=shelf and shelf:FindFirstChild(t.model) if not src then return false end local m=Instance.new("Model") m.Name="Coral_"..t.model if c.Rooms.dress(m,src,O*t.cf)==0 then m:Destroy() return false end if t.hotel then for _,p in ipairs(m:GetChildren()) do p.CastShadow=(G.quality or 2)>=3 end end m.Parent=top t.m=m return true end
+    local function dress(t) local src=shelf and shelf:FindFirstChild(t.model) if not src then return false end local m=Instance.new("Model") m.Name="Coral_"..t.model local t0=os.clock() if c.Rooms.dress(m,src,O*t.cf,function() if os.clock()-t0>.002 then pause() t0=os.clock() end end)==0 then m:Destroy() return false end if t.hotel then for _,p in ipairs(m:GetChildren()) do p.CastShadow=(G.quality or 2)>=3 end end m.Parent=top t.m=m return true end
     local function look(ex,ez) -- one new model in a frame, the nearest first
-        local q=G.quality or 2 local reach=({.55,.75,1,1.15})[q] local shades=({9,20,44,99})[q] local best,bd
+        local q=G.quality or 2 local reach=({.55,.75,1,1.15})[q] local shades=({9,20,44,99})[q] local best,bd local moved=0
         for _,t in ipairs(things) do local p=t.cf.Position local d=math.sqrt((p.X-ex)^2+(p.Z-ez)^2) local lim=t.far*reach if t.small and t.small%ceil(#Coral.SHADES/min(shades,#Coral.SHADES))~=0 and shades<#Coral.SHADES then lim=0 end
-            local on=d<lim+(t.m and t.m.Parent and 40 or 0) if t.m then if (t.m.Parent~=nil)~=on then t.m.Parent=on and top or nil end elseif on and (not bd or d<bd) then best,bd=t,d end if t.hotel then local f=far[t.model] local box=not (t.m and t.m.Parent) if (f.Parent~=nil)~=box then f.Parent=box and base or nil end end end
-        if best then dress(best) end
+            local on=d<lim+(t.m and t.m.Parent and 40 or 0) if t.m then if (t.m.Parent~=nil)~=on and moved<3 then moved+=1 t.m.Parent=on and top or nil end elseif on and (not bd or d<bd) then best,bd=t,d end if t.hotel then local f=far[t.model] local box=not (t.m and t.m.Parent) if (f.Parent~=nil)~=box then f.Parent=box and base or nil end end end
+        if best and not K.dressing then K.dressing=true task.spawn(function() local ok,err=pcall(dress,best) K.dressing=nil if not ok then warn("[NYD] coral thing: "..tostring(err)) end end) end -- R119: in small bites, a hotel cost 10 ms
     end
     K.things=things
     -- ===== near by: palms, lines, gardens, the lot, the pier
@@ -103,7 +103,7 @@ function View.client(c)
         local z=K.zones[name]
         if on and not z then local f=Instance.new("Folder") f.Name="NYDCoral_"..name K.zones[name]={f=f} f.Parent=top
             task.spawn(function() local ok,err=pcall(BUILD[name],f) if not ok and f.Parent then warn("[NYD] coral "..name..": "..tostring(err)) end if K.zones[name] and K.zones[name].f==f then K.zones[name].done=true end end)
-        elseif not on and z and z.done then z.f:Destroy() K.zones[name]=nil if name=="lot" then K.screen=nil end end
+        elseif not on and z and z.done then G.raze(z.f) K.zones[name]=nil if name=="lot" then K.screen=nil end end
     end
     -- ===== the car meet
     local net local meet,cars={},{} local function read() local s=workspace:GetAttribute("NYDMeet") if type(s)~="string" then return nil end local st,till=s:match("st=(%a+);t=([%d%.]+)") return st and {st=st,left=max(0,tonumber(till)-clock())} or nil end K.meet=read

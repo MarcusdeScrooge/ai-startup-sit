@@ -428,7 +428,7 @@ function Swat.client(c)
             local ok,t=pcall(function() local s=workspace:GetAttribute("NYDCall") return s and game:GetService("HttpService"):JSONDecode(s) end) K.call=ok and type(t)=="table" and t or nil
             prompt() lamps() paint()
             local wail=G.sirenOn==true and not street.on and v~=nil and select(3,c.car()).police==true if wail~=K.wail then K.wail=wail send("siren",wail) end
-            local hq=workspace:FindFirstChild("NYDUnit9") hall=hall or hq and hq:FindFirstChild("Room_hq_unit9") K.hall=hall if hall and hq then local d=((workspace.CurrentCamera.CFrame.Position-Swat.frame(R).Position)*V(1,.4,1)).Magnitude local s=d<(K.shown and 900 or 780) if s~=K.shown then K.shown=s hall.Parent=s and hq or nil end if d<420 and not K.bays and G.trafficModel3 then K.bays=K.show() elseif K.bays then local s2=d<520 for _,m in ipairs(K.bays) do if (m.Parent~=nil)~=s2 then m.Parent=s2 and c.scene or nil end end end end
+            local hq=workspace:FindFirstChild("NYDUnit9") hall=hall or hq and hq:FindFirstChild("Room_hq_unit9") K.hall=hall if hall and hq then local d=((workspace.CurrentCamera.CFrame.Position-Swat.frame(R).Position)*V(1,.4,1)).Magnitude local s=d<(K.shown and 900 or 780) if s~=K.shown then K.shown=s local h=G.estate and G.estate.house K.house=K.house or {m=hall,home=hq} if h then h.move(K.house,s) else hall.Parent=s and hq or nil end end if d<420 and not K.bays and G.trafficModel3 then K.bays={} task.spawn(K.show,K.bays) elseif K.bays then local s2=d<520 for _,m in ipairs(K.bays) do if (m.Parent~=nil)~=s2 then m.Parent=s2 and c.scene or nil end end end end
         end
         if K.fear and os.clock()-K.fear.at>1.6 then K.fear=nil end
         local n=K.netted() if trap.Enabled~=n then trap.Enabled=n end if n then local l=(player:GetAttribute("Net") or 0)-now() tFill.Size=UDim2.fromOffset(380*clamp(l/Swat.NET,0,1),8) pay.Text="ПРЕДЛОЖИТЬ ВЗЯТКУ"..(K.price and "  "..cash(K.price) or "") K.pull=max(0,(K.pull or 0)-dt*7) tear.Size=UDim2.fromOffset(380-6*min(1,K.pull),66-4*min(1,K.pull)) end
@@ -436,8 +436,8 @@ function Swat.client(c)
         if show then phase+=dt*(2.2+power*3.2) local a=math.sin(phase*2) for i,s in ipairs(sides) do local red=(a>0)==(i==1) s.BackgroundColor3=rgb(red and 0xFF2A2A or 0x2A6BFF) s.BackgroundTransparency=1-(.16+.42*power)*(.45+.55*abs(a)) end
             beat-=dt if beat<=0 then beat=1.15-power*.62 local s=K.heart if not s then s=Instance.new("Sound") s.Name="Heart" s.SoundId="rbxasset://sounds/bass.wav" s.Parent=game:GetService("SoundService") K.heart=s end s.Volume=G.muted and 0 or .12+.4*power s.PlaybackSpeed=.62 s:Play() task.delay(.21,function() if s.Parent then s.PlaybackSpeed=.5 s:Play() end end) end end
     end
-    function K.show() -- two cars of the squad in the open garage
-        local list={} local base=Swat.frame(R) local Rooms=require(script.Parent:WaitForChild("Rooms")) for i,q in ipairs({{"gclass_t3",0x15181F},{"bastion_t3",0x15181D}}) do local ok,m=pcall(G.trafficModel3,q[1],q[2]) if ok and m then m.Name="Unit9Car" m:PivotTo(Rooms.mark("hq_unit9",base,"bay"..i)) c.Chase.bar(m,q[1],m:GetPivot()) m.Parent=c.scene list[#list+1]=m end end return list
+    function K.show(list) -- two cars of the squad in the open garage
+        list=list or {} local t0=os.clock() local function rest() if os.clock()-t0>.002 then task.wait() t0=os.clock() end return true end local base=Swat.frame(R) local Rooms=require(script.Parent:WaitForChild("Rooms")) for i,q in ipairs({{"gclass_t3",0x15181F},{"bastion_t3",0x15181D}}) do local ok,m=pcall(G.trafficModel3,q[1],q[2],nil,nil,rest) if ok and m then m.Name="Unit9Car" m:PivotTo(Rooms.mark("hq_unit9",base,"bay"..i)) c.Chase.bar(m,q[1],m:GetPivot()) m.Parent=c.scene list[#list+1]=m end end return list
     end
     task.spawn(function() net=c.store:WaitForChild("SwatNet",120) if net then net.OnClientEvent:Connect(function(op,...) if on[op] then on[op](...) end end) end end)
     return K

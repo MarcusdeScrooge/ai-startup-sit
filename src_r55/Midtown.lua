@@ -1256,7 +1256,7 @@ function NY.build(G,R,folder,progress)
         local c=facades[id%#facades+1]
         local panes=({0x374555,0x2F4257,0x414653,0x586471})[id%4+1]
         windows(P(folder,t*C(0,h/2,w*.46),w,h,w*.92,c,id%4==1 and M.Brick or stone),returns)
-        P(folder,t*C(0,h*.54,-.26),w*.918,h*.83,1.2,panes,M.Glass,.13)
+        windows(P(folder,t*C(0,h*.54,-.26),w*.918,h*.83,1.2,panes,M.Glass,.13),{N.Front},true,true)
         if G.glaze then G.glaze(folder,t*C(0,h*.54,-.9),w*.918,math.floor(h*.83/14)*14,w*.111,id) end
         P(folder,t*C(0,h+.84,w*.43),w+2,2.1,w*.89,0xADA399,stone)
         if id%3~=2 then P(folder,t*C(-9,h+9,w*.51),w*.44,18,w*.53,c,stone) end
@@ -1285,7 +1285,7 @@ function NY.build(G,R,folder,progress)
                 P(m,f*C(0,5.9,-.51),w*.109,.27,.64,0xFFD4A0,glow)
             end
             for _,side in ipairs({-1,1}) do
-                P(m,t*C(side*w*.502,h*.43,w*.46),.51,h*.76,w*.84,panes,M.Glass,.11)
+                windows(P(m,t*C(side*w*.502,h*.43,w*.46),.51,h*.76,w*.84,panes,M.Glass,.11),{side>0 and N.Right or N.Left},true,true) -- R119: this sheet hid the windows of the side wall behind it
                 for k=1,7 do P(m,t*C(side*w*.505,h*.1*k,w*.46),.87,2.94,w*.87,c,stone) end
                 P(m,t*C(side*w*.47,12,-3),4.3,25,5.4,c,stone)
             end
@@ -1497,10 +1497,9 @@ function NY.build(G,R,folder,progress)
             elevation(cf*A(0,side*pi/2,0)*C(0,0,-depth/2),span,h,math.floor(x+z)+side,side==0 and band or nil)
         end
         local cladding,upper=storeys(key,cf,w,h,d,tint,M.Glass,.14)
-        if z<3600 and abs(x)<2100 then
-            windows(cladding,{N.Front,N.Back,N.Left,N.Right},upper~=nil)
-            if upper then windows(upper,{N.Front,N.Back,N.Left,N.Right}) end
-        end
+        local plain=z>=3600 or abs(x)>=2100 -- R119: towers at the edge of the city have windows too, only their roofs stay simple
+        windows(cladding,{N.Front,N.Back,N.Left,N.Right},plain or upper~=nil)
+        if upper then windows(upper,{N.Front,N.Back,N.Left,N.Right},plain) end
         if G.glaze then
             -- Skyline windows stay resident so distant towers are lit before their facades stream in.
             for side=0,3 do
@@ -1561,7 +1560,7 @@ function NY.build(G,R,folder,progress)
         local cf=C(X-2370,0,3620+j*148)
         local h=393+j*127
         local key=j==3 and "hudson" or nil
-        storeys(key,cf,146,h,118,0x597789,M.Glass,.23)
+        do local a,b=storeys(key,cf,146,h,118,0x597789,M.Glass,.23) for _,p in ipairs({a,b}) do windows(p,{N.Front,N.Back,N.Left,N.Right},true) end end
         G.part(folder,cf*C(0,h+42,0)*A(0,j%2*pi,0),V(146,84,118),0x7191A2,steel,"W")
         elevation(cf*C(0,0,-59),146,h,j,key and openBand(key,0))
     end
@@ -1757,7 +1756,7 @@ function NY.build(G,R,folder,progress)
     local top=deco(-71,4010,221,1110,7,"empire")
     for i=1,5 do P(folder,top*C(0,22+i*34,0),64-i*12,56,64-i*12,i<4 and 0xC8C5B7 or white,steel) end
     local terminal=C(X+1460,0,2820)*A(0,pi/2,0)
-    P(folder,terminal*C(0,54,0),278,107,222,0xB2A289,stone)
+    windows(P(folder,terminal*C(0,54,0),278,107,222,0xB2A289,stone),returns,true)
     for i=-1,1 do
         local t=terminal*C(i*74,0,-115)
         P(folder,t*C(0,52,0),56,65,6,0x4B6570,steel,.18)
@@ -1976,10 +1975,8 @@ function NY.build(G,R,folder,progress)
                     local wall=facades[n%#facades+1]
                     local shell=P(m,t*C(0,h/2,49),127,h,98,wall,n%3==1 and M.Brick or stone)
                     local rich
-                    if z<=2600 and abs(x)<2100 then
-                        windows(shell,returns)
-                        rich=dress(m,t,127,h,n,q,4.35)
-                    end
+                    windows(shell,returns,z>2600) -- R119: the last row before the river stood without a single window: grey boxes at the end of every avenue
+                    if z<=2600 and abs(x)<2100 then rich=dress(m,t,127,h,n,q,4.35) end
                     P(m,t*C(0,10,-1),116,17,2,0x5A6B70,steel,.12)
                     for k=1,math.floor((h-24)/14) do
                         P(m,t*C(0,17+k*14,-.83),115,9,2,0x455462,M.Glass,.14)
@@ -2766,6 +2763,11 @@ function NY.build(G,R,folder,progress)
             queue={} revisions={} freshNext=false
         else
             -- nearest last: the pump takes from the end
+            -- R119: at speed the blocks ahead go first, what lies behind the car waits
+            if moving then
+                local dx,dz=ax-x,az-z
+                for _,b in ipairs(candidates) do if (b.x-x)*dx+(b.z-z)*dz<0 then b.distance*=3 end end
+            end
             table.sort(candidates,function(a,b)return a.distance>b.distance end)
             -- Retire distant cells first; then oldest urgent/ordinary cells, while keeping
             -- close visible scenery lowest priority. Equal-rank order is deterministic.

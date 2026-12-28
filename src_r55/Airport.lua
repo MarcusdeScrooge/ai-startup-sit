@@ -275,7 +275,7 @@ p(133+i*7,5.1,-12,1.1,1.4,1.1,white)
 p(133+i*7,5.85,-12,1.2,.15,1.2,ink)
 end
 end
-function A.green(G,R,f,put)
+function A.green(G,R,f,put,rest,stand)
 local function box(x,y,z,w,h,d,c,mat,tag)put(C(x,y,z),V(w,h,d),c,mat or M.SmoothPlastic,tag)end
 local rich=(G.quality or 2)>=3
 -- pavements
@@ -324,8 +324,8 @@ for row=1,2 do for i=0,14 do
 if(i*7+row*5)%11<(rich and 6 or 3)then
 k+=1
 local kind=kinds[1+k%#kinds]if kind=="police97_t3"then kind="civic_t3"end
-local car=G.trafficModel3(kind,paints[1+(k*5)%#paints])
-if car then car:PivotTo(C(R.origin+5432+i*24,.2,2690+row*80)*T(0,row==1 and 0 or pi,0))car.Parent=f end
+local car=G.trafficModel3(kind,paints[1+(k*5)%#paints],nil,nil,rest)
+if car then car:PivotTo(C(R.origin+5432+i*24,.2,2690+row*80)*T(0,row==1 and 0 or pi,0))stand(car,f)end
 end
 end end
 end
@@ -334,7 +334,7 @@ local function part(parent,cf,size,color,material,tag)
 local p=Instance.new("Part")
 p.Anchored=true p.CanCollide=false p.CanTouch=false p.CanQuery=false
 p.Size=size p.CFrame=cf p.Color=rgb(color)p.Material=material
-if size.X*size.Y*size.Z<70 then p.CastShadow=false end
+if size.X*size.Y*size.Z<70 or math.min(size.X,size.Y,size.Z)<.5 then p.CastShadow=false end
 if tag then
 if tag.shell=="Window"then p.Transparency=.63 end
 if tag.none or tag.clear then p.Transparency=1 end
@@ -359,7 +359,7 @@ p.Parent=parent
 return p
 end
 local colors={Body=white,Wings=0xBCCAD2,Cockpit=ink,Windows=ink,Gear=0x20262D}
-local function jet(parent,cf,color)
+local function jet(parent,cf,color,rest)
 local shelf=game:GetService("ReplicatedStorage"):FindFirstChild("NYDAssets")
 local src=shelf and shelf:FindFirstChild("r69_jet")
 local ref=src and src:FindFirstChild("REF",true)
@@ -368,6 +368,7 @@ local k=.2/ref.Size.Y
 local parts,offsets,frames={},{},{}
 for _,p in ipairs(src:GetDescendants())do
 if p:IsA("MeshPart")and p~=ref then
+if rest then rest()end
 local c=p:Clone()
 c.Size=p.Size*k c.Color=rgb(colors[p.Name]or color)
 c.CanCollide=false c.CanTouch=false c.CanQuery=false c.Anchored=true
@@ -406,14 +407,31 @@ function A.client(G,R,parent,Peds)
 local X=R.origin
 local m={zones={},active=false,clock=0,next=0,bags={},tiles={},people={}}
 local offset=C(X,0,0)
+-- R119: a zone used to be drawn in the frame in which it came near: up to 59 ms on a tablet. Now it is drawn in small bites in the
+-- background, as the blocks of the city are (Midtown), and what is solid is put into the index of walls once, not at every visit.
+local job,laid=nil,{}
+local function rest()
+if job and coroutine.running()==job.co and os.clock()>job.till then coroutine.yield()end
+return true
+end
+-- the cars of the car park: sixty pieces each, 700 drawing calls from the other side of the island; now they are there for whoever is
+-- within 500 studs. They never drive: their spare lamps (lit, braking) are not needed.
+m.lot={}
+local function stand(car,home)
+local rec=G.trafficSkins and G.trafficSkins[car]
+for _,set in ipairs(rec and rec.sets or {})do for state,p in pairs(set.parts)do if state~=set.cur then p:Destroy()set.parts[state]=nil end end end
+m.lot[#m.lot+1]={m=car,home=home,x=car:GetPivot().X-X,z=car:GetPivot().Z}
+end
 local function build(name)
 local f=Instance.new("Folder")f.Name="Liberty_"..name
+if name~="base"then f.Parent=parent end
 local function put(cf,size,c,material,tag)
+rest()
 local w=offset*cf
 local shell=tag and not tag.free and tag.shell
 if shell then
 local floor=shell=="Ground"or shell=="Road"or shell=="Hall"
-if shell~="Roof"and shell~="High"then R.space.add(w,size,material,nil,nil,not floor)end
+if not laid[name]and shell~="Roof"and shell~="High"then R.space.add(w,size,material,nil,nil,not floor)end
 end
 if tag and tag.none then return end
 local p=part(f,w,size,c,material,tag)
@@ -421,7 +439,7 @@ if tag and tag.bag then m.bags[tag.bag+1]=p end
 if tag and tag.belt then m.tiles[tag.belt+1]=p end
 end
 if name=="heli"then A.heli(put)
-elseif name=="green"then A.green(G,R,f,put)
+elseif name=="green"then A.green(G,R,f,put,rest,stand)
 elseif name=="post"then Liberty.checkpoint(put)
 elseif name=="front"then Liberty.terminal(put)
 elseif name=="life"then Liberty.field(put)
@@ -432,19 +450,24 @@ m.pa=audio(speaker,125726191955006,false,245)
 m.announce=m.clock+2
 else A.draw(R,name,put)end
 if name=="field"then
-m.a=jet(f,C(X+5350,.2,2190)*T(0,pi,0),0x197E8E)
-m.b=jet(f,C(X+5850,.2,2190)*T(0,pi,0),0xBD5037)
-if(G.quality or 2)>=2 then m.c=jet(f,C(X+5600,.2,2190)*T(0,pi,0),0xE0B23C)end
-m.fly=jet(f,A.flight(X,m.clock),0x166480)
+m.a=jet(f,C(X+5350,.2,2190)*T(0,pi,0),0x197E8E,rest)
+m.b=jet(f,C(X+5850,.2,2190)*T(0,pi,0),0xBD5037,rest)
+if(G.quality or 2)>=2 then m.c=jet(f,C(X+5600,.2,2190)*T(0,pi,0),0xE0B23C,rest)end
+local fly=jet(f,A.flight(X,m.clock),0x166480,rest)m.fly=fly
 local hum=part(f,C(X+5520,1,2170),V(1,1,1),ink,M.Metal)
 audio(hum,98052388345900,true,700)
 elseif name=="plaza"and G.trafficModel3 then
 for i=1,3 do
-local taxi=G.trafficModel3("taxi_t3",0xF2B30C)
-if taxi then taxi:PivotTo(C(X+5710+i*26,.2,2557)*T(0,pi/2,0))taxi.Parent=f end
+local taxi=G.trafficModel3("taxi_t3",0xF2B30C,nil,nil,rest)
+if taxi then taxi:PivotTo(C(X+5710+i*26,.2,2557)*T(0,pi/2,0))stand(taxi,f)end
 end
 end
-f.Parent=parent m.zones[name]=f
+f.Parent=parent m.zones[name]=f laid[name]=true
+end
+local function work(t)
+local j=job j.till=os.clock()+t G.breathFor,G.breathTill=j.co,j.till
+local ok,why=coroutine.resume(j.co)G.breathFor=nil
+if coroutine.status(j.co)=="dead"then job=nil if not ok then warn("[NYD] airport "..j.name..": "..tostring(why))end end
 end
 build("base")
 -- R71: for the arrival scene
@@ -453,9 +476,10 @@ function m.setClock(u)m.clock=math.floor(m.clock/210)*210+u m.next=0 m.announce=
 function m.flying()return m.fly and A.flight(X,m.clock)end
 local function zone(name,visible)
 if visible then
-if not m.zones[name]then build(name)return true end
-elseif m.zones[name]then
-m.zones[name]:Destroy()m.zones[name]=nil
+if not m.zones[name]and not job then job={name=name,co=coroutine.create(function()build(name)end),till=0}return true end
+elseif m.zones[name]and not job then
+for i=#m.lot,1,-1 do local q=m.lot[i]if q.home==m.zones[name]then G.raze(q.m)table.remove(m.lot,i)end end
+G.raze(m.zones[name])m.zones[name]=nil
 if name=="hall"then m.pa=nil m.people={}m.tiles={}m.bags={}end
 if name=="field"then m.fly=nil m.a=nil m.b=nil m.c=nil end
 end
@@ -464,14 +488,20 @@ end
 function m.tick(v,dt)
 local x,z=v.x-X,v.z
 m.clock+=dt
-m.active=x>2750
+m.active=x>1700 or job~=nil -- R119: earlier than before, the building is spread over many frames
 if m.clock>=m.next or not m.active then
 m.next=m.clock+.25
-local island=x>3430 and z>500 and z<4530
+local island=x>2900 and z>500 and z<4530
+local close=island and z>(m.zones.green and 1150 or 1300)-- seen from CORAL BAY its trees and lamps are dots
 local hall=island and(x-5600)^2+(z-2450)^2<850^2
-if zone("bridge",x>2750 and x<5100 and math.abs(z-2600)<1200)
-or zone("post",x>3000 and z>500 and z<4530)or zone("plaza",island)or zone("front",island)or zone("field",island)or zone("green",island)or zone("life",island and(G.quality or 2)>=2)or zone("hall",hall)or zone("heli",island and(x-6415)^2+(z-2960)^2<700^2)then m.next=0 end
+if not job and(zone("bridge",x>1700 and x<5100 and math.abs(z-2600)<1200)
+or zone("post",x>2500 and z>500 and z<4530)or zone("plaza",island)or zone("front",island)or zone("field",island)or zone("green",close)or zone("life",close and(G.quality or 2)>=2)or zone("hall",hall)or zone("heli",island and(x-6415)^2+(z-2960)^2<700^2))then m.next=0 end
 end
+for _,q in ipairs(m.lot)do
+local on=(x-q.x)^2+(z-q.z)^2<((G.quality or 2)>=3 and 500 or 360)^2+(q.on and 5e4 or 0)
+if on~=(q.on==true)then q.on=on q.m.Parent=on and q.home or nil break end
+end
+if job then work((x-5600)^2+(z-2450)^2<850^2 and(not m.zones.front or not m.zones.plaza)and .008 or(G.quality or 2)>=3 and .0028 or .002)if not job then m.next=0 end end
 if m.fly then m.fly(A.flight(X,m.clock))end
 if not m.pa then return end
 if m.clock>=m.announce then m.pa:Play()m.announce=m.clock+56 end

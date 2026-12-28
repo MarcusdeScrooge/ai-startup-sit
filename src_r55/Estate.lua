@@ -1797,7 +1797,7 @@ function Estate.client(c)
     end
     -- ---------- the cars on show
     local shown={} -- key → {m,cf,spin,a,holder}
-    local function drop(key) local s=shown[key] if s then if s.m then s.m:Destroy() end if s.holder then s.holder:Destroy() end shown[key]=nil end end
+    local function drop(key,slowly) local s=shown[key] if s then if s.m then if slowly then G.raze(s.m) else s.m:Destroy() end end if s.holder then s.holder:Destroy() end shown[key]=nil end end
     E.shown=shown
     -- R64: one unparented showroom/parking build at a time. Never use the traffic pool's
     -- global slice clock: both background workers may be active concurrently.
@@ -1835,7 +1835,7 @@ function Estate.client(c)
         for key,r in pairs(retry) do if not same(r,target[key]) then retry[key]=nil end end
         for key,s in pairs(shown) do
             local w=target[key]
-            if not w or s.i~=w.i or s.cf~=w.cf or s.mine~=w.mine then drop(key)
+            if not w or s.i~=w.i or s.cf~=w.cf or s.mine~=w.mine then drop(key,not w) -- R119: a row of cars that is left goes piece by piece
             else s.spin=w.spin end -- keep the same visible car/holder while a new paint or tune is prepared
         end
         desired=target
@@ -1994,7 +1994,33 @@ function Estate.client(c)
         return want
     end
     -- ---------- what nobody can see is not drawn: car parks under the streets, flats and halls far away
+    -- R119: to bring a house with its rooms (thousands of parts) into the world or out of it costs 5 to 15 ms; driving along the hills
+    -- several changed places in one frame. Now one in a frame, the room and the car park one stands in at once.
+    -- A big one is taken out of the world (or brought back) in handfuls: its parts wait in a folder outside the world for the moment in
+    -- which the model itself is hung in or out, that alone is quick.
+    local moreSight,movers=false,{}
+    local hold=Instance.new("Folder") hold.Name="NYDHold"
+    local function houseStep(b,till)
+        local w=b.work if not w then return true end
+        while true do
+            w.i+=1 local q=w.list[w.i]
+            if w.phase==1 then
+                if q then if q[1].Parent==q[2] then q[1].Parent=hold else q[2]=nil end
+                else b.m.Parent=w.want and (b.home or workspace) or nil w.phase,w.i=2,0 end
+            elseif q then if q[2] and q[1].Parent==hold then q[1].Parent=q[2] end
+            else b.work=nil local k=table.find(movers,b) if k then table.remove(movers,k) end return true end
+            if w.i%6==0 and os.clock()>till then return false end
+        end
+    end
+    local function houseMove(b,want,now)
+        local w=b.work if w then if w.want==want then if now then houseStep(b,1e12) end return end houseStep(b,1e12) end
+        local list,fit={},{} if not now then for _,p in ipairs(b.m:GetDescendants()) do if p:IsA("BasePart") and p.Anchored then local o=p.Parent local ok=fit[o] if ok==nil then ok=(o:IsA("Model") or o:IsA("Folder")) and not o:FindFirstChildOfClass("Humanoid") fit[o]=ok end if ok then list[#list+1]={p,o} end end end end
+        if #list<120 then b.m.Parent=want and (b.home or workspace) or nil return end
+        b.work={list=list,want=want,phase=1,i=0} movers[#movers+1]=b
+    end
+    E.house={step=houseStep,move=houseMove}
     local function sight(only)
+        local nextB,nextS moreSight=false
         local _,root=c.character()
         local pos=street.on and root and root.Position or V(c.car().x,c.car().y or 0,c.car().z)
         local room,park=player:GetAttribute("InApartment"),player:GetAttribute("InParking")
@@ -2002,7 +2028,10 @@ function Estate.client(c)
         for _,b in ipairs(big) do
             local must=b.kind=="park" and park==b.id or b.kind=="room" and room==b.id
             local want=E.keep or must or b.kind~="park" and (b.at-pos).Magnitude<(b.most and (G.quality<=2 and .62 or 1)*b.most or far+(b.far or 0))+(b.on and (b.most and 25 or 60) or 0)
-            if want~=b.on and (must or not only) then b.on=want b.m.Parent=want and (b.home or workspace) or nil end if b.kind=="outer" and G.farHouse then G.farHouse(b.id,not b.on) elseif b.most and G.walkin then G.walkin.dim(b.id,not b.on) end
+            if want~=b.on and (must or not only) then if must or E.keep then local t0=os.clock() b.on=want houseMove(b,want,true) G.tally("house",os.clock()-t0) else moreSight=true local s=(b.at-pos).Magnitude+(want and 0 or 1e6) if not nextS or s<nextS then nextB,nextS=b,s end end elseif must and b.work then houseStep(b,1e12) end local gone=not b.on or b.work~=nil if b.kind=="outer" and G.farHouse then G.farHouse(b.id,gone) elseif b.most and G.walkin then G.walkin.dim(b.id,gone) end
+        end
+        if nextB and not movers[1] then -- the nearest one that is to appear goes first, then those that are to go
+            local t0=os.clock() nextB.on=not nextB.on houseMove(nextB,nextB.on) G.tally("house",os.clock()-t0)
         end
     end
     E.sight=sight
@@ -2065,13 +2094,16 @@ function Estate.client(c)
             sight()
             updateDesired(wanted())
         end
+        if movers[1] then local t0=os.clock() houseStep(movers[1],t0+(movers[1].on and .0024 or .0014)) G.tally("house",os.clock()-t0) if not movers[1] then moreSight=true end
+        elseif moreSight and not refreshed then sight() end
         -- Re-evaluate the *actual current* scene right before promotion, including a teleport
         -- between refreshes. Do not parent an outdated or half-built car under any circumstance.
         if pending and pending.ready then
             if not refreshed then updateDesired(wanted()) end
             if pending and pending.ready then
                 local r=pending pending=nil
-                if promote(r,desired[r.key]) then stats.maxPromotions=math.max(stats.maxPromotions,1) end
+                local t0=os.clock() local done=promote(r,desired[r.key]) G.tally("show car",os.clock()-t0)
+                if done then stats.maxPromotions=math.max(stats.maxPromotions,1) end
             end
         end
         if not pending and budget>0 then

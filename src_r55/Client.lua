@@ -2033,7 +2033,7 @@ local function render(delta)
     if G.snow then G.safe("winter",G.snow.tick,math.min(delta,.1)) end if G.newyear then G.safe("newyear",G.newyear.tick,math.min(delta,.1)) end
     if G.yard then G.safe("yard",G.yard.frame,os.clock(),camera.CFrame.Position) end
     if G.convoy then G.safe("convoy",G.convoy.tick,math.min(delta,.12),walker,garage or trial.active or G.story and G.story.on) end
-    if walker.x>R.origin+2750 or G.airport.active then G.safe("airport",G.airport.tick,walker,math.min(delta,.12)) if G.liberty then G.safe("airport gates",G.liberty.tick,walker.x-R.origin,walker.z,math.min(delta,.1)) end end
+    if walker.x>R.origin+1700 or G.airport.active then G.safe("airport",G.airport.tick,walker,math.min(delta,.12)) if G.liberty then G.safe("airport gates",G.liberty.tick,walker.x-R.origin,walker.z,math.min(delta,.1)) end end
     if G.luna then G.safe("luna",G.luna.tick,camera.CFrame.Position,math.min(delta,.1)) end
     if G.coral then G.safe("coral",G.coral.tick,camera.CFrame.Position,math.min(delta,.1)) end
     if G.burglar then G.safe("burglar",G.burglar.tick,math.min(delta,.1)) end
@@ -2135,7 +2135,7 @@ local function render(delta)
         progressTrial(dt,gas)
         score=score+v.slide*abs(v.speed)*dt*.59
         -- look ahead of a fast car, so the next blocks are built before they are reached
-        if now>=nextDetail then local lead=math.clamp(v.speed,0,330)*.7 show(v.x,v.z,false,v.x+sin(v.travel)*lead,v.z-cos(v.travel)*lead) nextDetail=now+.117 end
+        if now>=nextDetail then local lead=math.clamp(v.speed,0,460)*.85 show(v.x,v.z,false,v.x+sin(v.travel)*lead,v.z-cos(v.travel)*lead) nextDetail=now+.117 end
     end
     if G.pump then G.pump() end
     if G.posts then G.safe("posts",G.posts,dt) end
@@ -2331,7 +2331,7 @@ function G.photoFrame(dt) -- the city goes on around the player who takes pictur
     if G.story and G.story.at then here=setmetatable({x=G.story.at.X,z=G.story.at.Z,speed=0},{__index=v})
     elseif G.rise and G.rise.at then here=setmetatable({x=G.rise.at.X,z=G.rise.at.Z,speed=0},{__index=v}) end
     crowds(here,dt,true)
-    if here.x>R.origin+2750 or G.airport.active then G.safe("airport",G.airport.tick,here,dt) end
+    if here.x>R.origin+1700 or G.airport.active then G.safe("airport",G.airport.tick,here,dt) end
     flow.footMode=true flow.realCar=G.story and G.story.car or v
     flow:update(here,dt,false,D,index,palette[paint])
     flow.footMode=false flow.realCar=nil

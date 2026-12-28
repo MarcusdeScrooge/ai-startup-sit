@@ -111,9 +111,11 @@ function Gold.client(c)
     function K.state() local s=workspace:GetAttribute("NYDGold") if s~=K.raw then K.raw=s K.g=Gold.read(s) end return K.g end
     local boxes={} for i=1,3 do boxes[i]={kind=0,extra=i==2 and 3 or 0,half=i==2 and 3.9 or nil,mass=i==2 and 14000 or 2600,cool=0,velocity=0,x=0,y=-900,z=0,yaw=0} end K.boxes=boxes
     local function solids(on) c.flow.convoy=on and boxes or nil end -- the street cars keep their distance
-    local function clear() for _,b in pairs(K.bodies) do if b.m then b.m:Destroy() end end K.bodies={} solids(false) if K.dust then K.dust:Destroy() K.dust=nil end end
+    local function clear() K.epoch=(K.epoch or 0)+1 for _,b in pairs(K.bodies) do if b.m then G.raze(b.m) end end K.bodies={} solids(false) if K.dust then K.dust:Destroy() K.dust=nil end end
+    -- R119: one body after another and in small bites; all three in one frame cost 8 to 13 ms when the convoy came near
     local function build(i)
-        local m if i==2 then m=G.truck and G.truck("cash",0xD9A92F,Gold.LINES) else m=G.trafficModel3 and G.trafficModel3("gclass_t3",0x15181F) end if not m then return end
+        local t0=os.clock() local function rest() if os.clock()-t0>.002 then task.wait() t0=os.clock() end return true end
+        local m if i==2 then m=G.truck and G.truck("cash",0xD9A92F,Gold.LINES) else m=G.trafficModel3 and G.trafficModel3("gclass_t3",0x15181F,nil,nil,rest) end if not m then return end
         m.Name=i==2 and "GoldTruck" or "GoldGuard" for _,p in ipairs(m:GetDescendants()) do if p:IsA("BasePart") then p.CanCollide=false p.CanQuery=false p.CanTouch=false if i==2 and p.Name~="Glass" and p.Color==Color3.fromRGB(217,169,47) then p.Reflectance=.16 end end end
         local b={m=m} if i~=2 then b.bar=c.Chase.bar(m,"gclass_t3",m:GetPivot()) end m.Parent=c.scene return b
     end
@@ -149,8 +151,8 @@ function Gold.client(c)
             for _,b in ipairs(boxes) do if b.px and (b.x-v.x)^2+(b.z-v.z)^2<44^2 and abs((v.y or 0)-b.y)<6 then local hit=c.D.contact(v,b,b.x-b.px-v.x+(K.vx or v.x),b.z-b.pz-v.z+(K.vz or v.z)) if hit then K.rammed(b,v.hit and v.hit.force or .3) end end end
             K.vx,K.vz=v.x,v.z else K.vx,K.vz=nil,nil end
         for _,b in ipairs(boxes) do b.px,b.pz=b.x,b.z end
-        if d>1100 then if next(K.bodies) then for _,b in pairs(K.bodies) do if b.m then b.m:Destroy() end end K.bodies={} end return end
-        for i=1,3 do local b=K.bodies[i] if not b then b=build(i) if b then K.bodies[i]=b end end
+        if d>1100 then if next(K.bodies) then K.epoch=(K.epoch or 0)+1 for _,b in pairs(K.bodies) do if b.m then G.raze(b.m) end end K.bodies={} end return end
+        for i=1,3 do local b=K.bodies[i] if not b and not K.making then K.making=true local e=K.epoch task.spawn(function() local ok,made=pcall(build,i) K.making=nil if not ok then warn("[NYD] gold body: "..tostring(made)) elseif made then if e==K.epoch then K.bodies[i]=made else made.m:Destroy() end end end) end
             if b then local f=Gold.at(R,s-GAP[i]) b.m:PivotTo(f*C(0,.055,0)) if b.bar then local k=c.Chase.beat(t) if b.lit~=k then b.lit=k c.Chase.flash(b.bar,k) end end end end
         local truck=K.bodies[2] if truck and g.st=="open" and not K.dust then local p=Instance.new("Part") p.Anchored=true p.CanCollide=false p.CanQuery=false p.CanTouch=false p.Transparency=1 p.Size=V(4,1,1) p.CFrame=cf*C(0,3,12) p.Parent=c.scene local e=Instance.new("ParticleEmitter") e.Texture="rbxasset://textures/particles/sparkles_main.dds" e.Rate=26 e.Lifetime=NumberRange.new(.8,1.6) e.Speed=NumberRange.new(3,9) e.SpreadAngle=Vector2.new(60,60) e.LightEmission=.7 e.Color=ColorSequence.new(Color3.fromRGB(255,214,110)) e.Size=NumberSequence.new(.35) e.Parent=p local l=Instance.new("PointLight") l.Color=Color3.fromRGB(255,206,96) l.Range=26 l.Brightness=2.4 l.Parent=p K.dust=p elseif g.st~="open" and K.dust then K.dust:Destroy() K.dust=nil end
     end

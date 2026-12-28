@@ -329,7 +329,7 @@ end
         local candidates,hit=nearbyParking(v.x,v.z,radius)
         if hit then parkingHits+=1 else parkingMisses+=1 end
         lastParkingVisits=#candidates
-        local made=0
+        local made,freed=0,0
         for _,i in ipairs(candidates) do
             local p=parked[i]
             local b=p.body
@@ -349,7 +349,8 @@ end
                     G.fetch(p.car,parent)
                     if p.box then p.box.off=nil end
                 end
-            elseif p.car and dist>range*1.3 then
+            elseif p.car and dist>range*1.3 and freed<2 then -- R119: no more than two at a time, a car park passed at speed gave them all back at once
+                freed+=1
                 if p.solid then p.solid=nil solid(p.car,false) end
                 G.shelve(p.car,parent)
                 if b then b.gone=true p.body=nil if p.temp then R.space.clear(p.temp) p.temp=nil end mendCar(p.car,true) end

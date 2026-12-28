@@ -1596,9 +1596,30 @@ local DEEP=CFrame.new(0,-380,0)
 function G.shelve(m,parent)
     local w=rolling[m] if w then w.deep=true w.last=nil end
     local pr=m.PrimaryPart and m.PrimaryPart:FindFirstChild("Hijack") if pr then pr.Enabled=false end
-    m:PivotTo(DEEP)
+    if G.glideReady(m) then G.glide(m,DEEP,true) else m:PivotTo(DEEP) end -- R119: an undamaged car goes down in one move
     local rec=G.trafficSkins and G.trafficSkins[m] if rec and rec.sets then G.tuck(rec.sets,m) end
     if m.Parent~=parent then m.Parent=parent end
+end
+function G.tally(name,t) local H=G.heavy if not H then return end local h=H[name] if not h then h={0,0} H[name]=h end h[1]+=t if t>h[2] then h[2]=t end end -- R119: one more row of the frame log (LOG P)
+-- R119: a district that is left goes piece by piece: to destroy thousands of parts in one frame was a hitch of its own
+local ruins,razing={},false
+function G.raze(m)
+    if not m then return end
+    ruins[#ruins+1]=m if razing then return end
+    razing=true
+    task.spawn(function()
+        task.wait()
+        local t=os.clock()
+        while ruins[1] do
+            local r=table.remove(ruins,1)
+            pcall(function() for _,p in ipairs(r:GetDescendants()) do
+                if os.clock()-t>.0012 then task.wait() t=os.clock() end
+                if p:IsA("BasePart") and p.Parent then p:Destroy() end
+            end end)
+            r:Destroy()
+        end
+        razing=false
+    end)
 end
 function G.fetch(m,parent) local w=rolling[m] if w then w.deep=nil w.last=nil end if m.Parent~=parent then m.Parent=parent end end
 -- the wheels move with their arches when the body is crushed: f(place of the hub) -> how far; nil puts them back
@@ -1621,6 +1642,7 @@ function G.wheelGround(m,cf) local w=rolling[m] if w and (cf or w.ground) then w
 local lists=setmetatable({},{__mode="k"})
 local moveParts,moveTo,moveN={},{},0
 function G.glideForget(m) lists[m]=nil end
+function G.glideReady(m) return lists[m]~=nil end
 -- one piece of the car takes the place of another (a lit lamp that of the dark one); a or b may be nil
 function G.glideSwap(m,a,b,rel)
     local l=lists[m] if not l then return end
@@ -2734,7 +2756,9 @@ local rest=rigid and p.HasSkinnedMesh
             list={}
         end
         for _,b in ipairs(list) do table.insert(G.INNER and G.INNER[e.cat] and rec.inner or rec.bones,b) end
-        p.CastShadow=e.cat=="P" or e.cat=="K" or e.cat=="X"
+        -- R119: the shadow of a street car is that of its big sheets; seals, black inserts of doors and bumpers, badges and rims lie inside
+        -- it and only cost drawing calls (a third of what forty cars threw into the shadow map)
+        p.CastShadow=(e.cat=="P" or e.cat=="X") and e.size.Magnitude>3 or e.cat=="K" and e.kind=="shell" and e.size.Magnitude>8
         if e.panel then p:SetAttribute("Panel",e.panel) end
         if e.cat=="G" then p:SetAttribute("Glass",true) end
         if G.LAMP[e.cat] and e.cat~="A" then p:SetAttribute("Lamp",e.cat) end
@@ -2757,7 +2781,7 @@ p.Parent=m
         for _,e in ipairs(list) do
             if buildSlice and buildSlice()==false then m:Destroy() return nil end
             local p=e.part:Clone()
-            dress(p,e,Color3.new(1,1,1))
+            dress(p,e,Color3.new(1,1,1)) if e.cat=="M" then p.CastShadow=false end
             if mods and G.dressMods then G.dressMods(p,e,mods,asset) end
             p.CFrame=origin*e.cf
             p.CanQuery=true p.CanCollide=false
