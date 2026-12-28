@@ -1161,6 +1161,10 @@ local function view(dt,cf,body)
                 target=target:Lerp(from,min(1,(abs(way.yaw)+way.lift)*1.2))
             end
         end
+        if pos.Z<-2160 then -- R124: on the hills the camera goes over the ground behind the car, not into it
+            local up=0 for i=1,4 do local q=from:Lerp(pos,i/4) local g=R.hills.ground(q.X-R.origin,q.Z) if g then up=math.max(up,(g+2.4-q.Y)/(i/4)) end end
+            G.hillUp=(G.hillUp or 0)+(math.min(up,26)-(G.hillUp or 0))*(1-math.exp(-dt*(up>(G.hillUp or 0) and 16 or 4))) if G.hillUp>.01 then pos+=V(0,G.hillUp,0) end
+        end
         pos=R.space.clip(from,pos) if G.walkin and not garage then pos=G.walkin.camera(from,pos,v) end -- R115: under the ceiling of a garage at home
         -- R81: a van that stands right behind the car hid it from the camera
         local free=garage and 1 or flow:sight(from,pos,v,G.patrols and G.patrols())
@@ -1215,7 +1219,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-18) versionTag.TextSize=9 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R123" versionTag.Parent=hud
+versionTag.Text="NYD R125" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")

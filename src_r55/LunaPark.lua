@@ -77,7 +77,7 @@ function Park.client(c)
         local color=q[1] if G.winter then if kind=="Ground" then color=0xD6DEE6 elseif kind=="Sand" then color=0xCFC8B8 end end
         local p=part(base,w,size,color,G.winter and kind=="Ground" and M.Snow or q[2]) p.Name="LS_"..kind if kind=="Core" then p.Reflectance=.16 end
     end)
-    part(base,O*C(-4300,-16.4,2690),V(2900,4,5600),0x2C4750) -- the dark bed of the river
+    part(base,O*C(-4300,-16.4,2690),V(2900,4,5600),0x436977) -- the dark bed of the river
     -- the causeway: white lines, lamps
     for x=-2950,-3390,-40 do part(base,O*C(x,.03,Luna.GATE),V(20,.05,.5),0xF5C265) end
     for _,s in ipairs({-1,1}) do part(base,O*C(-3168,.03,Luna.GATE+s*28),V(464,.05,.5),0xD5D4C9) part(base,O*C(-3168,-7,Luna.GATE+s*20),V(464,8,5),0x6F7478,M.Concrete) end

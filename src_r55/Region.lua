@@ -664,6 +664,8 @@ function R.world()
             return 0
         end
         v.surface=kind
+        local hill=v.z<-2160 v.hill=hill or nil
+        if kind=="sea" then local deep=max(0,-6-y) v.speed*=math.exp(-h*(1.2+deep*.7)) if v.kx then v.kx*=.96 v.kz*=.96 end end -- R124: into the water it drives, the water stops it (it was a wall)
         local heights=v.contacts or {}
         v.contacts=heights
         v.patch=v.patch or {}
@@ -673,13 +675,34 @@ function R.world()
             local long=i%2==1 and s.axle or -s.axle
             local height,k=W.sample(v.x+side*cs+long*sn,v.z+side*sn-long*cs)
             v.patch[i]=k or kind
-            heights[i]=k and k~="water" and clamp(height,y-2,y+2) or y
+            heights[i]=k and k~="water" and clamp(height,y-(hill and 6 or 2),y+(hill and 6 or 2)) or y
             sum=sum+heights[i]
         end
         local target=sum*.25
         for i=1,4 do
             if v.corners[i]>=.92 then heights[i]=heights[i]-.91 target=target-.192 end
         end
+        if hill then -- R124: springs push, only the weight pulls down. Over a crest the car takes off with the speed it climbed with, hangs, and lands on its springs
+            local along=clamp((heights[1]+heights[3]-heights[2]-heights[4])/(4*s.axle),-1.2,1.2) local FALL=66
+            local last=v.under or target v.under=target
+            local ground=clamp((target-last)/h,-150,150) v.rise=(v.rise or 0)+(ground-(v.rise or 0))*min(1,h*30)
+            if not v.airborne then
+                v.dy=clamp((v.dy or 0)+max(-FALL,(target-v.y)*345-((v.dy or 0)-v.rise)*32)*h,-140,140) v.y+=v.dy*h
+                if v.y<target-.25 then v.y=target-.25 v.dy=max(v.dy,v.rise) end
+                if v.y-target>.55 then v.airborne=true v.flown=0 end
+            else
+                v.flown=(v.flown or 0)+h v.dy=(v.dy or 0)-FALL*h v.y+=v.dy*h
+                if v.y<=target then
+                    local hard=v.dy-v.rise v.airborne=false v.y=target
+                    if hard<-46 and v.flown>.25 then D.impact(v,min(60,(-hard-30)*.9),v.roll>0 and .72 or -.72,along>.05 and 1 or -1,"landing") end
+                    if hard<-14 then v.speed*=clamp(1+hard*.0028,.7,1) v.bob=(v.bob or 0)-.12 v.pitchVel=(v.pitchVel or 0)-min(.5,-hard*.008) end
+                    v.dy=v.rise+clamp(-hard*.16,0,9)
+                end
+            end
+            v.camber=v.airborne and v.camber or clamp((heights[3]+heights[4]-heights[1]-heights[2])/(4*s.track),-1.3,1.3)
+            return v.airborne and clamp(v.dy/max(60,abs(v.speed)),-.7,.7) or along
+        end
+        v.under=nil
         if v.y-target>2.6 or v.airborne then
             -- R58: the springs may not throw the car up, only the road it left; after that it falls like a stone
             -- R97: over the ramps of the arena a car really flies: all of its climb counts and it hangs in the air longer

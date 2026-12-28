@@ -27,7 +27,7 @@ function View.client(c)
     R.space.add(O*Hills.TERRACE*C(0,1,6.6),V(140,2.8,1.4),M.Concrete,nil,nil,true) for _,s in ipairs({-1,1}) do R.space.add(O*Hills.TERRACE*C(s*13.4+0,0,0),V(.1,.1,.1),M.Concrete,nil,nil,true) end
     do local d=c.Rooms.DATA.hill_view if d then for _,s in ipairs(d.solids) do if s.p[2]>2 and s.p[3]<0 then R.space.add(O*Hills.TERRACE*C(s.p[1],s.p[2],s.p[3]),V(s.s[1],s.s[2],s.s[3]),M.Concrete,nil,nil,true) end end end
         d=c.Rooms.DATA.hill_gate if d then for _,s in ipairs(d.solids) do R.space.add(O*Hills.GATE*C(s.p[1],s.p[2],s.p[3]),V(s.s[1],s.s[2],s.s[3]),M.Concrete,nil,nil,true) end end end
-    for i=-2,2 do for j=0,1 do part(top,C(X+i*1900,-16.4,-2360-j*1590),V(1900,4,1590),0x2C4750) end end -- the dark bed of the sea
+    for i=-2,2 do for j=0,1 do part(top,C(X+i*1900,-16.4,-2360-j*1590),V(1900,4,1590),0x436977) end end -- the dark bed of the sea
     -- pavements for feet
     for _,w in ipairs(WALKS) do local p=part(top,C(X+w[1],-.08,w[2]),V(w[3],1,w[4]),0,nil,{alpha=1}) p.Name="HillsWalk" p.CanCollide=true end
     -- under his feet the road is solid: a few slabs travel along with the walker
@@ -75,21 +75,23 @@ function View.client(c)
         local d=Hills.road(x,z) if d and d<m then return false end for _,p in ipairs(Hills.PADS) do if abs(x-p.x)<p.hx+m and z>p.z-p.hz-m and z<p.z+p.hz+90 then return false end end
         if abs(x-205)<262 and z>-3935 and z<-3770 then return false end return true
     end
+    local solid={} local function stem(f,x,y,z) local l=solid[f] or {} solid[f]=l R.space.add(C(X+x,y+7,z),V(1.7,15,1.7),M.Wood,nil,l,true) end -- R124: cars drove through the trees
+    local function fell(f) if solid[f] then R.space.clear(solid[f]) solid[f]=nil end f:Destroy() end
     local function plant(i,j)
         local f=Instance.new("Folder") f.Name="Grove" local rnd=Random.new((i+90)*4001+(j+90)) local q=G.quality or 2 local n=({6,9,14,18})[q] local x0,z0=i*CELL,j*CELL
         for k=1,n do local x,z,kind,s,turn=x0+rnd:NextNumber()*CELL,z0+rnd:NextNumber()*CELL,rnd:NextNumber(),rnd:NextNumber(),rnd:NextNumber()*6.28
             if z<-2262 and free(x,z,11) then local h=Hills.height(x,z) if h>3 then
                 if kind<.56 then grow(f,"linden",x,h-.8,z,4.6+s*4,turn) -- chaparral: low round bushes
-                elseif kind<.8 then grow(f,"linden",x,h-.6,z,15+s*9,turn) else grow(f,"fir",x,h-.6,z,17+s*13,turn) end end end
+                elseif kind<.8 then grow(f,"linden",x,h-.6,z,15+s*9,turn) stem(f,x,h,z) else grow(f,"fir",x,h-.6,z,17+s*13,turn) stem(f,x,h,z) end end end
             if k%5==0 then task.wait() end end
         return f
     end
     local function key(i,j) return i*1000+j end
     local function groves(x,z)
         if not leaves() then return end local r=({260,360,520,680})[G.quality or 2] local a,b=floor(x/CELL),floor(z/CELL) local n=ceil(r/CELL) local best,bd
-        for _,e in pairs(K.cells) do local d=math.sqrt(((e.i+.5)*CELL-x)^2+((e.j+.5)*CELL-z)^2) if d>r+190 then if e.f then e.f:Destroy() end K.cells[key(e.i,e.j)]=nil end end
+        for _,e in pairs(K.cells) do local d=math.sqrt(((e.i+.5)*CELL-x)^2+((e.j+.5)*CELL-z)^2) if d>r+190 then if e.f then fell(e.f) end K.cells[key(e.i,e.j)]=nil end end
         for i=a-n,a+n do for j=b-n,b+n do if j*CELL<-2150 and j*CELL>-4300 and abs(i*CELL)<2000 and not K.cells[key(i,j)] then local d=math.sqrt(((i+.5)*CELL-x)^2+((j+.5)*CELL-z)^2) if d<r and (not bd or d<bd) then best,bd={i=i,j=j},d end end end end
-        if best and not K.growing then K.growing=true K.cells[key(best.i,best.j)]=best task.spawn(function() local ok,f=pcall(plant,best.i,best.j) K.growing=nil if not ok then warn("[NYD] hills green: "..tostring(f)) return end if K.cells[key(best.i,best.j)]==best then best.f=f f.Parent=top else f:Destroy() end end) end
+        if best and not K.growing then K.growing=true K.cells[key(best.i,best.j)]=best task.spawn(function() local ok,f=pcall(plant,best.i,best.j) K.growing=nil if not ok then warn("[NYD] hills green: "..tostring(f)) return end if K.cells[key(best.i,best.j)]==best then best.f=f f.Parent=top else fell(f) end end) end
     end
     -- ===== the suburb: palms along the boulevard, lamps
     local BLOCK=280 K.blocks={}

@@ -456,6 +456,29 @@ function Chase.new(c)
         for _,k in ipairs(cops) do if (k.v.x-x)^2+(k.v.z-z)^2<26^2 then return true end end
         return false
     end
+    -- R125: a patrol car is put together ahead of time, a little every frame (client: the builder); made in the frame it was needed in it
+    -- took 9 ms of it. How many of a kind stand ready, what is missing for these stars and for the next ones:
+    local asked={}
+    local function ready(unit) local n=0 for _,p in ipairs(pool) do if (p.unit or "patrol")==unit then n+=1 end end return n end
+    function M.stock()
+        for unit,a in pairs(asked) do if ready(unit)<a.n then return unit end end
+        local stars=street.stars or 0
+        for _,k in ipairs({stars,min(5,stars+1)}) do
+            local need={} for _,u in ipairs(Force.tier(k).cars) do need[u]=(need[u] or 0)+1 end
+            for _,u in ipairs(Force.tier(k).cars) do
+                local have=ready(u) for _,q in ipairs(cops) do if (q.unit or "patrol")==u and not q.dead and not q.leave then have+=1 end end
+                if have<need[u] and #pool<6 then return u end
+            end
+        end
+    end
+    function M.keep(unit,cop) cop.unit=unit cop.heavy=unit=="heavy" or unit=="swat" or unit=="army" pool[#pool+1]=cop end
+    local function soon(unit,n) -- true: it is being put together, come again a moment later
+        if ready(unit)>=n then asked[unit]=nil return false end
+        if not c.builds or not c.builds() then return false end
+        local a=asked[unit] if not a then a={n=n,at=now} asked[unit]=a end a.n=max(a.n,n)
+        if now-a.at>4 then asked[unit]=nil return false end
+        return true
+    end
     local function spawnSpot()
         -- on a street 210-430 studs away, round a corner or behind the back, from where the way to the suspect is short
         local lead=min(know.speed*2.6,420)
@@ -482,6 +505,7 @@ function Chase.new(c)
         return best,score
     end
     local function spawnCop(unit)
+        if soon(unit,1) then return false end
         local at=spawnSpot()
         if not at then return false end
         local heavy=unit=="heavy" or unit=="swat" or unit=="army"
@@ -1075,6 +1099,7 @@ function Chase.new(c)
             if ok then
                 local x,z,ux,uz,half=net.at(r,q)
                 if not crowded(x,z,44) and not inView(x,z,430) then
+                    if soon("patrol",2) then return end
                     local yaw=math.atan2(ux*d,-uz*d)
                     local gapSide=rnd()<.5 and -1 or 1
                     -- the gap runs along one side: as wide as a car and a half, in the strip and between the cars
@@ -1297,8 +1322,9 @@ function Chase.client(c)
         p.Parent=model
         return p
     end
-    local function make(kind)
+    local function make(kind,rest)
         local model3=G.trafficModel3
+        if model3 and rest then local whole=model3 model3=function(name,paint) return whole(name,paint,nil,nil,rest) end end
         local heavy=kind=="heavy"
         local army=kind=="army"
         if (army or kind=="swat") and model3 then -- R89: one armoured car for both, one can drive it away
@@ -1370,7 +1396,7 @@ function Chase.client(c)
         for _,x in ipairs({d.s0+.4,d.s1-.4}) do part(strip,V(.7,.24,2.4),base*C(x,.16,0),Color3.fromRGB(255,120,30),Enum.Material.Neon) end
         strip.Parent=c.scene
     end
-    local M
+    local M,builder
     M=Chase.new({blocked=function() return (player:GetAttribute("SwatBlock") or 0)>workspace:GetServerTimeNow() end,R=c.R,D=c.D,flow=c.flow,street=street,label=c.label,look=c.look,first=6,make=make,clear=clear,spikes=spikes,
         spec=setmetatable({top=300,accel=50,grip=1.08},{__index=c.Motors[3]}),
         fastSpec=setmetatable({top=314,accel=64,grip=1.15},{__index=c.Motors[3]}),
@@ -1391,6 +1417,7 @@ function Chase.client(c)
         note=function(text) c.ui:message(text,3,M and M.time or 0) end,
         burst=function() c.ui:message("ШИНА ПРОБИТА",2.6,M.time) if c.pop then c.pop() end end,
         store=function(k) k.model.Parent=nil end,
+        builds=function() return builder~=nil and coroutine.status(builder)~="dead" and G.trafficReady~=nil and G.trafficReady() end,
         show=function(k,quiet)
             k.model.Parent=c.scene k.lit=nil k.doorsOpen=nil k.px=nil k.heads=nil
             if k.guns and not k.dead then k.guns=nil if G.mendTraffic then G.mendTraffic(k.model) end end -- a fresh car, not the shot one
@@ -1449,6 +1476,18 @@ function Chase.client(c)
         end})
     local tick=M.tick
     function M.tick(dt,v,tx,tz,foot,stars,time) M.time=time return tick(dt,v,tx,tz,foot,stars,time) end
+    builder=task.spawn(function() -- R125: see M.stock
+        task.wait(6)
+        while true do
+            task.wait(.35)
+            local unit=G.trafficReady and G.trafficReady() and M.stock()
+            if unit then
+                local t=os.clock()
+                local good,cop=pcall(make,unit,function() if os.clock()-t>.0014 then task.wait() t=os.clock() end return true end)
+                if good and cop then M.keep(unit,cop) else if not good and not M.warned then M.warned=true warn("[NYD] patrol builder:",cop) end task.wait(4) end
+            end
+        end
+    end)
     street.waypoint=M.net.corner
     street.way=M.net.way
     street.clearCops=M.clear

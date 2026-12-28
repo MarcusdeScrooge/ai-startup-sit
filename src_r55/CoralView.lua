@@ -25,7 +25,7 @@ function View.client(c)
         if kind~="Fence" then R.space.add(w,size,flat and q[2] or M.Concrete,nil,nil,not flat) end if not q then return end
         local p=part(base,w,size,q[1],q[2],{shadow=kind=="Block"}) p.Name="CB_"..kind
     end)
-    part(base,O*C(5290,-16.4,900),V(5200,4,4900),0x2C4750) -- the dark bed of the river
+    part(base,O*C(5290,-16.4,900),V(5200,4,4900),0x436977) -- the dark bed of the river
     part(base,O*C(2856,-.98,900),V(210,2,46),0x3A3E44,M.Asphalt) for _,s in ipairs({-1,1}) do part(base,O*C(2856,.05,900+s*24.4),V(210,.3,3),0xC6C0B4,M.Concrete) end -- from the drive to the quay
     -- the causeway: white rails with a coral foot, lamps, the gate
     for x=2772,3470,40 do part(base,O*C(x,.075,900),V(20,.05,.5),0xF5C265) end for _,s in ipairs({-1,1}) do part(base,O*C(3208,.03,900+s*28),V(546,.05,.5),CREAM) part(base,O*C(3208,3.5,900+s*31.4),V(540,.5,2),CORAL) part(base,O*C(3208,-7,900+s*20),V(520,8,5),0xCFC4B2,M.Concrete) end

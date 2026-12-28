@@ -9,6 +9,7 @@
       <bool name="StreamingEnabled">false</bool>
       <float name="FallenPartsDestroyHeight">-490</float>
     </Properties>
+<Item class="Terrain" referent="NYDTERRAIN"><Properties><string name="Name">Terrain</string><bool name="Anchored">true</bool><bool name="Decoration">true</bool><float name="GrassLength">0.42</float></Properties></Item>
     <Item class="Camera" referent="RBX2">
       <Properties>
         <string name="Name">Camera</string>
@@ -8920,6 +8921,29 @@ function Chase.new(c)
         for _,k in ipairs(cops) do if (k.v.x-x)^2+(k.v.z-z)^2<26^2 then return true end end
         return false
     end
+    -- R125: a patrol car is put together ahead of time, a little every frame (client: the builder); made in the frame it was needed in it
+    -- took 9 ms of it. How many of a kind stand ready, what is missing for these stars and for the next ones:
+    local asked={}
+    local function ready(unit) local n=0 for _,p in ipairs(pool) do if (p.unit or "patrol")==unit then n+=1 end end return n end
+    function M.stock()
+        for unit,a in pairs(asked) do if ready(unit)<a.n then return unit end end
+        local stars=street.stars or 0
+        for _,k in ipairs({stars,min(5,stars+1)}) do
+            local need={} for _,u in ipairs(Force.tier(k).cars) do need[u]=(need[u] or 0)+1 end
+            for _,u in ipairs(Force.tier(k).cars) do
+                local have=ready(u) for _,q in ipairs(cops) do if (q.unit or "patrol")==u and not q.dead and not q.leave then have+=1 end end
+                if have<need[u] and #pool<6 then return u end
+            end
+        end
+    end
+    function M.keep(unit,cop) cop.unit=unit cop.heavy=unit=="heavy" or unit=="swat" or unit=="army" pool[#pool+1]=cop end
+    local function soon(unit,n) -- true: it is being put together, come again a moment later
+        if ready(unit)>=n then asked[unit]=nil return false end
+        if not c.builds or not c.builds() then return false end
+        local a=asked[unit] if not a then a={n=n,at=now} asked[unit]=a end a.n=max(a.n,n)
+        if now-a.at>4 then asked[unit]=nil return false end
+        return true
+    end
     local function spawnSpot()
         -- on a street 210-430 studs away, round a corner or behind the back, from where the way to the suspect is short
         local lead=min(know.speed*2.6,420)
@@ -8946,6 +8970,7 @@ function Chase.new(c)
         return best,score
     end
     local function spawnCop(unit)
+        if soon(unit,1) then return false end
         local at=spawnSpot()
         if not at then return false end
         local heavy=unit=="heavy" or unit=="swat" or unit=="army"
@@ -9539,6 +9564,7 @@ function Chase.new(c)
             if ok then
                 local x,z,ux,uz,half=net.at(r,q)
                 if not crowded(x,z,44) and not inView(x,z,430) then
+                    if soon("patrol",2) then return end
                     local yaw=math.atan2(ux*d,-uz*d)
                     local gapSide=rnd()<.5 and -1 or 1
                     -- the gap runs along one side: as wide as a car and a half, in the strip and between the cars
@@ -9761,8 +9787,9 @@ function Chase.client(c)
         p.Parent=model
         return p
     end
-    local function make(kind)
+    local function make(kind,rest)
         local model3=G.trafficModel3
+        if model3 and rest then local whole=model3 model3=function(name,paint) return whole(name,paint,nil,nil,rest) end end
         local heavy=kind=="heavy"
         local army=kind=="army"
         if (army or kind=="swat") and model3 then -- R89: one armoured car for both, one can drive it away
@@ -9834,7 +9861,7 @@ function Chase.client(c)
         for _,x in ipairs({d.s0+.4,d.s1-.4}) do part(strip,V(.7,.24,2.4),base*C(x,.16,0),Color3.fromRGB(255,120,30),Enum.Material.Neon) end
         strip.Parent=c.scene
     end
-    local M
+    local M,builder
     M=Chase.new({blocked=function() return (player:GetAttribute("SwatBlock") or 0)>workspace:GetServerTimeNow() end,R=c.R,D=c.D,flow=c.flow,street=street,label=c.label,look=c.look,first=6,make=make,clear=clear,spikes=spikes,
         spec=setmetatable({top=300,accel=50,grip=1.08},{__index=c.Motors[3]}),
         fastSpec=setmetatable({top=314,accel=64,grip=1.15},{__index=c.Motors[3]}),
@@ -9855,6 +9882,7 @@ function Chase.client(c)
         note=function(text) c.ui:message(text,3,M and M.time or 0) end,
         burst=function() c.ui:message("ШИНА ПРОБИТА",2.6,M.time) if c.pop then c.pop() end end,
         store=function(k) k.model.Parent=nil end,
+        builds=function() return builder~=nil and coroutine.status(builder)~="dead" and G.trafficReady~=nil and G.trafficReady() end,
         show=function(k,quiet)
             k.model.Parent=c.scene k.lit=nil k.doorsOpen=nil k.px=nil k.heads=nil
             if k.guns and not k.dead then k.guns=nil if G.mendTraffic then G.mendTraffic(k.model) end end -- a fresh car, not the shot one
@@ -9913,6 +9941,18 @@ function Chase.client(c)
         end})
     local tick=M.tick
     function M.tick(dt,v,tx,tz,foot,stars,time) M.time=time return tick(dt,v,tx,tz,foot,stars,time) end
+    builder=task.spawn(function() -- R125: see M.stock
+        task.wait(6)
+        while true do
+            task.wait(.35)
+            local unit=G.trafficReady and G.trafficReady() and M.stock()
+            if unit then
+                local t=os.clock()
+                local good,cop=pcall(make,unit,function() if os.clock()-t>.0014 then task.wait() t=os.clock() end return true end)
+                if good and cop then M.keep(unit,cop) else if not good and not M.warned then M.warned=true warn("[NYD] patrol builder:",cop) end task.wait(4) end
+            end
+        end
+    end)
     street.waypoint=M.net.corner
     street.way=M.net.way
     street.clearCops=M.clear
@@ -10300,7 +10340,7 @@ function Motion.new(c)
     local function wheels(rig,on,v,vel)
         if not rig or not rig.smoke then return end
         local wet=G.wet
-        if not rig.spray and on and (wet or v.surface=="grass" or v.surface=="dirt") then
+        if not rig.spray and on and (wet or v.surface=="sea" or v.surface=="grass" or v.surface=="dirt") then
             rig.spray={}
             for _,s in ipairs(rig.smoke) do
                 if s.Parent then
@@ -10313,7 +10353,7 @@ function Motion.new(c)
         end
         if rig.spray then
             local loose=v.surface=="grass" or v.surface=="dirt"
-            local rate=on and vel>.12 and (loose and 26 or G.wet and 34 or wet and 9 or 0)*min(1,vel*1.8)*(({0,.6,1,1.3})[G.quality or 2]) or 0
+            local rate=on and vel>.04 and v.surface=="sea" and 60 or on and vel>.12 and not v.airborne and (loose and 26 or G.wet and 34 or wet and 9 or 0)*min(1,vel*1.8)*(({0,.6,1,1.3})[G.quality or 2]) or 0
             rate=math.floor(rate)
             if rig.sprayRate~=rate or rig.sprayLoose~=loose then
                 rig.sprayRate,rig.sprayLoose=rate,loose
@@ -12492,14 +12532,16 @@ return Rivals
 local Skies={}
 -- h: hour, lat: the sun's track (23.5 = straight along the cross streets, 70 = low in the south), bri/sun: sunlight,
 -- amb/out/eds: shade, exp/tint/con/sat: film, air/dec/den/glare/haze/off: atmosphere, cov/cden/ccol: clouds
+-- R124: it is winter in New York: from half past eight to three the sun stands 20 to 29 degrees high in the south, straight down the avenues.
+-- Long shadows, warm light on one side of the street, a glow on the damp road; the shade stays neutral. (Before: 45 degrees and white.)
 Skies.LOOKS={
 {h=0,    lat=52, bri=1.35, amb=0x4C4F62,out=0x7D88AC,eds=.62,sun=0xA9B6DC,soft=.3, exp=.74, tint=0xFFF6EA,con=.03,sat=.1, air=0x4A4C5C,dec=0x1E2230,den=.29,glare=0,  haze=1.2,off=.10, bloom=.34,thr=1.18,size=28,rays=0,   cov=.38,cden=.42,ccol=0x4A4C5A},
 {h=4.4,  lat=48, bri=1.35, amb=0x4C4F62,out=0x7D88AC,eds=.62,sun=0xA9B6DC,soft=.3, exp=.74, tint=0xFFF6EA,con=.03,sat=.1, air=0x4A4C5C,dec=0x1E2230,den=.29,glare=0,  haze=1.2,off=.10, bloom=.34,thr=1.18,size=28,rays=0,   cov=.38,cden=.42,ccol=0x4A4C5A},
 {h=5.45, lat=34, bri=1.2, amb=0x55597A,out=0x858FB4,eds=.55,sun=0x8E8AB0,soft=.45,exp=.66, tint=0xF8F3FA,con=.04,sat=.11, air=0xA99CBC,dec=0x5C6690,den=.330,glare=0,  haze=1.70,off=.12, bloom=.44,thr=1.10,size=28,rays=.02, cov=.45,cden=.40,ccol=0xD8A8AE},
 {h=6.5,  lat=26, bri=1.15,amb=0x55525A,out=0x8890A8,eds=.38,sun=0xFFCB98,soft=.30,exp=.8, tint=0xFFF5E6,con=.055,sat=.15, air=0xF0C8A6,dec=0x8E8CA8,den=.325,glare=.55,haze=1.75,off=.10, bloom=.40,thr=1.45,size=30,rays=.11, cov=.46,cden=.36,ccol=0xFFD9BA},
-{h=8.3,  lat=48, bri=1.9,amb=0x5E5D5F,out=0x9CA5B4,eds=.33,sun=0xFFE2B8,soft=.24,exp=.54, tint=0xFFFAF0,con=.06,sat=.14, air=0xE2DACE,dec=0x98A2B2,den=.295,glare=.25,haze=1.25,off=.14, bloom=.32,thr=1.80,size=28,rays=.05, cov=.50,cden=.34,ccol=0xFFF4E6},
-{h=12.4, lat=70, bri=2.45,amb=0x626160,out=0xA2AABA,eds=.34,sun=0xFFECCE,soft=.20,exp=.46, tint=0xFFFBF3,con=.06,sat=.16, air=0xCBD8E4,dec=0x86A0C0,den=.27,glare=.10,haze=1,off=.16, bloom=.28,thr=1.95,size=26,rays=.03, cov=.54,cden=.34,ccol=0xFFFCF5},
-{h=15.0, lat=60, bri=2.1,amb=0x605E5D,out=0x9EA6B4,eds=.33,sun=0xFFE6BC,soft=.22,exp=.5, tint=0xFFF9EC,con=.06,sat=.17, air=0xDCD6CA,dec=0x8F9AB0,den=.285,glare=.20,haze=1.15,off=.14, bloom=.32,thr=1.80,size=28,rays=.05, cov=.52,cden=.35,ccol=0xFFF3E0},
+{h=8.3,  lat=70, bri=1.95,amb=0x5C5B60,out=0x9AA3B4,eds=.33,sun=0xFFD2A2,soft=.24,exp=.55, tint=0xFFF7EA,con=.06,sat=.15, air=0xEAD8C6,dec=0x98A2B8,den=.300,glare=.40,haze=1.40,off=.12, bloom=.36,thr=1.66,size=30,rays=.10, cov=.50,cden=.36,ccol=0xFFEBD6},
+{h=12.4, lat=84, bri=2.5, amb=0x605F62,out=0xA0A8B8,eds=.34,sun=0xFFDDB6,soft=.20,exp=.50, tint=0xFFF9EE,con=.06,sat=.16, air=0xDCD9D6,dec=0x90A0B8,den=.280,glare=.30,haze=1.15,off=.14, bloom=.33,thr=1.78,size=28,rays=.08, cov=.54,cden=.36,ccol=0xFFF6EA},
+{h=15.0, lat=72, bri=2.2, amb=0x5E5C5E,out=0x9CA4B4,eds=.33,sun=0xFFD5A4,soft=.22,exp=.52, tint=0xFFF7E8,con=.06,sat=.17, air=0xE8DAC8,dec=0x929CB4,den=.292,glare=.38,haze=1.30,off=.12, bloom=.36,thr=1.66,size=30,rays=.10, cov=.52,cden=.36,ccol=0xFFEFDA},
 {h=16.8, lat=27, bri=1.2,amb=0x565258,out=0x868CA6,eds=.36,sun=0xFFCB92,soft=.28,exp=.8, tint=0xFFF1D0,con=.055,sat=.17, air=0xF2CDA8,dec=0x8790B4,den=.315,glare=.55,haze=1.65,off=.10, bloom=.42,thr=1.40,size=32,rays=.13, cov=.46,cden=.36,ccol=0xFFDCB0},
 {h=17.75,lat=23.5,bri=1.15,amb=0x5A5872,out=0x8A8FB6,eds=.42,sun=0xFFB27A,soft=.36,exp=.88,tint=0xFFEFD0,con=.04,sat=.16, air=0xE8B09C,dec=0x6C73A8,den=.315,glare=.6,haze=1.7,off=.08, bloom=.48,thr=1.25,size=34,rays=.16, cov=.50,cden=.36,ccol=0xFFBE90},
 {h=18.4, lat=26, bri=1.2, amb=0x565A7E,out=0x8B94BE,eds=.52,sun=0xC8A2B4,soft=.45,exp=.8, tint=0xFBF0F4,con=.035,sat=.15, air=0xB79AB8,dec=0x585F96,den=.305,glare=.2, haze=1.5,off=.10, bloom=.50,thr=1.12,size=32,rays=.04, cov=.50,cden=.38,ccol=0xE0949C},
@@ -12525,6 +12567,8 @@ function Skies.weather(day,h)
         rain=smooth(a,a+.35,h)*(1-smooth(b-.4,b,h))
         wet=(h>a+.15 and h<b+1.1) and 1 or 0
     end
+    -- R124: on about two days in five the sky is closed from morning to evening: heavy grey clouds, no shadows, streets damp and full of reflections
+    if day>0 and chance(day,6)<.4 then local g=.8*smooth(5.6,7.6,h)*(1-smooth(17.2,19,h)) over=max(over,g) if g>.3 or h>17 and h<22 then wet=1 end end
     return mist,over,rain,wet
 end
 function Skies.at(h)
@@ -12542,7 +12586,7 @@ local function grey(c,k,cool) -- the same light without its colour
     local l=(c.R*.2126+c.G*.7152+c.B*.0722)*k
     return Color3.new(clamp(l*(1-cool),0,1),clamp(l,0,1),clamp(l*(1+cool),0,1))
 end
-Skies.NOON={exp=.4,sat=.05,con=.075,eds=.28,den=.10,haze=.42,lift=.012,spec=.82}
+Skies.NOON={exp=.40,sat=.08,con=.075,eds=.28,den=.10,haze=.42,lift=.012,spec=.82}
 function Skies.noon(h) return smooth(6.6,8.4,h)*(1-smooth(15.3,17.3,h)) end
 function Skies.new(G,player)
     local lighting=game:GetService("Lighting")
@@ -12655,8 +12699,8 @@ function Skies.new(G,player)
         -- hardly any added colour, more contrast, shade without blue and a thin haze at the horizon. Evening and night stay as they were.
         do local k=Skies.noon(h)*(1-.75*over) if k>0 then local N=Skies.NOON
             t.exp-=N.exp*k t.sat+=(N.sat-t.sat)*k t.con+=N.con*k t.eds*=1-N.eds*k t.den*=1+N.den*k t.haze*=1+N.haze*k t.lift=N.lift*k
-            t.out=t.out:Lerp(grey(t.out,1.1,.012),k*.8) t.amb=t.amb:Lerp(grey(t.amb,1,.01),k*.7) t.sun=t.sun:Lerp(Color3.new(1,.955,.89),k*.6)
-            t.air=t.air:Lerp(grey(t.air,1,.025),k*.6) t.dec=t.dec:Lerp(grey(t.dec,1,.06),k*.6) t.tint=t.tint:Lerp(Color3.new(1,.992,.975),k*.7) end end
+            t.out=t.out:Lerp(grey(t.out,1.1,.012),k*.8) t.amb=t.amb:Lerp(grey(t.amb,1,.01),k*.7) t.sun=t.sun:Lerp(Color3.new(1,.92,.80),k*.35)
+            t.air=t.air:Lerp(grey(t.air,1,.015),k*.3) t.dec=t.dec:Lerp(grey(t.dec,1,.06),k*.6) t.tint=t.tint:Lerp(Color3.new(1,.99,.965),k*.4) end end
         -- These are decorative, not the underlying lighting/weather. The lowest quality still
         -- sees all roads and the same weather, with cheaper bloom and sun glare on phones.
         local quality=clamp(G.quality or 2,1,4)
@@ -25073,7 +25117,7 @@ function Park.client(c)
         local color=q[1] if G.winter then if kind=="Ground" then color=0xD6DEE6 elseif kind=="Sand" then color=0xCFC8B8 end end
         local p=part(base,w,size,color,G.winter and kind=="Ground" and M.Snow or q[2]) p.Name="LS_"..kind if kind=="Core" then p.Reflectance=.16 end
     end)
-    part(base,O*C(-4300,-16.4,2690),V(2900,4,5600),0x2C4750) -- the dark bed of the river
+    part(base,O*C(-4300,-16.4,2690),V(2900,4,5600),0x436977) -- the dark bed of the river
     -- the causeway: white lines, lamps
     for x=-2950,-3390,-40 do part(base,O*C(x,.03,Luna.GATE),V(20,.05,.5),0xF5C265) end
     for _,s in ipairs({-1,1}) do part(base,O*C(-3168,.03,Luna.GATE+s*28),V(464,.05,.5),0xD5D4C9) part(base,O*C(-3168,-7,Luna.GATE+s*20),V(464,8,5),0x6F7478,M.Concrete) end
@@ -27554,7 +27598,7 @@ function View.client(c)
         if kind~="Fence" then R.space.add(w,size,flat and q[2] or M.Concrete,nil,nil,not flat) end if not q then return end
         local p=part(base,w,size,q[1],q[2],{shadow=kind=="Block"}) p.Name="CB_"..kind
     end)
-    part(base,O*C(5290,-16.4,900),V(5200,4,4900),0x2C4750) -- the dark bed of the river
+    part(base,O*C(5290,-16.4,900),V(5200,4,4900),0x436977) -- the dark bed of the river
     part(base,O*C(2856,-.98,900),V(210,2,46),0x3A3E44,M.Asphalt) for _,s in ipairs({-1,1}) do part(base,O*C(2856,.05,900+s*24.4),V(210,.3,3),0xC6C0B4,M.Concrete) end -- from the drive to the quay
     -- the causeway: white rails with a coral foot, lamps, the gate
     for x=2772,3470,40 do part(base,O*C(x,.075,900),V(20,.05,.5),0xF5C265) end for _,s in ipairs({-1,1}) do part(base,O*C(3208,.03,900+s*28),V(546,.05,.5),CREAM) part(base,O*C(3208,3.5,900+s*31.4),V(540,.5,2),CORAL) part(base,O*C(3208,-7,900+s*20),V(520,8,5),0xCFC4B2,M.Concrete) end
@@ -27822,7 +27866,7 @@ end
 function Hills.inside(x,z) return z<-1570 and z>-4430 and x>-2200 and x<2200 end
 function Hills.ground(x,z) -- what a car stands on: height, kind
     for _,q in ipairs(Hills.DECKS) do local l=q.low if x>l.x0 and x<l.x1 and z>l.z0 and z<l.z1 and Hills.at and Hills.at()<q.y-3 then return l.y,"paving" end if x>q.x0 and x<q.x1 and z>q.z0 and z<q.z1 then return q.y,"paving" end end
-    local d,y,_,flat=Hills.road(x,z) if d and flat and d>.2 and d<6.6 then return .4,"paving" end if d and d<=1.5 then return y,"asphalt" end if Hills.onView(x,z) then return Hills.VIEW.y+.08,"asphalt" end for _,q in ipairs(Hills.FLOORS) do if x>q.x0 and x<q.x1 and z>q.z0 and z<q.z1 then return q.y,"paving" end end local h=Hills.height(x,z) if h<-4 then return nil end return h,"grass"
+    local d,y,_,flat=Hills.road(x,z) if d and flat and d>.2 and d<6.6 then return .4,"paving" end if d and d<=1.5 then return y,"asphalt" end if Hills.onView(x,z) then return Hills.VIEW.y+.08,"asphalt" end for _,q in ipairs(Hills.FLOORS) do if x>q.x0 and x<q.x1 and z>q.z0 and z<q.z1 then return q.y,"paving" end end local h=Hills.height(x,z) if h<-4 then if h>-17 and z<-2160 then return h,"sea" end return nil end return h,"grass"
 end
 -- ------------------------------------------------------------------------------------------------ the server pours the land
 -- One level lawn of plain parts for the suburb, terrain for the hills and the shores. Under the skin the ground is filled with whole blocks,
@@ -27837,12 +27881,12 @@ function Hills.soil(x,z,h,steep,d) -- what grows there
     local n=noise(x,z)
     if steep>1.05-.25*n then return M.Rock end
     if steep>.72 then return n>.5 and M.Ground or M.Rock end
-    if z<-2300 then if n>.66 then return M.Ground elseif n<.3 then return M.LeafyGrass end end
+    if z<-2300 then if n>.86 then return M.Ground elseif n<.34 then return M.LeafyGrass end --[[R124: fewer brown patches]] end
     return M.Grass
 end
 function Hills.pour(X,breathe)
     local T=workspace.Terrain local Water,Air=M.Water,M.Air local L=Hills.LAND local SIZE=128 local N=SIZE/4 local LOW=-32
-    T:SetMaterialColor(M.Grass,Color3.fromRGB(112,110,70)) T:SetMaterialColor(M.LeafyGrass,Color3.fromRGB(86,94,56)) T:SetMaterialColor(M.Ground,Color3.fromRGB(138,118,86)) T:SetMaterialColor(M.Rock,Color3.fromRGB(128,118,106)) T:SetMaterialColor(M.Sand,Color3.fromRGB(204,188,154))
+    T:SetMaterialColor(M.Grass,Color3.fromRGB(104,102,64)) T:SetMaterialColor(M.LeafyGrass,Color3.fromRGB(88,92,56)) T:SetMaterialColor(M.Ground,Color3.fromRGB(122,106,78)) T:SetMaterialColor(M.Rock,Color3.fromRGB(128,118,106)) T:SetMaterialColor(M.Sand,Color3.fromRGB(204,188,154))
     -- the sea round it, from quay to quay
     for x=-4664,4663,1024 do for z=-4728,-1573,512 do local a,b=min(x+1024,4664),min(z+512,-1572) T:FillBlock(C(X+(x+a)/2,-10,(z+b)/2),V(a-x,8,b-z),Water) end end breathe()
     local lawn=Hills.LAWN local H={}
@@ -27964,7 +28008,7 @@ function View.client(c)
     R.space.add(O*Hills.TERRACE*C(0,1,6.6),V(140,2.8,1.4),M.Concrete,nil,nil,true) for _,s in ipairs({-1,1}) do R.space.add(O*Hills.TERRACE*C(s*13.4+0,0,0),V(.1,.1,.1),M.Concrete,nil,nil,true) end
     do local d=c.Rooms.DATA.hill_view if d then for _,s in ipairs(d.solids) do if s.p[2]>2 and s.p[3]<0 then R.space.add(O*Hills.TERRACE*C(s.p[1],s.p[2],s.p[3]),V(s.s[1],s.s[2],s.s[3]),M.Concrete,nil,nil,true) end end end
         d=c.Rooms.DATA.hill_gate if d then for _,s in ipairs(d.solids) do R.space.add(O*Hills.GATE*C(s.p[1],s.p[2],s.p[3]),V(s.s[1],s.s[2],s.s[3]),M.Concrete,nil,nil,true) end end end
-    for i=-2,2 do for j=0,1 do part(top,C(X+i*1900,-16.4,-2360-j*1590),V(1900,4,1590),0x2C4750) end end -- the dark bed of the sea
+    for i=-2,2 do for j=0,1 do part(top,C(X+i*1900,-16.4,-2360-j*1590),V(1900,4,1590),0x436977) end end -- the dark bed of the sea
     -- pavements for feet
     for _,w in ipairs(WALKS) do local p=part(top,C(X+w[1],-.08,w[2]),V(w[3],1,w[4]),0,nil,{alpha=1}) p.Name="HillsWalk" p.CanCollide=true end
     -- under his feet the road is solid: a few slabs travel along with the walker
@@ -28012,21 +28056,23 @@ function View.client(c)
         local d=Hills.road(x,z) if d and d<m then return false end for _,p in ipairs(Hills.PADS) do if abs(x-p.x)<p.hx+m and z>p.z-p.hz-m and z<p.z+p.hz+90 then return false end end
         if abs(x-205)<262 and z>-3935 and z<-3770 then return false end return true
     end
+    local solid={} local function stem(f,x,y,z) local l=solid[f] or {} solid[f]=l R.space.add(C(X+x,y+7,z),V(1.7,15,1.7),M.Wood,nil,l,true) end -- R124: cars drove through the trees
+    local function fell(f) if solid[f] then R.space.clear(solid[f]) solid[f]=nil end f:Destroy() end
     local function plant(i,j)
         local f=Instance.new("Folder") f.Name="Grove" local rnd=Random.new((i+90)*4001+(j+90)) local q=G.quality or 2 local n=({6,9,14,18})[q] local x0,z0=i*CELL,j*CELL
         for k=1,n do local x,z,kind,s,turn=x0+rnd:NextNumber()*CELL,z0+rnd:NextNumber()*CELL,rnd:NextNumber(),rnd:NextNumber(),rnd:NextNumber()*6.28
             if z<-2262 and free(x,z,11) then local h=Hills.height(x,z) if h>3 then
                 if kind<.56 then grow(f,"linden",x,h-.8,z,4.6+s*4,turn) -- chaparral: low round bushes
-                elseif kind<.8 then grow(f,"linden",x,h-.6,z,15+s*9,turn) else grow(f,"fir",x,h-.6,z,17+s*13,turn) end end end
+                elseif kind<.8 then grow(f,"linden",x,h-.6,z,15+s*9,turn) stem(f,x,h,z) else grow(f,"fir",x,h-.6,z,17+s*13,turn) stem(f,x,h,z) end end end
             if k%5==0 then task.wait() end end
         return f
     end
     local function key(i,j) return i*1000+j end
     local function groves(x,z)
         if not leaves() then return end local r=({260,360,520,680})[G.quality or 2] local a,b=floor(x/CELL),floor(z/CELL) local n=ceil(r/CELL) local best,bd
-        for _,e in pairs(K.cells) do local d=math.sqrt(((e.i+.5)*CELL-x)^2+((e.j+.5)*CELL-z)^2) if d>r+190 then if e.f then e.f:Destroy() end K.cells[key(e.i,e.j)]=nil end end
+        for _,e in pairs(K.cells) do local d=math.sqrt(((e.i+.5)*CELL-x)^2+((e.j+.5)*CELL-z)^2) if d>r+190 then if e.f then fell(e.f) end K.cells[key(e.i,e.j)]=nil end end
         for i=a-n,a+n do for j=b-n,b+n do if j*CELL<-2150 and j*CELL>-4300 and abs(i*CELL)<2000 and not K.cells[key(i,j)] then local d=math.sqrt(((i+.5)*CELL-x)^2+((j+.5)*CELL-z)^2) if d<r and (not bd or d<bd) then best,bd={i=i,j=j},d end end end end
-        if best and not K.growing then K.growing=true K.cells[key(best.i,best.j)]=best task.spawn(function() local ok,f=pcall(plant,best.i,best.j) K.growing=nil if not ok then warn("[NYD] hills green: "..tostring(f)) return end if K.cells[key(best.i,best.j)]==best then best.f=f f.Parent=top else f:Destroy() end end) end
+        if best and not K.growing then K.growing=true K.cells[key(best.i,best.j)]=best task.spawn(function() local ok,f=pcall(plant,best.i,best.j) K.growing=nil if not ok then warn("[NYD] hills green: "..tostring(f)) return end if K.cells[key(best.i,best.j)]==best then best.f=f f.Parent=top else fell(f) end end) end
     end
     -- ===== the suburb: palms along the boulevard, lamps
     local BLOCK=280 K.blocks={}
@@ -29827,6 +29873,8 @@ function R.world()
             return 0
         end
         v.surface=kind
+        local hill=v.z<-2160 v.hill=hill or nil
+        if kind=="sea" then local deep=max(0,-6-y) v.speed*=math.exp(-h*(1.2+deep*.7)) if v.kx then v.kx*=.96 v.kz*=.96 end end -- R124: into the water it drives, the water stops it (it was a wall)
         local heights=v.contacts or {}
         v.contacts=heights
         v.patch=v.patch or {}
@@ -29836,13 +29884,34 @@ function R.world()
             local long=i%2==1 and s.axle or -s.axle
             local height,k=W.sample(v.x+side*cs+long*sn,v.z+side*sn-long*cs)
             v.patch[i]=k or kind
-            heights[i]=k and k~="water" and clamp(height,y-2,y+2) or y
+            heights[i]=k and k~="water" and clamp(height,y-(hill and 6 or 2),y+(hill and 6 or 2)) or y
             sum=sum+heights[i]
         end
         local target=sum*.25
         for i=1,4 do
             if v.corners[i]>=.92 then heights[i]=heights[i]-.91 target=target-.192 end
         end
+        if hill then -- R124: springs push, only the weight pulls down. Over a crest the car takes off with the speed it climbed with, hangs, and lands on its springs
+            local along=clamp((heights[1]+heights[3]-heights[2]-heights[4])/(4*s.axle),-1.2,1.2) local FALL=66
+            local last=v.under or target v.under=target
+            local ground=clamp((target-last)/h,-150,150) v.rise=(v.rise or 0)+(ground-(v.rise or 0))*min(1,h*30)
+            if not v.airborne then
+                v.dy=clamp((v.dy or 0)+max(-FALL,(target-v.y)*345-((v.dy or 0)-v.rise)*32)*h,-140,140) v.y+=v.dy*h
+                if v.y<target-.25 then v.y=target-.25 v.dy=max(v.dy,v.rise) end
+                if v.y-target>.55 then v.airborne=true v.flown=0 end
+            else
+                v.flown=(v.flown or 0)+h v.dy=(v.dy or 0)-FALL*h v.y+=v.dy*h
+                if v.y<=target then
+                    local hard=v.dy-v.rise v.airborne=false v.y=target
+                    if hard<-46 and v.flown>.25 then D.impact(v,min(60,(-hard-30)*.9),v.roll>0 and .72 or -.72,along>.05 and 1 or -1,"landing") end
+                    if hard<-14 then v.speed*=clamp(1+hard*.0028,.7,1) v.bob=(v.bob or 0)-.12 v.pitchVel=(v.pitchVel or 0)-min(.5,-hard*.008) end
+                    v.dy=v.rise+clamp(-hard*.16,0,9)
+                end
+            end
+            v.camber=v.airborne and v.camber or clamp((heights[3]+heights[4]-heights[1]-heights[2])/(4*s.track),-1.3,1.3)
+            return v.airborne and clamp(v.dy/max(60,abs(v.speed)),-.7,.7) or along
+        end
+        v.under=nil
         if v.y-target>2.6 or v.airborne then
             -- R58: the springs may not throw the car up, only the road it left; after that it falls like a stone
             -- R97: over the ramps of the arena a car really flies: all of its climb counts and it hangs in the air longer
@@ -30314,6 +30383,7 @@ function D.upright(v,b)
     v.dy=0 v.airborne=false v.grade=0 v.obstacle=nil v.gear=1 v.shift=0
     v.tumble=nil v.tipTime=0
 end
+D.WEIGHT=38 -- 3.6 studs are a metre
 function D.step(R,s,v,gas,steering,lock,h)
     v.design=s v.mid=s.name=="VETRA" or s.name=="ORBIT"
     v.temp=clamp((v.temp or 0)+h*((v.radiator or 0)*math.abs(gas)*.047-.009),0,1)
@@ -30339,7 +30409,7 @@ function D.step(R,s,v,gas,steering,lock,h)
     local slipping=lock and speed>19
     local b=v.ballistic
     local rack=clamp(v.rack+(v.toe+(b and b.bias or 0))*min(1,speed/28),-1,1)
-    local grip=s.grip*(v.surface=="grass" and .56 or v.surface=="dirt" and .71 or v.surface=="paving" and .9 or 1)*max(.52,1-.085*v.limp-.15*v.worst)
+    local grip=s.grip*(v.surface=="grass" and .56 or v.surface=="sea" and .4 or v.surface=="dirt" and .71 or v.surface=="paving" and .9 or 1)*max(.52,1-.085*v.limp-.15*v.worst)
     if v.patch then
         local sum,front,rear=0,0,0
         local transfer=clamp(v.pitch*1.88,-.24,.24)
@@ -30387,8 +30457,20 @@ function D.step(R,s,v,gas,steering,lock,h)
     local force=gas*push
     if braking then force=gas*(v.abs and 88 or 91)*(s.brake or 1)*(1-(v.brakeLoss or 0))*grip end -- worn brakes hurt at any pedal depth
     local drag=2.65+(v.surface=="grass" and 12 or v.surface=="dirt" and 7 or 0)*min(1,speed/20)+(v.drag+(b and b.drag or 0))*min(1,speed/36)+speed*.017+9.3*(speed/s.top)^2+speed*slip*.37+(lock and 43 or 0)
-    local pull=force-clamp(v.grade,-.21,.21)*34
-    if abs(gas)<.025 and speed<.6 then pull=0 end
+    -- R124: on the hills a car has weight. Uphill it pulls the car back, downhill it pushes; the wheels push no harder than the soil holds
+    -- (about 32 degrees on grass, nothing climbs steeper), soft ground eats the speed of a racing car. It used to climb at 370 km/h.
+    local pull
+    if v.hill then
+        local a=math.atan(v.grade) local mu=v.surface=="grass" and .62 or v.surface=="dirt" and .72 or v.surface=="sea" and .3 or 1.6
+        if not braking and v.surface~="asphalt" and v.surface~="paving" then
+            local hold=58*mu*math.cos(a)*min(1.15,s.grip or 1)
+            if abs(force)>hold then if speed<34 and abs(gas)>.5 then v.slide=max(v.slide,.34) end force=clamp(force,-hold,hold) end
+            drag+=speed*.10+speed*speed*.0011
+        end
+        pull=force-D.WEIGHT*sin(a)
+        if lock and abs(v.speed)<2 and D.WEIGHT*abs(sin(a))<58*mu then pull=0 end -- the hand brake holds a parked car
+    else pull=force-clamp(v.grade,-.21,.21)*34 end
+    if abs(gas)<.025 and speed<.6 and not (v.hill and abs(v.grade)>.16) then pull=0 end
     if v.airborne then pull=0 drag=1+speed*.01 end -- no wheel touches the road
     v.speed=v.speed+pull*h
     if abs(v.speed)<=h*drag or (braking and prev*v.speed<0) then v.speed=0
@@ -30410,6 +30492,13 @@ function D.step(R,s,v,gas,steering,lock,h)
             v.slide=max(v.slide,clamp(k/40,0,1))
         end
     end
+    if v.hill and not v.airborne then -- R124: across a slope the weight pulls sideways: tyres hold it up to a point, then the car slides down and, steeper still, rolls
+        local c=math.atan(v.camber or 0) local mu=v.surface=="grass" and .50 or v.surface=="dirt" and .58 or v.surface=="sea" and .4 or 1.25
+        local over=D.WEIGHT*abs(sin(c))-46*mu*math.cos(c)*(slipping and .7 or 1)
+        if over>0 then local q=(c>0 and -1 or 1)*(over+48)*h v.kx,v.kz=(v.kx or 0)+cos(v.yaw)*q,(v.kz or 0)+sin(v.yaw)*q end
+        v.lean=abs(c)>.80 and (v.lean or 0)+h or 0
+        if v.lean>.22 then local side=c>0 and -1 or 1 local vx,vz=D.velocity(v) v.lean=0 D.tumble(v,s,{vx=vx+cos(v.yaw)*side*6,vz=vz+sin(v.yaw)*side*6,trip=.5,roll=side*2.4,vy=0}) return true end
+    end
     local slope=0
     if R.space then slope=R.space.resolve(v,D,h,x0,z0,s) end
     local e,gap,t=R.near(v.x,v.z)
@@ -30419,13 +30508,14 @@ function D.step(R,s,v,gas,steering,lock,h)
         v.y=e.a.y+e.grade*t
     end
     local accel=clamp((v.speed-prev)/h,-110,90)
-    v.grade=mix(v.grade,slope,h*17)
+    v.grade=mix(v.grade,slope,h*(v.hill and v.airborne and 2.4 or 17)) -- R124: in the air the nose sinks slowly
+    local bank=v.hill and math.atan(v.camber or 0) or v.camber or 0
     -- R53: the body hangs on springs: it squats on the gas, dives on the brakes, leans in the corners and settles with one
     -- soft swing instead of sliding into place (the load on the tyres still uses the old, calmer figures).
     v.pitchVel=(v.pitchVel or 0)+((clamp(accel*.00066,-.054,.036)-v.pitch)*88-(v.pitchVel or 0)*11)*h
     v.pitch=v.pitch+v.pitchVel*h
     v.rollRate=v.rollRate*math.exp(-h*9.5)
-    v.rollVel=(v.rollVel or 0)+((clamp(rate*prev*.00076,-.098,.098)+(v.camber or 0)-v.roll)*76-(v.rollVel or 0)*10.5)*h
+    v.rollVel=(v.rollVel or 0)+((clamp(rate*prev*.00076,-.098,.098)+bank-v.roll)*76-(v.rollVel or 0)*10.5)*h
     v.roll=v.roll+(v.rollVel+v.rollRate)*h
     v.distance=v.distance+speed*h
     v.bob=mix(v.bob,(.021*math.sin(v.distance*.151)+.013*math.sin(v.distance*.047+1.3))*min(1,speed/90),h*10.2)
@@ -30433,7 +30523,7 @@ function D.step(R,s,v,gas,steering,lock,h)
         local rear=i%2==0
         local phase=v.distance+(rear and -s.axle or s.axle)
         local bump=sin(phase*.15+i%3)*.016+sin(phase*.49)*.012
-        local ride=(v.contacts and clamp(v.contacts[i]-v.y,-.16,.16) or 0)+bump*min(1,speed/90)+v.roll*(i<3 and 1 or -1)*.92+v.pitch*(rear and 1 or -1)*1.12
+        local ride=(v.contacts and clamp(v.contacts[i]-v.y,-.16,.16) or 0)+bump*min(1,speed/90)+(v.roll-(v.hill and bank or 0))*(i<3 and 1 or -1)*.92+v.pitch*(rear and 1 or -1)*1.12
         local a=(ride-v.suspension[i])*184-v.damping[i]*21
         v.damping[i]=v.damping[i]+a*h
         v.suspension[i]=clamp(v.suspension[i]+v.damping[i]*h,-.13,.13)
@@ -38573,7 +38663,7 @@ function NY.build(G,R,folder,progress)
             ground(i*1960,z,1960,1522.5,-.4,0x64666A,stone)
             if i~=0 then
                 -- R55: the river is real water (server, module Water); here only its dark bed and the foot of the quay wall
-                ground(i*3800,z,1720,1522.5,-13.4,0x2C4750,M.SmoothPlastic)
+                ground(i*3800,z,1720,1522.5,-13.4,0x436977,M.SmoothPlastic)
                 P(folder,C(X+i*2938,-9.6,z),4,9,1522.5,0x565A58,stone)
                 ground(i*2890,z,100,1522.5,-.05,0x98958D,stone)
                 if i==1 then continue end
@@ -49790,6 +49880,10 @@ local function view(dt,cf,body)
                 target=target:Lerp(from,min(1,(abs(way.yaw)+way.lift)*1.2))
             end
         end
+        if pos.Z<-2160 then -- R124: on the hills the camera goes over the ground behind the car, not into it
+            local up=0 for i=1,4 do local q=from:Lerp(pos,i/4) local g=R.hills.ground(q.X-R.origin,q.Z) if g then up=math.max(up,(g+2.4-q.Y)/(i/4)) end end
+            G.hillUp=(G.hillUp or 0)+(math.min(up,26)-(G.hillUp or 0))*(1-math.exp(-dt*(up>(G.hillUp or 0) and 16 or 4))) if G.hillUp>.01 then pos+=V(0,G.hillUp,0) end
+        end
         pos=R.space.clip(from,pos) if G.walkin and not garage then pos=G.walkin.camera(from,pos,v) end -- R115: under the ceiling of a garage at home
         -- R81: a van that stands right behind the car hid it from the camera
         local free=garage and 1 or flow:sight(from,pos,v,G.patrols and G.patrols())
@@ -49844,7 +49938,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-18) versionTag.TextSize=9 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R123" versionTag.Parent=hud
+versionTag.Text="NYD R125" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -51613,5 +51707,9 @@ print("[NYD] Ready",#R.edges,"road segments",#Motors,"cars")
 
 
 
-<Item class="MaterialService" referent="NYDMATSERVICE"><Properties><string name="Name">MaterialService</string><string name="AsphaltName">NYDAsphalt</string><string name="PavementName">NYDSlabs</string><string name="ConcreteName">NYDConcrete</string><string name="BrickName">NYDBrick</string><string name="LimestoneName">NYDAshlar</string><string name="GraniteName">NYDGranite</string><string name="CobblestoneName">NYDSetts</string><string name="PlasterName">NYDPlaster</string><string name="WoodPlanksName">NYDPlanks</string><string name="WoodName">NYDWood</string><string name="GrassName">NYDGrass</string><string name="LeafyGrassName">NYDLeafyGrass</string><string name="SlateName">NYDSlate</string><string name="CeramicTilesName">NYDTiles</string></Properties><Item class="MaterialVariant" referent="NYDMATNYDAsphalt"><Properties><string name="Name">NYDAsphalt</string><token name="BaseMaterial">1376</token><token name="MaterialPattern">1</token><Content name="ColorMap"><url>rbxassetid://74960253046209</url></Content><Content name="NormalMap"><url>rbxassetid://109599159012749</url></Content><Content name="RoughnessMap"><url>rbxassetid://128239477435210</url></Content><float name="StudsPerTile">14</float></Properties></Item><Item class="MaterialVariant" referent="NYDMATNYDSlabs"><Properties><string name="Name">NYDSlabs</string><token name="BaseMaterial">836</token><token name="MaterialPattern">0</token><Content name="ColorMap"><url>rbxassetid://123424131046575</url></Content><Content name="NormalMap"><url>rbxassetid://106160093704568</url></Content><Content name="RoughnessMap"><url>rbxassetid://129143888996601</url></Content><float name="StudsPerTile">11.4</float></Properties></Item><Item class="MaterialVariant" referent="NYDMATNYDConcrete"><Properties><string name="Name">NYDConcrete</string><token name="BaseMaterial">816</token><token name="MaterialPattern">1</token><Content name="ColorMap"><url>rbxassetid://90047612522147</url></Content><Content name="NormalMap"><url>rbxassetid://120759534110510</url></Content><Content name="RoughnessMap"><url>rbxassetid://132690188223297</url></Content><float name="StudsPerTile">13</float></Properties></Item><Item class="MaterialVariant" referent="NYDMATNYDBrick"><Properties><string name="Name">NYDBrick</string><token name="BaseMaterial">848</token><token name="MaterialPattern">0</token><Content name="ColorMap"><url>rbxassetid://115122874627800</url></Content><Content name="NormalMap"><url>rbxassetid://74399487039737</url></Content><Content name="RoughnessMap"><url>rbxassetid://72450308217301</url></Content><float name="StudsPerTile">6.5</float></Properties></Item><Item class="MaterialVariant" referent="NYDMATNYDAshlar"><Properties><string name="Name">NYDAshlar</string><token name="BaseMaterial">820</token><token name="MaterialPattern">0</token><Content name="ColorMap"><url>rbxassetid://111282058232353</url></Content><Content name="NormalMap"><url>rbxassetid://131271254870472</url></Content><Content name="RoughnessMap"><url>rbxassetid://112595318514716</url></Content><float name="StudsPerTile">11</float></Properties></Item><Item class="MaterialVariant" referent="NYDMATNYDGranite"><Properties><string name="Name">NYDGranite</string><token name="BaseMaterial">832</token><token name="MaterialPattern">1</token><Content name="ColorMap"><url>rbxassetid://81266670149508</url></Content><Content name="NormalMap"><url>rbxassetid://82205943457113</url></Content><Content name="RoughnessMap"><url>rbxassetid://70529278948981</url></Content><float name="StudsPerTile">7</float></Properties></Item><Item class="MaterialVariant" referent="NYDMATNYDSetts"><Properties><string name="Name">NYDSetts</string><token name="BaseMaterial">880</token><token name="MaterialPattern">0</token><Content name="ColorMap"><url>rbxassetid://78773515031203</url></Content><Content name="NormalMap"><url>rbxassetid://112832921220324</url></Content><Content name="RoughnessMap"><url>rbxassetid://90110847410045</url></Content><float name="StudsPerTile">7.5</float></Properties></Item><Item class="MaterialVariant" referent="NYDMATNYDPlaster"><Properties><string name="Name">NYDPlaster</string><token name="BaseMaterial">2310</token><token name="MaterialPattern">1</token><Content name="ColorMap"><url>rbxassetid://113702173686865</url></Content><Content name="NormalMap"><url>rbxassetid://80660247854313</url></Content><Content name="RoughnessMap"><url>rbxassetid://79968897223564</url></Content><float name="StudsPerTile">10</float></Properties></Item><Item class="MaterialVariant" referent="NYDMATNYDPlanks"><Properties><string name="Name">NYDPlanks</string><token name="BaseMaterial">528</token><token name="MaterialPattern">0</token><Content name="ColorMap"><url>rbxassetid://108447021231194</url></Content><Content name="NormalMap"><url>rbxassetid://117802439283747</url></Content><Content name="RoughnessMap"><url>rbxassetid://90999021256928</url></Content><float name="StudsPerTile">6</float></Properties></Item><Item class="MaterialVariant" referent="NYDMATNYDWood"><Properties><string name="Name">NYDWood</string><token name="BaseMaterial">512</token><token name="MaterialPattern">0</token><Content name="ColorMap"><url>rbxassetid://134320784998491</url></Content><Content name="NormalMap"><url>rbxassetid://122494297854879</url></Content><Content name="RoughnessMap"><url>rbxassetid://86977906788146</url></Content><float name="StudsPerTile">5</float></Properties></Item><Item class="MaterialVariant" referent="NYDMATNYDGrass"><Properties><string name="Name">NYDGrass</string><token name="BaseMaterial">1280</token><token name="MaterialPattern">1</token><Content name="ColorMap"><url>rbxassetid://135972875032801</url></Content><Content name="NormalMap"><url>rbxassetid://73532966367672</url></Content><Content name="RoughnessMap"><url>rbxassetid://114897039526525</url></Content><float name="StudsPerTile">9</float></Properties></Item><Item class="MaterialVariant" referent="NYDMATNYDLeafyGrass"><Properties><string name="Name">NYDLeafyGrass</string><token name="BaseMaterial">1284</token><token name="MaterialPattern">1</token><Content name="ColorMap"><url>rbxassetid://135972875032801</url></Content><Content name="NormalMap"><url>rbxassetid://73532966367672</url></Content><Content name="RoughnessMap"><url>rbxassetid://114897039526525</url></Content><float name="StudsPerTile">9</float></Properties></Item><Item class="MaterialVariant" referent="NYDMATNYDSlate"><Properties><string name="Name">NYDSlate</string><token name="BaseMaterial">800</token><token name="MaterialPattern">0</token><Content name="ColorMap"><url>rbxassetid://129848336042497</url></Content><Content name="NormalMap"><url>rbxassetid://98844239079607</url></Content><Content name="RoughnessMap"><url>rbxassetid://74250666955323</url></Content><float name="StudsPerTile">13</float></Properties></Item><Item class="MaterialVariant" referent="NYDMATNYDTiles"><Properties><string name="Name">NYDTiles</string><token name="BaseMaterial">2306</token><token name="MaterialPattern">0</token><Content name="ColorMap"><url>rbxassetid://118588005912677</url></Content><Content name="NormalMap"><url>rbxassetid://103502011460255</url></Content><Content name="RoughnessMap"><url>rbxassetid://139402144934153</url></Content><float name="StudsPerTile">4.8</float></Properties></Item><Item class="MaterialVariant" referent="NYDMATNYDCarPaint"><Properties><string name="Name">NYDCarPaint</string><token name="BaseMaterial">272</token><Content name="ColorMap"><url>rbxassetid://128020600085051</url></Content><Content name="MetalnessMap"><url>rbxassetid://132543563656133</url></Content><Content name="RoughnessMap"><url>rbxassetid://108296575424769</url></Content><float name="StudsPerTile">9</float></Properties></Item><Item class="MaterialVariant" referent="NYDMATNYDChrome"><Properties><string name="Name">NYDChrome</string><token name="BaseMaterial">1088</token><Content name="ColorMap"><url>rbxassetid://128020600085051</url></Content><Content name="MetalnessMap"><url>rbxassetid://107173142512235</url></Content><Content name="RoughnessMap"><url>rbxassetid://108399650201479</url></Content><float name="StudsPerTile">4</float></Properties></Item><Item class="MaterialVariant" referent="NYDMATNYDRim"><Properties><string name="Name">NYDRim</string><token name="BaseMaterial">1088</token><Content name="ColorMap"><url>rbxassetid://101301020284410</url></Content><Content name="MetalnessMap"><url>rbxassetid://138400475564825</url></Content><Content name="RoughnessMap"><url>rbxassetid://111640676580498</url></Content><float name="StudsPerTile">3</float></Properties></Item><Item class="MaterialVariant" referent="NYDMATNYDRubber"><Properties><string name="Name">NYDRubber</string><token name="BaseMaterial">256</token><Content name="ColorMap"><url>rbxassetid://101301020284410</url></Content><Content name="MetalnessMap"><url>rbxassetid://103262397903255</url></Content><Content name="NormalMap"><url>rbxassetid://108826833970268</url></Content><Content name="RoughnessMap"><url>rbxassetid://107423412335670</url></Content><float name="StudsPerTile">1.5</float></Properties></Item><Item class="MaterialVariant" referent="NYDMATNYDTrim"><Properties><string name="Name">NYDTrim</string><token name="BaseMaterial">256</token><Content name="ColorMap"><url>rbxassetid://101301020284410</url></Content><Content name="MetalnessMap"><url>rbxassetid://103262397903255</url></Content><Content name="RoughnessMap"><url>rbxassetid://127134730127991</url></Content><float name="StudsPerTile">3</float></Properties></Item><Item class="MaterialVariant" referent="NYDMATNYDForged"><Properties><string name="Name">NYDForged</string><token name="BaseMaterial">272</token><Content name="ColorMap"><url>rbxassetid://78788706059130</url></Content><Content name="MetalnessMap"><url>rbxassetid://132543563656133</url></Content><Content name="RoughnessMap"><url>rbxassetid://108296575424769</url></Content><float name="StudsPerTile">2.3</float></Properties></Item><Item class="MaterialVariant" referent="NYDMATNYDTwill"><Properties><string name="Name">NYDTwill</string><token name="BaseMaterial">272</token><Content name="ColorMap"><url>rbxassetid://86080358433627</url></Content><Content name="MetalnessMap"><url>rbxassetid://132543563656133</url></Content><Content name="RoughnessMap"><url>rbxassetid://108296575424769</url></Content><float name="StudsPerTile">1.15</float></Properties></Item><Item class="MaterialVariant" referent="NYDMATNYDWetAsphalt"><Properties><string name="Name">NYDWetAsphalt</string><token name="BaseMaterial">1376</token><Content name="ColorMap"><url>rbxassetid://100415570896626</url></Content><Content name="NormalMap"><url>rbxassetid://115040780840020</url></Content><Content name="RoughnessMap"><url>rbxassetid://77744021674985</url></Content><float name="StudsPerTile">12</float></Properties></Item><!--nyd-materials--></Item>
+
+
+
+
+<Item class="MaterialService" referent="NYDMATSERVICE"><Properties><string name="Name">MaterialService</string><string name="AsphaltName">NYDAsphalt</string><string name="PavementName">NYDSlabs</string><string name="ConcreteName">NYDConcrete</string><string name="BrickName">NYDBrick</string><string name="LimestoneName">NYDAshlar</string><string name="GraniteName">NYDGranite</string><string name="CobblestoneName">NYDSetts</string><string name="PlasterName">NYDPlaster</string><string name="WoodPlanksName">NYDPlanks</string><string name="WoodName">NYDWood</string><string name="SlateName">NYDSlate</string><string name="CeramicTilesName">NYDTiles</string></Properties><Item class="MaterialVariant" referent="NYDMATNYDAsphalt"><Properties><string name="Name">NYDAsphalt</string><token name="BaseMaterial">1376</token><token name="MaterialPattern">1</token><Content name="ColorMap"><url>rbxassetid://75428990192334</url></Content><Content name="NormalMap"><url>rbxassetid://109599159012749</url></Content><Content name="RoughnessMap"><url>rbxassetid://71538535320148</url></Content><float name="StudsPerTile">14</float></Properties></Item><Item class="MaterialVariant" referent="NYDMATNYDSlabs"><Properties><string name="Name">NYDSlabs</string><token name="BaseMaterial">836</token><token name="MaterialPattern">0</token><Content name="ColorMap"><url>rbxassetid://123424131046575</url></Content><Content name="NormalMap"><url>rbxassetid://106160093704568</url></Content><Content name="RoughnessMap"><url>rbxassetid://129143888996601</url></Content><float name="StudsPerTile">11.4</float></Properties></Item><Item class="MaterialVariant" referent="NYDMATNYDConcrete"><Properties><string name="Name">NYDConcrete</string><token name="BaseMaterial">816</token><token name="MaterialPattern">1</token><Content name="ColorMap"><url>rbxassetid://90047612522147</url></Content><Content name="NormalMap"><url>rbxassetid://120759534110510</url></Content><Content name="RoughnessMap"><url>rbxassetid://132690188223297</url></Content><float name="StudsPerTile">13</float></Properties></Item><Item class="MaterialVariant" referent="NYDMATNYDBrick"><Properties><string name="Name">NYDBrick</string><token name="BaseMaterial">848</token><token name="MaterialPattern">0</token><Content name="ColorMap"><url>rbxassetid://115122874627800</url></Content><Content name="NormalMap"><url>rbxassetid://74399487039737</url></Content><Content name="RoughnessMap"><url>rbxassetid://72450308217301</url></Content><float name="StudsPerTile">6.5</float></Properties></Item><Item class="MaterialVariant" referent="NYDMATNYDAshlar"><Properties><string name="Name">NYDAshlar</string><token name="BaseMaterial">820</token><token name="MaterialPattern">0</token><Content name="ColorMap"><url>rbxassetid://111282058232353</url></Content><Content name="NormalMap"><url>rbxassetid://131271254870472</url></Content><Content name="RoughnessMap"><url>rbxassetid://112595318514716</url></Content><float name="StudsPerTile">11</float></Properties></Item><Item class="MaterialVariant" referent="NYDMATNYDGranite"><Properties><string name="Name">NYDGranite</string><token name="BaseMaterial">832</token><token name="MaterialPattern">1</token><Content name="ColorMap"><url>rbxassetid://81266670149508</url></Content><Content name="NormalMap"><url>rbxassetid://82205943457113</url></Content><Content name="RoughnessMap"><url>rbxassetid://70529278948981</url></Content><float name="StudsPerTile">7</float></Properties></Item><Item class="MaterialVariant" referent="NYDMATNYDSetts"><Properties><string name="Name">NYDSetts</string><token name="BaseMaterial">880</token><token name="MaterialPattern">0</token><Content name="ColorMap"><url>rbxassetid://78773515031203</url></Content><Content name="NormalMap"><url>rbxassetid://112832921220324</url></Content><Content name="RoughnessMap"><url>rbxassetid://90110847410045</url></Content><float name="StudsPerTile">7.5</float></Properties></Item><Item class="MaterialVariant" referent="NYDMATNYDPlaster"><Properties><string name="Name">NYDPlaster</string><token name="BaseMaterial">2310</token><token name="MaterialPattern">1</token><Content name="ColorMap"><url>rbxassetid://113702173686865</url></Content><Content name="NormalMap"><url>rbxassetid://80660247854313</url></Content><Content name="RoughnessMap"><url>rbxassetid://79968897223564</url></Content><float name="StudsPerTile">10</float></Properties></Item><Item class="MaterialVariant" referent="NYDMATNYDPlanks"><Properties><string name="Name">NYDPlanks</string><token name="BaseMaterial">528</token><token name="MaterialPattern">0</token><Content name="ColorMap"><url>rbxassetid://108447021231194</url></Content><Content name="NormalMap"><url>rbxassetid://117802439283747</url></Content><Content name="RoughnessMap"><url>rbxassetid://90999021256928</url></Content><float name="StudsPerTile">6</float></Properties></Item><Item class="MaterialVariant" referent="NYDMATNYDWood"><Properties><string name="Name">NYDWood</string><token name="BaseMaterial">512</token><token name="MaterialPattern">0</token><Content name="ColorMap"><url>rbxassetid://134320784998491</url></Content><Content name="NormalMap"><url>rbxassetid://122494297854879</url></Content><Content name="RoughnessMap"><url>rbxassetid://86977906788146</url></Content><float name="StudsPerTile">5</float></Properties></Item><Item class="MaterialVariant" referent="NYDMATNYDSlate"><Properties><string name="Name">NYDSlate</string><token name="BaseMaterial">800</token><token name="MaterialPattern">0</token><Content name="ColorMap"><url>rbxassetid://129848336042497</url></Content><Content name="NormalMap"><url>rbxassetid://98844239079607</url></Content><Content name="RoughnessMap"><url>rbxassetid://74250666955323</url></Content><float name="StudsPerTile">13</float></Properties></Item><Item class="MaterialVariant" referent="NYDMATNYDTiles"><Properties><string name="Name">NYDTiles</string><token name="BaseMaterial">2306</token><token name="MaterialPattern">0</token><Content name="ColorMap"><url>rbxassetid://118588005912677</url></Content><Content name="NormalMap"><url>rbxassetid://103502011460255</url></Content><Content name="RoughnessMap"><url>rbxassetid://139402144934153</url></Content><float name="StudsPerTile">4.8</float></Properties></Item><Item class="MaterialVariant" referent="NYDMATNYDCarPaint"><Properties><string name="Name">NYDCarPaint</string><token name="BaseMaterial">272</token><Content name="ColorMap"><url>rbxassetid://128020600085051</url></Content><Content name="MetalnessMap"><url>rbxassetid://132543563656133</url></Content><Content name="RoughnessMap"><url>rbxassetid://108296575424769</url></Content><float name="StudsPerTile">9</float></Properties></Item><Item class="MaterialVariant" referent="NYDMATNYDChrome"><Properties><string name="Name">NYDChrome</string><token name="BaseMaterial">1088</token><Content name="ColorMap"><url>rbxassetid://128020600085051</url></Content><Content name="MetalnessMap"><url>rbxassetid://107173142512235</url></Content><Content name="RoughnessMap"><url>rbxassetid://108399650201479</url></Content><float name="StudsPerTile">4</float></Properties></Item><Item class="MaterialVariant" referent="NYDMATNYDRim"><Properties><string name="Name">NYDRim</string><token name="BaseMaterial">1088</token><Content name="ColorMap"><url>rbxassetid://101301020284410</url></Content><Content name="MetalnessMap"><url>rbxassetid://138400475564825</url></Content><Content name="RoughnessMap"><url>rbxassetid://111640676580498</url></Content><float name="StudsPerTile">3</float></Properties></Item><Item class="MaterialVariant" referent="NYDMATNYDRubber"><Properties><string name="Name">NYDRubber</string><token name="BaseMaterial">256</token><Content name="ColorMap"><url>rbxassetid://101301020284410</url></Content><Content name="MetalnessMap"><url>rbxassetid://103262397903255</url></Content><Content name="NormalMap"><url>rbxassetid://108826833970268</url></Content><Content name="RoughnessMap"><url>rbxassetid://107423412335670</url></Content><float name="StudsPerTile">1.5</float></Properties></Item><Item class="MaterialVariant" referent="NYDMATNYDTrim"><Properties><string name="Name">NYDTrim</string><token name="BaseMaterial">256</token><Content name="ColorMap"><url>rbxassetid://101301020284410</url></Content><Content name="MetalnessMap"><url>rbxassetid://103262397903255</url></Content><Content name="RoughnessMap"><url>rbxassetid://127134730127991</url></Content><float name="StudsPerTile">3</float></Properties></Item><Item class="MaterialVariant" referent="NYDMATNYDForged"><Properties><string name="Name">NYDForged</string><token name="BaseMaterial">272</token><Content name="ColorMap"><url>rbxassetid://78788706059130</url></Content><Content name="MetalnessMap"><url>rbxassetid://132543563656133</url></Content><Content name="RoughnessMap"><url>rbxassetid://108296575424769</url></Content><float name="StudsPerTile">2.3</float></Properties></Item><Item class="MaterialVariant" referent="NYDMATNYDTwill"><Properties><string name="Name">NYDTwill</string><token name="BaseMaterial">272</token><Content name="ColorMap"><url>rbxassetid://86080358433627</url></Content><Content name="MetalnessMap"><url>rbxassetid://132543563656133</url></Content><Content name="RoughnessMap"><url>rbxassetid://108296575424769</url></Content><float name="StudsPerTile">1.15</float></Properties></Item><Item class="MaterialVariant" referent="NYDMATNYDWetAsphalt"><Properties><string name="Name">NYDWetAsphalt</string><token name="BaseMaterial">1376</token><Content name="ColorMap"><url>rbxassetid://100415570896626</url></Content><Content name="NormalMap"><url>rbxassetid://115040780840020</url></Content><Content name="RoughnessMap"><url>rbxassetid://77744021674985</url></Content><float name="StudsPerTile">12</float></Properties></Item><!--nyd-materials--></Item>
 </roblox>
