@@ -1580,6 +1580,7 @@ function A.tick(dt,outside)
     if S.crouch and (hum.Jump or not outside) then A.crouch(false) end
     local want=S.crouch and Arms.CROUCH or S.sprint and Arms.SPRINT or held and (S.ads>.5 and Arms.AIM or Arms.RUN) or Arms.WALK
     if G.swat then if G.swat.netted() then want=0 elseif G.swat.on() then want*=1.08 end end -- R104: the squad runs a little faster
+    if player:GetAttribute("Carry") then want=min(want,10.5) end -- R108: a safe in his arms
     if abs(hum.WalkSpeed-want)>.05 then hum.WalkSpeed=want end
     if not S.hip or S.hipFor~=hum then S.hip=hum.HipHeight S.hipFor=hum end
     local hip=S.hip-(S.crouch and .365*S.hip or 0)
