@@ -34,6 +34,18 @@ function Dents.install(G)
         t.p=V(t.x*W,H*.38,nose and front or rear) t.n=V(0,0,nose and 1 or -1)
         return t
     end
+    -- R119: a street car that is hit. Into its side the metal of the cell gave way by one stud at most, whatever the speed, and the
+    -- door is a stiff piece: 40 and 170 km/h looked the same. Now the cell gives way with the blow (cell), and the whole car folds
+    -- round what has hit it (wrap): that is what one sees from the driver's seat.
+    function G.streetMore(power,nose) return 1+(nose and .12 or .34)*clamp((power-60)/100,0,1) end -- a hard blow folds an end further than the driven car allows
+    function G.streetDent(meta,h)
+        local t=G.dentFromHit(meta,h)
+        if t.kind=="side" then
+            local power=h.power or 40 local k=clamp((power-20)/110,0,1)
+            t.depth=2.9*(1-exp(-max(0,power-6)/52)) t.cell=1.05+k t.wrap=1.15*k
+        elseif not t.pole then t.depth*=G.streetMore(h.power or 40,t.kind=="nose") end
+        return t
+    end
     -- the six figures another player's device sends (0..1 for the corners of the nose, the sides, the corners of the tail) as dents
     function G.dentsOf(meta,d)
         local out={}
@@ -51,7 +63,8 @@ function Dents.install(G)
     function G.addDent(list,t)
         for _,o in ipairs(list) do
             if o.kind==t.kind and o.pole==t.pole and (t.kind=="side" and o.x==t.x and abs(o.z-t.z)<1.7 or t.kind~="side" and abs(o.x-t.x)<.3) then
-                o.depth=min(join(o.depth,t.depth),t.kind=="side" and 2.3 or 3.1) o.half=t.half and max(o.half or 0,t.half)
+                o.depth=min(join(o.depth,t.depth),t.kind=="side" and (t.cell and 2.9 or 2.3) or 3.1) o.half=t.half and max(o.half or 0,t.half)
+                if t.cell then o.cell,o.wrap=max(o.cell or 1.05,t.cell),min(1.4,join(o.wrap or 0,t.wrap)) end
                 return o
             end
         end
@@ -94,13 +107,16 @@ function Dents.install(G)
         end end
         tiltN,tiltT=clamp(tiltN,-.6,.6),clamp(tiltT,-.6,.6)
         local left,right={},{}
+        local cell,wraps=1.05,nil
+        for _,t in ipairs(dents) do if t.cell then cell=max(cell,t.cell) if t.wrap>.02 then wraps=wraps or {} wraps[#wraps+1]=t end end end
+        local rough,most=cell-1.05,cell>1.05 and 2.9 or 2.4
         for k=1,nz do
             local a,b=0,0
             for _,t in ipairs(dents) do if t.kind=="side" then
                 local e=t.depth*exp(-((gz[k]-t.z)/(deep and 4 or 2.5))^2)
                 if t.x<0 then a=join(a,e) else b=join(b,e) end
             end end
-            left[k],right[k]=min(a,2.4),min(b,2.4)
+            left[k],right[k]=min(a,most),min(b,most)
         end
         local n=0
         for i=1,nx do local x=gx[i] local out=smooth((abs(x)/W-.5)/.4) local s=x<0 and -1 or x>0 and 1 or 0
@@ -130,16 +146,21 @@ function Dents.install(G)
                             local into=clamp((sd*x/W+.35)/1.35,0,1)^1.3
                             local m=a*into*wy
                             dx-=sd*(m+more*clamp(a,0,1)*into) dy+=.16*m*smooth((y-.5*H)/(.4*H))
-                            dx+=j1*.05*m dy+=j2*.09*m dz+=j3*.12*m
+                            dx+=j1*(.05+.09*rough)*m dy+=j2*(.09+.09*rough)*m dz+=j3*(.12+.07*rough)*m
                         end
                     end
+                    if wraps then for _,t in ipairs(wraps) do
+                        local far=abs(z-t.z)
+                        dx+=(t.x<0 and -1 or 1)*t.wrap*(clamp(far/9,0,1.6)^1.5-.18)*(.7+.3*clamp(y/H,0,1))
+                        dy+=t.wrap*.22*exp(-(far/3)^2)*smooth((y-.6*H)/(.3*H))
+                    end end
                     if roof>0 then
                         local t=clamp((y-H*.60)/(H*.40),0,1)
                         dy-=roof*1.55*t*(1-.22*abs(x)/W)+more*t*min(1,roof*3)
                         dx+=j1*.25*roof*t dy+=j2*.22*roof*t
                     end
                     local m=sqrt(dx*dx+dy*dy+dz*dz)
-                    local limit=((abs(z)<2.6 and y<H*.7) and 1.05 or 3.3)+more
+                    local limit=((abs(z)<2.6 and y<H*.7) and cell or 3.3)+more
                     if m>limit then local c=limit/m dx*=c dy*=c dz*=c end
                     if y+dy<.10 then dy=.10-y end
                     n+=1 Dx[n],Dy[n],Dz[n]=dx,dy,dz
@@ -472,8 +493,9 @@ function Dents.install(G)
         if not rec then return false end
         local meta=rec.meta
         if hit then
-            local fresh=G.dentFromHit(meta,hit)
+            local fresh=G.streetDent(meta,hit)
             G.addDent(rec.dents,fresh)
+            if fresh.kind=="side" and rec.panels and (hit.power or 0)>34 then rec.panels.back=rec.panels.back or {} rec.panels.back[fresh.x<0 and "L" or "R"]=true end
             local near=G.lodEye and (G.lodEye.x-obj:GetPivot().X)^2+(G.lodEye.z-obj:GetPivot().Z)^2<150^2
             if near then
                 local pivot=obj:GetPivot() local vel=hit.vel or V()
@@ -503,16 +525,18 @@ function Dents.install(G)
             rec.fit={L=hangDoor(meta,F,"L",roof),R=hangDoor(meta,F,"R",roof)}
             for _,side in ipairs({"L","R"}) do if rec.fit[side] then G.trafficDoor(obj,side,rec.angle and rec.angle[side] or 0) end end
         end
-        if rec.panels then G.panelsPlace(rec.panels,obj,frame,meta,F,rec.dents) end
+        if rec.panels then rec.panels.lost=rec.lost G.panelsPlace(rec.panels,obj,frame,meta,F,rec.dents) end
         -- R103: the wheel of a struck corner stands askew; a very hard blow into a corner takes it away
         if hit and rec.dents[1] then
             local t=G.dentFromHit(meta,hit)
-            if t.kind~="side" and abs(t.x)>.12 and not Panels.HEAVY[(obj:GetAttribute("Kit") or ""):match("^(%w-)_") or ""] then
-                local key=(t.kind=="nose" and "F" or "R")..(t.x<0 and "L" or "R")
+            local axle=t.kind=="side" and (abs(abs(t.z)-(meta.dims.axle or 4.8))<2.3 and 1 or 0) or nil -- R119: a blow into the side beside a wheel bends it as well
+            if (axle==1 or not axle and abs(t.x)>.12) and not Panels.HEAVY[(obj:GetAttribute("Kit") or ""):match("^(%w-)_") or ""] then
+                local ahead=t.kind=="nose" or axle and t.z<0
+                local key=(ahead and "F" or "R")..(t.x<0 and "L" or "R")
                 rec.askew=rec.askew or {} rec.askew[key]=max(rec.askew[key] or 0,clamp(((hit.power or 40)-46)/90,0,1))
                 if (hit.power or 0)>124 and G.wheelFlies and rec.askew[key]~=2 then
                     local near=G.lodEye and (G.lodEye.x-frame.X)^2+(G.lodEye.z-frame.Z)^2<150^2
-                    if near then G.wheelFlies(obj,key,(hit.vel or V())*.6+frame:VectorToWorldSpace(V((t.x<0 and -1 or 1)*13,11,t.kind=="nose" and -9 or 9))) end
+                    if near then G.wheelFlies(obj,key,(hit.vel or V())*.6+frame:VectorToWorldSpace(V((t.x<0 and -1 or 1)*13,11,ahead and -9 or 9))) end
                     rec.askew[key]=2
                 end
             end

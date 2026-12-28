@@ -690,18 +690,31 @@ a.driverState="alive"a.spilled=nil a.driverEpoch=(a.driverEpoch or 0)+1 a.driver
         end
         local u,w=math.sin(a.yaw),math.cos(a.yaw)
         local ox,oz=v.x-a.x,v.z-a.z
-        local x,z=ox*w+oz*u,ox*u-oz*w
-        local amount=math.clamp((a.struck.power or .5)*1.25,.15,1)
+        local x,z=ox*w+oz*u,ox*u-oz*w -- to the right of the car, ahead of it
+        local side=math.abs(z)<=math.abs(x)*1.7
+        local touch=a.struck.at
+        if touch then -- R119: the place where the two bodies met, and which face it was
+            ox,oz=touch.cx-a.x,touch.cz-a.z
+            local right,ahead=-(touch.nx*w+touch.nz*u),-(touch.nx*u-touch.nz*w)
+            side=math.abs(right)>math.abs(ahead)
+            x,z=ox*w+oz*u,ox*u-oz*w
+            if side then x=(right<0 and -1 or 1)*math.max(1,math.abs(x)) else z=(ahead<0 and -1 or 1)*math.max(1,math.abs(z)) end
+        end
+        -- R119: the blow this car has got, by its own weight; before, it had the figure of the driven car, and a heavy car hardly
+        -- marked what it ran into
+        local power=a.struck.own or math.clamp(a.struck.power or .5,0,1.4)*120
+        local amount=math.clamp(power/84,.15,1)
         local d=rec.dmg
-        if math.abs(z)>math.abs(x)*1.7 then local k=z>0 and "cutF" or "cutR" a[k]=math.max(a[k] or 0,D.depth(math.clamp(a.struck.power or .5,0,1.4)*120,z>0 and 2.75 or 2.1)*(1-.45*math.min(1,math.abs(x)/3.4))) end
+        if not side then local k=z>0 and "cutF" or "cutR" a[k]=math.max(a[k] or 0,D.depth(power,z>0 and 2.75 or 2.1)*(G.streetMore and G.streetMore(power,z>0) or 1)*(1-.45*math.min(1,math.abs(x)/3.4))) end
         local function add(i,k) d[i]=math.min(1,math.max(d[i],amount*k)) end
-        if math.abs(z)>math.abs(x)*1.7 then
+        if not side then
             local i=z>0 and 1 or 5
             local bias=math.clamp(.5+x/6,0,1)
             add(i,1-bias*.6) add(i+1,.4+bias*.6)
         else add(x<0 and 3 or 4,1) end
-        if G.trafficCrush and G.trafficCrush(obj,d,{power=math.clamp((a.struck.power or .5),0,1.4)*120,x=math.clamp(x/3.4,-1,1),
-            f=math.abs(z)>math.abs(x)*1.7 and (z>0 and -1 or 1) or math.clamp(-z/8,-.56,.56),side=math.abs(z)<=math.abs(x)*1.7,kind="traffic",vel=Vector3.new(math.sin(a.yaw),0,-math.cos(a.yaw))*(a.velocity or 0)}) then
+        -- R119: f>0 is the nose (Dynamics). The sign was turned round here: a car hit from behind lost its bonnet, its boot stayed whole
+        if G.trafficCrush and G.trafficCrush(obj,d,{power=power,x=math.clamp(x/3.4,-1,1),
+            f=not side and (z>0 and 1 or -1) or math.clamp(z/8,-.56,.56),side=side,kind="traffic",vel=Vector3.new(math.sin(a.yaw),0,-math.cos(a.yaw))*(a.velocity or 0)}) then
             rec.dented=true
             G.wreckTraffic(obj,d,Vector3.new(math.sin(a.yaw),0,-math.cos(a.yaw))*a.velocity*.5,amount,Vector3.new((v.x+a.x)/2,a.y+2.2,(v.z+a.z)/2))
             return
@@ -2113,7 +2126,8 @@ if look==false then on=true elseif look and not unavailable(a)then move(self,a,v
                         a.cool=self.time+1.48
                         a.spin=v.hit.x<0 and -1 or 1
                         a.hits=(a.hits or 0)+1
-                        a.struck={x=v.hit.x,f=v.hit.f or 1,power=v.hit.force or .5,side=v.hit.side}
+                        local mine,his=v.mass or 1550,a.mass or 1550
+                        a.struck={x=v.hit.x,f=v.hit.f or 1,power=v.hit.force or .5,side=v.hit.side,at=a.out,own=math.clamp(closing*math.max(.75,1.78*mine/(mine+his)),0,168)}
                         crumple(a,v,D)
                         local power=math.clamp(v.hit.force or .5,0,1.4)
                         if a.kind==9 then if a.onHit then a.onHit() end if power>.85 then a.wreck=true a.wreckUntil=self.time+20 end
