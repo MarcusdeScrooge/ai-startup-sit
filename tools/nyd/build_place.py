@@ -23,7 +23,7 @@ def variants(x):
           ('NYDWetAsphalt',1376,'100415570896626',None,'77744021674985','115040780840020',12)]
     # R118: the surfaces of the whole city, computed by tools/mat/mat.py; each one stands for the engine's own material of that kind
     city=[
-          ('NYDAsphalt',1376,'74960253046209','109599159012749','128239477435210',14,1,'AsphaltName'),
+          ('NYDAsphalt',1376,'75428990192334','109599159012749','71538535320148',14,1,'AsphaltName'),
           ('NYDSlabs',836,'123424131046575','106160093704568','129143888996601',11.4,0,'PavementName'),
           ('NYDConcrete',816,'90047612522147','120759534110510','132690188223297',13,1,'ConcreteName'),
           ('NYDBrick',848,'115122874627800','74399487039737','72450308217301',6.5,0,'BrickName'),

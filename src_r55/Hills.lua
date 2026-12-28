@@ -111,7 +111,7 @@ function Hills.soil(x,z,h,steep,d) -- what grows there
     local n=noise(x,z)
     if steep>1.05-.25*n then return M.Rock end
     if steep>.72 then return n>.5 and M.Ground or M.Rock end
-    if z<-2300 then if n>.86 then return M.Ground elseif n<.34 then return M.LeafyGrass end -- R124: fewer brown patches end
+    if z<-2300 then if n>.86 then return M.Ground elseif n<.34 then return M.LeafyGrass end --[[R124: fewer brown patches]] end
     return M.Grass
 end
 function Hills.pour(X,breathe)

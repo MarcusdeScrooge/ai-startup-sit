@@ -1,7 +1,7 @@
 """Seamless materials of the city, computed (no photographs): colour (neutral, about .8 bright: the colour of a part tints it), normal (OpenGL: green looks up), roughness.
 usage: mat.py name[,name..] ; all: mat.py all ; sheet: mat.py sheet"""
 import numpy as np,cv2,sys,os
-OUT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'out'); os.makedirs(OUT,exist_ok=True); N=1024; F=np.float32
+OUT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'out'); N=1024; F=np.float32
 def rs(s): return np.random.default_rng(s)
 def noise(cells,seed,n=N): # smooth periodic noise 0..1
     cx,cy=cells if isinstance(cells,tuple) else (cells,cells); g=rs(seed).random((cy,cx)).astype(F); g=np.pad(g,2,mode='wrap'); sx,sy=-(-n//cx),-(-n//cy)
@@ -46,7 +46,7 @@ def asphalt(): # stones of 4..12 texels in dark binder, worn; patches, fine crac
     d,e,i=worley(26000,1); size=rs(2).random(26000).astype(F); tone=rs(3).random(26000).astype(F)[i]; edge=np.clip((e-d)/2.6,0,1); stone=edge*np.clip(size[i]*1.5-.15,0,1)
     wear=fbm(4,5,11); patch=np.clip((fbm(3,4,21)-.52)*7,0,1); c=.60+.30*stone*(.35+tone*.95)+.05*grain(4,.7)*.5+.10*(wear-.5)-.04*patch
     cr=crack(31,4,.9,.55); c*=1-.34*cr; oil=np.clip((fbm(6,4,41)-.62)*6,0,1); c*=1-.10*oil
-    h=2.2*stone*(.5+.8*tone)+.35*grain(5,.8)-1.6*cr+1.2*wear; save('asphalt',tint(level(c*ao(h,3,.10),.76),(1.0,1.0,1.005)),normal(h,.75),np.clip(.86-.10*stone*tone-.22*oil+.03*grain(6,1.),0,1))
+    h=2.2*stone*(.5+.8*tone)+.35*grain(5,.8)-1.6*cr+1.2*wear; save('asphalt',tint(level(c*ao(h,3,.10),.72),(1.0,1.0,1.0)),normal(h,.75),np.clip(.50+.17*(wear-.5)+.12*stone*tone-.16*np.clip((fbm(3,5,47)-.5)*3,0,1)-.10*oil+.025*grain(6,1.),.24,.8)) # R124: damp winter asphalt: the low sun and the lamps lie on it
 def slabs(): # a New York sidewalk: poured squares with tooled joints, trowel marks, stains, gum. Four squares a tile
     y,x=np.mgrid[0:N,0:N].astype(F); s=N//2; fx,fy=np.minimum(x%s,s-x%s),np.minimum(y%s,s-y%s); wob=(fbm(8,3,5)-.5)*3; d=np.minimum(fx,fy)+wob; joint=np.clip((6.5-d)/3,0,1); lip=np.clip((22-d)/13,0,1)*(1-joint)
     cell=((x//s)+2*(y//s)).astype(int); tone=np.array([.03,-.045,-.01,.035],F)[cell]; big=fbm(3,5,7); fine=fbm(32,4,9); g=grain(3,.6)

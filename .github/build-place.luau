@@ -32,10 +32,12 @@ local function verify(data, binary)
         local m=shelf:FindFirstChild(n) assert(m and m.ClassName=="MaterialVariant" and tostring(m.ColorMap):find("%d") and m.StudsPerTile>0,"Material "..n)
     end
     -- R118: the surfaces of the city and what they stand for
-    for prop,n in pairs({AsphaltName="NYDAsphalt",PavementName="NYDSlabs",BrickName="NYDBrick",ConcreteName="NYDConcrete",GrassName="NYDGrass"}) do
+    for prop,n in pairs({AsphaltName="NYDAsphalt",PavementName="NYDSlabs",BrickName="NYDBrick",ConcreteName="NYDConcrete"}) do
         local m=shelf:FindFirstChild(n) assert(m and m.ClassName=="MaterialVariant" and tostring(m.NormalMap):find("%d") and tostring(m.RoughnessMap):find("%d"),"Surface "..n)
         assert(shelf[prop]==n,"Surface for "..prop)
     end
+    -- R124: blades of grass on the hills can only be switched on in the file
+    do local t=place:GetService("Workspace"):FindFirstChildOfClass("Terrain") assert(t and t.Decoration==true,"Terrain with grass") end
     -- Existing uploaded wet asphalt maps must travel with the place, and the variant must retain asphalt physics.
     local wet=shelf:FindFirstChild("NYDWetAsphalt")
     assert(wet and wet.ClassName=="MaterialVariant" and wet.BaseMaterial==roblox.Enum.Material.Asphalt,"Wet asphalt base material")
