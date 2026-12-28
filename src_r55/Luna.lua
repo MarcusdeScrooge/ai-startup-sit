@@ -36,7 +36,7 @@ do
     Luna.LAP,Luna.LONG=L,len
 end
 Luna.GATES={} for i=0,9 do Luna.GATES[i+1]=1+floor(i*#Luna.LAP/10) end -- the first one is the line
-Luna.MEDALS={{"ЗОЛОТО",27,4000},{"СЕРЕБРО",32,2500},{"БРОНЗА",40,1200}} Luna.LAPPAY=300
+Luna.MEDALS={{"ЗОЛОТО",27,4000},{"СЕРЕБРО",32,2500},{"БРОНЗА",40,1200}} Luna.LAPPAY=300 Luna.FULL,Luna.LAPLESS,Luna.FASTEST=5,60,18
 function Luna.through(i,ax,az,bx,bz) -- does the way from a to b go through gate i
     local p=Luna.LAP[Luna.GATES[i]] local sa,sb=(ax-p.x)*p.fx+(az-p.z)*p.fz,(bx-p.x)*p.fx+(bz-p.z)*p.fz if sa>0 or sb<=0 or sb-sa>60 then return false end
     local t=sa/(sa-sb) local x,z=ax+(bx-ax)*t-p.x,az+(bz-az)*t-p.z return abs(x*-p.fz+z*p.fx)<Luna.TRACKW/2+7
@@ -264,15 +264,18 @@ function Luna.server(c)
         elseif what=="hoop" then
             local at=c.carAt[p] local h=Luna.HOOP if not at or p:GetAttribute("OnFoot") or (at.X-X-h.x)^2+(at.Z-h.z)^2>170^2 or now-(l.hoop or 0)<30 then return end
             l.hoop=now st.hoops=(st.hoops or 0)+1 pay(p,250,"СКВОЗЬ КОЛЬЦО") c.touch(p)
-        elseif what=="lap" then -- R120: he crossed the line; "half": he passed the far side
-            local at=c.carAt[p] local g=Luna.LAP[1] if at and not p:GetAttribute("OnFoot") and (at.X-X-g.x)^2+(at.Z-g.z)^2<190^2 then S.laps[p]={t=now} else S.laps[p]=nil end
-        elseif what=="half" then
-            local q=S.laps[p] local at=c.carAt[p] local g=Luna.LAP[Luna.GATES[6]] if q and at and (at.X-X-g.x)^2+(at.Z-g.z)^2<190^2 then q.half=now end
+        elseif what=="lap" then -- R120: he crossed the line
+            local at=c.carAt[p] local g=Luna.LAP[1] if at and not p:GetAttribute("OnFoot") and (at.X-X-g.x)^2+(at.Z-g.z)^2<110^2 then S.laps[p]={t=now,n=0,last=now} else S.laps[p]=nil end
+        elseif what=="gate" then -- R121 (igor): the third, the sixth and the ninth one, in this order and not faster than a car can be
+            local q=S.laps[p] local at=c.carAt[p] local i=q and (q.n+1)*3 if not q or a~=i or i>9 or not at then return end
+            local g=Luna.LAP[Luna.GATES[i]] if (at.X-X-g.x)^2+(at.Z-g.z)^2<130^2 and now-q.last>Luna.LONG*(q.n==0 and .2 or .3)/250-.6 then q.n+=1 q.last=now end
         elseif what=="lapped" then
             local q=S.laps[p] S.laps[p]=nil local at=c.carAt[p] local g=Luna.LAP[1]
-            if not q or not q.half or not at or type(a)~="number" or a~=a or a<Luna.LONG/240 or a>240 or abs(now-q.t-a)>1.5 or q.half-q.t<a*.2 or (at.X-X-g.x)^2+(at.Z-g.z)^2>190^2 or p:GetAttribute("OnFoot") then return end
+            if not q or q.n<3 or not at or type(a)~="number" or a~=a or a>240 or abs(now-q.t-a)>1.5 or (at.X-X-g.x)^2+(at.Z-g.z)^2>110^2 or p:GetAttribute("OnFoot") then return end
+            a=max(a,now-q.t-.4) if a<Luna.FASTEST then return end -- the clock of the server decides
             a=floor(a*1000+.5)/1000 local old=st.lap local best=a<(old or 999) if best then st.lap=a end
-            local sum,words=Luna.LAPPAY,string.format("КРУГ %.2f С",a) for i,m in ipairs(Luna.MEDALS) do if a<=m[2] and (st.medal or 9)>i then st.medal=i sum+=m[3] words=m[1].."  •  "..words break end end
+            local day=floor(now/86400) if st.lapDay~=day then st.lapDay=day st.laps=0 end st.laps=(st.laps or 0)+1 -- full money for the first laps of a day, then a little
+            local sum,words=st.laps<=Luna.FULL and Luna.LAPPAY or Luna.LAPLESS,string.format("КРУГ %.2f С",a) for i,m in ipairs(Luna.MEDALS) do if a<=m[2] and (st.medal or 9)>i then st.medal=i sum+=m[3] words=m[1].."  •  "..words break end end
             local top=workspace:GetAttribute("LunaTop") if a<(top or 999) then workspace:SetAttribute("LunaTop",a) workspace:SetAttribute("LunaTopName",p.DisplayName) if top then words..="  •  РЕКОРД СЕРВЕРА" end end
             pay(p,sum,words..(best and old and "  •  ВАШ РЕКОРД" or "")) c.touch(p) S.tell(p)
         elseif what=="stage" then -- the lights are green for him

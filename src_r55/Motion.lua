@@ -108,7 +108,7 @@ function Motion.new(c)
         local range=far and 33.2-2*k.drop*m.vel or 7.72+7.34/(2*aspect*math.tan(math.rad(fov*.5))*width)
         range=max(13.6,range+k.push*m.push)+7*m.roll M.range=range
         local roof=M.dims and M.dims.height or 5 -- R121 (igor): the eye stays above the roof of this car, or the road behind it is hidden; vans, jeeps and trucks are up to 8 studs high
-        local height=(far and 12.7+max(0,roof-6) or max(5.05-.95*k.drop*m.vel,roof+.75-.45*m.vel))+2.4*m.roll
+        local height=(far and 12.7+max(0,roof-6) or max(5.05-.95*k.drop*m.vel,roof+1.1-.2*m.vel))+2.4*m.roll
         local frame=C(base+m.off)*A(0,-m.look,0)*A(m.pitch,0,0)
         local at=V(-m.rate*.7*k.look,height,range)+m.kick+sway
         local to=V(m.rate*4.2*k.look,1.3+.75*k.drop*m.vel,-31)+sway

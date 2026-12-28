@@ -42,7 +42,7 @@ function Dents.install(G)
         local t=G.dentFromHit(meta,h)
         if t.kind=="side" then
             local power=h.power or 40 local k=clamp((power-20)/110,0,1)
-            t.depth=2.9*(1-exp(-max(0,power-6)/52)) t.cell=1.05+k t.wrap=1.15*k
+            t.depth=2.9*(1-exp(-max(0,power-6)/52)) t.cell=1.05+k t.wrap=1.15*k+.75*max(0,k-.3)
         elseif not t.pole then t.depth*=G.streetMore(h.power or 40,t.kind=="nose") end
         return t
     end
@@ -64,7 +64,7 @@ function Dents.install(G)
         for _,o in ipairs(list) do
             if o.kind==t.kind and o.pole==t.pole and (t.kind=="side" and o.x==t.x and abs(o.z-t.z)<1.7 or t.kind~="side" and abs(o.x-t.x)<.3) then
                 o.depth=min(join(o.depth,t.depth),t.kind=="side" and (t.cell and 2.9 or 2.3) or 3.1) o.half=t.half and max(o.half or 0,t.half)
-                if t.cell then o.cell,o.wrap=max(o.cell or 1.05,t.cell),min(1.4,join(o.wrap or 0,t.wrap)) end
+                if t.cell then o.cell,o.wrap=max(o.cell or 1.05,t.cell),min(1.75,join(o.wrap or 0,t.wrap)) end
                 return o
             end
         end

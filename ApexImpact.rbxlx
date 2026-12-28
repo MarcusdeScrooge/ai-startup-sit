@@ -3562,7 +3562,7 @@ function Estate.client(c)
     end
     -- ---------- the cars on show
     local shown={} -- key → {m,cf,spin,a,holder}
-    local function drop(key) local s=shown[key] if s then if s.m then s.m:Destroy() end if s.holder then s.holder:Destroy() end shown[key]=nil end end
+    local function drop(key,slowly) local s=shown[key] if s then if s.m then if slowly then G.raze(s.m) else s.m:Destroy() end end if s.holder then s.holder:Destroy() end shown[key]=nil end end
     E.shown=shown
     -- R64: one unparented showroom/parking build at a time. Never use the traffic pool's
     -- global slice clock: both background workers may be active concurrently.
@@ -3600,7 +3600,7 @@ function Estate.client(c)
         for key,r in pairs(retry) do if not same(r,target[key]) then retry[key]=nil end end
         for key,s in pairs(shown) do
             local w=target[key]
-            if not w or s.i~=w.i or s.cf~=w.cf or s.mine~=w.mine then drop(key)
+            if not w or s.i~=w.i or s.cf~=w.cf or s.mine~=w.mine then drop(key,not w) -- R119: a row of cars that is left goes piece by piece
             else s.spin=w.spin end -- keep the same visible car/holder while a new paint or tune is prepared
         end
         desired=target
@@ -3759,7 +3759,33 @@ function Estate.client(c)
         return want
     end
     -- ---------- what nobody can see is not drawn: car parks under the streets, flats and halls far away
+    -- R119: to bring a house with its rooms (thousands of parts) into the world or out of it costs 5 to 15 ms; driving along the hills
+    -- several changed places in one frame. Now one in a frame, the room and the car park one stands in at once.
+    -- A big one is taken out of the world (or brought back) in handfuls: its parts wait in a folder outside the world for the moment in
+    -- which the model itself is hung in or out, that alone is quick.
+    local moreSight,movers=false,{}
+    local hold=Instance.new("Folder") hold.Name="NYDHold"
+    local function houseStep(b,till)
+        local w=b.work if not w then return true end
+        while true do
+            w.i+=1 local q=w.list[w.i]
+            if w.phase==1 then
+                if q then if q[1].Parent==q[2] then q[1].Parent=hold else q[2]=nil end
+                else b.m.Parent=w.want and (b.home or workspace) or nil w.phase,w.i=2,0 end
+            elseif q then if q[2] and q[1].Parent==hold then q[1].Parent=q[2] end
+            else b.work=nil local k=table.find(movers,b) if k then table.remove(movers,k) end return true end
+            if w.i%6==0 and os.clock()>till then return false end
+        end
+    end
+    local function houseMove(b,want,now)
+        local w=b.work if w then if w.want==want then if now then houseStep(b,1e12) end return end houseStep(b,1e12) end
+        local list,fit={},{} if not now then for _,p in ipairs(b.m:GetDescendants()) do if p:IsA("BasePart") and p.Anchored then local o=p.Parent local ok=fit[o] if ok==nil then ok=(o:IsA("Model") or o:IsA("Folder")) and not o:FindFirstChildOfClass("Humanoid") fit[o]=ok end if ok then list[#list+1]={p,o} end end end end
+        if #list<120 then b.m.Parent=want and (b.home or workspace) or nil return end
+        b.work={list=list,want=want,phase=1,i=0} movers[#movers+1]=b
+    end
+    E.house={step=houseStep,move=houseMove}
     local function sight(only)
+        local nextB,nextS moreSight=false
         local _,root=c.character()
         local pos=street.on and root and root.Position or V(c.car().x,c.car().y or 0,c.car().z)
         local room,park=player:GetAttribute("InApartment"),player:GetAttribute("InParking")
@@ -3767,7 +3793,10 @@ function Estate.client(c)
         for _,b in ipairs(big) do
             local must=b.kind=="park" and park==b.id or b.kind=="room" and room==b.id
             local want=E.keep or must or b.kind~="park" and (b.at-pos).Magnitude<(b.most and (G.quality<=2 and .62 or 1)*b.most or far+(b.far or 0))+(b.on and (b.most and 25 or 60) or 0)
-            if want~=b.on and (must or not only) then b.on=want b.m.Parent=want and (b.home or workspace) or nil end if b.kind=="outer" and G.farHouse then G.farHouse(b.id,not b.on) elseif b.most and G.walkin then G.walkin.dim(b.id,not b.on) end
+            if want~=b.on and (must or not only) then if must or E.keep then local t0=os.clock() b.on=want houseMove(b,want,true) G.tally("house",os.clock()-t0) else moreSight=true local s=(b.at-pos).Magnitude+(want and 0 or 1e6) if not nextS or s<nextS then nextB,nextS=b,s end end elseif must and b.work then houseStep(b,1e12) end local gone=not b.on or b.work~=nil if b.kind=="outer" and G.farHouse then G.farHouse(b.id,gone) elseif b.most and G.walkin then G.walkin.dim(b.id,gone) end
+        end
+        if nextB and not movers[1] then -- the nearest one that is to appear goes first, then those that are to go
+            local t0=os.clock() nextB.on=not nextB.on houseMove(nextB,nextB.on) G.tally("house",os.clock()-t0)
         end
     end
     E.sight=sight
@@ -3830,13 +3859,16 @@ function Estate.client(c)
             sight()
             updateDesired(wanted())
         end
+        if movers[1] then local t0=os.clock() houseStep(movers[1],t0+(movers[1].on and .0024 or .0014)) G.tally("house",os.clock()-t0) if not movers[1] then moreSight=true end
+        elseif moreSight and not refreshed then sight() end
         -- Re-evaluate the *actual current* scene right before promotion, including a teleport
         -- between refreshes. Do not parent an outdated or half-built car under any circumstance.
         if pending and pending.ready then
             if not refreshed then updateDesired(wanted()) end
             if pending and pending.ready then
                 local r=pending pending=nil
-                if promote(r,desired[r.key]) then stats.maxPromotions=math.max(stats.maxPromotions,1) end
+                local t0=os.clock() local done=promote(r,desired[r.key]) G.tally("show car",os.clock()-t0)
+                if done then stats.maxPromotions=math.max(stats.maxPromotions,1) end
             end
         end
         if not pending and budget>0 then
@@ -10129,7 +10161,7 @@ function Motion.new(c)
         local range=far and 33.2-2*k.drop*m.vel or 7.72+7.34/(2*aspect*math.tan(math.rad(fov*.5))*width)
         range=max(13.6,range+k.push*m.push)+7*m.roll M.range=range
         local roof=M.dims and M.dims.height or 5 -- R121 (igor): the eye stays above the roof of this car, or the road behind it is hidden; vans, jeeps and trucks are up to 8 studs high
-        local height=(far and 12.7+max(0,roof-6) or max(5.05-.95*k.drop*m.vel,roof+.75-.45*m.vel))+2.4*m.roll
+        local height=(far and 12.7+max(0,roof-6) or max(5.05-.95*k.drop*m.vel,roof+1.1-.2*m.vel))+2.4*m.roll
         local frame=C(base+m.off)*A(0,-m.look,0)*A(m.pitch,0,0)
         local at=V(-m.rate*.7*k.look,height,range)+m.kick+sway
         local to=V(m.rate*4.2*k.look,1.3+.75*k.drop*m.vel,-31)+sway
@@ -16871,7 +16903,7 @@ p(133+i*7,5.1,-12,1.1,1.4,1.1,white)
 p(133+i*7,5.85,-12,1.2,.15,1.2,ink)
 end
 end
-function A.green(G,R,f,put)
+function A.green(G,R,f,put,rest,stand)
 local function box(x,y,z,w,h,d,c,mat,tag)put(C(x,y,z),V(w,h,d),c,mat or M.SmoothPlastic,tag)end
 local rich=(G.quality or 2)>=3
 -- pavements
@@ -16920,8 +16952,8 @@ for row=1,2 do for i=0,14 do
 if(i*7+row*5)%11<(rich and 6 or 3)then
 k+=1
 local kind=kinds[1+k%#kinds]if kind=="police97_t3"then kind="civic_t3"end
-local car=G.trafficModel3(kind,paints[1+(k*5)%#paints])
-if car then car:PivotTo(C(R.origin+5432+i*24,.2,2690+row*80)*T(0,row==1 and 0 or pi,0))car.Parent=f end
+local car=G.trafficModel3(kind,paints[1+(k*5)%#paints],nil,nil,rest)
+if car then car:PivotTo(C(R.origin+5432+i*24,.2,2690+row*80)*T(0,row==1 and 0 or pi,0))stand(car,f)end
 end
 end end
 end
@@ -16930,7 +16962,7 @@ local function part(parent,cf,size,color,material,tag)
 local p=Instance.new("Part")
 p.Anchored=true p.CanCollide=false p.CanTouch=false p.CanQuery=false
 p.Size=size p.CFrame=cf p.Color=rgb(color)p.Material=material
-if size.X*size.Y*size.Z<70 then p.CastShadow=false end
+if size.X*size.Y*size.Z<70 or math.min(size.X,size.Y,size.Z)<.5 then p.CastShadow=false end
 if tag then
 if tag.shell=="Window"then p.Transparency=.63 end
 if tag.none or tag.clear then p.Transparency=1 end
@@ -16955,7 +16987,7 @@ p.Parent=parent
 return p
 end
 local colors={Body=white,Wings=0xBCCAD2,Cockpit=ink,Windows=ink,Gear=0x20262D}
-local function jet(parent,cf,color)
+local function jet(parent,cf,color,rest)
 local shelf=game:GetService("ReplicatedStorage"):FindFirstChild("NYDAssets")
 local src=shelf and shelf:FindFirstChild("r69_jet")
 local ref=src and src:FindFirstChild("REF",true)
@@ -16964,6 +16996,7 @@ local k=.2/ref.Size.Y
 local parts,offsets,frames={},{},{}
 for _,p in ipairs(src:GetDescendants())do
 if p:IsA("MeshPart")and p~=ref then
+if rest then rest()end
 local c=p:Clone()
 c.Size=p.Size*k c.Color=rgb(colors[p.Name]or color)
 c.CanCollide=false c.CanTouch=false c.CanQuery=false c.Anchored=true
@@ -17002,14 +17035,31 @@ function A.client(G,R,parent,Peds)
 local X=R.origin
 local m={zones={},active=false,clock=0,next=0,bags={},tiles={},people={}}
 local offset=C(X,0,0)
+-- R119: a zone used to be drawn in the frame in which it came near: up to 59 ms on a tablet. Now it is drawn in small bites in the
+-- background, as the blocks of the city are (Midtown), and what is solid is put into the index of walls once, not at every visit.
+local job,laid=nil,{}
+local function rest()
+if job and coroutine.running()==job.co and os.clock()>job.till then coroutine.yield()end
+return true
+end
+-- the cars of the car park: sixty pieces each, 700 drawing calls from the other side of the island; now they are there for whoever is
+-- within 500 studs. They never drive: their spare lamps (lit, braking) are not needed.
+m.lot={}
+local function stand(car,home)
+local rec=G.trafficSkins and G.trafficSkins[car]
+for _,set in ipairs(rec and rec.sets or {})do for state,p in pairs(set.parts)do if state~=set.cur then p:Destroy()set.parts[state]=nil end end end
+m.lot[#m.lot+1]={m=car,home=home,x=car:GetPivot().X-X,z=car:GetPivot().Z}
+end
 local function build(name)
 local f=Instance.new("Folder")f.Name="Liberty_"..name
+if name~="base"then f.Parent=parent end
 local function put(cf,size,c,material,tag)
+rest()
 local w=offset*cf
 local shell=tag and not tag.free and tag.shell
 if shell then
 local floor=shell=="Ground"or shell=="Road"or shell=="Hall"
-if shell~="Roof"and shell~="High"then R.space.add(w,size,material,nil,nil,not floor)end
+if not laid[name]and shell~="Roof"and shell~="High"then R.space.add(w,size,material,nil,nil,not floor)end
 end
 if tag and tag.none then return end
 local p=part(f,w,size,c,material,tag)
@@ -17017,7 +17067,7 @@ if tag and tag.bag then m.bags[tag.bag+1]=p end
 if tag and tag.belt then m.tiles[tag.belt+1]=p end
 end
 if name=="heli"then A.heli(put)
-elseif name=="green"then A.green(G,R,f,put)
+elseif name=="green"then A.green(G,R,f,put,rest,stand)
 elseif name=="post"then Liberty.checkpoint(put)
 elseif name=="front"then Liberty.terminal(put)
 elseif name=="life"then Liberty.field(put)
@@ -17028,19 +17078,24 @@ m.pa=audio(speaker,125726191955006,false,245)
 m.announce=m.clock+2
 else A.draw(R,name,put)end
 if name=="field"then
-m.a=jet(f,C(X+5350,.2,2190)*T(0,pi,0),0x197E8E)
-m.b=jet(f,C(X+5850,.2,2190)*T(0,pi,0),0xBD5037)
-if(G.quality or 2)>=2 then m.c=jet(f,C(X+5600,.2,2190)*T(0,pi,0),0xE0B23C)end
-m.fly=jet(f,A.flight(X,m.clock),0x166480)
+m.a=jet(f,C(X+5350,.2,2190)*T(0,pi,0),0x197E8E,rest)
+m.b=jet(f,C(X+5850,.2,2190)*T(0,pi,0),0xBD5037,rest)
+if(G.quality or 2)>=2 then m.c=jet(f,C(X+5600,.2,2190)*T(0,pi,0),0xE0B23C,rest)end
+local fly=jet(f,A.flight(X,m.clock),0x166480,rest)m.fly=fly
 local hum=part(f,C(X+5520,1,2170),V(1,1,1),ink,M.Metal)
 audio(hum,98052388345900,true,700)
 elseif name=="plaza"and G.trafficModel3 then
 for i=1,3 do
-local taxi=G.trafficModel3("taxi_t3",0xF2B30C)
-if taxi then taxi:PivotTo(C(X+5710+i*26,.2,2557)*T(0,pi/2,0))taxi.Parent=f end
+local taxi=G.trafficModel3("taxi_t3",0xF2B30C,nil,nil,rest)
+if taxi then taxi:PivotTo(C(X+5710+i*26,.2,2557)*T(0,pi/2,0))stand(taxi,f)end
 end
 end
-f.Parent=parent m.zones[name]=f
+f.Parent=parent m.zones[name]=f laid[name]=true
+end
+local function work(t)
+local j=job j.till=os.clock()+t G.breathFor,G.breathTill=j.co,j.till
+local ok,why=coroutine.resume(j.co)G.breathFor=nil
+if coroutine.status(j.co)=="dead"then job=nil if not ok then warn("[NYD] airport "..j.name..": "..tostring(why))end end
 end
 build("base")
 -- R71: for the arrival scene
@@ -17049,9 +17104,10 @@ function m.setClock(u)m.clock=math.floor(m.clock/210)*210+u m.next=0 m.announce=
 function m.flying()return m.fly and A.flight(X,m.clock)end
 local function zone(name,visible)
 if visible then
-if not m.zones[name]then build(name)return true end
-elseif m.zones[name]then
-m.zones[name]:Destroy()m.zones[name]=nil
+if not m.zones[name]and not job then job={name=name,co=coroutine.create(function()build(name)end),till=0}return true end
+elseif m.zones[name]and not job then
+for i=#m.lot,1,-1 do local q=m.lot[i]if q.home==m.zones[name]then G.raze(q.m)table.remove(m.lot,i)end end
+G.raze(m.zones[name])m.zones[name]=nil
 if name=="hall"then m.pa=nil m.people={}m.tiles={}m.bags={}end
 if name=="field"then m.fly=nil m.a=nil m.b=nil m.c=nil end
 end
@@ -17060,14 +17116,20 @@ end
 function m.tick(v,dt)
 local x,z=v.x-X,v.z
 m.clock+=dt
-m.active=x>2750
+m.active=x>1700 or job~=nil -- R119: earlier than before, the building is spread over many frames
 if m.clock>=m.next or not m.active then
 m.next=m.clock+.25
-local island=x>3430 and z>500 and z<4530
+local island=x>2900 and z>500 and z<4530
+local close=island and z>(m.zones.green and 1150 or 1300)-- seen from CORAL BAY its trees and lamps are dots
 local hall=island and(x-5600)^2+(z-2450)^2<850^2
-if zone("bridge",x>2750 and x<5100 and math.abs(z-2600)<1200)
-or zone("post",x>3000 and z>500 and z<4530)or zone("plaza",island)or zone("front",island)or zone("field",island)or zone("green",island)or zone("life",island and(G.quality or 2)>=2)or zone("hall",hall)or zone("heli",island and(x-6415)^2+(z-2960)^2<700^2)then m.next=0 end
+if not job and(zone("bridge",x>1700 and x<5100 and math.abs(z-2600)<1200)
+or zone("post",x>2500 and z>500 and z<4530)or zone("plaza",island)or zone("front",island)or zone("field",island)or zone("green",close)or zone("life",close and(G.quality or 2)>=2)or zone("hall",hall)or zone("heli",island and(x-6415)^2+(z-2960)^2<700^2))then m.next=0 end
 end
+for _,q in ipairs(m.lot)do
+local on=(x-q.x)^2+(z-q.z)^2<((G.quality or 2)>=3 and 500 or 360)^2+(q.on and 5e4 or 0)
+if on~=(q.on==true)then q.on=on q.m.Parent=on and q.home or nil break end
+end
+if job then work((x-5600)^2+(z-2450)^2<850^2 and(not m.zones.front or not m.zones.plaza)and .008 or(G.quality or 2)>=3 and .0028 or .002)if not job then m.next=0 end end
 if m.fly then m.fly(A.flight(X,m.clock))end
 if not m.pa then return end
 if m.clock>=m.announce then m.pa:Play()m.announce=m.clock+56 end
@@ -20429,9 +20491,10 @@ function Show.client(c)
         for _,h in ipairs(K.halls) do
             local p=pos and h.base:PointToObjectSpace(pos)
             local d=p and V(p.X,0,p.Z).Magnitude or 1e9 local low=p and abs(p.Y)<60
-            if not h.crew then if low and d<h.near then h.crew={} for i=1,#h.homes do h.crew[i]=make(h,i) end end
+            if not h.crew then if low and d<h.near then h.crew={} h.made=0 end
             elseif not low or d>h.near+70 then drop(h) end
             if h.crew then
+                if h.made<#h.homes then h.made+=1 h.crew[#h.crew+1]=make(h,h.made) end -- R119: one salesman in a frame: three at once cost 10 ms
                 for _,s in ipairs(h.crew) do figure(s) end
                 serve(h,p,dt,walking and abs(p.X)<h.W and abs(p.Z)<h.D and abs(p.Y)<20 or false)
             end
@@ -21293,7 +21356,7 @@ function Dents.install(G)
         local t=G.dentFromHit(meta,h)
         if t.kind=="side" then
             local power=h.power or 40 local k=clamp((power-20)/110,0,1)
-            t.depth=2.9*(1-exp(-max(0,power-6)/52)) t.cell=1.05+k t.wrap=1.15*k
+            t.depth=2.9*(1-exp(-max(0,power-6)/52)) t.cell=1.05+k t.wrap=1.15*k+.75*max(0,k-.3)
         elseif not t.pole then t.depth*=G.streetMore(h.power or 40,t.kind=="nose") end
         return t
     end
@@ -21315,7 +21378,7 @@ function Dents.install(G)
         for _,o in ipairs(list) do
             if o.kind==t.kind and o.pole==t.pole and (t.kind=="side" and o.x==t.x and abs(o.z-t.z)<1.7 or t.kind~="side" and abs(o.x-t.x)<.3) then
                 o.depth=min(join(o.depth,t.depth),t.kind=="side" and (t.cell and 2.9 or 2.3) or 3.1) o.half=t.half and max(o.half or 0,t.half)
-                if t.cell then o.cell,o.wrap=max(o.cell or 1.05,t.cell),min(1.4,join(o.wrap or 0,t.wrap)) end
+                if t.cell then o.cell,o.wrap=max(o.cell or 1.05,t.cell),min(1.75,join(o.wrap or 0,t.wrap)) end
                 return o
             end
         end
@@ -22601,11 +22664,11 @@ local function part(parent,cf,size,name)
 end
 function Rooms.mark(name,cf,key) local m=Data[name] and Data[name].marks[key] return m and cf*C(m[1],m[2],m[3])*A(0,m[4] or 0,0) end
 -- the meshes of the model, set where the room stands
-function Rooms.dress(model,source,cf)
+function Rooms.dress(model,source,cf,rest) -- rest: called between two pieces, so that a big house is not put together in one frame (R119)
     local ref=source:FindFirstChild("REF",true) if not ref or ref.Size.Y<=0 then return 0 end
     local k,n=.2/ref.Size.Y,0
     for _,q in ipairs(source:GetDescendants()) do if q:IsA("MeshPart") and q~=ref and not q.Name:find("REF",1,true) then
-        local rel=ref.CFrame:ToObjectSpace(q.CFrame) local p=q:Clone()
+        if rest then rest() end local rel=ref.CFrame:ToObjectSpace(q.CFrame) local p=q:Clone()
         p.Size=q.Size*k p.CFrame=cf*TURN*C(rel.Position*k)*rel.Rotation p.Anchored=true p.CanCollide=false p.CanTouch=false p.CanQuery=false p.CastShadow=false
         p.Material=Enum.Material.SmoothPlastic p.Color=Color3.new(1,1,1) p.Reflectance=0 p.Name="Baked" p.Parent=model n+=1
     end end
@@ -22627,7 +22690,7 @@ function Rooms.raise(name,cf,o)
     if (d.asset or 0)>0 then task.spawn(function()
         local shelf=game:GetService("ReplicatedStorage"):WaitForChild("NYDAssets",60) local source=shelf and shelf:WaitForChild(name,900)
         if not source or not m.Parent then return end
-        task.wait() local n=Rooms.dress(m,source,cf)
+        task.wait() local n=Rooms.dress(m,source,cf,o.rest)
         if n>0 then for _,p in ipairs(solid) do p.Transparency=1 end m:SetAttribute("Baked",n) end
         if o.ready then o.ready(m) end
     end) end
@@ -24651,7 +24714,7 @@ do
     Luna.LAP,Luna.LONG=L,len
 end
 Luna.GATES={} for i=0,9 do Luna.GATES[i+1]=1+floor(i*#Luna.LAP/10) end -- the first one is the line
-Luna.MEDALS={{"ЗОЛОТО",27,4000},{"СЕРЕБРО",32,2500},{"БРОНЗА",40,1200}} Luna.LAPPAY=300
+Luna.MEDALS={{"ЗОЛОТО",27,4000},{"СЕРЕБРО",32,2500},{"БРОНЗА",40,1200}} Luna.LAPPAY=300 Luna.FULL,Luna.LAPLESS,Luna.FASTEST=5,60,18
 function Luna.through(i,ax,az,bx,bz) -- does the way from a to b go through gate i
     local p=Luna.LAP[Luna.GATES[i]] local sa,sb=(ax-p.x)*p.fx+(az-p.z)*p.fz,(bx-p.x)*p.fx+(bz-p.z)*p.fz if sa>0 or sb<=0 or sb-sa>60 then return false end
     local t=sa/(sa-sb) local x,z=ax+(bx-ax)*t-p.x,az+(bz-az)*t-p.z return abs(x*-p.fz+z*p.fx)<Luna.TRACKW/2+7
@@ -24879,15 +24942,18 @@ function Luna.server(c)
         elseif what=="hoop" then
             local at=c.carAt[p] local h=Luna.HOOP if not at or p:GetAttribute("OnFoot") or (at.X-X-h.x)^2+(at.Z-h.z)^2>170^2 or now-(l.hoop or 0)<30 then return end
             l.hoop=now st.hoops=(st.hoops or 0)+1 pay(p,250,"СКВОЗЬ КОЛЬЦО") c.touch(p)
-        elseif what=="lap" then -- R120: he crossed the line; "half": he passed the far side
-            local at=c.carAt[p] local g=Luna.LAP[1] if at and not p:GetAttribute("OnFoot") and (at.X-X-g.x)^2+(at.Z-g.z)^2<190^2 then S.laps[p]={t=now} else S.laps[p]=nil end
-        elseif what=="half" then
-            local q=S.laps[p] local at=c.carAt[p] local g=Luna.LAP[Luna.GATES[6]] if q and at and (at.X-X-g.x)^2+(at.Z-g.z)^2<190^2 then q.half=now end
+        elseif what=="lap" then -- R120: he crossed the line
+            local at=c.carAt[p] local g=Luna.LAP[1] if at and not p:GetAttribute("OnFoot") and (at.X-X-g.x)^2+(at.Z-g.z)^2<110^2 then S.laps[p]={t=now,n=0,last=now} else S.laps[p]=nil end
+        elseif what=="gate" then -- R121 (igor): the third, the sixth and the ninth one, in this order and not faster than a car can be
+            local q=S.laps[p] local at=c.carAt[p] local i=q and (q.n+1)*3 if not q or a~=i or i>9 or not at then return end
+            local g=Luna.LAP[Luna.GATES[i]] if (at.X-X-g.x)^2+(at.Z-g.z)^2<130^2 and now-q.last>Luna.LONG*(q.n==0 and .2 or .3)/250-.6 then q.n+=1 q.last=now end
         elseif what=="lapped" then
             local q=S.laps[p] S.laps[p]=nil local at=c.carAt[p] local g=Luna.LAP[1]
-            if not q or not q.half or not at or type(a)~="number" or a~=a or a<Luna.LONG/240 or a>240 or abs(now-q.t-a)>1.5 or q.half-q.t<a*.2 or (at.X-X-g.x)^2+(at.Z-g.z)^2>190^2 or p:GetAttribute("OnFoot") then return end
+            if not q or q.n<3 or not at or type(a)~="number" or a~=a or a>240 or abs(now-q.t-a)>1.5 or (at.X-X-g.x)^2+(at.Z-g.z)^2>110^2 or p:GetAttribute("OnFoot") then return end
+            a=max(a,now-q.t-.4) if a<Luna.FASTEST then return end -- the clock of the server decides
             a=floor(a*1000+.5)/1000 local old=st.lap local best=a<(old or 999) if best then st.lap=a end
-            local sum,words=Luna.LAPPAY,string.format("КРУГ %.2f С",a) for i,m in ipairs(Luna.MEDALS) do if a<=m[2] and (st.medal or 9)>i then st.medal=i sum+=m[3] words=m[1].."  •  "..words break end end
+            local day=floor(now/86400) if st.lapDay~=day then st.lapDay=day st.laps=0 end st.laps=(st.laps or 0)+1 -- full money for the first laps of a day, then a little
+            local sum,words=st.laps<=Luna.FULL and Luna.LAPPAY or Luna.LAPLESS,string.format("КРУГ %.2f С",a) for i,m in ipairs(Luna.MEDALS) do if a<=m[2] and (st.medal or 9)>i then st.medal=i sum+=m[3] words=m[1].."  •  "..words break end end
             local top=workspace:GetAttribute("LunaTop") if a<(top or 999) then workspace:SetAttribute("LunaTop",a) workspace:SetAttribute("LunaTopName",p.DisplayName) if top then words..="  •  РЕКОРД СЕРВЕРА" end end
             pay(p,sum,words..(best and old and "  •  ВАШ РЕКОРД" or "")) c.touch(p) S.tell(p)
         elseif what=="stage" then -- the lights are green for him
@@ -25339,7 +25405,7 @@ function Park.client(c)
             lap.t,lap.i=now,1 return
         end
         if not lap.t then return end
-        local g=Luna.GATES[lap.i+1] if g and Luna.through(lap.i+1,ax,az,x,z) then lap.i+=1 if lap.i==6 then c.net:FireServer("half") end end
+        local g=Luna.GATES[lap.i+1] if g and Luna.through(lap.i+1,ax,az,x,z) then lap.i+=1 if lap.i%3==0 then c.net:FireServer("gate",lap.i) end end
         local p=Luna.LAP[g or 1] if (p.x-x)^2+(p.z-z)^2>620^2 or now-lap.t>180 then lap.t=nil lap.i=0 end
     end
     -- through the burning hoop: the way of the car since the last frame crosses its plane
@@ -26996,7 +27062,7 @@ function Swat.client(c)
             local ok,t=pcall(function() local s=workspace:GetAttribute("NYDCall") return s and game:GetService("HttpService"):JSONDecode(s) end) K.call=ok and type(t)=="table" and t or nil
             prompt() lamps() paint()
             local wail=G.sirenOn==true and not street.on and v~=nil and select(3,c.car()).police==true if wail~=K.wail then K.wail=wail send("siren",wail) end
-            local hq=workspace:FindFirstChild("NYDUnit9") hall=hall or hq and hq:FindFirstChild("Room_hq_unit9") K.hall=hall if hall and hq then local d=((workspace.CurrentCamera.CFrame.Position-Swat.frame(R).Position)*V(1,.4,1)).Magnitude local s=d<(K.shown and 900 or 780) if s~=K.shown then K.shown=s hall.Parent=s and hq or nil end if d<420 and not K.bays and G.trafficModel3 then K.bays=K.show() elseif K.bays then local s2=d<520 for _,m in ipairs(K.bays) do if (m.Parent~=nil)~=s2 then m.Parent=s2 and c.scene or nil end end end end
+            local hq=workspace:FindFirstChild("NYDUnit9") hall=hall or hq and hq:FindFirstChild("Room_hq_unit9") K.hall=hall if hall and hq then local d=((workspace.CurrentCamera.CFrame.Position-Swat.frame(R).Position)*V(1,.4,1)).Magnitude local s=d<(K.shown and 900 or 780) if s~=K.shown then K.shown=s local h=G.estate and G.estate.house K.house=K.house or {m=hall,home=hq} if h then h.move(K.house,s) else hall.Parent=s and hq or nil end end if d<420 and not K.bays and G.trafficModel3 then K.bays={} task.spawn(K.show,K.bays) elseif K.bays then local s2=d<520 for _,m in ipairs(K.bays) do if (m.Parent~=nil)~=s2 then m.Parent=s2 and c.scene or nil end end end end
         end
         if K.fear and os.clock()-K.fear.at>1.6 then K.fear=nil end
         local n=K.netted() if trap.Enabled~=n then trap.Enabled=n end if n then local l=(player:GetAttribute("Net") or 0)-now() tFill.Size=UDim2.fromOffset(380*clamp(l/Swat.NET,0,1),8) pay.Text="ПРЕДЛОЖИТЬ ВЗЯТКУ"..(K.price and "  "..cash(K.price) or "") K.pull=max(0,(K.pull or 0)-dt*7) tear.Size=UDim2.fromOffset(380-6*min(1,K.pull),66-4*min(1,K.pull)) end
@@ -27004,8 +27070,8 @@ function Swat.client(c)
         if show then phase+=dt*(2.2+power*3.2) local a=math.sin(phase*2) for i,s in ipairs(sides) do local red=(a>0)==(i==1) s.BackgroundColor3=rgb(red and 0xFF2A2A or 0x2A6BFF) s.BackgroundTransparency=1-(.16+.42*power)*(.45+.55*abs(a)) end
             beat-=dt if beat<=0 then beat=1.15-power*.62 local s=K.heart if not s then s=Instance.new("Sound") s.Name="Heart" s.SoundId="rbxasset://sounds/bass.wav" s.Parent=game:GetService("SoundService") K.heart=s end s.Volume=G.muted and 0 or .12+.4*power s.PlaybackSpeed=.62 s:Play() task.delay(.21,function() if s.Parent then s.PlaybackSpeed=.5 s:Play() end end) end end
     end
-    function K.show() -- two cars of the squad in the open garage
-        local list={} local base=Swat.frame(R) local Rooms=require(script.Parent:WaitForChild("Rooms")) for i,q in ipairs({{"gclass_t3",0x15181F},{"bastion_t3",0x15181D}}) do local ok,m=pcall(G.trafficModel3,q[1],q[2]) if ok and m then m.Name="Unit9Car" m:PivotTo(Rooms.mark("hq_unit9",base,"bay"..i)) c.Chase.bar(m,q[1],m:GetPivot()) m.Parent=c.scene list[#list+1]=m end end return list
+    function K.show(list) -- two cars of the squad in the open garage
+        list=list or {} local t0=os.clock() local function rest() if os.clock()-t0>.002 then task.wait() t0=os.clock() end return true end local base=Swat.frame(R) local Rooms=require(script.Parent:WaitForChild("Rooms")) for i,q in ipairs({{"gclass_t3",0x15181F},{"bastion_t3",0x15181D}}) do local ok,m=pcall(G.trafficModel3,q[1],q[2],nil,nil,rest) if ok and m then m.Name="Unit9Car" m:PivotTo(Rooms.mark("hq_unit9",base,"bay"..i)) c.Chase.bar(m,q[1],m:GetPivot()) m.Parent=c.scene list[#list+1]=m end end return list
     end
     task.spawn(function() net=c.store:WaitForChild("SwatNet",120) if net then net.OnClientEvent:Connect(function(op,...) if on[op] then on[op](...) end end) end end)
     return K
@@ -27130,9 +27196,11 @@ function Gold.client(c)
     function K.state() local s=workspace:GetAttribute("NYDGold") if s~=K.raw then K.raw=s K.g=Gold.read(s) end return K.g end
     local boxes={} for i=1,3 do boxes[i]={kind=0,extra=i==2 and 3 or 0,half=i==2 and 3.9 or nil,mass=i==2 and 14000 or 2600,cool=0,velocity=0,x=0,y=-900,z=0,yaw=0} end K.boxes=boxes
     local function solids(on) c.flow.convoy=on and boxes or nil end -- the street cars keep their distance
-    local function clear() for _,b in pairs(K.bodies) do if b.m then b.m:Destroy() end end K.bodies={} solids(false) if K.dust then K.dust:Destroy() K.dust=nil end end
+    local function clear() K.epoch=(K.epoch or 0)+1 for _,b in pairs(K.bodies) do if b.m then G.raze(b.m) end end K.bodies={} solids(false) if K.dust then K.dust:Destroy() K.dust=nil end end
+    -- R119: one body after another and in small bites; all three in one frame cost 8 to 13 ms when the convoy came near
     local function build(i)
-        local m if i==2 then m=G.truck and G.truck("cash",0xD9A92F,Gold.LINES) else m=G.trafficModel3 and G.trafficModel3("gclass_t3",0x15181F) end if not m then return end
+        local t0=os.clock() local function rest() if os.clock()-t0>.002 then task.wait() t0=os.clock() end return true end
+        local m if i==2 then m=G.truck and G.truck("cash",0xD9A92F,Gold.LINES) else m=G.trafficModel3 and G.trafficModel3("gclass_t3",0x15181F,nil,nil,rest) end if not m then return end
         m.Name=i==2 and "GoldTruck" or "GoldGuard" for _,p in ipairs(m:GetDescendants()) do if p:IsA("BasePart") then p.CanCollide=false p.CanQuery=false p.CanTouch=false if i==2 and p.Name~="Glass" and p.Color==Color3.fromRGB(217,169,47) then p.Reflectance=.16 end end end
         local b={m=m} if i~=2 then b.bar=c.Chase.bar(m,"gclass_t3",m:GetPivot()) end m.Parent=c.scene return b
     end
@@ -27168,8 +27236,8 @@ function Gold.client(c)
             for _,b in ipairs(boxes) do if b.px and (b.x-v.x)^2+(b.z-v.z)^2<44^2 and abs((v.y or 0)-b.y)<6 then local hit=c.D.contact(v,b,b.x-b.px-v.x+(K.vx or v.x),b.z-b.pz-v.z+(K.vz or v.z)) if hit then K.rammed(b,v.hit and v.hit.force or .3) end end end
             K.vx,K.vz=v.x,v.z else K.vx,K.vz=nil,nil end
         for _,b in ipairs(boxes) do b.px,b.pz=b.x,b.z end
-        if d>1100 then if next(K.bodies) then for _,b in pairs(K.bodies) do if b.m then b.m:Destroy() end end K.bodies={} end return end
-        for i=1,3 do local b=K.bodies[i] if not b then b=build(i) if b then K.bodies[i]=b end end
+        if d>1100 then if next(K.bodies) then K.epoch=(K.epoch or 0)+1 for _,b in pairs(K.bodies) do if b.m then G.raze(b.m) end end K.bodies={} end return end
+        for i=1,3 do local b=K.bodies[i] if not b and not K.making then K.making=true local e=K.epoch task.spawn(function() local ok,made=pcall(build,i) K.making=nil if not ok then warn("[NYD] gold body: "..tostring(made)) elseif made then if e==K.epoch then K.bodies[i]=made else made.m:Destroy() end end end) end
             if b then local f=Gold.at(R,s-GAP[i]) b.m:PivotTo(f*C(0,.055,0)) if b.bar then local k=c.Chase.beat(t) if b.lit~=k then b.lit=k c.Chase.flash(b.bar,k) end end end end
         local truck=K.bodies[2] if truck and g.st=="open" and not K.dust then local p=Instance.new("Part") p.Anchored=true p.CanCollide=false p.CanQuery=false p.CanTouch=false p.Transparency=1 p.Size=V(4,1,1) p.CFrame=cf*C(0,3,12) p.Parent=c.scene local e=Instance.new("ParticleEmitter") e.Texture="rbxasset://textures/particles/sparkles_main.dds" e.Rate=26 e.Lifetime=NumberRange.new(.8,1.6) e.Speed=NumberRange.new(3,9) e.SpreadAngle=Vector2.new(60,60) e.LightEmission=.7 e.Color=ColorSequence.new(Color3.fromRGB(255,214,110)) e.Size=NumberSequence.new(.35) e.Parent=p local l=Instance.new("PointLight") l.Color=Color3.fromRGB(255,206,96) l.Range=26 l.Brightness=2.4 l.Parent=p K.dust=p elseif g.st~="open" and K.dust then K.dust:Destroy() K.dust=nil end
     end
@@ -27501,12 +27569,12 @@ function View.client(c)
     local things=Coral.things() for i,s in ipairs(Coral.SHADES) do things[#things+1]={model="bay_shade",cf=C(s[1],0,s[2])*A(0,s[3]+pi,0),far=300,small=i} end
     for i=1,4 do things[#things+1]={model="bay_ski",cf=C(4470+(i<3 and -1 or 1)*37,-6,1274+(i%2)*14)*A(0,(i<3 and -1 or 1)*pi/2,0),far=300} end
     for i,g in ipairs(Coral.GATES) do for _,s in ipairs({-1,1}) do things[#things+1]={model="bay_buoy",cf=C(g[1]-g.dz*Coral.WIDE*s,-6,g[2]+g.dx*Coral.WIDE*s)*A(0,i,0),far=900} end end
-    local function dress(t) local src=shelf and shelf:FindFirstChild(t.model) if not src then return false end local m=Instance.new("Model") m.Name="Coral_"..t.model if c.Rooms.dress(m,src,O*t.cf)==0 then m:Destroy() return false end if t.hotel then for _,p in ipairs(m:GetChildren()) do p.CastShadow=(G.quality or 2)>=3 end end m.Parent=top t.m=m return true end
+    local function dress(t) local src=shelf and shelf:FindFirstChild(t.model) if not src then return false end local m=Instance.new("Model") m.Name="Coral_"..t.model local t0=os.clock() if c.Rooms.dress(m,src,O*t.cf,function() if os.clock()-t0>.002 then pause() t0=os.clock() end end)==0 then m:Destroy() return false end if t.hotel then for _,p in ipairs(m:GetChildren()) do p.CastShadow=(G.quality or 2)>=3 end end m.Parent=top t.m=m return true end
     local function look(ex,ez) -- one new model in a frame, the nearest first
-        local q=G.quality or 2 local reach=({.55,.75,1,1.15})[q] local shades=({9,20,44,99})[q] local best,bd
+        local q=G.quality or 2 local reach=({.55,.75,1,1.15})[q] local shades=({9,20,44,99})[q] local best,bd local moved=0
         for _,t in ipairs(things) do local p=t.cf.Position local d=math.sqrt((p.X-ex)^2+(p.Z-ez)^2) local lim=t.far*reach if t.small and t.small%ceil(#Coral.SHADES/min(shades,#Coral.SHADES))~=0 and shades<#Coral.SHADES then lim=0 end
-            local on=d<lim+(t.m and t.m.Parent and 40 or 0) if t.m then if (t.m.Parent~=nil)~=on then t.m.Parent=on and top or nil end elseif on and (not bd or d<bd) then best,bd=t,d end if t.hotel then local f=far[t.model] local box=not (t.m and t.m.Parent) if (f.Parent~=nil)~=box then f.Parent=box and base or nil end end end
-        if best then dress(best) end
+            local on=d<lim+(t.m and t.m.Parent and 40 or 0) if t.m then if (t.m.Parent~=nil)~=on and moved<3 then moved+=1 t.m.Parent=on and top or nil end elseif on and (not bd or d<bd) then best,bd=t,d end if t.hotel then local f=far[t.model] local box=not (t.m and t.m.Parent) if (f.Parent~=nil)~=box then f.Parent=box and base or nil end end end
+        if best and not K.dressing then K.dressing=true task.spawn(function() local ok,err=pcall(dress,best) K.dressing=nil if not ok then warn("[NYD] coral thing: "..tostring(err)) end end) end -- R119: in small bites, a hotel cost 10 ms
     end
     K.things=things
     -- ===== near by: palms, lines, gardens, the lot, the pier
@@ -27563,7 +27631,7 @@ function View.client(c)
         local z=K.zones[name]
         if on and not z then local f=Instance.new("Folder") f.Name="NYDCoral_"..name K.zones[name]={f=f} f.Parent=top
             task.spawn(function() local ok,err=pcall(BUILD[name],f) if not ok and f.Parent then warn("[NYD] coral "..name..": "..tostring(err)) end if K.zones[name] and K.zones[name].f==f then K.zones[name].done=true end end)
-        elseif not on and z and z.done then z.f:Destroy() K.zones[name]=nil if name=="lot" then K.screen=nil end end
+        elseif not on and z and z.done then G.raze(z.f) K.zones[name]=nil if name=="lot" then K.screen=nil end end
     end
     -- ===== the car meet
     local net local meet,cars={},{} local function read() local s=workspace:GetAttribute("NYDMeet") if type(s)~="string" then return nil end local st,till=s:match("st=(%a+);t=([%d%.]+)") return st and {st=st,left=max(0,tonumber(till)-clock())} or nil end K.meet=read
@@ -32180,9 +32248,30 @@ local DEEP=CFrame.new(0,-380,0)
 function G.shelve(m,parent)
     local w=rolling[m] if w then w.deep=true w.last=nil end
     local pr=m.PrimaryPart and m.PrimaryPart:FindFirstChild("Hijack") if pr then pr.Enabled=false end
-    m:PivotTo(DEEP)
+    if G.glideReady(m) then G.glide(m,DEEP,true) else m:PivotTo(DEEP) end -- R119: an undamaged car goes down in one move
     local rec=G.trafficSkins and G.trafficSkins[m] if rec and rec.sets then G.tuck(rec.sets,m) end
     if m.Parent~=parent then m.Parent=parent end
+end
+function G.tally(name,t) local H=G.heavy if not H then return end local h=H[name] if not h then h={0,0} H[name]=h end h[1]+=t if t>h[2] then h[2]=t end end -- R119: one more row of the frame log (LOG P)
+-- R119: a district that is left goes piece by piece: to destroy thousands of parts in one frame was a hitch of its own
+local ruins,razing={},false
+function G.raze(m)
+    if not m then return end
+    ruins[#ruins+1]=m if razing then return end
+    razing=true
+    task.spawn(function()
+        task.wait()
+        local t=os.clock()
+        while ruins[1] do
+            local r=table.remove(ruins,1)
+            pcall(function() for _,p in ipairs(r:GetDescendants()) do
+                if os.clock()-t>.0012 then task.wait() t=os.clock() end
+                if p:IsA("BasePart") and p.Parent then p:Destroy() end
+            end end)
+            r:Destroy()
+        end
+        razing=false
+    end)
 end
 function G.fetch(m,parent) local w=rolling[m] if w then w.deep=nil w.last=nil end if m.Parent~=parent then m.Parent=parent end end
 -- the wheels move with their arches when the body is crushed: f(place of the hub) -> how far; nil puts them back
@@ -32205,6 +32294,7 @@ function G.wheelGround(m,cf) local w=rolling[m] if w and (cf or w.ground) then w
 local lists=setmetatable({},{__mode="k"})
 local moveParts,moveTo,moveN={},{},0
 function G.glideForget(m) lists[m]=nil end
+function G.glideReady(m) return lists[m]~=nil end
 -- one piece of the car takes the place of another (a lit lamp that of the dark one); a or b may be nil
 function G.glideSwap(m,a,b,rel)
     local l=lists[m] if not l then return end
@@ -33318,7 +33408,9 @@ local rest=rigid and p.HasSkinnedMesh
             list={}
         end
         for _,b in ipairs(list) do table.insert(G.INNER and G.INNER[e.cat] and rec.inner or rec.bones,b) end
-        p.CastShadow=e.cat=="P" or e.cat=="K" or e.cat=="X"
+        -- R119: the shadow of a street car is that of its big sheets; seals, black inserts of doors and bumpers, badges and rims lie inside
+        -- it and only cost drawing calls (a third of what forty cars threw into the shadow map)
+        p.CastShadow=(e.cat=="P" or e.cat=="X") and e.size.Magnitude>3 or e.cat=="K" and e.kind=="shell" and e.size.Magnitude>8
         if e.panel then p:SetAttribute("Panel",e.panel) end
         if e.cat=="G" then p:SetAttribute("Glass",true) end
         if G.LAMP[e.cat] and e.cat~="A" then p:SetAttribute("Lamp",e.cat) end
@@ -33341,7 +33433,7 @@ p.Parent=m
         for _,e in ipairs(list) do
             if buildSlice and buildSlice()==false then m:Destroy() return nil end
             local p=e.part:Clone()
-            dress(p,e,Color3.new(1,1,1))
+            dress(p,e,Color3.new(1,1,1)) if e.cat=="M" then p.CastShadow=false end
             if mods and G.dressMods then G.dressMods(p,e,mods,asset) end
             p.CFrame=origin*e.cf
             p.CanQuery=true p.CanCollide=false
@@ -39050,7 +39142,7 @@ function NY.build(G,R,folder,progress)
         local c=facades[id%#facades+1]
         local panes=({0x374555,0x2F4257,0x414653,0x586471})[id%4+1]
         windows(P(folder,t*C(0,h/2,w*.46),w,h,w*.92,c,id%4==1 and M.Brick or stone),returns)
-        P(folder,t*C(0,h*.54,-.26),w*.918,h*.83,1.2,panes,M.Glass,.13)
+        windows(P(folder,t*C(0,h*.54,-.26),w*.918,h*.83,1.2,panes,M.Glass,.13),{N.Front},true,true)
         if G.glaze then G.glaze(folder,t*C(0,h*.54,-.9),w*.918,math.floor(h*.83/14)*14,w*.111,id) end
         P(folder,t*C(0,h+.84,w*.43),w+2,2.1,w*.89,0xADA399,stone)
         if id%3~=2 then P(folder,t*C(-9,h+9,w*.51),w*.44,18,w*.53,c,stone) end
@@ -39079,7 +39171,7 @@ function NY.build(G,R,folder,progress)
                 P(m,f*C(0,5.9,-.51),w*.109,.27,.64,0xFFD4A0,glow)
             end
             for _,side in ipairs({-1,1}) do
-                P(m,t*C(side*w*.502,h*.43,w*.46),.51,h*.76,w*.84,panes,M.Glass,.11)
+                windows(P(m,t*C(side*w*.502,h*.43,w*.46),.51,h*.76,w*.84,panes,M.Glass,.11),{side>0 and N.Right or N.Left},true,true) -- R119: this sheet hid the windows of the side wall behind it
                 for k=1,7 do P(m,t*C(side*w*.505,h*.1*k,w*.46),.87,2.94,w*.87,c,stone) end
                 P(m,t*C(side*w*.47,12,-3),4.3,25,5.4,c,stone)
             end
@@ -39291,10 +39383,9 @@ function NY.build(G,R,folder,progress)
             elevation(cf*A(0,side*pi/2,0)*C(0,0,-depth/2),span,h,math.floor(x+z)+side,side==0 and band or nil)
         end
         local cladding,upper=storeys(key,cf,w,h,d,tint,M.Glass,.14)
-        if z<3600 and abs(x)<2100 then
-            windows(cladding,{N.Front,N.Back,N.Left,N.Right},upper~=nil)
-            if upper then windows(upper,{N.Front,N.Back,N.Left,N.Right}) end
-        end
+        local plain=z>=3600 or abs(x)>=2100 -- R119: towers at the edge of the city have windows too, only their roofs stay simple
+        windows(cladding,{N.Front,N.Back,N.Left,N.Right},plain or upper~=nil)
+        if upper then windows(upper,{N.Front,N.Back,N.Left,N.Right},plain) end
         if G.glaze then
             -- Skyline windows stay resident so distant towers are lit before their facades stream in.
             for side=0,3 do
@@ -39355,7 +39446,7 @@ function NY.build(G,R,folder,progress)
         local cf=C(X-2370,0,3620+j*148)
         local h=393+j*127
         local key=j==3 and "hudson" or nil
-        storeys(key,cf,146,h,118,0x597789,M.Glass,.23)
+        do local a,b=storeys(key,cf,146,h,118,0x597789,M.Glass,.23) for _,p in ipairs({a,b}) do windows(p,{N.Front,N.Back,N.Left,N.Right},true) end end
         G.part(folder,cf*C(0,h+42,0)*A(0,j%2*pi,0),V(146,84,118),0x7191A2,steel,"W")
         elevation(cf*C(0,0,-59),146,h,j,key and openBand(key,0))
     end
@@ -39551,7 +39642,7 @@ function NY.build(G,R,folder,progress)
     local top=deco(-71,4010,221,1110,7,"empire")
     for i=1,5 do P(folder,top*C(0,22+i*34,0),64-i*12,56,64-i*12,i<4 and 0xC8C5B7 or white,steel) end
     local terminal=C(X+1460,0,2820)*A(0,pi/2,0)
-    P(folder,terminal*C(0,54,0),278,107,222,0xB2A289,stone)
+    windows(P(folder,terminal*C(0,54,0),278,107,222,0xB2A289,stone),returns,true)
     for i=-1,1 do
         local t=terminal*C(i*74,0,-115)
         P(folder,t*C(0,52,0),56,65,6,0x4B6570,steel,.18)
@@ -39770,10 +39861,8 @@ function NY.build(G,R,folder,progress)
                     local wall=facades[n%#facades+1]
                     local shell=P(m,t*C(0,h/2,49),127,h,98,wall,n%3==1 and M.Brick or stone)
                     local rich
-                    if z<=2600 and abs(x)<2100 then
-                        windows(shell,returns)
-                        rich=dress(m,t,127,h,n,q,4.35)
-                    end
+                    windows(shell,returns,z>2600) -- R119: the last row before the river stood without a single window: grey boxes at the end of every avenue
+                    if z<=2600 and abs(x)<2100 then rich=dress(m,t,127,h,n,q,4.35) end
                     P(m,t*C(0,10,-1),116,17,2,0x5A6B70,steel,.12)
                     for k=1,math.floor((h-24)/14) do
                         P(m,t*C(0,17+k*14,-.83),115,9,2,0x455462,M.Glass,.14)
@@ -40560,6 +40649,11 @@ function NY.build(G,R,folder,progress)
             queue={} revisions={} freshNext=false
         else
             -- nearest last: the pump takes from the end
+            -- R119: at speed the blocks ahead go first, what lies behind the car waits
+            if moving then
+                local dx,dz=ax-x,az-z
+                for _,b in ipairs(candidates) do if (b.x-x)*dx+(b.z-z)*dz<0 then b.distance*=3 end end
+            end
             table.sort(candidates,function(a,b)return a.distance>b.distance end)
             -- Retire distant cells first; then oldest urgent/ordinary cells, while keeping
             -- close visible scenery lowest priority. Equal-rank order is deterministic.
@@ -41856,7 +41950,7 @@ end
         local candidates,hit=nearbyParking(v.x,v.z,radius)
         if hit then parkingHits+=1 else parkingMisses+=1 end
         lastParkingVisits=#candidates
-        local made=0
+        local made,freed=0,0
         for _,i in ipairs(candidates) do
             local p=parked[i]
             local b=p.body
@@ -41876,7 +41970,8 @@ end
                     G.fetch(p.car,parent)
                     if p.box then p.box.off=nil end
                 end
-            elseif p.car and dist>range*1.3 then
+            elseif p.car and dist>range*1.3 and freed<2 then -- R119: no more than two at a time, a car park passed at speed gave them all back at once
+                freed+=1
                 if p.solid then p.solid=nil solid(p.car,false) end
                 G.shelve(p.car,parent)
                 if b then b.gone=true p.body=nil if p.temp then R.space.clear(p.temp) p.temp=nil end mendCar(p.car,true) end
@@ -50506,7 +50601,7 @@ local function render(delta)
     if G.snow then G.safe("winter",G.snow.tick,math.min(delta,.1)) end if G.newyear then G.safe("newyear",G.newyear.tick,math.min(delta,.1)) end
     if G.yard then G.safe("yard",G.yard.frame,os.clock(),camera.CFrame.Position) end
     if G.convoy then G.safe("convoy",G.convoy.tick,math.min(delta,.12),walker,garage or trial.active or G.story and G.story.on) end
-    if walker.x>R.origin+2750 or G.airport.active then G.safe("airport",G.airport.tick,walker,math.min(delta,.12)) if G.liberty then G.safe("airport gates",G.liberty.tick,walker.x-R.origin,walker.z,math.min(delta,.1)) end end
+    if walker.x>R.origin+1700 or G.airport.active then G.safe("airport",G.airport.tick,walker,math.min(delta,.12)) if G.liberty then G.safe("airport gates",G.liberty.tick,walker.x-R.origin,walker.z,math.min(delta,.1)) end end
     if G.luna then G.safe("luna",G.luna.tick,camera.CFrame.Position,math.min(delta,.1)) end
     if G.coral then G.safe("coral",G.coral.tick,camera.CFrame.Position,math.min(delta,.1)) end
     if G.burglar then G.safe("burglar",G.burglar.tick,math.min(delta,.1)) end
@@ -50608,7 +50703,7 @@ local function render(delta)
         progressTrial(dt,gas)
         score=score+v.slide*abs(v.speed)*dt*.59
         -- look ahead of a fast car, so the next blocks are built before they are reached
-        if now>=nextDetail then local lead=math.clamp(v.speed,0,330)*.7 show(v.x,v.z,false,v.x+sin(v.travel)*lead,v.z-cos(v.travel)*lead) nextDetail=now+.117 end
+        if now>=nextDetail then local lead=math.clamp(v.speed,0,460)*.85 show(v.x,v.z,false,v.x+sin(v.travel)*lead,v.z-cos(v.travel)*lead) nextDetail=now+.117 end
     end
     if G.pump then G.pump() end
     if G.posts then G.safe("posts",G.posts,dt) end
@@ -50806,7 +50901,7 @@ function G.photoFrame(dt) -- the city goes on around the player who takes pictur
     if G.story and G.story.at then here=setmetatable({x=G.story.at.X,z=G.story.at.Z,speed=0},{__index=v})
     elseif G.rise and G.rise.at then here=setmetatable({x=G.rise.at.X,z=G.rise.at.Z,speed=0},{__index=v}) end
     crowds(here,dt,true)
-    if here.x>R.origin+2750 or G.airport.active then G.safe("airport",G.airport.tick,here,dt) end
+    if here.x>R.origin+1700 or G.airport.active then G.safe("airport",G.airport.tick,here,dt) end
     flow.footMode=true flow.realCar=G.story and G.story.car or v
     flow:update(here,dt,false,D,index,palette[paint])
     flow.footMode=false flow.realCar=nil
@@ -51133,6 +51228,9 @@ print("[NYD] Ready",#R.edges,"road segments",#Motors,"cars")
       </Item>
     </Item>
   </Item>
+
+
+
 
 
 

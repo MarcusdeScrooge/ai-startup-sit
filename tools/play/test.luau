@@ -7982,7 +7982,7 @@ do
       for i=1,60*70 do local q=P[k%#P+1] if (v.x-X-q.x)*q.fx+(v.z-q.z)*q.fz>0 then k+=1 q=P[k%#P+1] end local a=P[(k+1)%#P+1] v.yaw=math.atan2(a.x-(v.x-X),-(a.z-v.z)) v.travel=v.yaw v.speed=speed S.carAt[me]=V(v.x,0,v.z) frames(1,1/60) if i%2==0 then task.wait() end
         if L.lap.last and k>=#P*2-3 then over=1 break end end
       return over==1,v.serial-serial end
-    L.lap.last=nil local ok,hits=lap(118) report("LAP120 one lap",ok,"hits",hits,"time",L.lap.last and string.format("%.2f",L.lap.last),"gui",L.gui.Enabled,L.head.Text) for i=1,20 do frames(2) task.wait(.05) end
+    L.lap.last=nil local ok,hits=lap(84) report("LAP120 one lap",ok,"hits",hits,"time",L.lap.last and string.format("%.2f",L.lap.last),"gui",L.gui.Enabled,L.head.Text) for i=1,20 do frames(2) task.wait(.05) end
     report("LAP120 paid",pr.cash-cash0,"best",pr.life.luna and pr.life.luna.lap,"medal",pr.life.luna and pr.life.luna.medal,"record",workspace:GetAttribute("LunaTop"),workspace:GetAttribute("LunaTopName"),L.boards and L.boards[1].Text) assert(ok and hits==0 and pr.cash-cash0>=300 and workspace:GetAttribute("LunaTop"))
     local c1=pr.cash S.report(me,"lapped",20) assert(pr.cash==c1,"a lap without a start is paid") flow.enabled=true report("LAP120 PASS")
   end)

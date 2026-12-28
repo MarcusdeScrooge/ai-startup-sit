@@ -410,7 +410,7 @@ function Park.client(c)
             lap.t,lap.i=now,1 return
         end
         if not lap.t then return end
-        local g=Luna.GATES[lap.i+1] if g and Luna.through(lap.i+1,ax,az,x,z) then lap.i+=1 if lap.i==6 then c.net:FireServer("half") end end
+        local g=Luna.GATES[lap.i+1] if g and Luna.through(lap.i+1,ax,az,x,z) then lap.i+=1 if lap.i%3==0 then c.net:FireServer("gate",lap.i) end end
         local p=Luna.LAP[g or 1] if (p.x-x)^2+(p.z-z)^2>620^2 or now-lap.t>180 then lap.t=nil lap.i=0 end
     end
     -- through the burning hoop: the way of the car since the last frame crosses its plane
