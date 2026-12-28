@@ -8,6 +8,15 @@ local stone,steel,glow,grass=M.Concrete,M.Metal,M.Neon,M.Grass
 local charcoal,brass,white,amber=0x202835,0xBB905C,0xF5EFE1,0xFFC17A
 -- R64: restrained avenue finish. Reuse the existing authored RGBA bay atlas; let the
 -- real native glass substrate read through its daytime window pixels, not more emissive layers.
+-- R125: six painted facades (tools/eye/facades.py) in place of one flat picture for the whole city: 1 brick with stone sills, 2 limestone, 3 glass,
+-- 4 bands of windows, 5 loft, 6 post-war grid. The panes sit where the lit windows of the night are.
+NY.FACADES={"134032196720694","140373718594720","107190912868467","123346765891786","125437472763310","120324071776049"}
+function NY.facadeOf(material,v,x,z) -- which one a wall wears: the same wall always the same
+    local n=math.sin(x*12.9898+z*78.233)*43758.5453 n-=math.floor(n)
+    if material==Enum.Material.Glass then return 3 end
+    if material==Enum.Material.Brick then return n<.6 and 1 or 5 end
+    return ({2,6,4,1,2,6})[1+math.floor(n*5.999)]
+end
 NY.FACADE_FINISH={glassMin=.14,glassVariation=.12,arcadeTransparency=.14,corniceY=16.8,corniceZ=-.35,corniceHeight=3.6,corniceDepth=1.2}
 function NY.facadeTextureTransparency(variation,glass)
     if glass then return NY.FACADE_FINISH.glassMin+variation*NY.FACADE_FINISH.glassVariation end
@@ -460,7 +469,7 @@ function NY.build(G,R,folder,progress)
         for _,face in ipairs(faces) do
             do
                 local tile=Instance.new("Texture")
-                tile.Texture="rbxassetid://78487523748071"
+                tile.Texture="rbxassetid://"..NY.FACADES[NY.facadeOf(p.Material,r4,pos.X,pos.Z)]
                 tile.Face=face
                 tile.StudsPerTileU=u tile.StudsPerTileV=vv
                 tile.OffsetStudsU=math.floor(r4*u) tile.OffsetStudsV=math.floor(r1*vv*.5)
@@ -2041,7 +2050,8 @@ function NY.build(G,R,folder,progress)
             for _,side in ipairs({-1,1}) do tree(C(X+x,0,445+side*44),28+6*cos(i),i*side+111) end
         end
     end
-    local asphalt=0x55575B -- R118: the new surface is darker by itself than the engine's; R119: neutral and darker, the lines stand out
+    local asphalt=0x434549 -- R125: measured in tools/eye against the owner's examples
+    -- was 0x55575B -- R118: the new surface is darker by itself than the engine's; R119: neutral and darker, the lines stand out
     local loop=R.roads[3]
     for _,x in ipairs({-640,170,810}) do
         local f=C(X+x,0,222.5)
