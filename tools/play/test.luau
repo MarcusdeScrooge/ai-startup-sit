@@ -7557,7 +7557,7 @@ do
     -- the streets round the plaza are built again with the real trees
     local count,ballsOf,snow,grass=0,0,0,0 local t1=os.clock()
     while os.clock()-t1<25 do frames(6,1/20) task.wait(.1) end
-    for _,p in ipairs(workspace:GetDescendants()) do if p:IsA("MeshPart") and p.Name=="Tree" then count+=1 elseif p:IsA("BasePart") then if p.Material==Enum.Material.LeafyGrass and p:IsA("Part") and p.Shape==Enum.PartType.Ball then ballsOf+=1 elseif p.Material==Enum.Material.Snow then snow+=1 elseif p.Material==Enum.Material.Grass then grass+=1 if grass<9 then report("WINTER93 grass",p:GetFullName(),tostring(p.Size)) end end end end
+    for _,p in ipairs(workspace:GetDescendants()) do if p:IsA("MeshPart") and p.Name=="Tree" then count+=1 elseif p:IsA("BasePart") then if p.Material==Enum.Material.LeafyGrass and p:IsA("Part") and p.Shape==Enum.PartType.Ball then if not p:GetFullName():find("NYDPortal",1,true) then ballsOf+=1 end elseif p.Material==Enum.Material.Snow then snow+=1 elseif p.Material==Enum.Material.Grass then grass+=1 if grass<9 then report("WINTER93 grass",p:GetFullName(),tostring(p.Size)) end end end end
     report("WINTER93 trees",count,"old round crowns left",ballsOf,"snow",snow,"grass",grass) report("WINTER93 exchanged",G.grown) assert(count>12 and snow>0 and ballsOf<count,"the city has not changed")
     -- R95: full trees only round the camera
     do local q0=G.quality local one for _,p in ipairs(workspace:GetDescendants()) do if p:IsA("MeshPart") and p.Name=="Tree" and p.Size.Y>20 and p.Transparency==0 and not p:FindFirstAncestor("NYDWood") then one=p break end end assert(one,"no light tree")
@@ -7596,6 +7596,14 @@ do
   end)
   guard("lunadump97",function() -- every part of the island as numbers, for a picture outside the engine
     local L=G.luna local X=R.origin place({x=X-3700,y=0,z=1900,yaw=0}) flow.enabled=false for i=1,260 do frames(2,1/30) task.wait(.05) if L.ready and L.zones.park and L.zones.park.done and L.zones.south and L.zones.south.done then break end end wait_(1)
+    if G.LUNAT then for k,q in pairs(G.LUNAT) do workspace:SetAttribute("Luna_"..k,workspace:GetServerTimeNow()-q) end frames(3) end
+    local buf,n={},0 local function flush() if #buf>0 then print("[PLAY] LD "..table.concat(buf,"|")) buf={} end end
+    for _,p in ipairs(L.top:GetDescendants()) do if p:IsA("BasePart") and p.Transparency<.95 then local a,b,c,q=p.CFrame:ToAxisAngle() local x=p.CFrame local r={x:GetComponents()} for i=1,3 do r[i]=string.format("%.1f",r[i]-(i==1 and X or 0)) end for i=4,12 do r[i]=string.format("%.2f",r[i]) end
+      buf[#buf+1]=table.concat({p:IsA("MeshPart") and p.MeshId:match("%d+") or p.ClassName=="Part" and p.Shape.Name:sub(1,1) or "W",p.Name:sub(1,8),table.concat(r,","),string.format("%.2f,%.2f,%.2f",p.Size.X,p.Size.Y,p.Size.Z),p.Color:ToHex()},";") n+=1 if #buf>=2 then flush() if n%600==0 then task.wait() end end end end flush() report("LUNADUMP",n)
+    for _,m in ipairs(L.kitNames or {}) do report("LUNAMESH",m) end
+  end)
+  guard("isledump99",function() -- the same for SOLITUDE and the tower
+    local V=Vector3.new local L=G.luna local X=R.origin place({x=X-3700,y=0,z=1900,yaw=0}) flow.enabled=false player:SetAttribute("OnFoot",true) player:SetAttribute("NoCar",true) player.Character:PivotTo(CFrame.new(X-4050,6,4330)) for i=1,200 do frames(2,1/30) task.wait(.05) if L.ready and L.zones.isle and L.zones.isle.done then break end end wait_(1)
     if G.LUNAT then for k,q in pairs(G.LUNAT) do workspace:SetAttribute("Luna_"..k,workspace:GetServerTimeNow()-q) end frames(3) end
     local buf,n={},0 local function flush() if #buf>0 then print("[PLAY] LD "..table.concat(buf,"|")) buf={} end end
     for _,p in ipairs(L.top:GetDescendants()) do if p:IsA("BasePart") and p.Transparency<.95 then local a,b,c,q=p.CFrame:ToAxisAngle() local x=p.CFrame local r={x:GetComponents()} for i=1,3 do r[i]=string.format("%.1f",r[i]-(i==1 and X or 0)) end for i=4,12 do r[i]=string.format("%.2f",r[i]) end
@@ -7750,6 +7758,7 @@ local flat=0
     me:SetAttribute("InParking",false) player:SetAttribute("InParking",false) me:SetAttribute("InApartment",false) player:SetAttribute("InApartment",false)
     -- from afar the boxes, near by the house itself; the tower stops a helicopter, its flats do not hold a wall
     ch:PivotTo(CFrame.new(X-640,4,1500)) live_(1.4) G.estate.sight() local base_=workspace:FindFirstChild("NYDLuna") local farI=base_ and base_:FindFirstChild("LS_Far_isle",true) report("HOMES99 far picture",farI~=nil,workspace.NYDPortal_isle:FindFirstChild("Room_house_isle")~=nil) assert(farI and not workspace.NYDPortal_isle:FindFirstChild("Room_house_isle")) ch:PivotTo(CFrame.new(X+I.x+10,6,I.z+60)) live_(1.4) G.estate.sight() assert(not base_:FindFirstChild("LS_Far_isle",true) and workspace.NYDPortal_isle:FindFirstChild("Room_house_isle"),"the house does not come back")
+    for i=1,120 do frames(2,1/30) task.wait(.05) if G.luna.zones.isle and G.luna.zones.isle.done then break end end local palms=0 for _,p in ipairs(base_:GetDescendants()) do if p.Name=="leaf" then palms+=1 end end report("HOMES99 palms",palms) assert(palms>=5,"a bare island")
     for _,y in ipairs({60,200,340}) do assert(workspace:Raycast(V(X-3500,y,1900),V(0,0,-300),rp),"no wall at "..y) end
     player:SetAttribute("OnFoot",false) report("HOMES99 PASS")
   end)

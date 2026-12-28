@@ -101,7 +101,7 @@ function Park.client(c)
         -- R99: TIDE TOWER, the terminal of SOLITUDE and the island itself
         raise("r99_tide",O*C(Luna.TIDE.x,0,Luna.TIDE.z),base,{skip=set("rail lit"),shadow=true}) K.lit=raise("r99_tide",O*C(Luna.TIDE.x,0,Luna.TIDE.z),base,{only=set("lit")}) for _,q in ipairs(K.lit) do q.p.Transparency=1 end
         raise("r99_terminal",O*C(Luna.TERMINAL.x,0,Luna.TERMINAL.z),base,{shadow=true})
-        local list=raise("r99_isle",O*C(Luna.ISLE.x,0,Luna.ISLE.z),base) if G.winter then for _,q in ipairs(list) do if q.name=="lawn" then q.p.Color=rgb(0xDDE4EA) q.p.Material=M.Snow end end end
+        raise("r99_isle",O*C(Luna.ISLE.x,0,Luna.ISLE.z),base)
         local sign=part(base,O*C(-3468,15.6,944.4),V(26,3,.4),0x1B1E33) text(sign,N.Back,"SOLITUDE  •  ТЕРМИНАЛ",0xFFE08A,Enum.Font.GothamBlack) local sign2=part(base,O*C(Luna.TIDE.x,20.4,Luna.TIDE.z+58.4),V(30,4,.6),0x1B1E33) text(sign2,N.Back,"TIDE TOWER",0xFFF4E2,Enum.Font.GothamBlack)
         local top_=O*C(Luna.ISLE.x+59,81.9,Luna.ISLE.z+6) K.beacon=part(base,top_,V(3.2,3.2,3.2),0xFFF0C8,M.Neon,{shape=Enum.PartType.Ball})
         local h=part(base,top_,V(.2,.2,.2),0,nil,{alpha=1}) K.lantern=h K.rays={}
@@ -219,7 +219,7 @@ function Park.client(c)
         for i=0,5 do lampPost(f,-3650,2130+i*170,i%2==0) end for _,z in ipairs({2080,2960}) do lampPost(f,-4330,z,true) lampPost(f,-3690,z,true) end
         if G.tree then for i=0,9 do G.tree(f,O*C(-3664,0,2170+i*88),25+i%3*3,i*17+5) if i%4==3 then pause() end end end
         for i=0,8 do line(-3590+i*15,1950,.4,40) end
-        for i,q in ipairs({{-3592,2100},{-3468,2104},{-3596,2048},{-3464,2052},{-3560,2126},{-3500,2128}}) do raise("r99_palm",O*C(q[1],0,q[2])*A(0,i*1.9,0),f,{shadow=true}) end -- R99: round BOARDWALK HOUSE
+        if not G.winter then for i,q in ipairs({{-3592,2100},{-3468,2104},{-3596,2048},{-3464,2052},{-3560,2126},{-3500,2128}}) do raise("r99_palm",O*C(q[1],0,q[2])*A(0,i*1.9,0),f,{shadow=true}) end end -- R99: round BOARDWALK HOUSE; on SOLITUDE it is always summer
     end
     local function zone(name,on)
         local z=K.zones[name]

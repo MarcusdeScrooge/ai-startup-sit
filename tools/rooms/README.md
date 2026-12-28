@@ -9,3 +9,4 @@
 - Материалы: ambientCG (CC0), скачиваются через ветку `nyd/assets`: `assets/textures.json` → `fetch-textures.yml` → ветка `nyd/tex`, класть в `/home/claude/rooms/tex`.
 - После загрузки: номер в `assets/manifest.json`, имя файла в `versions.json`, затем `data.py` пишет `src_r55/RoomsData.lua`. Модуль `Rooms.lua` ставит комнату: `Rooms.raise(имя, CFrame)`, `Rooms.mark(имя, CFrame, место)`.
 - Проверка в движке: `rooms86`.
+- R99: `shore.py` (три квартиры LUNA SHORE), `isle.py` (дом на острове SOLITUDE, внутри и снаружи), `board.py` (BOARDWALK HOUSE). Полный счёт одной комнаты 2–3 минуты.
