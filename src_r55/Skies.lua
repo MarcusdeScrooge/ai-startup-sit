@@ -55,8 +55,8 @@ local function grey(c,k,cool) -- the same light without its colour
     local l=(c.R*.2126+c.G*.7152+c.B*.0722)*k
     return Color3.new(clamp(l*(1-cool),0,1),clamp(l,0,1),clamp(l*(1+cool),0,1))
 end
-Skies.NOON={exp=.43,sat=.05,con=.075,eds=.28,den=.10,haze=.42,lift=.012,spec=.82}
-function Skies.noon(h) return smooth(6.6,8.4,h)*(1-smooth(15.4,16.9,h)) end
+Skies.NOON={exp=.4,sat=.05,con=.075,eds=.28,den=.10,haze=.42,lift=.012,spec=.82}
+function Skies.noon(h) return smooth(6.6,8.4,h)*(1-smooth(15.3,17.3,h)) end
 function Skies.new(G,player)
     local lighting=game:GetService("Lighting")
     for _,t in ipairs(Skies.LOOKS) do for _,k in ipairs(COL) do if type(t[k])=="number" then t[k]=G.color(t[k]) end end end
@@ -166,7 +166,7 @@ function Skies.new(G,player)
         -- R119: the day the owner called cloying: two and a half times too much light burnt the grass to lime and the sand to white, the blue
         -- sky painted every shade. Measured on his video against his own examples: the day has now the exposure of the evening he likes,
         -- hardly any added colour, more contrast, shade without blue and a thin haze at the horizon. Evening and night stay as they were.
-        do local k=Skies.noon(h) if k>0 then local N=Skies.NOON
+        do local k=Skies.noon(h)*(1-.75*over) if k>0 then local N=Skies.NOON
             t.exp-=N.exp*k t.sat+=(N.sat-t.sat)*k t.con+=N.con*k t.eds*=1-N.eds*k t.den*=1+N.den*k t.haze*=1+N.haze*k t.lift=N.lift*k
             t.out=t.out:Lerp(grey(t.out,1.1,.012),k*.8) t.amb=t.amb:Lerp(grey(t.amb,1,.01),k*.7) t.sun=t.sun:Lerp(Color3.new(1,.955,.89),k*.6)
             t.air=t.air:Lerp(grey(t.air,1,.025),k*.6) t.dec=t.dec:Lerp(grey(t.dec,1,.06),k*.6) t.tint=t.tint:Lerp(Color3.new(1,.992,.975),k*.7) end end
