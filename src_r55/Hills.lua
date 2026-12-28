@@ -40,7 +40,7 @@ end
 -- driveways and lanes: {points {x,z,y}…, half width}. They are roads too, only narrow
 Hills.LANES={}
 local BIN=64 local bins={}
-local function put(list,half,flat) for i=1,#list-1 do local a,b=list[i],list[i+1] local q={a=a,b=b,half=half,flat=flat,dx=b.x-a.x,dz=b.z-a.z} q.l2=q.dx*q.dx+q.dz*q.dz local r=half+34 for i_=floor((min(a.x,b.x)-r)/BIN),floor((max(a.x,b.x)+r)/BIN) do for j=floor((min(a.z,b.z)-r)/BIN),floor((max(a.z,b.z)+r)/BIN) do local k=i_*4096+j local t=bins[k] if not t then t={} bins[k]=t end t[#t+1]=q end end end end
+local function put(list,half,flat,lane) for i=1,#list-1 do local a,b=list[i],list[i+1] local q={a=a,b=b,half=half,flat=flat,lane=lane,dx=b.x-a.x,dz=b.z-a.z} q.l2=q.dx*q.dx+q.dz*q.dz local r=half+34 for i_=floor((min(a.x,b.x)-r)/BIN),floor((max(a.x,b.x)+r)/BIN) do for j=floor((min(a.z,b.z)-r)/BIN),floor((max(a.z,b.z)+r)/BIN) do local k=i_*4096+j local t=bins[k] if not t then t={} bins[k]=t end t[#t+1]=q end end end end
 put(Hills.path,Hills.HALF)
 -- the streets of the suburb MAPLE HILLS on the level ground: x0,z0,x1,z1, name
 Hills.WIDE=17.5
@@ -48,15 +48,16 @@ Hills.STREETS={{-640,-1290,-640,-2167,"NORTH AVENUE"},{900,-1390,900,-2167,"MAPL
 for _,q in ipairs(Hills.STREETS) do put({{x=q[1],z=q[2],y=0},{x=q[3],z=q[4],y=0}},Hills.WIDE,true) end
 function Hills.lane(knots,half) -- the same spline for a small way; answers its points
     local P={} local n=#knots for i=1,n-1 do local a,b,c,d=knots[max(1,i-1)],knots[i],knots[i+1],knots[min(n,i+2)] local len=sqrt((c[1]-b[1])^2+(c[2]-b[2])^2) local m=max(1,ceil(len/10)) for j=0,m-1 do local t=j/m local p={} for k=1,3 do p[k]=b[k]+.5*t*(c[k]-a[k]+t*(2*a[k]-5*b[k]+4*c[k]-d[k]+t*(3*(b[k]-c[k])+d[k]-a[k]))) end P[#P+1]={x=p[1],z=p[2],y=p[3]} end end P[#P+1]={x=knots[n][1],z=knots[n][2],y=knots[n][3]}
-    for i,p in ipairs(P) do local a,b=P[max(1,i-1)],P[min(#P,i+1)] local dx,dz=b.x-a.x,b.z-a.z local l=max(1e-4,sqrt(dx*dx+dz*dz)) p.fx,p.fz=dx/l,dz/l end P.half=half Hills.LANES[#Hills.LANES+1]=P put(P,half) return P
+    for i,p in ipairs(P) do local a,b=P[max(1,i-1)],P[min(#P,i+1)] local dx,dz=b.x-a.x,b.z-a.z local l=max(1e-4,sqrt(dx*dx+dz*dz)) p.fx,p.fz=dx/l,dz/l end P.half=half Hills.LANES[#Hills.LANES+1]=P put(P,half,nil,true) return P
 end
 -- level places for houses and look-outs: x,z,y, half sizes, turn, how far the slope reaches
 Hills.PADS={}
 function Hills.pad(x,z,y,hx,hz,turn,blend) local p={x=x,z=z,y=y,hx=hx,hz=hz,s=sin(turn or 0),c=cos(turn or 0),blend=blend or 60} Hills.PADS[#Hills.PADS+1]=p return p end
 -- the nearest road there: distance from its edge (below 0: on it), its height, half width
 function Hills.road(x,z)
-    local t=bins[floor(x/BIN)*4096+floor(z/BIN)] if not t then return nil end local best,y,half,flat
-    for i=1,#t do local q=t[i] local u=((x-q.a.x)*q.dx+(z-q.a.z)*q.dz)/q.l2 u=u<0 and 0 or u>1 and 1 or u local ex,ez=x-q.a.x-q.dx*u,z-q.a.z-q.dz*u local d=sqrt(ex*ex+ez*ez)-q.half if not best or d<best then best,y,half,flat=d,q.a.y+(q.b.y-q.a.y)*u,q.half,q.flat end end
+    local t=bins[floor(x/BIN)*4096+floor(z/BIN)] if not t then return nil end local best,y,half,flat local main,my,mh,mf,lane
+    for i=1,#t do local q=t[i] local u=((x-q.a.x)*q.dx+(z-q.a.z)*q.dz)/q.l2 u=u<0 and 0 or u>1 and 1 or u local ex,ez=x-q.a.x-q.dx*u,z-q.a.z-q.dz*u local d=sqrt(ex*ex+ez*ez)-q.half if q.lane and d<1 then lane=true end if d<1.5 and not q.lane and not (main and d>=main) then main=d my,mh,mf=q.a.y+(q.b.y-q.a.y)*u,q.half,q.flat end if not best or d<best then best,y,half,flat=d,q.a.y+(q.b.y-q.a.y)*u,q.half,q.flat end end
+    if lane and main then return main,my,mh,mf end -- where a drive leaves the road, the road goes first
     return best,y,half,flat
 end
 function Hills.land(x,z) -- the relief with its level places, before the roads are cut into it
@@ -84,8 +85,17 @@ function Hills.onView(x,z) local p=Hills.VIEW return abs(x-p.x)<p.hx and z-p.z>-
 -- R109: homes on the slope. The floor of the garage lies level with the road; hard: the soil keeps this level up to the road's edge
 Hills.RIDGE={x=-873,y=210,z=-3437}
 do local s=Hills.RIDGE local p=Hills.pad(s.x,s.z+6,s.y-.45,47,29.5,0,34) p.hard=true Hills.FLOORS={{x0=s.x-46,z0=s.z-22,x1=s.x+46,z1=s.z+36,y=s.y+.03}} end
+-- ASHFORD HALL on the flat top: the house and its forecourt lie high, the garage under them opens through a gate in the great wall towards the road.
+-- Two floors over one another: Hills.at (set by the client) says how high he is just now
+Hills.ASHFORD={x=690,y=258,z=-3656} Hills.DECKS={}
+do local s=Hills.ASHFORD local x,y,z=s.x,s.y,s.z
+    Hills.pad(x,z-12,y-1.7,64,68,0,42) Hills.pad(x,z+77,y-15.5,62,22,0,26) local p=Hills.pad(x,z+6,y-15.5,32,48,0,4) p.hard=true
+    Hills.DECKS[1]={x0=x-62,z0=z,x1=x+62,z1=z+56,y=y-1.17,low={x0=x-28,z0=z-19.5,x1=x+28,z1=z+57,y=y-14.97}}
+    s.drive=Hills.lane({{552,-3561.7,248.05},{564,-3571.8,247.25},{573,-3579.6,247.05},{588,-3594,249.4},{607,-3613.6,253.2},{630,-3628,y-1.2}},8.5) s.exit=Hills.lane({{x,z+53,y-15},{x,z+66,y-15.7},{x-.5,z+84,y-17.8},{x-1,z+104,y-19}},8.5)
+end
 function Hills.inside(x,z) return z<-1570 and z>-4430 and x>-2200 and x<2200 end
 function Hills.ground(x,z) -- what a car stands on: height, kind
+    for _,q in ipairs(Hills.DECKS) do local l=q.low if x>l.x0 and x<l.x1 and z>l.z0 and z<l.z1 and Hills.at and Hills.at()<q.y-3 then return l.y,"paving" end if x>q.x0 and x<q.x1 and z>q.z0 and z<q.z1 then return q.y,"paving" end end
     local d,y,_,flat=Hills.road(x,z) if d and flat and d>.2 and d<6.6 then return .4,"paving" end if d and d<=1.5 then return y,"asphalt" end if Hills.onView(x,z) then return Hills.VIEW.y+.08,"asphalt" end for _,q in ipairs(Hills.FLOORS) do if x>q.x0 and x<q.x1 and z>q.z0 and z<q.z1 then return q.y,"paving" end end local h=Hills.height(x,z) if h<-4 then return nil end return h,"grass"
 end
 -- ------------------------------------------------------------------------------------------------ the server pours the land

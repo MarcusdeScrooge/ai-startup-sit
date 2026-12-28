@@ -355,8 +355,14 @@ local function villa(lot,id,title,price,turn,ox,oz,gate,look)
     R.flats[#R.flats+1]={key=id,id=id,title=title,price=price,villa=true,base=base,mid=base,bw=50,bd=34,y=1,wide=50,tall=13,room="room_"..id,outer="house_"..id,look=look,lot=lot,desc="Дом с садом за живой изгородью и своим гаражом, на тихой улице у южной набережной",
         door=base*CFrame.new(0,-.9,18.4)*TURN_,gate=base*CFrame.new(gate[1],-.9,gate[2])*TURN_} R.flatBy[id]=R.flats[#R.flats]
 end
-villa(31,"cedar","CEDAR HOUSE",520000,2,0,-24,{34.5,-5.2},"oak")
-villa(30,"manor","WHITE MANOR",1150000,2,0,-24,{35.4,11.3},"white")
+-- R111: both can be walked through now (tools/rooms/cedar2.py, manor2.py, module Walkin): a door, rooms on two floors, a garage for two whose shutters open to the drive
+local function walkable(lot,id,title,price,o)
+    villa(lot,id,title,price,2,0,-24,{o.gx,14},o.look) local f=R.flatBy[id] local base=f.base local out=(base*CFrame.new(o.gx,0,33)).Position local l=base:VectorToWorldSpace(Vector3.new(0,0,1))
+    f.villa=nil f.house=true f.walk=true f.outer="house_"..id.."2" f.room="room_"..id.."2" f.garage=o.garage f.leaf=o.leaf f.wide,f.deep,f.tall=78,36,o.tall f.bw,f.bd=80,38 f.desc=o.desc f.yard=true f.shutter=o.shutter
+    f.start={out.X-R.origin,out.Z,math.atan2(l.X,-l.Z),1} f.door=base*CFrame.new(o.dx,-.4,o.dz)*CFrame.Angles(0,math.pi,0) f.gate=base*CFrame.new(o.gx,-.9,o.garage[4])*CFrame.Angles(0,math.pi,0)
+end
+walkable(31,"cedar","CEDAR HOUSE",520000,{gx=31,dx=1,dz=18.6,garage={18.5,-11.5,43.5,13},tall=28,look="oak",leaf=0x3A2416,shutter=0x7A5236,desc="Деревянный дом с садом и бассейном: вход через настоящую дверь, гостиная с кухней у стеклянной стены, кинозал, две спальни, терраса над гаражом на две машины"})
+walkable(30,"manor","WHITE MANOR",1150000,{gx=35.6,dx=0,dz=17.4,garage={26.5,-7.5,44.5,15},tall=28,look="white",leaf=0x27433C,shutter=0xD8D2C4,desc="Белый загородный дом: зал с лестницей и галереей, гостиная с камином, кабинет, столовая, кухня, три спальни, балкон над крыльцом, фонтан в саду и гараж на две машины"})
 -- R99: homes of LUNA SHORE (module Luna, tools/rooms/shore.py, board.py): the better the place, the view and the rooms, the higher the price.
 -- porch: the entrance of a smaller class; under: the car park beside the axis of the house (two flats in one tower); outer: the house comes as a baked model
 flat("salt","salt","SALT STUDIO",48000,-3530,2064,2,92,48,26,at(-3530,2039.1,0),{room="room_salt",tall=12,wide=38,look="white",gate=at(-3557,2039.4,0),outer="house_salt",desc="LUNA SHORE, прямо на пляже: белая студия с досками для сёрфинга, море под балконом"})
@@ -382,6 +388,12 @@ do -- R109: GLASS RIDGE on the slope above SKYLINE DRIVE (tools/rooms/ridge.py, 
     R.flats[#R.flats+1]={key="ridge",id="ridge",title="GLASS RIDGE",price=1850000,house=true,walk=true,base=base,mid=base,bw=90,bd=46,y=s.y,wide=88,deep=44,tall=40,room="room_ridge",outer="house_ridge",look="white",leaf=0x7A4A2C,under=CFrame.new(0,-12,0),
         garage={-44,-22,26,22},plate=CFrame.new(26.6,8.8,22.7),start={s.x-11,s.z+29,math.pi,s.y},door=base*CFrame.new(35,0,23.4)*TURN_,gate=base*CFrame.new(-11,0,23)*TURN_,
         desc="Холмы над городом, SKYLINE DRIVE: три этажа, двенадцать комнат, вход через настоящую дверь, терраса с бассейном над всем центром и гараж на пять машин с воротами прямо на серпантин"} R.flatBy.ridge=R.flats[#R.flats]
+end
+do -- R110: ASHFORD HALL, the old family house on the flat top (tools/rooms/ashford.py): its forecourt lies above the motor house that opens through the great wall to the road
+    local s=Hills.ASHFORD local base=CFrame.new(R.origin+s.x,s.y,s.z) local TURN_=CFrame.Angles(0,math.pi,0)
+    R.flats[#R.flats+1]={key="ashford",id="ashford",title="ASHFORD HALL",price=7500000,house=true,walk=true,trust=true,base=base,mid=base,bw=124,bd=112,y=s.y,wide=120,deep=100,tall=46,room="room_ashford",outer="house_ashford",look="white",leaf=0x20302A,shutter=0x4A2F1E,under=CFrame.new(0,-12,0),
+        gy=-15,levels={-15,-1.2},garage={-28,-19.5,28,56},plate=CFrame.new(0,12.6,.72),start={s.x,s.z+64,math.pi,s.y-15.5},door=base*CFrame.new(0,0,2.4)*TURN_,gate=base*CFrame.new(0,-15,57)*TURN_,
+        desc="Вершина холма над SKYLINE DRIVE, дом старой семьи: зал с двойной лестницей, библиотека, столовая на двенадцать мест, музыкальный салон, зимний сад, бильярдная с экраном, фонтан во дворе и под ним гараж на восемь машин с воротами в большой стене. Говорят, один шкаф в библиотеке открывается"} R.flatBy.ashford=R.flats[#R.flats]
 end
 -- R92: AURORA, the restaurant in a tower of the same street as the first homes: a storey open to the city like a flat, but nobody's
 R.aurora={key="lot148",id="aurora",title="AURORA",bw=106,bd=94,y=180,wide=66,tall=15,mid=at(593,1176,0)+Vector3.new(0,180,0),base=at(593,1176,0)*CFrame.new(0,180,-47+21.4),door=at(593,1127.4,0),room="room_aurora"}

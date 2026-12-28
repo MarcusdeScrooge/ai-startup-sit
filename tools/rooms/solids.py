@@ -1,0 +1,4 @@
+"""only the boxes of a house, without painting it: python3 solids.py ashford  -> out/house_NAME.json gets the new solids and marks"""
+import sys, json, importlib; name = sys.argv[1]; sys.argv = ['x']; sys.path.insert(0, '/home/claude/rooms'); m = importlib.import_module(name); H = getattr(m, name)(); f = f'/home/claude/rooms/out/house_{name}.json'; d = json.load(open(f))
+for n, z in enumerate(H.zones): H.o.marks[f'zone{n+1}'] = [round((z[0]+z[2])/2, 3), round((z[4]+z[5])/2, 3), round((z[1]+z[3])/2, 3), 0]; H.o.marks[f'size{n+1}'] = [round(z[2]-z[0], 3), round(z[5]-z[4], 3), round(z[3]-z[1], 3), 0]
+F = lambda v: [round(float(x), 4) for x in v]; d['solids'] = [dict(p=F(s['p']), r=F(s['r']), s=F(s['s'])) for s in H.o.solids]; json.dump(d, open(f, 'w')); print(len(d['solids']), sorted(H.o.marks)[:60])

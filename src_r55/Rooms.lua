@@ -4,6 +4,8 @@
 local Rooms={}
 local V,C,A=Vector3.new,CFrame.new,CFrame.Angles
 local Data=require(script.Parent:WaitForChild("RoomsData"))
+-- the file keeps a box that is not turned without its nine numbers, one that is turned about the vertical with its angle
+for _,d in pairs(Data) do for _,k in ipairs({"solids","glass","neon"}) do for _,q in ipairs(d[k] or {}) do if not q.r then local a=q.y or 0 local c,s=math.cos(a),math.sin(a) q.r={c,0,s,0,1,0,-s,0,c} end end end end
 Rooms.DATA=Data
 Rooms.ASSETS={} for name,d in pairs(Data) do if (d.asset or 0)>0 then Rooms.ASSETS[#Rooms.ASSETS+1]={name,d.asset} end end
 table.sort(Rooms.ASSETS,function(a,b) return a[1]>b[1] end)

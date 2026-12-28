@@ -15,8 +15,9 @@ local Water=require(script.Parent:WaitForChild("Water"))
 Estate.Water=Water
 local function hex(h) return typeof(h)=="Color3" and h or Color3.fromRGB(math.floor(h/65536)%256,math.floor(h/256)%256,h%256) end
 Estate.hex=hex
-Estate.tier={studio=1,loft=2,penthouse=3,hudson=4,park432=4,chrysler=5,empire=5,parktower=6,beach=7,brick=2,kyoto=4,duplex=6,cedar=4,manor=5,salt=1,carousel=4,horizon=6,isle=7,pelican=8,azur=8,ridge=4}
+Estate.tier={studio=1,loft=2,penthouse=3,hudson=4,park432=4,chrysler=5,empire=5,parktower=6,beach=7,brick=2,kyoto=4,duplex=6,cedar=4,manor=5,salt=1,carousel=4,horizon=6,isle=7,pelican=8,azur=8,ridge=4,ashford=5}
 Estate.RENT={every=72000,sum=25000} -- R99: the berths of SOLITUDE
+Estate.TRUST={every=72000,sum=42000} -- R110: the family safe of ASHFORD HALL
 Estate.STOW={x=-13800,y=0,z=14000,yaw=0} -- where the car object waits while the player has no car in the street
 local W,D=156,76 -- car park, studs
 Estate.size={W=W,D=D}
@@ -1387,8 +1388,7 @@ function Estate.server(c)
         if not f or not (p:GetAttribute("InParking") or f.data.house) or not i or m.hidden or not owns(p,id) then return end
         if not owns(p,f.id) then note(p,"ПАРКИНГ ТОЛЬКО ДЛЯ ЖИТЕЛЕЙ  •  КУПИТЕ КВАРТИРУ") return end
         if f.data.walk and not p:GetAttribute("InParking") then -- R109: straight out of the bay where it stands
-            local root=c.rootOf(p) local best,bd for _,b in ipairs(Walk.bays(f.data)) do local d=root and (b.p-root.Position).Magnitude or 0 if not bd or d<bd then best,bd=b,d end end
-            if best and bd<60 then dispatch(p,i,best.p,best.yaw) return end
+            local root=c.rootOf(p) local at,yaw=Walk.start(f.data,root and root.Position or f.data.base.Position) if at then dispatch(p,i,at,yaw) return end
         end
         dispatch(p,i,f.curb,f.yaw)
     end
@@ -1397,7 +1397,7 @@ function Estate.server(c)
         if c.stars(p)>0 then note(p,"СНАЧАЛА ОТОРВИТЕСЬ ОТ ПОЛИЦИИ") return end
         if c.hustle() and c.hustle().isHot(p) then note(p,"УГНАННУЮ МАШИНУ ЗДЕСЬ НЕ ОСТАВИТЬ  •  СДАЙТЕ ЕЁ СКУПЩИКУ") return end
         local base=f.data.base local q=base:PointToObjectSpace(at) local g=f.data.garage
-        if E.leaveAt(p,base*C(math.clamp(q.X+6,g[1]+3,g[3]-3),3.4,math.clamp(q.Z,g[2]+4,g[4]-4))) and life(p).home~=id then life(p).home=id c.touch(p) share(p) end
+        if E.leaveAt(p,base*C(math.clamp(q.X+(q.X>0 and f.data.gy and -8 or 6),g[1]+3,g[3]-3),(f.data.gy or 0)+3.4,math.clamp(q.Z,g[2]+4,g[4]-4))) and life(p).home~=id then life(p).home=id c.touch(p) share(p) end
     end
     function ops.tune(p,id)
         local f=flats[p:GetAttribute("InParking") or ""] or flats[p:GetAttribute("InApartment") or ""]
@@ -1556,6 +1556,13 @@ function Estate.server(c)
                     elseif res==true then life(p).home=f.id c.touch(p) share(p) note(p,f.title.."  •  КУПЛЕНО  •  ТЕПЕРЬ ВЫ ЖИВЁТЕ ЗДЕСЬ") end
                 end)
             end
+            if f.trust then rec.room.vault.Triggered:Connect(function(p) -- R110: once in twenty hours the owner opens the family safe
+                local l,root=life(p),living(p) if not l or not root or p:GetAttribute("InApartment")~=f.id or (root.Position-rec.room.vault.Parent.Position).Magnitude>14 then return end
+                if not owns(p,f.id) then note(p,"СЕЙФ ОТКРЫВАЕТ ТОЛЬКО ХОЗЯИН ДОМА") return end
+                local t=os.time() local left=(tonumber(l.trust) or 0)+Estate.TRUST.every-t
+                if left>0 then note(p,string.format("СЕЙФ ПУСТ  •  СЛЕДУЮЩИЙ ДОХОД ЧЕРЕЗ %d Ч %02d МИН",math.floor(left/3600),math.floor(left%3600/60))) return end
+                l.trust=t Economy.add(p,Estate.TRUST.sum,"trust") c.touch(p) note(p,"ДОХОД СЕМЬИ  •  +"..money(Estate.TRUST.sum))
+            end) end
             if f.isle then -- R99: SOLITUDE: the cars stay on LUNA SHORE, between them and the house flies the air taxi
                 local function fly(p,way,after) local S=c.copter and c.copter() if not S then return end if guests.isGuest(p) or not owns(p,f.id) then note(p,"АЭРОТАКСИ ИЗ ДОМА ТОЛЬКО ДЛЯ ХОЗЯИНА  •  СТОЯНКА У ПЛОЩАДКИ") return end if S.taxi(p,way,true,after) then guests.reset(p) end end
                 rec.room.down.Triggered:Connect(function(p) local root=living(p) if p:GetAttribute("InApartment")==f.id and root and (root.Position-rec.room.down.Parent.Position).Magnitude<=12 then fly(p,"back",function(q) q:SetAttribute("InApartment",f.id) q:SetAttribute("InParking",f.id) walk(q,bayside(f.id)) end) end end)
@@ -2016,16 +2023,16 @@ function Estate.client(c)
         local turf=workspace:WaitForChild("NYDTurf",60) if turf then task.wait(2) for _,m in ipairs(turf:GetDescendants()) do if m:IsA("Model") and m.Name=="Room_camp" then solid(m) end end end
     end)
     task.spawn(function()
-        for _,f in ipairs(R.flats) do
+        for _,f in ipairs(R.flats) do task.spawn(function() -- all at once: a phone should not draw the rooms of far homes for the first minute
             local room=workspace:WaitForChild("NYDApartment_"..f.id,60)
             local t0=os.clock()
             while room and not room:GetAttribute("Furnished") and os.clock()-t0<40 do task.wait(.5) end
             task.wait(1)
-            if room then big[#big+1]={m=room,kind="room",id=f.id,at=(f.house and f.mid or f.base).Position,far=(f.house or f.villa) and 500 or 0,most=f.walk and 330 or nil,on=true} end
+            if room then big[#big+1]={m=room,kind="room",id=f.id,at=(f.house and f.mid or f.base).Position,far=(f.house or f.villa) and 500 or 0,most=f.walk and (f.trust and 380 or 330) or nil,on=true} end
             if f.outer and (not f.villa or f.isle or f.bay) then local m=workspace:WaitForChild("NYDPortal_"..f.id,20) local h=m and m:WaitForChild("Room_"..f.outer,20) if h then big[#big+1]={m=h,home=m,kind="outer",id=f.id,at=V(f.mid.Position.X,f.walk and f.y or 0,f.mid.Position.Z),far=f.isle and 420 or f.bay and 260 or 160,on=true} end end -- R99: from afar a few boxes stand for it (module LunaPark)
             local park=workspace:WaitForChild("NYDParking_"..f.id,20)
             if park then big[#big+1]={m=park,kind="park",id=f.id,at=Estate.room(f).Position,on=true} end
-        end
+        end) end
     end)
     local nextLook,refresh=0,true
     for _,name in ipairs({"InParking","InApartment","Owned","Paints","Mods","NYDOwnDriving","NoCar"}) do player:GetAttributeChangedSignal(name):Connect(function() sight(true) refresh=true end) end

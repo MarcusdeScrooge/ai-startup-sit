@@ -6,7 +6,7 @@ quick = '--quick' in sys.argv
 class House:
     def __init__(s, name, sky=(.5, .54, .6)):
         s.name = name; s.i = Room('room_'+name, eye=(0, 6, 0)); s.o = Room('house_'+name, eye=(0, 16, 90)); s.i.sky = sky; s.o.sky = (1.12, 1.12, 1.14); s.doors = []; s.zones = []
-    def wall(s, x0, z0, x1, z1, y, h, t, front, back, ops=(), side=0, base='ffffff', solid=True, frame='f4f1ea', up=0.):
+    def wall(s, x0, z0, x1, z1, y, h, t, front, back, ops=(), side=0, base='ffffff', solid=True, frame='f4f1ea', up=0., ends=(1., 1.), iends=((1., 1.), (1., 1.))):
         """from (x0,z0) to (x1,z1): front is the face to the left hand of who walks from start to end when z grows to the south... it is +z for a wall drawn towards +x.
         front, back: (colour, texture, material). side: 1 the front is outside, -1 the back is outside, 0 both faces are inside. ops: (a, b, sill, head, kind[, colour]) along the wall;
         kind: win, tall (window to the floor), door, arch, front (the way in: its leaf is moved by the game), open"""
@@ -15,7 +15,7 @@ class House:
             if b-a < .02 or hi-lo < .02: return
             for sg, c, r in faces:
                 if c is None: continue
-                hi_ = hi+up if up and r is s.o and hi > h-.01 else hi; a_, b_ = (a-t/2 if a < .01 else a, b+t/2 if b > L-.01 else b) if r is s.o else (a+.36 if a < .01 else a, b-.36 if b > L-.01 else b); col, tex, mat = (tuple(c)+(None, 'poly'))[:3] if len(c) < 3 else c; G = F.at((a_+b_)/2, (lo+hi_)/2, sg*t/2) if sg > 0 else Frame(F([(a_+b_)/2, (lo+hi_)/2, -t/2]), F.R @ RY(pi)); r.flat(G, b_-a_, hi_-lo, mat or 'poly', col, tex=tex, dens=.8 if r is s.i else .7)
+                hi_ = hi+up if up and r is s.o and hi > h-.01 else hi; a_, b_ = (a-t/2*ends[0] if a < .01 else a, b+t/2*ends[1] if b > L-.01 else b) if r is s.o else (a+.36*iends[sg < 0][0] if a < .01 else a, b-.36*iends[sg < 0][1] if b > L-.01 else b); col, tex, mat = (tuple(c)+(None, 'poly'))[:3] if len(c) < 3 else c; G = F.at((a_+b_)/2, (lo+hi_)/2, sg*t/2) if sg > 0 else Frame(F([(a_+b_)/2, (lo+hi_)/2, -t/2]), F.R @ RY(pi)); r.flat(G, b_-a_, hi_-lo, mat or 'poly', col, tex=tex, dens=.8 if r is s.i else .7)
                 if r is s.i and lo < .01 and base: r.block(F.at((a+b)/2, .28, sg*(t/2+.06)), b-a, .56, .12, 'poly', base, skip='kb' if sg > 0 else 'fb', dens=.4)
             if solid: s.o.solid(F.at((a+b)/2, (lo+hi)/2, 0), b-a, hi-lo, t)
         c = 0.

@@ -1,7 +1,8 @@
 -- R109. HOMES ONE WALKS INTO: a house that stands in the open world with a real front door, many rooms, stairs and a garage whose shutters open to
 -- the road. No button carries anybody inside: where one stands decides whether he is at home (Walk.inside, asked by Estate three times a second).
 -- The model comes from tools/rooms (plan.py): house_X is the outside with every solid box, room_X the inside with its painted light. Places are marks:
--- leaf (the hinge of the front door), door, zoneN/sizeN (the rooms), carN (bays), shutN (shutters), lift, pool, fire, scope.
+-- leaf (the hinge of the front door), door, zoneN/sizeN (the rooms), carN (bays, turned as the car stands), out (where a car starts from, if not from its bay),
+-- shutN (shutters), lift, pool, fire, scope, secret (a shelf that is a door), vault, fountain. f.gy: the height of the garage floor.
 local Walk={}
 local Rooms=require(script.Parent:WaitForChild("Rooms"))
 local V,C,A=Vector3.new,CFrame.new,CFrame.Angles
@@ -10,16 +11,24 @@ local pi,sin,cos,abs,min,max,floor,clamp=math.pi,math.sin,math.cos,math.abs,math
 local function data(f) return Rooms.DATA[f.outer] end
 -- far: what stands for the house when it is far away; dim: the dark inside behind the glass while the rooms are not drawn. x,y,z,w,h,d,colour
 Walk.SHAPE={
+    cedar={far={{-6,6.6,0,48,13.8,34,0xA9744A},{-6,19.8,0,48,11.8,34,0x9C6840},{-6,26.4,0,53,1.2,40,0x2A2B2F},{31,6.6,.5,26,13.4,25,0xE2DDD2},{31,.4,30,24,.7,34,0x9D9A92}},dim={{-6,6.2,0,46.6,12,32.6},{-6,19.6,0,46.6,11.2,32.6},{31,5.6,.5,24.6,11,23.6}}},
+    manor={far={{0,13,-1,53,26.4,35,0xEDEAE2},{0,28.6,-1,55,5,26,0x4A5058},{0,33,-1,55,5,12,0x4A5058},{35.6,6,3.5,19,12,23,0xEDEAE2},{35.6,14.6,3.5,20,4,15,0x4A5058},{0,13.6,20.5,21,1.2,9,0xF7F4EC},{35.6,.4,31,18,.7,32,0x9A6350}},dim={{0,6.4,-1,50.6,12.4,32.6},{0,20,-1,50.6,11.4,32.6},{35.6,5.6,3.5,17.6,11,21.6}}},
     ridge={far={{0,6.6,0,88,13.8,44,0x8E8F8D},{9,20.6,-5,70,12.6,34,0xE4E1DA},{9,20.4,12.2,60,9,.6,0x2A3138},{-26.3,20.4,-3,.6,9,24,0x2A3138},{9,27.3,-3,74,1.2,40,0xF0EEE8},{19,33.6,-7,50,11,30,0xE4E1DA},{12,33.6,8.2,34,8,.6,0x2A3138},{35,24,11,18,33,22,0x8A5A33},{35,25,22.2,13,26,.6,0x2A3138},{19,41.6,-3,56,1.4,44,0xF4F2EC},{-35.5,14.4,-4,16,1.6,28,0x49BFD0}},
         dim={{0,6.4,-.5,86,12.4,42},{9,20.4,-5.2,68.6,12,32.6},{19,33.4,-7.2,48.6,11,28.6},{35,20,16.6,16.4,24,9}}},
+    ashford={far={{0,14.2,-23,77,31,47,0xCDBF9F},{0,35.6,-23,66,10,36,0x4A5058},{0,30.6,-23,80,1.6,50,0xE6DCC6},{0,14,8,26,30,2,0x8E8672},{0,31.4,6,29,3,12,0xE9DFCA},{0,34.6,6,15,3.4,11,0xE1D6BE},{48.4,5.4,-19,19,13,30,0xBFD2D4},{0,-8.6,28,124,15,56.6,0xC3B594},{0,-1,28,122,.5,55,0xD4C29C},{0,-9.6,56.6,17,10.8,.6,0x2A2622},{0,.4,34,16,3,16,0xD9CDB2},{-27,42,-12,4,14,7,0xCDBF9F},{27,42,-12,4,14,7,0xCDBF9F},{-27,42,-36,4,14,7,0xCDBF9F},{27,42,-36,4,14,7,0xCDBF9F}},
+        dim={{0,14.4,-23,74.6,28,44.6},{0,-9,8,55,11.6,55}}},
 }
 function Walk.mark(f,key,room) local d=Rooms.DATA[room and f.room or f.outer] local m=d and d.marks[key] return m and f.base*C(m[1],m[2],m[3])*A(0,m[4] or 0,0),m end
 function Walk.inside(f,pos,room) -- in one of its rooms (the terraces are the street)
     local z=f.zones if not z then z={} local d=data(f) for i=1,12 do local a,b=d.marks["zone"..i],d.marks["size"..i] if a then z[#z+1]={a[1],a[2],a[3],b[1]/2,b[2]/2,b[3]/2} end end f.zones=z end
     local p=f.base:PointToObjectSpace(pos) for i,q in ipairs(z) do if abs(p.X-q[1])<q[4] and abs(p.Y-q[2])<q[5] and abs(p.Z-q[3])<q[6] then return true,i end end return false
 end
-function Walk.bays(f) local t=f.bays if t then return t end t={} f.bays=t for i=1,12 do local cf=Walk.mark(f,"car"..i,true) if cf then local q=cf*A(0,0,0) local look=f.base:VectorToWorldSpace(V(0,0,1)) t[i]={cf=C(q.Position)*(f.base-f.base.Position)*A(0,pi,0),p=q.Position,yaw=math.atan2(look.X,-look.Z)} end end return t end
-function Walk.garage(f,pos) local g=f.garage local p=f.base:PointToObjectSpace(pos) return g~=nil and p.X>g[1] and p.X<g[3] and p.Z>g[2] and p.Z<g[4] and p.Y>-3 and p.Y<9 end
+function Walk.bays(f) local t=f.bays if t then return t end t={} f.bays=t for i=1,12 do local cf=Walk.mark(f,"car"..i,true) if cf then local q=cf*A(0,0,0) local look=q.LookVector t[i]={cf=q,p=q.Position,yaw=math.atan2(look.X,-look.Z)} end end return t end
+function Walk.garage(f,pos) local g=f.garage local p=f.base:PointToObjectSpace(pos) return g~=nil and p.X>g[1] and p.X<g[3] and p.Z>g[2] and p.Z<g[4] and p.Y>(f.gy or 0)-3 and p.Y<(f.gy or 0)+9 end
+function Walk.start(f,pos) -- where a car of his begins to drive: at the mark "out", else in the bay next to him
+    local cf=Walk.mark(f,"out",true) if cf then local l=cf.LookVector return cf.Position,math.atan2(l.X,-l.Z) end
+    local best,bd for _,b in ipairs(Walk.bays(f)) do local d=(b.p-pos).Magnitude if not bd or d<bd then best,bd=b,d end end if best and bd<60 then return best.p,best.yaw end
+end
 -- ===================================================================== server: the house as Estate expects a home
 -- K: tools(model),money
 function Walk.build(K,f)
@@ -28,12 +37,18 @@ function Walk.build(K,f)
     local portal=Instance.new("Model") portal.Name="NYDPortal_"..f.id portal.Parent=workspace local O=K.tools(portal).outside() Rooms.raise(f.outer,base,{parent=portal})
     local dm=Walk.mark(f,"door") local door=O.part(C(dm.Position)*(base-base.Position),4,6,.6,0,nil,{alpha=1,ghost=true,soft=true})
     if f.plate then local b=O.part(base*f.plate,5.4,2.3,.24,0x14181E,M.SmoothPlastic) O.sign(b,Enum.NormalId.Back,f.title..(f.price>0 and "\n"..K.money(f.price) or ""),0xF4E9D2,Enum.Font.GothamBold) end
+    if f.yard then local gx=f.garage and (f.garage[1]+f.garage[3])/2 or 35 -- the way over the pavement, the board with the price at the hedge
+        for _,q in ipairs({{0,6.4,0xB7B2A8},{gx,17,0x9D9A92}}) do O.part(base*C(q[1],-.86,56),q[2],.5,24,q[3],M.Concrete,{soft=true}) O.part(base*C(q[1],-.52,48.4),q[2],.5,4.6,q[3],M.Concrete,{soft=true}) end
+        local s=Walk.mark(f,"sign") O.part(s*C(0,2.4,0),.35,4.8,.35,0x2A2320,M.Wood) O.part(s*C(2.2,4.5,0),4.8,.3,.3,0x2A2320,M.Wood) for _,q in ipairs({-1,1}) do O.part(s*C(2.4+q*1.6,4.1,0),.08,.6,.08,0x1A1A1A,M.Metal,{ghost=true}) end
+        local board=O.part(s*C(2.4,2.9,0),4.2,2.1,.22,0xF4EFE4,M.Wood) for _,n in ipairs({Enum.NormalId.Front,Enum.NormalId.Back}) do O.sign(board,n,f.title..(f.price>0 and "\n"..K.money(f.price) or ""),0x27433C,Enum.Font.GothamBold) end end
     local pm,ps=Walk.mark(f,"pool"),d.marks.poolsize if pm then local w=O.part(pm,ps[1],ps[2],ps[3],0x4FC4D4,M.Glass,{alpha=.42,ghost=true,soft=true}) w.Reflectance=.12 w.Name="PoolWater" end
+    local vm=Walk.mark(f,"vault",true) local vault if vm then local p=T.part(vm,1,1,1,0,nil,{alpha=1,ghost=true,soft=true}) vault=T.prompt(p,"Забрать доход семьи","Семейный сейф",{key=Enum.KeyCode.E,dist=8}) end
+    for i=1,48 do local cf=Walk.mark(f,"seat"..i,true) if not cf then break end K.seat(T,cf) end
     local fm=Walk.mark(f,"fire") if fm then local p=O.part(fm,1,1,1,0,nil,{alpha=1,ghost=true,soft=true}) local flame=Instance.new("Fire") flame.Size=5 flame.Heat=7 flame.Parent=p end
     local lm=Walk.mark(f,"lift",true) or base*C(-42.6,3.4,2) local lift=T.part(lm,1,1,1,0,nil,{alpha=1,ghost=true,soft=true})
     local down=T.prompt(lift,"Все ваши машины","Нижний гараж",{key=Enum.KeyCode.E,dist=9}) local leave=T.prompt(lift,"Выйти","",{key=Enum.KeyCode.G,dist=1}) leave.Enabled=false
     local function eye(key) local cf=Walk.mark(f,key,true) return cf and C(cf.Position)*(base-base.Position) end
-    return {model=model,door=door,leave=leave,down=down,inside=eye("in"),byLift=C(lm.Position)*(base-base.Position)*C(3,0,0),porch=C(dm.Position)*(base-base.Position)*C(0,0,2),furnish=function() end}
+    return {vault=vault,model=model,door=door,leave=leave,down=down,inside=eye("in"),byLift=C(lm.Position)*(base-base.Position)*C(3,0,0),porch=C(dm.Position)*(base-base.Position)*C(0,0,2),furnish=function() end}
 end
 -- ===================================================================== the device
 -- c: G,R,player,street,Park (LunaPark),say,owned(id),net() -> EstateNet,car() -> the car he drives or nil,carKind
@@ -42,15 +57,22 @@ function Walk.client(c)
     local function rgb(h) return Color3.fromRGB(floor(h/65536)%256,floor(h/256)%256,h%256) end
     for _,f in ipairs(R.flats) do if f.walk then
         local h={f=f,open=0,shut=0} K.homes[#K.homes+1]=h local d=data(f) local base=f.base
-        for _,s in ipairs(d.solids) do local r=s.r local cf=base*C(s.p[1],s.p[2],s.p[3],r[1],r[2],r[3],r[4],r[5],r[6],r[7],r[8],r[9]) local e=abs(r[4])*s.s[1]/2+abs(r[5])*s.s[2]/2+abs(r[6])*s.s[3]/2 local lo,hi=s.p[2]-e,s.p[2]+e if hi>1.2 and lo<8 and s.s[1]*s.s[3]>.2 then R.space.add(cf,V(s.s[1],s.s[2],s.s[3]),M.Concrete,nil,nil,true) end end
+        for _,s in ipairs(d.solids) do local r=s.r local cf=base*C(s.p[1],s.p[2],s.p[3],r[1],r[2],r[3],r[4],r[5],r[6],r[7],r[8],r[9]) local e=abs(r[4])*s.s[1]/2+abs(r[5])*s.s[2]/2+abs(r[6])*s.s[3]/2 local lo,hi=s.p[2]-e,s.p[2]+e local on=false for _,L in ipairs(f.levels or {0}) do if hi>L+1.2 and lo<L+(f.levels and 3.4 or 8) then on=true end end if f.yard and base.Y+hi<=1.12 and base.Y+hi>.6 and s.s[1]>3 and s.s[3]>3 then R.space.add(cf,V(s.s[1],s.s[2],s.s[3]),M.Concrete) elseif on and s.s[1]*s.s[3]>.2 then R.space.add(cf,V(s.s[1],s.s[2],s.s[3]),M.Concrete,nil,nil,true) end end
         local l,q=d.marks.leaf,d.marks.leafsize local w,t=q and q[1] or 4.4,q and q[2] or 8.8 local fo=Instance.new("Folder") fo.Name=f.id fo.Parent=top h.fo=fo
         h.hinge=base*C(l[1],l[2],l[3])*A(0,l[4] or 0,0) h.w,h.t=w,t h.door={} local f0=h.hinge*C(w/2,t/2,0) local tone=f.leaf or 0x7A4A2C
         local function on(p) h.door[#h.door+1]={p=p,rel=f0:ToObjectSpace(p.CFrame)} return p end h.leaf=on(part(fo,f0,V(w-.1,t-.1,.34),tone,M.WoodPlanks)) h.leaf.CanCollide=true h.leaf.Name="Leaf" for _,s in ipairs({-1,1}) do on(part(fo,f0*C(w/2-.7,0,s*.34),V(.22,t*.42,.22),0xC9A052,M.Metal)) for i=-1,1 do on(part(fo,f0*C(-.3,i*t*.29,s*.2),V(w*.62,t*.2,.06),tone,M.Wood)) end end
         -- shutters of the garage: slats that run up under the ceiling
-        h.shutters={} for i=1,6 do local m,sz=d.marks["shut"..i],d.marks["shutsize"..i] if m then local sh={at=base*C(m[1],m[2],m[3]),w=sz[1],h=sz[2],p={}} for k=0,4 do local p=part(fo,sh.at*C(0,-sz[2]/2+sz[2]*(k+.5)/5,0),V(sz[1],sz[2]/5-.08,.4),k%2==0 and 0x3A4048 or 0x434A53,M.Metal) p.CanCollide=true p.Name="Shutter" sh.p[#sh.p+1]=p end h.shutters[#h.shutters+1]=sh end end
+        h.shutters={} for i=1,6 do local m,sz=d.marks["shut"..i],d.marks["shutsize"..i] if m then local sh={at=base*C(m[1],m[2],m[3]),w=sz[1],h=sz[2],p={}} for k=0,4 do local p=part(fo,sh.at*C(0,-sz[2]/2+sz[2]*(k+.5)/5,0),V(sz[1],sz[2]/5-.08,.4),f.shutter and (k%2==0 and f.shutter or f.shutter+0x060403) or k%2==0 and 0x3A4048 or 0x434A53,f.shutter and M.Wood or M.Metal) p.CanCollide=true p.Name="Shutter" sh.p[#sh.p+1]=p end h.shutters[#h.shutters+1]=sh end end
+        -- the shelf that is a door: it steps back and slides behind its neighbour
+        local sm,ss=d.marks.secret,d.marks.secretsize if sm then local at=base*C(sm[1],sm[2],sm[3]+1) h.case={at=at,k=0,p={},w=ss[1]} local bar=part(fo,at*C(ss[1]/2,ss[2]/2,-.1),V(ss[1]-.1,ss[2]-.1,1.1),0x2A1810,M.Wood,{alpha=1}) bar.CanCollide=true bar.Name="Case" h.case.bar=bar h.case.p[1]={p=bar,rel=at:ToObjectSpace(bar.CFrame)}
+            local grip=part(fo,base*C(sm[1]+ss[1]+.8,4.4,sm[3]+2.2),V(1,1,1),0,nil,{alpha=1}) local q=Instance.new("ProximityPrompt") q.Name="SecretBook" q.ActionText="Потянуть книгу" q.ObjectText="Одна стоит не по порядку" q.MaxActivationDistance=5.5 q.HoldDuration=.6 q.RequiresLineOfSight=false q.Style=Enum.ProximityPromptStyle.Custom q.Parent=grip h.case.grip=grip h.case.prompt=q q.Triggered:Connect(function() K.reveal(h) end) end
         h.list={} for _,sh in ipairs(h.shutters) do R.space.add(sh.at,V(sh.w,sh.h,.8),M.Concrete,nil,h.list,true) end
     end end
     local function mine(f) return f.price==0 or c.owned(f.id) end K.mine=mine
+    function K.reveal(h) local s=h.case if not s then return end s.till=os.clock()+14 if not s.told then s.told=true c.say("ТАЙНАЯ КОМНАТА","ШКАФ БЫЛ ДВЕРЬЮ",3) end end
+    local function slide(h,dt,pos) local s=h.case if not s then return end if not s.dressed then K.dressCase(h) end local now=os.clock() local near=(pos-(s.at*C(s.w/2,3,0)).Position).Magnitude if s.till and near<13 then s.till=max(s.till,now+4) end local want=s.till and now<s.till and 1 or 0 if s.k==want then return end s.k=want>s.k and min(1,s.k+dt*.62) or max(0,s.k-dt*.62)
+        local a,b=clamp(s.k*3.2,0,1),clamp((s.k-.3)/.7,0,1) b=b*b*(3-2*b) local cf=s.at*C(b*(s.w+.2),0,-1.7*a) for _,q in ipairs(s.p) do q.p.CFrame=cf*q.rel end s.bar.CanCollide=s.k<.7 s.prompt.Enabled=want==0 end
+    function K.dressCase(h) local s=h.case local shelf=game:GetService("ReplicatedStorage"):FindFirstChild("NYDAssets") local src=shelf and shelf:FindFirstChild("case_ash") if not src then return end local m=Instance.new("Model") m.Name="CaseModel" if c.Rooms.dress(m,src,s.at)==0 then return end s.dressed=true m.Parent=h.fo for _,p in ipairs(m:GetChildren()) do s.p[#s.p+1]={p=p,rel=s.at:ToObjectSpace(p.CFrame)} end end
     -- far away: a few boxes; between far and near: the shell of the house with darkness behind its glass
     local stand,shade={},{} local function boxes(f,list,name) local fo=Instance.new("Folder") fo.Name=name..f.id for _,q in ipairs(list or {}) do part(fo,f.base*C(q[1],q[2],q[3]),V(q[4],q[5],q[6]),q[7] or 0x262A2E,M.SmoothPlastic) end return fo end
     local function put(t,id,key,on) local f=R.flatBy[id] local s=f and f.walk and Walk.SHAPE[id] if not s then return false end if on and not t[id] then t[id]=boxes(f,s[key],key=="far" and "Far_" or "Dim_") end local q=t[id] if q and (q.Parent~=nil)~=on then q.Parent=on and top or nil end return true end
@@ -75,8 +97,8 @@ function Walk.client(c)
             local own=mine(f) local bays=Walk.bays(f) local q={}
             if own then local used={} local has={} for _,i in ipairs(list) do has[i]=true end for k,i in pairs(h.at or {}) do if bays[k] and has[i] and not used[i] and c.Motors[i].id~=driven then q[k]=i used[i]=true end end
                 local n=1 for _,i in ipairs(list) do if not used[i] and c.Motors[i].id~=driven then while q[n] do n+=1 end if not bays[n] then break end q[n]=i used[i]=true end end
-            else if not demo then demo={} for _,id in ipairs({"spectra","serafina"}) do for i,m in ipairs(c.Motors) do if m.id==id then demo[#demo+1]=i end end end end q[2],q[4]=demo[1],demo[2] end
-            for k,i in pairs(q) do local b=bays[k] want[(own and "villa_" or "guest_")..f.id..k]={i=i,cf=b.cf*C(0,.08,0),mine=own} end
+            else if not demo then demo={} for _,id in ipairs({"spectra","serafina"}) do for i,m in ipairs(c.Motors) do if m.id==id then demo[#demo+1]=i end end end end q[2]=demo[1] q[4]=#bays>3 and demo[2] or nil end
+            for k,i in pairs(q) do local b=bays[k] if b then want[(own and "villa_" or "guest_")..f.id..k]={i=i,cf=b.cf*C(0,.08,0),mine=own} end end
         end end
     end
     -- at the door: to look at it, to buy it, or, for its owner, to make it the home he starts from
@@ -90,7 +112,7 @@ function Walk.client(c)
             signs(h) local wanted_=wanted() local own=(mine(f) or player:GetAttribute("Viewing")==f.id) and not wanted_ local p=f.base:PointToObjectSpace(pos) local at=h.hinge.Position local close=foot and ((pos-at)*V(1,0,1)).Magnitude<12 and abs(pos.Y-at.Y)<9 local inside=foot and Walk.inside(f,pos)
             if close and wanted_ and not inside and mine(f) and os.clock()-(h.told or -9)>6 then h.told=os.clock() c.say("ДОМОЙ НЕЛЬЗЯ, ПОКА ВАС ИЩУТ","СНАЧАЛА ОТОРВИТЕСЬ ОТ ПОЛИЦИИ",3) end
             local want=close and (own or inside) and 1 or 0 if h.open~=want then door(h,want>h.open and min(1,h.open+dt*1.9) or max(0,h.open-dt*1.5)) end
-            local g=f.garage local up=0 if g and #h.shutters>0 then local x=clamp(p.X,g[1],g[3]) local z=clamp(p.Z,foot and g[4]-8 or g[2],g[4]+(foot and 7 or 34)) local free=own or not foot and Walk.garage(f,pos) if free and (p.X-x)^2+(p.Z-z)^2<(foot and 5 or 12)^2 and p.Y>-4 and p.Y<9 then up=1 end if h.shut~=up then shut(h,up>h.shut and min(1,h.shut+dt*.85) or max(0,h.shut-dt*.6)) end end
+            if h.case then slide(h,dt,pos) end local g=f.garage local up=0 if g and #h.shutters>0 then local x=clamp(p.X,g[1],g[3]) local z=clamp(p.Z,foot and g[4]-8 or g[2],g[4]+(foot and 7 or 34)) local free=own or not foot and Walk.garage(f,pos) if free and (p.X-x)^2+(p.Z-z)^2<(foot and 5 or 12)^2 and p.Y>(f.gy or 0)-4 and p.Y<(f.gy or 0)+9 then up=1 end if h.shut~=up then shut(h,up>h.shut and min(1,h.shut+dt*.85) or max(0,h.shut-dt*.6)) end end
             if inside and not street.scripted then local cam=workspace.CurrentCamera local head=pos+V(0,1.6,0) local q=cam.CFrame.Position-head if q.Magnitude>1 and cam.CameraType==Enum.CameraType.Custom then if not h.rp then local m=workspace:FindFirstChild("NYDPortal_"..f.id) if m then h.rp=RaycastParams.new() h.rp.FilterType=Enum.RaycastFilterType.Include h.rp.FilterDescendantsInstances={m,h.fo} h.rp.RespectCanCollide=true end end local hit=h.rp and workspace:Raycast(head,q,h.rp) if hit then cam.CFrame=CFrame.new(head+q.Unit*max(.6,hit.Distance-.45))*cam.CFrame.Rotation end end end
         end end
     end
