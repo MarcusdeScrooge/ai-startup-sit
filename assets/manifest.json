@@ -695,6 +695,18 @@
     "assetId": "71518339739366",
     "type": "Model"
   },
+  "models/r110_case_ash.glb": {
+    "assetId": "120409996527798",
+    "type": "Model"
+  },
+  "models/r110_house_ashford.glb": {
+    "assetId": "78473644017053",
+    "type": "Model"
+  },
+  "models/r110_room_ashford.glb": {
+    "assetId": "118141992965404",
+    "type": "Model"
+  },
   "models/r49_challenger_v3.glb": {
     "assetId": "90056738625731",
     "type": "Model"
