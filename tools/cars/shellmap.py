@@ -4,7 +4,7 @@
 import sys,os,re,json,struct,base64,numpy as np
 NY,NZ,NX=14,20,4
 ABC="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/" # one letter a value, A: nothing there
-G=open('src_r55/Geometry.lua').read(); V3=G[G.index('G.V3={'):]
+V3=open('src_r55/Bodies.lua').read()
 def load(path):
     d=open(path,'rb').read();n=struct.unpack('<I',d[12:16])[0];j=json.loads(d[20:20+n]);b=d[20+n+8:]
     def acc(i):

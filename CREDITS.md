@@ -258,3 +258,12 @@ R97: аттракционы, киоски, фонари, арка: своя ра
 R96: искры, вспышка выстрела, дым: своя работа (`tools/fx`).
 
 R93: деревья, ёлка, капли, снег: своя работа (`tools/trees`), без чужих картинок и моделей.
+
+R101, семь машин в продаже (модели с Sketchfab, CC BY 4.0; знаки, надписи и номера убраны, марки вымышленные, окраска по классам деталей, подготовлены свои салоны и облегчённые тела):
+- HAUL 85 4X4: «Lightbody Lifted '85 - Low poly model», DanielZhabotinsky, https://sketchfab.com/3d-models/67beae18c3d24be68f9c8f0ec382d8e3
+- CARIB 55: «FREE 1955 American Convertible (Packard)», robinmikart, https://sketchfab.com/3d-models/8e04efa486a5465ba6123d45dc4048e4
+- SKYLANE 34: «Nissan Skyline R34 GT-R», Lexyc16, https://sketchfab.com/3d-models/ff8fb2251dfa4bb9979e7022c5a6666c
+- 300 FLUGEL: «Mercedes-Benz 300 SL Gullwing», Lexyc16, https://sketchfab.com/3d-models/505241c829c540a4921533000736904e
+- БАРС 4X4: «Tiger», haraldina, https://sketchfab.com/3d-models/af522550ffa8419db854c94461cab414
+- KYBER 6X6: «Tesla CyberTruck 6*6 Sahara-Sport SDC», Lambo_SC04, https://sketchfab.com/3d-models/58045e65735c4dc3871aa2f165c1bf19
+- AGERRA RS: «Koenigsegg Agera RS», RongstadJ, https://sketchfab.com/3d-models/a30e098257254fcfa1323f2841e26d13

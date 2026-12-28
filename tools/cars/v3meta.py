@@ -41,11 +41,13 @@ for kit,src in KITS:
     out.append(f" {kit}={{{grid},{doors},{ex},{dims}{lamps}{steer}}},")
 out.append('}')
 if len(sys.argv)>1:
-    import re; p='/home/claude/ai-startup-sit/src_r55/Geometry.lua'; g=open(p).read()
+    import re; p='/home/claude/ai-startup-sit/src_r55/Bodies.lua'; g=open(p).read()
     for (kit,_),l in zip(KITS,out[1:-1]):
         m=re.search(r'^ ?%s=\{.*$'%kit,g,re.M); st=re.search(r',steer=\{.*?r=[\d.]+\}',m[0]) if m else None
+        tw=re.search(r'twin=-?[\d.]+,',m[0]) if m else None
+        if tw: l=l.replace('={','={'+tw[0],1)
         if m: g=g.replace(m[0],l if not st or 'steer=' in l else l[:-2]+st[0]+'},')
-        else: i=g.index('G.V3={'); k=g.index('\n}\n',i)+1; g=g[:k]+l+'\n'+g[k:]
+        else: k=g.rindex('\n}')+1; g=g[:k]+l+'\n'+g[k:]
     open(p,'w').write(g)
 else: open('/home/claude/out_cars/v3meta.lua','w').write('\n'.join(out)+'\n')
 print('\n'.join(o[:160] for o in out))

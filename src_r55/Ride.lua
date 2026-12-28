@@ -5,7 +5,7 @@ local Ride={HZ=12,DELAY=.14,REACH=330,MOST=26}
 local V,C,A=Vector3.new,CFrame.new,CFrame.Angles
 local min,max,abs,floor,clamp,pi=math.min,math.max,math.abs,math.floor,math.clamp,math.pi
 -- bodies without a back seat: only one can ride along
-local ONE={} for w in string.gmatch("serafina spectra valor saba suprema e46 kirir lb85 cq89 alamo rod sprinter eurovan ambul lct travel r63_sirocco r63_velaro r64_vxr","%S+") do ONE[w]=true end
+local ONE={} for w in string.gmatch("serafina spectra valor saba suprema e46 kirir lb85 cq89 alamo rod sprinter eurovan ambul lct travel r63_sirocco r63_velaro r64_vxr agerra flugel haul85","%S+") do ONE[w]=true end
 function Ride.seats(motor) return motor and ONE[motor.asset] and 1 or 3 end
 -- where one sits, in the frame of the car: inside, and on the edge of the window with a weapon in the hands
 function Ride.place(motor,meta,seat)

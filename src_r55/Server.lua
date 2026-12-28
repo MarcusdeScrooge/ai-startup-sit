@@ -104,6 +104,14 @@ local CAR_ASSETS={ -- loaded in this order: player cars first, then the light tr
     -- R91: whole and light bodies
     {"bolide_v3",84413552283449},{"bolide_t3",118621280822007},
     {"ramp_v3",75685831042695},{"ramp_t3",128941276401834},
+    -- R101: whole and light bodies
+    {"agerra_v3",112724912992280},{"agerra_t3",72244457732872},
+    {"skyr_v3",101388030791998},{"skyr_t3",79496516532520},
+    {"flugel_v3",121738956683360},{"flugel_t3",77521810211784},
+    {"haul85_v3",98382241987481},{"haul85_t3",108073692607499},
+    {"bars_v3",112014709868842},{"bars_t3",85743556240881},
+    {"kyber_v3",114754070177888},{"kyber_t3",74183886314708},
+    {"carib_v3",72165763254332},{"carib_t3",128268532491180},
     -- baton and chain saw (tools/gunprep.py); the weapons of R59 are in Guns.ASSETS
     {"gun_baton",88602805043043},{"gun_chainsaw",82978143598373}}
 -- R55: interiors for the cockpit camera (tools_cabin/cabgen.py), one model per car; 0 = not uploaded yet
@@ -117,6 +125,7 @@ local CABIN_ASSETS={
     {"cab_ace",117717188400454},{"cab_ambul",94018149774780},{"cab_travel",97186480276457},{"cab_lct",101085981122711},{"cab_police97",91023901958949},{"cab_saba",132802444043856},{"cab_phoenix",102550042828597},
     {"cab_asti",82696892522078},{"cab_tozzo",101665744889293},{"cab_kirir",129236999347188},{"cab_rod",129437962338681},{"cab_canyon",112899511802737},{"cab_bastion",100310749874872},{"cab_puck",94946794031702},{"cab_kasten",112042969162574},{"cab_stamm",112736892149945},{"cab_lord",96901247509524},{"cab_treff",117954197443720},{"cab_funfer",123170913039840},{"cab_sek",90330539896830},{"cab_evo30",133353168102389},
     {"cab_bolide",87163132401822},
+    {"cab_agerra",136622841972391},{"cab_skyr",84204265517756},{"cab_flugel",118458312282103},{"cab_haul85",92099041213071},{"cab_bars",102219065268248},{"cab_kyber",75023811379189},{"cab_carib",85791889741027},
     {"cab_zhiga",125367391851866},
 }
 for i,a in ipairs(require(store:WaitForChild("Rooms")).ASSETS) do table.insert(CABIN_ASSETS,i,a) end -- R86: rooms with painted light

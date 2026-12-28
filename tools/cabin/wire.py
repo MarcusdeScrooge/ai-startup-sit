@@ -34,14 +34,14 @@ if 'numbers' in W:
         e='{"%s",%s},'%(k,new[k])
         if len(line)+len(e)>230: rows.append(line); line='    '
         line+=e
-    q=G+'Geometry.lua'; g=open(q).read()
+    q=G+'Bodies.lua'; g=open(q).read()
     for k in ('police_t3','taxi_t3'): # their glass and lamps are trusted by number
         i=id_of('r82_'+k); m=re.search(r'^%s=\{((?:\[\d+\]=true,?)+)\}'%k,g,re.M); assert m,k
         if i and str(i) not in m[1]: g=g.replace(m[0],'%s={%s,[%d]=true}'%(k,m[1].rstrip(','),i))
     open(q,'w').write(g)
     rows.append(line); s=s.replace(cab[0],'local CABIN_ASSETS={\n'+'\n'.join(rows)+'\n}\n'); open(p,'w').write(s); print('numbers written, missing:',miss)
 if 'wheels' in W:
-    p=G+'Geometry.lua'; s=open(p).read(); S=json.load(open('/home/claude/out_body/seats.json')); n=0
+    p=G+'Bodies.lua'; s=open(p).read(); S=json.load(open('/home/claude/out_body/seats.json')); n=0
     for k,q in S.items():
         m=re.search(r'^ ?%s=\{.*\},?$'%k,s,re.M); assert m,k; l=m[0]; st='steer={c={%s},n={%s},r=%s}'%(','.join(num(float(x)) for x in q['c']),','.join(num(float(x)) for x in q['n']),num(float(q['r'])))
         if 'steer={' in l: l2=re.sub(r'steer=\{c=\{[^}]*\},n=\{[^}]*\},r=[\d.]+\}',st,l)

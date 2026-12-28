@@ -33,7 +33,7 @@ Works.POWER={engine={{1,1},{1.10,1.03},{1.23,1.07},{1.40,1.12},{1.74,1.21}},gear
     -- R98: armour: the share of harm that gets through, weight, pull, top speed, how many bullets a side window holds
     armour={{1,1,1,1,1},{.72,1.05,.975,.99,2},{.5,1.11,.94,.97,4},{.34,1.19,.89,.94,12}}}
 -- saloons, estates and big off-roaders carry plates; light sports cars and convertibles do not
-Works.PLATES={sovereign=true,regent=true,gelande=true,ironvale=true,braunhof=true,rampart=true,miravo=true,kaban=true,maywald=true,sek=true,stamm=true,lord=true,funfer=true,evo30=true,treff=true,kanzo=true}
+Works.PLATES={sovereign=true,regent=true,gelande=true,ironvale=true,braunhof=true,rampart=true,miravo=true,kaban=true,maywald=true,sek=true,stamm=true,lord=true,funfer=true,evo30=true,treff=true,kanzo=true,haul85=true,kyber=true,skyr=true,flugel=true}
 function Works.shield(mods) local a=mods and Works.POWER.armour[mods.armour or 1] or Works.POWER.armour[1] return a[1],a[5] end
 function Works.tune(m,mods)
     if not m or not mods then return m end
@@ -93,7 +93,7 @@ end
 -- carbon only where the model has the panel along its real seam: a torn edge would spoil the whole idea
 local CARBON={hood={maywald=true,hai=true,sonder=true,suprema=true,gelande=true,vantor=true,torvane=true,kaveria=true,kanzo=true,miravo=true},
     boot={maywald=true,hai=true,sonder=true,suprema=true,vantor=true,torvane=true,miravo=true}}
-local PLAIN={ironvale=true,valor=true,kaban=true,puck=true,kasten=true,stamm=true,lord=true,treff=true,funfer=true,sek=true,evo30=true} -- classics keep their metal
+local PLAIN={ironvale=true,valor=true,kaban=true,puck=true,kasten=true,stamm=true,lord=true,treff=true,funfer=true,sek=true,evo30=true,carib=true,flugel=true,haul85=true} -- classics keep their metal
 -- which meshes of a wheel are the rim and which the brake caliper (measured on the models; names carry the colour)
 Works.WHEELS={
  civic={rim={["cccccc"]=true}},
@@ -127,11 +127,14 @@ Works.WHEELS={
  suprema={rim={["4d5156"]=true,["2a2d32"]=true},cal={["a01412"]=true}},
  -- R88
  puck={rim={["c9ccd0"]=true}},kasten={rim={["9a9ea4"]=true}},stamm={rim={["a4a8ad"]=true}},lord={rim={["b4b9bf"]=true}},
+ -- R101
+ agerra={rim={["2a2c30"]=true},cal={["9c1512"]=true}},skyr={rim={["a9adb2"]=true}},flugel={rim={["b4b8bd"]=true}},haul85={rim={["b4b8bd"]=true}},bars={rim={["3a3d3a"]=true}},kyber={rim={["3a3c40"]=true}},carib={rim={["c9ccd1"]=true}},
  treff={rim={["b0b4b9"]=true},cal={["2a2c30"]=true}},funfer={rim={["a7abb1"]=true}},sek={rim={["c9ccd1"]=true}},evo30={rim={["a9adb3"]=true}},
 }
 -- Measured from the existing detailed cabin catalog: never sell a tint for a missing mesh.
 local LEGACY_UPHOLSTERY={regent=true,sovereign=true,spectra=true,vantor=true,gelande=true,torvane=true,zuffen=true,kaveria=true,miravo=true,rampart=true,ironvale=true,valor=true,kanzo=true,braunhof=true,aervelto=true,serafina=true,maywald=true,hai=true,sonder=true,kaban=true,suprema=true,
-    puck=true,kasten=true,stamm=true,lord=true,treff=true,funfer=true,sek=true,evo30=true}
+    puck=true,kasten=true,stamm=true,lord=true,treff=true,funfer=true,sek=true,evo30=true,
+    agerra=true,skyr=true,flugel=true,haul85=true,bars=true,kyber=true,carib=true}
 local LEGACY_TRIM={regent=true,sovereign=true,spectra=true,gelande=true,torvane=true,miravo=true,ironvale=true,braunhof=true,serafina=true,maywald=true,hai=true,sonder=true,kaban=true,suprema=true,stamm=true,lord=true,funfer=true,sek=true}
 local ROLE_FOR_SLOT={hood="hood",boot="boot",trim="aerotrim",rims="rim",cal="caliper",upholstery="upholstery",cabintrim="cabintrim"}
 -- Exact existing imported metal groups (source GLB/atlas reviewed); never recolour the fixed brake backings.

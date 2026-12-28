@@ -7,7 +7,9 @@ local pi,sin,cos,abs,min,max,clamp,floor=math.pi,math.sin,math.cos,math.abs,math
 Show.STEP,Show.TURN,Show.DEPTH=16.6,.4,17 -- studs between two cars, how far each is turned, how deep in the hall the row stands
 Show.LANE=2.5 -- in front of the noses: the way of the sellers
 Show.HOMES={V(-36,.55,-11.5),V(36,.55,-11.5),V(-10,.55,-28)}
-function Show.place(k,n,step) return C((k-(n+1)/2)*(step or Show.STEP),0,Show.DEPTH)*A(0,Show.TURN,0) end
+Show.MOST=10 -- R101: so many cars stand in one hall; from the ninth on they stand closer
+function Show.step(n) return n>8 and 8*Show.STEP/n or Show.STEP end
+function Show.place(k,n,step) return C((k-(n+1)/2)*(step or Show.step(n)),0,Show.DEPTH)*A(0,Show.TURN,0) end
 -- where a seller stands beside thing k: at its front corner, on the side away from the panel
 function Show.spot(at,half) return (at*C(-(half.X+1.9),0,-(half.Z-1.5))).Position end
 -- the way over the floor, in the hall's own measure: back to the lane, along it, up to the goal
@@ -34,7 +36,7 @@ function Show.client(c)
     local function cash() return player:GetAttribute("Cash") or 0 end
     -- ================================================================ the halls
     for _,d in ipairs(R.dealers) do
-        local stock=c.Estate.stock(c.Motors,d.class) local n=min(#stock,8)
+        local stock=c.Estate.stock(c.Motors,d.class) local n=min(#stock,Show.MOST)
         local h={id=d.id,name=d.name,base=c.Estate.frame(R,d),W=d.open and c.Yard.W or 71,D=46,lane=Show.LANE,homes=d.open and c.Yard.HOMES or Show.HOMES,near=150,items={}}
         for k=1,n do local i=stock[k] local m=c.Motors[i]
             h.items[k]={i=i,at=C(0,(d.open and c.Yard.FLOOR or .55)+.1,0)*Show.place(k,n,d.open and c.Yard.STEP),half=V(3.7,2.3,8.7),maker=m.title or "",name=m.series or m.name,kind=(m.kind:gsub("%s*/%s*","  •  ")),price=m.price,

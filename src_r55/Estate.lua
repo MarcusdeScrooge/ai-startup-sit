@@ -928,7 +928,7 @@ local function buildHall(R,Motors,d,auction)
     local wall=part(at(0,12.6,D1/2-.3),64,5,.3,black and 0x0B0C0E or lux and 0x17130E or 0x23262B,M.Metal,{ghost=true}) T.sign(wall,Enum.NormalId.Front,d.tag,S.text,S.font,2)
     if lux or black then for x=-66,66,12 do part(at(x,H/2,D1/2-.15),.35,H-1,.3,S.frame[1],S.frame[2],{ghost=true}) if black then glow(at(x+1,H/2,D1/2-.2),.16,H-2,.12,S.mark) end end end
     -- R78: the row. Every car on its own place, all turned the same way; who wants one talks to a seller (module Showroom)
-    local n=math.min(#stock,8)
+    local n=math.min(#stock,Show.MOST)
     for k=1,n do
         local s=Motors[stock[k]]
         local c=at(0,.55,0)*Show.place(k,n)
@@ -938,7 +938,7 @@ local function buildHall(R,Motors,d,auction)
         part(c*C(0,H-2.1,0),6.4,.5,17,0x17191D,M.Metal,{ghost=true,soft=true}) for _,q in ipairs({-1,1}) do local g=glow(c*C(q*2.1,H-2.4,0),.5,.14,16,S.light) if q==1 then T.point(g,S.light,24,.95) end end
         local p=part(c*C(0,.1,0),.4,.1,.4,0,nil,{alpha=1,ghost=true,soft=true}) p:SetAttribute("Car",stock[k])
         part(c*C(0,2.4,0),7.2,4.6,17.4,0,nil,{alpha=1,soft=true}).CanQuery=false -- nobody walks through it
-        local front=base*C((k-(n+1)/2)*Show.STEP+5.7,.55,Show.DEPTH-9)
+        local front=base*C((k-(n+1)/2)*Show.step(n)+5.7,.55,Show.DEPTH-9)
         part(front*C(0,1,0),.3,2,.3,S.frame[1],S.frame[2],{ghost=true})
         local b=part(front*C(0,2.3,0)*A(-.42,0,0),4.2,2,.16,0x0F1115,M.Metal,{ghost=true})
         T.sign(b,Enum.NormalId.Front,(s.title or s.name).."\n"..(s.series or s.name).."\n"..money(s.price),0xFFFFFF,Enum.Font.GothamBold)

@@ -7280,7 +7280,7 @@ do
       local h=K.hall(d.id) local fr=h.base local ch=onFoot((fr*CFrame.new(0,4,-30)).Position) live_(2.5) assert(h.crew and #h.crew==3,"no sellers "..d.id)
       local rp=OverlapParams.new() rp.FilterDescendantsInstances={ch,K.hall(d.id).crew[1].part.Parent} rp.FilterType=Enum.RaycastFilterType.Exclude
       -- the row: same turn, room between, nobody of the sellers walks through a thing
-      local bad={} for k,q in ipairs(h.items) do if k>1 then assert(math.abs((q.at.Position-h.items[k-1].at.Position).X-(d.open and module("Yard").STEP or Sh.STEP))<.01) end
+      local bad={} for k,q in ipairs(h.items) do if k>1 then assert(math.abs((q.at.Position-h.items[k-1].at.Position).X-(d.open and module("Yard").STEP or Sh.step(#h.items)))<.01) end
         for i,home in ipairs(h.homes) do local at=home for _,w in ipairs(Sh.way(home,Sh.spot(q.at,q.half)*V(1,0,1)+V(0,home.Y,0),h.lane)) do local n=math.max(1,math.floor((w-at).Magnitude/1.5)) for j=1,n do local p=at:Lerp(w,j/n)
           for _,o in ipairs(workspace:GetPartBoundsInBox(fr*CFrame.new(p+V(0,3,0)),V(1.6,3.6,1.6),rp)) do if (o.CanCollide or o.Transparency<.5) and o.Size.Y>.4 then bad[o.Name.."@"..k.."/"..i.." "..tostring(fr:PointToObjectSpace(o.Position)).." "..tostring(o.Size)]=true end end end at=w end end end
       local list={} for n in pairs(bad) do list[#list+1]=n end report("SHOWROOM",d.id,"cars",#h.items,"in the way of sellers",#list,table.concat(list," | "):sub(1,500))
@@ -7347,6 +7347,28 @@ do
     -- a stolen one is the same car
     for _,id in ipairs(ids) do local o=Instance.new("Model") o:SetAttribute("Kit",id.."_t3") local i=G.kindOf(o,1) assert(Motors[i].id==id,"stolen "..id.." is "..tostring(Motors[i].id)) o:Destroy() end
     player:SetAttribute("OnFoot",false) frames(4) report("CARS88 PASS")
+  end)
+  guard("cars101",function() -- R101: seven cars of seven kinds: in the halls, whole and light bodies, third axle, open top, factory armour, tuning
+    local V=Vector3.new local E_,Sh,W=module("Estate"),module("Showroom"),module("Works") local want={haul85="auto",carib="auto",skyr="auto",agerra="apex",flugel="apex",bars="house",kyber="house"} local at={} local value=module("Life").value
+    for i,m in ipairs(Motors) do if want[m.id] then at[m.id]=i end end
+    for _,d in ipairs(R.dealers) do local stock=E_.stock(Motors,d.class) report("CARS101 hall",d.id,#stock,"cars, step",string.format("%.1f",Sh.step(#stock))) assert(#stock<=Sh.MOST,"a car has no place in "..d.id) for _,i in ipairs(stock) do if want[Motors[i].id] then assert(want[Motors[i].id]==d.id,Motors[i].id) want[Motors[i].id]=true end end end
+    for id,q in pairs(want) do assert(q==true,"not for sale: "..id) end
+    local t0=os.clock() local function ready() for id in pairs(at) do if not (G.kit3(id.."_v3") and G.kit3(id.."_t3")) then return false end end return true end while not ready() and os.clock()-t0<90 do wait_(.5) end
+    local shelf=REAL:GetService("ReplicatedStorage"):WaitForChild("NYDAssets") t0=os.clock() for id in pairs(at) do repeat wait_(.3) until shelf:FindFirstChild("cab_"..id) or os.clock()-t0>90 assert(shelf:FindFirstChild("cab_"..id),"no cabin file "..id) end
+    for id,i in pairs(at) do local m=Motors[i]
+      local a,b=G.kit3(id.."_v3"),G.kit3(id.."_t3") assert(a and b,"no body "..id) local o=G.trafficModel3(id.."_t3",0x1265E0) assert(o,"no street car "..id) local n,glass=0,0 for _,p in ipairs(o:GetDescendants()) do if p:IsA("BasePart") then n+=1 if p:GetAttribute("Glass") then glass+=1 end end end
+      local roll=G.rolling[o] local hubs={} for _,q in ipairs(roll.list) do hubs[string.format("%.1f %.1f",q.hub.Position.X,q.hub.Position.Z)]=true end local h=0 for _ in pairs(hubs) do h+=1 end
+      local ext=G.V3[id.."_v3"].dims assert(math.abs(ext.rad-m.rad)<.02 and math.abs(ext.axle-m.axle)<.02 and math.abs(ext.track-m.track)<.05,"measures of "..id) o:Destroy()
+      index=i cameraMode=1 spawn() place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi}) v.speed=0 flow.protect=flow.time+60 frames(6) assert(rig.kit and rig.kit.v3,"no kit under the player "..id)
+      local lo=1e9 for _,w in ipairs(rig.wheels) do for _,p in ipairs(w.model:GetDescendants()) do if p:IsA("BasePart") and p.Transparency<1 then lo=math.min(lo,(p.CFrame*CFrame.new()).Position.Y-math.max(p.Size.Y,p.Size.Z)/2) end end end
+      local twins=0 for _,w in ipairs(rig.wheels) do if w.twin then twins+=1 local c=rig.body.PrimaryPart.CFrame:PointToObjectSpace(w.twin:GetPivot().Position) local l=rig.body.PrimaryPart.CFrame:PointToObjectSpace(w.model:GetPivot().Position) assert(w.twin.Parent and math.abs((l.Z-c.Z)-2.87)<.1 and math.abs(l.X-c.X)<.1,"third axle beside its place "..tostring(l-c)) end end
+      report("CARS101",m.title,m.series,"$"..m.price,"stolen",value(m),"street parts",n,"glass",glass,"hubs",h,"twins",twins,string.format("tyres at %.2f, %.1f x %.1f x %.1f",lo,ext.width,ext.height,ext.rear-ext.front)) assert(glass>=1 and h==(id=="kyber" and 6 or 4) and twins==(id=="kyber" and 2 or 0)) assert(math.abs(lo)<.35,"wheels not on the road "..id) assert(value(m)<m.price*.75)
+      for _,slot in ipairs({"rims","upholstery","engine","glass"}) do assert(W.fits(m,slot),id.." has no "..slot) end if id=="kyber" or id=="haul85" then assert(W.fits(m,"armour"),"no armour for "..id) end
+      for _,cm in ipairs({3,1}) do cameraMode=cm setMode() frames(4) if cm==3 then assert(rig.cabin and rig.cabin.inside,"no cabin "..id.." "..tostring(rig.cabin).." "..tostring(rig.cabin and rig.cabin.inside)) end end
+    end
+    -- the wheels of the third axle turn with the way driven
+    index=at.kyber spawn() place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi}) v.speed=0 frames(4) local w for _,q in ipairs(rig.wheels) do if q.twin then w=q end end local r0=rig.body.PrimaryPart.CFrame:ToObjectSpace(w.twin:GetPivot()).UpVector v.speed=60 frames(5) local r1=rig.body.PrimaryPart.CFrame:ToObjectSpace(w.twin:GetPivot()).UpVector report("CARS101 third axle turned",string.format("%.2f",r0:Dot(r1))) assert(r0:Dot(r1)<.999)
+    player:SetAttribute("OnFoot",false) frames(4) report("CARS101 PASS")
   end)
   guard("armour89",function() -- R89: the carrier of the army: taken on foot, its turret looks where the camera looks, the server fires its gun, armour, lies
     local V=Vector3.new local F,Ar=H.force,module("Armour") local C5=F.tiers[5].tank local delay0,jit0=C5.delay,C5.arrivalJitter C5.delay,C5.arrivalJitter=.2,0

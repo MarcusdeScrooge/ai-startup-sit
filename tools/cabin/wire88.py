@@ -19,7 +19,7 @@ for c in CAB:
     else: cab+='{"%s",%d},'%(k,i_(k))
 if cab: s=s.replace('{"cab_zhiga",',cab+'\n    {"cab_zhiga",',1)
 open(p,'w').write(s)
-S=json.load(open('/home/claude/out_body/seats.json')); p=G+'Geometry.lua'; s=open(p).read(); n=0
+S=json.load(open('/home/claude/out_body/seats.json')); p=G+'Bodies.lua'; s=open(p).read(); n=0
 for c in CAB:
     q=S[c+'_v3']; st='steer={c={%s},n={%s},r=%s}'%(','.join(num(float(x)) for x in q['c']),','.join(num(float(x)) for x in q['n']),num(float(q['r'])))
     for e in ('_v3','_t3'):

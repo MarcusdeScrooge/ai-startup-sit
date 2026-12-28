@@ -17,7 +17,7 @@ def meta(car):
     global _META
     import re
     if _META is None:
-        t=open('/home/claude/ai-startup-sit/src_r55/Geometry.lua').read(); _META={}
+        t=open('/home/claude/ai-startup-sit/src_r55/Bodies.lua').read(); _META={}
         for m in re.finditer(r'^ ?(\w+_[tv]3)=\{',t,re.M):
             d=re.search(r'dims=\{([^}]*)\}',t[m.start():m.start()+6000])
             if d: _META[m[1]]={k:float(v) for k,v in re.findall(r'(\w+)=(-?[\d.]+)',d[1])}
@@ -25,7 +25,7 @@ def meta(car):
     return _META[os.path.basename(BODY[car])[:-4]]
 def door(car,side='L'):
     import re,os
-    t=open('/home/claude/ai-startup-sit/src_r55/Geometry.lua').read(); n=os.path.basename(BODY[car])[:-4]; i=re.search(r'^ ?'+n+r'=\{',t,re.M).start(); d=re.search(r'doors=\{L=\{([^}]*)\},R=\{([^}]*)\}',t[i:i+6000])
+    t=open('/home/claude/ai-startup-sit/src_r55/Bodies.lua').read(); n=os.path.basename(BODY[car])[:-4]; i=re.search(r'^ ?'+n+r'=\{',t,re.M).start(); d=re.search(r'doors=\{L=\{([^}]*)\},R=\{([^}]*)\}',t[i:i+6000])
     q={k:float(v) for k,v in re.findall(r'(\w+)=(-?[\d.]+)',d[1 if side=='L' else 2])} if d else None
     if q: q['z0']=q['z']
     return q

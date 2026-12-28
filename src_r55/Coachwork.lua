@@ -110,7 +110,8 @@ function Cars.build(G,s,paint,Shell,CoachMesh,showroom)
                 calipers={}
                 for _,k in ipairs(hardware) do calipers[#calipers+1]={part=k.part,rec=k,rel=inv*k.cf} end
             end
-            table.insert(rig.wheels,{model=r,side=q,z=z,calipers=calipers})
+            local twin=kit and z>0 and kit.meta and kit.meta.twin or nil -- R101: a third axle rolls with the last one
+            table.insert(rig.wheels,{model=r,side=q,z=z,calipers=calipers,twin=twin and G.kitWheel(kit,s,q,z),step=twin})
             if not kit then
             box(C(q*(s.track-.58),s.rad,z),V(.23,2*s.rad+.16,2*s.rad+.16),dark,poly,cyl)
             box(C(q*(s.track-.386),s.rad,z),V(.23,1.34,1.34),trim,metal,cyl)
@@ -608,7 +609,7 @@ if not rig.sourcePanel then rig.cabin=Cabin.new(G,rig,s,color)end
         self.body.Parent=parent
         self.shadow.Parent=parent
         if self.steer then self.steer.Parent=parent end
-        for _,r in ipairs(self.wheels) do r.model.Parent=parent end
+        for _,r in ipairs(self.wheels) do r.model.Parent=parent if r.twin then r.twin.Parent=parent end end
     end
     function rig:pose(cf,pitch,roll,steer,spin,bob)
         local v=self.state
@@ -651,6 +652,7 @@ if not rig.sourcePanel then rig.cabin=Cabin.new(G,rig,s,color)end
             end
         end
         for i,r in ipairs(self.wheels) do
+            if r.twin then r.twin:PivotTo(cf*C(s.track*r.side,s.rad+up+(self.ride and self.ride[i] or 0),r.z+r.step)*A(-spin,0,0)) end
             if not self.gone[i] then
                 local d=v and v.corners[i] or 0
                 local bent=d*d

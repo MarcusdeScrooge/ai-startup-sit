@@ -204,6 +204,26 @@ for _,q in ipairs({
     {3,{name="KICKER",title="GARAGE 9",series="KICKER",kind="МАШИНА-ТРАМПЛИН   /   RWD",robux="ramp",color=5,asset="ramp",id="r91_ramp",price=900000,mass=2300,class=2,ramp=true,hatch=true,open=true,
         top=286,accel=62,grip=1.16,slide=1.05,red=7000,tone=1.05,gears={56,98,146,194,240,286},rad=1.084,track=2.792,axle=5.29,belly=.3,eye=3.4,seat=2.4,spokes=8,accent=0x2A2C30}},
 }) do local e=q[2] e.auctionOnly=true e.hidden=false e.steal=false e.rim=1 table.insert(M,like(q[1],e)) end
+-- R101: seven cars of seven kinds, by people who gave their models away (CREDITS.md); the makers are ours. Append only.
+-- twin: how far in front of the last axle one more pair of wheels turns (Geometry reads it from the measures of the body)
+do
+    local list={
+        -- id, base profile, title, series, engine, colour, price, class, mass, top, accel, grip, slide, red, tone, gears, rad, track, axle, belly, eye, seat, spokes, accent, more
+        {"haul85",3,"TOYAMA","HAUL 85 4X4","2.4 I4   /   4X4   /   5 MT   /   ЛИФТ",3,24000,1,1720,186,40,.97,1.02,5600,.9,{38,68,104,146,186},1.231,2.755,5.123,1.3,4.95,-.2,8,0xB8322A},
+        {"carib",3,"PALLARD","CARIB 55","5.8 V8   /   RWD   /   2 AT   /   КАБРИОЛЕТ",10,98000,1,2150,218,44,.9,1.22,4800,.74,{96,218},1.329,2.655,5.405,.6,4.25,0,5,0x3E8EB8,{open=true}},
+        {"skyr",2,"NISSARO","SKYLANE 34","2.6 I6 БИТУРБО   /   AWD   /   6 MT",6,125000,1,1540,304,59,1.16,1.02,8000,1.08,{58,98,146,196,250,304},1.142,2.528,4.742,.42,3.85,.6,6,0x4C86E8},
+        {"bars",3,"БАРС","4X4 БРОНЯ","4.4 I6 ДИЗЕЛЬ   /   4X4   /   6 AT   /   БРОНЯ",2,560000,3,5300,186,34,1.0,.9,3600,.64,{30,56,86,120,154,186},2.043,3.545,5.774,1.6,6.25,-.1,5,0x8E938A,{armour=.45}},
+        {"flugel",4,"MERZEN","300 FLUGEL","3.0 I6   /   RWD   /   4 MT   /   1955",7,640000,2,1310,262,52,1.0,1.12,6400,.9,{74,128,190,262},1.214,2.484,4.311,.5,3.35,1.9,5,0xC9CCD1},
+        {"kyber",3,"TESSLER","KYBER 6X6","1100 Л.С. ЭЛЕКТРО   /   6X6   /   ПУЛЕСТОЙКАЯ СТАЛЬ",7,1150000,3,4100,248,74,1.12,.94,9000,.7,{124,248},1.459,3.063,7.313,.9,4.85,-1.2,8,0xC8402E,{armour=.7}},
+        {"agerra",4,"KONNIGSBERG","AGERRA RS","5.0 V8 БИТУРБО   /   RWD   /   7 DCT",4,1900000,2,1395,446,88,1.32,.94,8200,.98,{80,138,202,268,336,394,446},1.252,3.175,4.935,.3,3.2,-1.1,5,0xE8601C},
+    }
+    for _,q in ipairs(list) do
+        local e={name=string.upper(q[1]),title=q[3],series=q[4],kind=q[5],color=q[6],asset=q[1],id=q[1],price=q[7],class=q[8],mass=q[9],top=q[10],accel=q[11],grip=q[12],slide=q[13],red=q[14],tone=q[15],gears=q[16],
+            rad=q[17],track=q[18],axle=q[19],rim=1,belly=q[20],eye=q[21],seat=q[22],spokes=q[23],accent=q[24]}
+        for k,v in pairs(q[25] or {}) do e[k]=v end
+        table.insert(M,like(q[2],e))
+    end
+end
 -- R63: source-only imports must never be sold or presented using the procedural fallback.
 -- Same readiness rule on the server and client; does not change hidden/owned or persisted car IDs.
 -- Modern Content properties are readable at runtime; legacy Map strings are Plugin Security.
