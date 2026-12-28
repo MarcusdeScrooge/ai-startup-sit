@@ -463,6 +463,90 @@
     "assetId": "125355659007549",
     "type": "Model"
   },
+  "models/r101_agerra_t3.glb": {
+    "assetId": "72244457732872",
+    "type": "Model"
+  },
+  "models/r101_agerra_v3.glb": {
+    "assetId": "112724912992280",
+    "type": "Model"
+  },
+  "models/r101_bars_t3.glb": {
+    "assetId": "137787242097267",
+    "type": "Model"
+  },
+  "models/r101_bars_v3.glb": {
+    "assetId": "129566788223106",
+    "type": "Model"
+  },
+  "models/r101_cab_agerra.glb": {
+    "assetId": "136622841972391",
+    "type": "Model"
+  },
+  "models/r101_cab_bars.glb": {
+    "assetId": "102219065268248",
+    "type": "Model"
+  },
+  "models/r101_cab_carib.glb": {
+    "assetId": "85791889741027",
+    "type": "Model"
+  },
+  "models/r101_cab_flugel.glb": {
+    "assetId": "118458312282103",
+    "type": "Model"
+  },
+  "models/r101_cab_haul85.glb": {
+    "assetId": "92099041213071",
+    "type": "Model"
+  },
+  "models/r101_cab_kyber.glb": {
+    "assetId": "75023811379189",
+    "type": "Model"
+  },
+  "models/r101_cab_skyr.glb": {
+    "assetId": "84204265517756",
+    "type": "Model"
+  },
+  "models/r101_carib_t3.glb": {
+    "assetId": "128268532491180",
+    "type": "Model"
+  },
+  "models/r101_carib_v3.glb": {
+    "assetId": "72165763254332",
+    "type": "Model"
+  },
+  "models/r101_flugel_t3.glb": {
+    "assetId": "77521810211784",
+    "type": "Model"
+  },
+  "models/r101_flugel_v3.glb": {
+    "assetId": "121738956683360",
+    "type": "Model"
+  },
+  "models/r101_haul85_t3.glb": {
+    "assetId": "108073692607499",
+    "type": "Model"
+  },
+  "models/r101_haul85_v3.glb": {
+    "assetId": "98382241987481",
+    "type": "Model"
+  },
+  "models/r101_kyber_t3.glb": {
+    "assetId": "74183886314708",
+    "type": "Model"
+  },
+  "models/r101_kyber_v3.glb": {
+    "assetId": "114754070177888",
+    "type": "Model"
+  },
+  "models/r101_skyr_t3.glb": {
+    "assetId": "79496516532520",
+    "type": "Model"
+  },
+  "models/r101_skyr_v3.glb": {
+    "assetId": "101388030791998",
+    "type": "Model"
+  },
   "models/r49_challenger_v3.glb": {
     "assetId": "90056738625731",
     "type": "Model"
