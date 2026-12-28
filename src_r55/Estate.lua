@@ -1552,13 +1552,13 @@ function Estate.server(c)
                 end)
             end
             rec.room.leave.Triggered:Connect(function(p) if p:GetAttribute("InApartment")==f.id or f.house and p:GetAttribute("OnFoot") then away(p) walk(p,f.door*C(0,3.6,-7)) end end)
-            rec.room.down.Triggered:Connect(function(p)
-                if f.isle or p:GetAttribute("InApartment")~=f.id then return end
+            if not f.isle then rec.room.down.Triggered:Connect(function(p)
+                if p:GetAttribute("InApartment")~=f.id then return end
                 if guests.isGuest(p) or not owns(p,f.id) then note(p,"ПАРКИНГ ТОЛЬКО ДЛЯ ЖИТЕЛЕЙ  •  В ГОСТЯХ НЕДОСТУПЕН") return end
                 local root=living(p) if not root or (root.Position-rec.room.down.Parent.Position).Magnitude>12 then return end
                 guests.reset(p) p:SetAttribute("InParking",f.id) walk(p,bayside(f.id))
-            end)
-            rec.park.toFlat.Triggered:Connect(function(p) if not f.isle and p:GetAttribute("InParking")==f.id then p:SetAttribute("InParking",false) walk(p,rec.room.byLift) end end)
+            end) end
+            if not f.isle then rec.park.toFlat.Triggered:Connect(function(p) if p:GetAttribute("InParking")==f.id then p:SetAttribute("InParking",false) walk(p,rec.room.byLift) end end) end
             local function up(p) -- R72: to the helideck of this house
                 local S=c.copter and c.copter() local spot=S and S.up(p,f.isle and p:GetAttribute("InParking") and "terminal" or f.id)
                 if not spot then return end
