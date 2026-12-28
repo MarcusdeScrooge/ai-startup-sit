@@ -622,7 +622,7 @@ function UI.create(G,player,input,R,palette,action)
             shown=left_
         end
         -- R122: points and kilometres are no news on a quiet road: the plate comes with a job, a race, or points being made
-        if score~=self.scoreWas then self.scoreWas,self.scoreAt=score,now end
+        if score~=self.scoreWas then self.scoreAt=self.scoreWas and now or self.scoreAt self.scoreWas=score end
         local news=trial.bench or gate or bigLine or now-(self.scoreAt or -9)<4
         if self.news~=(news and true or false) then self.news=news and true or false head.BackgroundTransparency=news and .62 or 1 end
         if not news then event.Visible=false goal.Visible=false end
