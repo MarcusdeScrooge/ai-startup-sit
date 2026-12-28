@@ -9,12 +9,28 @@ local function module(name) return require(root:WaitForChild(name)) end
 local G=module("Geometry")
 module("Dents").install(G) -- R81: crushed bodies, lamps and panes
 local Shell=module("Shell")
-G.auto=input.TouchEnabled and 2 or 3
+-- R102: where the automatic graphics begin. A tablet used to begin on MEDIUM and had to drive for two minutes to win its ULTRA back.
+-- The size of the screen tells the new iPad Pro (1376x1032, 1210x834) and big tablets from phones; the level a device has held is remembered.
+function G.device(w,h,touch)
+    local a,b=math.floor(math.min(w,h)+.5),math.floor(math.max(w,h)+.5)
+    if not touch then return 3,2 end
+    if a==1032 or a==834 and b==1210 then return 4,3 end
+    if a>=1000 then return 3,3 end
+    if a>=740 and b<=1600 then return 3,2 end
+    return 2,1
+end
+do
+    local cam=workspace.CurrentCamera local t=os.clock()
+    while cam and cam.ViewportSize.X<50 and os.clock()-t<2 do task.wait() end
+    local vp=cam and cam.ViewportSize or Vector2.new(1280,720)
+    G.auto,G.autoFloor=G.device(vp.X,vp.Y,input.TouchEnabled)
+end
+G.autoBase=G.auto
 G.quality=G.auto
 G.effects,G.shake,G.distance,G.density,G.range=true,true,2,3,3
 G.motion=1 -- R55: movement of the camera, 0 calm, 1 normal, 2 vivid (G.shake = not calm)
 G.automatic=true
-G.autoBudget,G.autoFoot={},{}
+G.autoBudget,G.autoFoot={fast=true,floor=G.autoFloor},{fast=true,floor=G.autoFloor}
 local channel=root:WaitForChild("Drivers")
 -- Report script errors to the server's error log (R45); a few per session, duplicates once.
 do
@@ -27,7 +43,8 @@ do
     end)
 end
 local function save()
-    local code=(G.automatic and 0 or G.quality)*100000+(G.effects and 10000 or 0)+(G.motion or 1)*1000+G.distance*100+G.density*10+G.range
+    local held=G.autoHeld or {0,0}
+    local code=held[1]*1000000+held[2]*10000000+(G.automatic and 0 or G.quality)*100000+(G.effects and 10000 or 0)+(G.motion or 1)*1000+G.distance*100+G.density*10+G.range
     channel:FireServer("prefs",code)
     G.changed=true
 end
@@ -39,6 +56,9 @@ local function readSettings()
     G.effects,G.motion=digit(10000)==1,digit(1000) G.shake=G.motion>0
     G.distance,G.density,G.range=digit(100),digit(10),digit(1)
     G.automatic=digit(100000)==0
+    -- the level that held last time, for touch screens and for the others; never more than one below what the screen promises
+    G.autoHeld={digit(1000000),digit(10000000)}
+    local was=G.autoHeld[input.TouchEnabled and 1 or 2] if was>0 then G.auto=math.max(was,G.autoBase-1) end
     G.quality=G.automatic and G.auto or digit(100000)
 end
 pcall(readSettings)
@@ -1182,7 +1202,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-24) versionTag.TextSize=11 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R101" versionTag.Parent=hud
+versionTag.Text="NYD R102" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -1389,7 +1409,7 @@ if footRemote then
             setFoot(false)
             street.clearCops()
             -- R85: what happened, what it cost, what was taken away
-            local text=kind=="blown" and G.blownText(turn) or (kind=="wasted" and "ВЫ ПОГИБЛИ" or "ВАС ПОЙМАЛИ").."   •   ШТРАФ $"..tostring(fine or 0)
+            local text=kind=="blown" and G.blownText(turn) or (kind=="wasted" and "ВЫ ВЫБЫЛИ" or "ВАС ПОЙМАЛИ").."   •   ШТРАФ $"..tostring(fine or 0)
             local lost=type(gone)=="table" and #gone>0 and "ЗАПРЕЩЁННОЕ ОРУЖИЕ ИЗЪЯТО: "..(#gone>3 and #gone.." ШТ." or table.concat(gone,", ")) or nil
             if lost then task.delay(4.4,function() ui:message(lost,5,now) end) end
             if G.estate then G.estate.veil(true,lost and text.."\n"..lost or text) task.delay(9,function() G.estate.veil(false) end)
@@ -1601,6 +1621,10 @@ function G.askRide(uid,name,done)
     button(12,240,"ПУСТИТЬ",Color3.fromRGB(255,176,58),Color3.fromRGB(20,24,31),true) button(260,148,"НЕТ",Color3.fromRGB(43,54,69),Color3.fromRGB(244,248,252),false)
     task.delay(26,function() if s.Parent then s:Destroy() end end)
 end
+-- R102: the chain saw opens a parked car faster than the pick, and the whole street hears it
+flow.onSawn=function(p,obj)
+    local x,_,z=flow:bay(p) flow:hoot(p) footRemote:FireServer("alarm",Vector3.new(x,0,z)) ui:message("ЗАМОК СРЕЗАН  •  САДИТЕСЬ, ПОЛИЦИЯ УЖЕ ЕДЕТ",3,now)
+end
 -- R83: a parked car is locked. Its lock is picked by hand (module Lock)
 flow.onPick=function(p,obj)
     local _,hrp=character()
@@ -1608,6 +1632,7 @@ flow.onPick=function(p,obj)
     local pick=G.kindOf(obj,1) local m=Motors[pick]
     local x,y,z=flow:bay(p)
     if (hrp.Position-Vector3.new(x,y,z)).Magnitude>16 then return end
+    if p.sawOf==obj and (p.saw or 0)>=1.6 then p.saw=nil street.seize({x=x,y=y,z=z,yaw=select(4,flow:bay(p))},obj,pick,"quiet") flow:emptied(p) return end -- R102: its lock is sawn off
     G.lock.open({level=G.lockOf(module("Life").value(m)),title=(m.title or m.name).." "..(m.series or ""),
         there=function()
             local _,r=character() local bx,by,bz=flow:bay(p)
@@ -1907,6 +1932,17 @@ function G.autoQualityDriving()
         and ui:cameraAvailable() and not (G.career and G.career.isOpen())
         and not (G.radio and G.radio.isOpen()) and not (G.life and (G.life.isOpen() or G.life.sheet)) and not (G.estate and G.estate.panel)
 end
+-- R102: a level that has held for forty seconds is written down for the next visit
+function G.autoKeep(active,dt)
+    if not active then return end
+    if G.keepLevel~=G.quality then G.keepLevel=G.quality G.keepTime=0 end
+    G.keepTime+=dt
+    local i=input.TouchEnabled and 1 or 2 G.autoHeld=G.autoHeld or {0,0}
+    if G.keepTime>40 and G.autoHeld[i]~=G.quality and (player:GetAttribute("NYD_Video")~=nil or os.clock()-(G.bornAt or 0)>60) then
+        G.autoHeld[i]=G.quality G.auto=math.max(G.quality,G.autoBase-1) save()
+    end
+end
+G.bornAt=os.clock()
 -- R67: one broken part must never stop the whole game: it is skipped for the frame and named in the log once.
 do
     local told={}
@@ -1994,7 +2030,8 @@ local function render(delta)
         do
             local free=G.automatic and not G.limbo and not street.menu and not G.purchase and not G.opening and not player:GetAttribute("InApartment") and not player:GetAttribute("InStore") and not (G.photo and G.photo.active) and not (G.life and G.life.isOpen())
             local q=G.autoQualityStep(G.autoFoot,G.quality,free==true,delta)
-            if q<G.quality then G.quality=q flow.quality=q prefs() elseif q>G.quality then G.autoFoot.quality=G.quality G.autoFoot.cooldown=0 end
+            if q~=G.quality then G.quality=q flow.quality=q prefs() G.autoBudget.cap,G.autoBudget.fast=G.autoFoot.cap,G.autoFoot.fast end
+            G.autoKeep(free==true,delta)
         end
         local _,hrp=character()
         now=now+math.min(.102,delta)
@@ -2040,7 +2077,8 @@ local function render(delta)
     ui:sample(delta,rig.skin)
     do
         local q=G.autoQualityStep(G.autoBudget,G.quality,G.autoQualityDriving(),delta)
-        if q~=G.quality then G.quality=q flow.quality=q prefs() end
+        if q~=G.quality then G.quality=q flow.quality=q prefs() G.autoFoot.cap,G.autoFoot.fast=G.autoBudget.cap,G.autoBudget.fast end
+        G.autoKeep(G.automatic and G.autoBudget.active,delta)
     end
     -- R55: only bodies with two levels of detail: a v3 body has one (lod 0), so on MEDIUM and LOW it was built anew every frame while it stood
     if G.automatic and rig.skin.lod and not rig.skin.v3 and rig.skin.lod~=(G.quality<=2 and 1 or 0) and v.serial==0 and math.abs(v.speed)<1 and not garage then spawn() end

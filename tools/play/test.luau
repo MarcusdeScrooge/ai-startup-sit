@@ -1478,7 +1478,15 @@ do
     q,c=run({},1,110,{1/60}) assert(q==4 and #c==3 and c[1].at>=26.9 and c[1].at<29,"strong device rose too early or not at all") separated(c)
     report("AUTOQUALITY64 strong",string.format("%.2f %.2f %.2f",c[1].at,c[2].at,c[3].at),"final",q)
     -- Average still near 50 FPS, but 20% 60-ms hitches should lower one step.
-    q,c=run({},3,23,{.06,.01,.01,.01,.01}) assert(q==2 and #c==1,"repeated hitches not detected")
+    -- R102: fifty frames with a dip now and then stay (an iPad Pro lost its ULTRA for that); thirty-four with many dips do not
+    q,c=run({},3,60,{.06,.01,.01,.01,.01}) assert(q==3 and #c==0,"a good picture was made worse")
+    q,c=run({},3,23,{.06,.02,.02,.02,.026}) assert(q==2 and #c==1,"repeated hitches not detected")
+    do -- a fresh session climbs quickly, a level that failed is not tried again at once, a strong device keeps its floor
+      q,c=run({fast=true},2,20,{1/60}) assert(q==4 and c[#c].at<12,"a smooth device climbs too slowly") report("AUTOQUALITY102 climb",string.format("%.1f %.1f",c[1].at,c[2].at))
+      local f={fast=true} q=run(f,3,30,{1/60}) assert(q==4) q=run(f,q,40,{1/26}) assert(q==3 and f.cap,"no drop") q,c=run(f,q,150,{1/60}) assert(q==3 and #c==0,"up and down again") q=run(f,q,140,{1/60}) assert(q==4,"never tried again")
+      q=run({floor=3},4,200,{1/26}) assert(q==3,"below the floor") q=run({floor=3},4,200,{1/18}) assert(q==1,"a crawling device kept its floor")
+      for _,d in ipairs({{1376,1032,true,4,3},{1032,1376,true,4,3},{1210,834,true,4,3},{1194,834,true,3,2},{1366,1024,true,3,3},{844,390,true,2,1},{1920,1080,false,3,2}}) do local a,b=G.device(d[1],d[2],d[3]) assert(a==d[4] and b==d[5],"device "..d[1].." "..a) end
+    end
     -- More than 55 FPS with occasional 60-ms hitches is not consistently smooth enough to raise.
     local almost={} for i=1,50 do almost[i]=i%25==0 and .06 or .015 end
     q,c=run({},2,80,almost) assert(q==2 and #c==0,"raised despite repeated slow frames")
@@ -5606,6 +5614,84 @@ do
   local function slide(o,x,y) o.Position=Vector3.new(x,y,0) o.UserInputState=Enum.UserInputState.Change Input.TouchMoved:Fire(o) end
   local function up(o,silent) o.UserInputState=Enum.UserInputState.End if not silent then Input.TouchEnded:Fire(o) Input.InputEnded:Fire(o) end end
   -- Keep this after the local onFoot helper; a guard declared above it resolves nil.
+  -- R80: nothing walks by itself in the headless engine: the officers are carried the way Humanoid:MoveTo would lead them, walls stop them
+  local function marcher(ch)
+    local group=workspace:FindFirstChild("MidtownPatrol") local rp=RaycastParams.new() rp.RespectCanCollide=true rp.FilterDescendantsInstances={group,ch} rp.FilterType=Enum.RaycastFilterType.Exclude
+    return function(dt) for _,m in ipairs(group:GetChildren()) do local h,r=m:FindFirstChildOfClass("Humanoid"),m:FindFirstChild("HumanoidRootPart") if h and r and h.Health>0 then
+      local at,to=r.Position,h.WalkToPoint local d=Vector3.new(to.X-at.X,0,to.Z-at.Z) local way=math.min(d.Magnitude,h.WalkSpeed*dt)
+      if way>.02 then local dir=d.Unit local hit=workspace:Blockcast(CFrame.new(at),Vector3.new(1.8,3.4,1.8),dir*(way+.3),rp) if hit then local n=Vector3.new(hit.Normal.X,0,hit.Normal.Z) if n.Magnitude>.1 then n=n.Unit dir=dir-n*dir:Dot(n) if dir.Magnitude>.05 and not workspace:Blockcast(CFrame.new(at),Vector3.new(1.8,3.4,1.8),dir.Unit*(way+.3),rp) then dir=dir.Unit else way=0 end else way=0 end end at+=dir*way end
+      local f=r:FindFirstChildOfClass("AlignOrientation") local look=f and f.Enabled and f.CFrame.LookVector or d.Magnitude>.2 and d.Unit or r.CFrame.LookVector
+      m:PivotTo(CFrame.lookAt(at,at+Vector3.new(look.X,0,look.Z))) end end end
+  end
+  guard("peace102",function() -- R102: nobody dies: people fall, get up and run; drivers get out; officers vanish; the net; the saw cuts cars only
+    local V=Vector3.new local P=module("Peds") G.quality=3 flow.quality=3 G.automatic=false G.winter=false
+    local X=R.origin local group=workspace:WaitForChild("MidtownPatrol")
+    onFoot(V(X-640+30,3.4,1500)) live_(2)
+    -- 1. people on the pavement
+    local function near_() local best,bd for m in pairs({}) do end for _,m in ipairs(P.near(player.Character.HumanoidRootPart.Position,140)) do local d=(m.PrimaryPart.Position-player.Character.HumanoidRootPart.Position).Magnitude if not m:GetAttribute("NYDTrafficDriver") and (not bd or d<bd) then best,bd=m,d end end return best end
+    local done=0
+    for try=1,3 do
+      local t0=os.clock() local m repeat live_(.3) m=near_() until m or os.clock()-t0>20 assert(m,"nobody on the pavement")
+      local root=m.PrimaryPart local lift=m:GetAttribute("Lift") local y0=root.Position.Y local from=root.Position local dir=V(1,0,.3).Unit
+      assert(P.hit(m,dir*38+V(0,9,0))==true) assert(P.hit(m,V())==false,"hit twice while he falls")
+      local low,ran,stood,worst=9,0,nil,0 local fall=0 t0=os.clock() local clock=0
+      while m.Parent and clock<16 do
+        frames(1,1/60) task.wait(1/60) clock+=1/60
+        if m.Parent then
+          local head=m:FindFirstChild("Head") local h=head.Position.Y-(y0-lift) low=math.min(low,h)
+          local rec for _,q in ipairs(P.fallen()) do if q.model==m then rec=q end end
+          if rec and rec.a.up then stood=stood or clock ran=math.max(ran,(V(root.Position.X,0,root.Position.Z)-V(from.X,0,from.Z)).Magnitude)
+            local parts={} for _,p in ipairs(m:GetDescendants()) do if p:IsA("BasePart") then parts[#parts+1]=p end end for _,p in ipairs(parts) do worst=math.max(worst,(p.Position-root.Position).Magnitude) end
+            if not P.told and rec.t>3 then P.told=true assert(math.abs(h-(head.Size.Y>0 and h or 0))<9) end end
+        end
+      end
+      report("PEACE ped",try,"head lowest",string.format("%.1f",low),"stands at",stood and string.format("%.1f s",stood) or "never","ran",math.floor(ran),"gone after",string.format("%.1f s",clock),"farthest part",string.format("%.1f",worst))
+      assert(stood and stood<3.6,"he does not get up") assert(ran>8,"he does not run away") assert(clock<14,"he never leaves") assert(worst<4.6,"the figure comes apart") done+=1
+    end
+    -- a second hit while he runs
+    do local t0=os.clock() local m repeat live_(.3) m=near_() until m or os.clock()-t0>20 P.hit(m,V(30,9,0)) for _=1,170 do frames(1,1/60) task.wait(1/60) end local ok=P.hit(m,V(-30,9,0)) report("PEACE again",ok) assert(ok,"cannot be knocked over again") for _=1,800 do if not m.Parent then break end frames(1,1/60) task.wait(1/90) end assert(not m.Parent,"stays for ever") end
+    assert(#P.fallen()==0,"somebody still lies")
+    -- 2. a driver, and the driver of a car that blows up
+    local pool=G.driverPool
+    for k=1,2 do
+      local a,t0=nil,os.clock() repeat live_(.4) for _,c_ in ipairs(flow.cars) do if c_.driverActor and c_.obj and not c_.wreck and not c_.curve then a=c_ break end end until a or os.clock()-t0>25 assert(a,"no driver")
+      local rec=a.driverActor if k==1 then assert(flow:driverUnavailable(a,rec)) else a.wreck=true a.wreckUntil=flow.time+40 a.velocity=0 flow:bail(a) end
+      local f=pool:bodies() local r_=f[#f] assert(r_ and r_.model==rec,"nobody gets out") local lay,far,t=99,0,0 local start=a.obj:GetPivot().Position
+      while r_.spill and t<16 do frames(1,1/60) task.wait(1/90) t+=1/60 if r_.spill and r_.spill.way then local h=rec.Head.Position.Y-rec.LeftFoot.Position.Y lay=math.min(lay,h) far=math.max(far,(rec.PrimaryPart.Position-start).Magnitude) end end
+      report("PEACE driver",k==1 and "shot at" or "of a burning car","runs",math.floor(far),"head over the foot at least",string.format("%.1f",lay),"gone after",string.format("%.1f s",t))
+      assert(far>9 and lay>1.8 and t<15,"the driver does not run away") for _,p in ipairs(r_.parts) do assert(p.LocalTransparencyModifier==0,"stays invisible in the pool") end
+    end
+    -- 3. an officer: the net, the saw, the end
+    local march=marcher(player.Character)
+    me:SetAttribute("Wanted",2) local cop,t0=nil,os.clock()
+    repeat live_(.25) march(.25) me:SetAttribute("Wanted",2) player.Character.Humanoid.Health=100 for _,m in ipairs(group:GetChildren()) do local h=m:IsA("Model") and m:FindFirstChildOfClass("Humanoid") if h and h.Health>0 and (m.PrimaryPart.Position-player.Character.HumanoidRootPart.Position).Magnitude<34 then cop=m break end end until cop or os.clock()-t0>50
+    assert(cop,"no officer") local h=cop.Humanoid local hp=h.Health
+    local tool=hold_("taser") assert(tool,"no net gun") report("PEACE gun",tool:GetAttribute("Title") or tool.Name,"parts",#tool:GetChildren())
+    local meshes=0 for _,p in ipairs(tool:GetDescendants()) do if p:IsA("MeshPart") and p.Transparency<1 then meshes+=1 end end report("PEACE meshes in the hand",meshes) assert(meshes>4,"the net gun has no model")
+    for _=1,6 do if cop:GetAttribute("Netted") then break end cop.PrimaryPart.Anchored=true look(cop.UpperTorso.Position) tool:SetAttribute("Rounds",1) AR.state.raise=0 AR.state.shown=1 street.shotAt=0 AR.fire() task.wait() if not cop:GetAttribute("Netted") then cop.PrimaryPart.Anchored=false end live_(.35) end
+    assert(cop:GetAttribute("Netted"),"the net does not hold him") local nets=0 for _,p in ipairs(cop:GetChildren()) do if p.Name=="Net" then nets+=1 end end
+    local rootY=cop.PrimaryPart.Position.Y+cop.Humanoid.HipHeight-.34 local headY=cop.Head.Position.Y-player.Character.HumanoidRootPart.Position.Y local footY=cop.LeftFoot.Position.Y local ground=cop.PrimaryPart.Position.Y
+    report("PEACE net pieces",nets,"health",hp,"→",h.Health,"root lower by",string.format("%.1f",rootY-cop.PrimaryPart.Position.Y),"anchored",cop.PrimaryPart.Anchored)
+    assert(nets==2 and h.Health==hp and cop.PrimaryPart.Anchored and rootY-cop.PrimaryPart.Position.Y>1)
+    for _,p in ipairs(cop:GetChildren()) do if p.Name=="Net" then report("PEACE net",p.Size,"middle over his root",string.format("%.1f %.1f %.1f",(p.Position-cop.PrimaryPart.Position).X,(p.Position-cop.PrimaryPart.Position).Y,(p.Position-cop.PrimaryPart.Position).Z)) end end
+    live_(7) report("PEACE free",cop.Parent~=nil and cop:GetAttribute("Netted")==nil,"anchored",cop.Parent and cop.PrimaryPart.Anchored) if cop.Parent then assert(not cop:GetAttribute("Netted") and not cop.PrimaryPart.Anchored,"the net never ends") end
+    if cop.Parent and h.Health>0 then
+      h:TakeDamage(1000) local t1=os.clock() while cop.Parent and os.clock()-t1<5 do live_(.05) end report("PEACE officer gone after",string.format("%.1f s",os.clock()-t1)) assert(os.clock()-t1<2,"he stays lying")
+    end
+    me:SetAttribute("Wanted",0) live_(.5)
+    -- the saw: no harm to people
+    local d=dummy(player.Character.HumanoidRootPart.Position+player.Character.HumanoidRootPart.CFrame.LookVector*4,true) hold_("chainsaw") local dh=d:FindFirstChildOfClass("Humanoid") local h0=dh.Health for _=1,10 do AR.state.raise=0 street.shotAt=0 AR.fire() live_(.14) end report("PEACE saw on a man",h0,"→",dh.Health) assert(dh.Health==h0,"the saw hurts people") d:Destroy()
+    report("PEACE102 PASS",done) me:SetAttribute("Wanted",0) player:SetAttribute("OnFoot",false) frames(4)
+  end)
+  guard("isle102",function() -- R102: what stands near SOLITUDE
+    local V=Vector3.new local c0=V(R.origin-4060,0,4270) local rows={}
+    onFoot(V(R.origin-4060,6,4330)) live_(2)
+    for _,p in ipairs(workspace:GetPartBoundsInRadius(c0,1500)) do
+      if p.Transparency<1 and p.Size.Y>9 then local d=V(p.Position.X-c0.X,0,p.Position.Z-c0.Z) local k=p:GetFullName():gsub("Workspace.","",1):sub(1,70) rows[k]=rows[k] or {0,1e9} local r=rows[k] r[1]+=1 if d.Magnitude<r[2] then r[2]=d.Magnitude r[3]=p.Size r[4]=d end end
+    end
+    local l={} for k,r in pairs(rows) do l[#l+1]={k,r} end table.sort(l,function(a,b) return a[2][2]<b[2][2] end)
+    for i=1,math.min(60,#l) do local r=l[i][2] report("ISLE",l[i][1],"n",r[1],"nearest",math.floor(r[2]),string.format("at %.0f %.0f size %.0f %.0f %.0f",r[4].X,r[4].Z,r[3].X,r[3].Y,r[3].Z)) end
+  end)
   guard("footui84",function() -- the screen on foot with a weapon, entered at each size anew: do buttons lie on one another?
     local shot,pics=shooter()
     for _,q in ipairs({{"phone",844,390},{"land",1180,820},{"port",390,844}}) do VIEW=Vector2.new(q[2],q[3]) player:SetAttribute("OnFoot",false) street.on=true frames(2) street.on=false ui:layout(q[2],q[3]) frames(6) onFoot(Vector3.new(R.origin-640+30,3,1500)) hold_("ak") frames(20) wait_(.4) player:SetAttribute("Wanted",3) frames(6) shot(q[1].."_foot") player:SetAttribute("Wanted",0) end
@@ -7204,15 +7290,6 @@ do
     end
     player:SetAttribute("Wanted",0) player:SetAttribute("OnFoot",false) frames(4) report("BULLETS PASS")
   end)
-  -- R80: nothing walks by itself in the headless engine: the officers are carried the way Humanoid:MoveTo would lead them, walls stop them
-  local function marcher(ch)
-    local group=workspace:FindFirstChild("MidtownPatrol") local rp=RaycastParams.new() rp.RespectCanCollide=true rp.FilterDescendantsInstances={group,ch} rp.FilterType=Enum.RaycastFilterType.Exclude
-    return function(dt) for _,m in ipairs(group:GetChildren()) do local h,r=m:FindFirstChildOfClass("Humanoid"),m:FindFirstChild("HumanoidRootPart") if h and r and h.Health>0 then
-      local at,to=r.Position,h.WalkToPoint local d=Vector3.new(to.X-at.X,0,to.Z-at.Z) local way=math.min(d.Magnitude,h.WalkSpeed*dt)
-      if way>.02 then local dir=d.Unit local hit=workspace:Blockcast(CFrame.new(at),Vector3.new(1.8,3.4,1.8),dir*(way+.3),rp) if hit then local n=Vector3.new(hit.Normal.X,0,hit.Normal.Z) if n.Magnitude>.1 then n=n.Unit dir=dir-n*dir:Dot(n) if dir.Magnitude>.05 and not workspace:Blockcast(CFrame.new(at),Vector3.new(1.8,3.4,1.8),dir.Unit*(way+.3),rp) then dir=dir.Unit else way=0 end else way=0 end end at+=dir*way end
-      local f=r:FindFirstChildOfClass("AlignOrientation") local look=f and f.Enabled and f.CFrame.LookVector or d.Magnitude>.2 and d.Unit or r.CFrame.LookVector
-      m:PivotTo(CFrame.lookAt(at,at+Vector3.new(look.X,0,look.Z))) end end end
-  end
   guard("hollow",function() -- R80: every room one can walk into is open for the server too (officers, bullets, sight)
     local V=Vector3.new local bad=0
     local function look(name,cf,size) local rp=OverlapParams.new() rp.RespectCanCollide=false for _,p in ipairs(workspace:GetPartBoundsInBox(cf,size,rp)) do if p.Name=="PatrolCover" then bad+=1 report("HOLLOW filled",name,"cover",p.Size,"at",cf:PointToObjectSpace(p.Position)) end end end

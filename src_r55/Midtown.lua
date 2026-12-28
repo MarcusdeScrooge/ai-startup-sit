@@ -658,7 +658,7 @@ function NY.build(G,R,folder,progress)
     end
     for _,side in ipairs({-1,1}) do
         for i=0,29 do
-            local away=side==1 and -1460+202*i>1300 and -1460+202*i<3900 and 3080 or side==-1 and -1460+202*i>200 and -1460+202*i<3900 and 1900 or 0 -- R70: LIBERTY FIELD lies there now, the far bank stands behind it
+            local away=side==1 and -1460+202*i>1300 and -1460+202*i<3900 and 3080 or side==-1 and -1460+202*i>200 and 2100 or 0 -- R70: LIBERTY FIELD lies there now, the far bank stands behind it
             local f=C(X+side*(4360+away+130*sin(i*8)),0,-1460+202*i)
             local h=90+(i*137+side*41)%327
             local skyline=P(folder,f*C(0,h/2-9,0),164,h,161,0x647783,stone)

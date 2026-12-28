@@ -140,7 +140,7 @@ local function prop(model,kind)
 end
 function Peds.pose(model,action,rate)
     local a=actors[model]
-if not a or a.down or a.driver then return end
+if not a or a.down and not a.up or a.driver then return end
     local speed=rate or rates[action] or 1
     if action==a.current then
         -- A wet-weather walker keeps the same existing animation track. Rate changes
@@ -200,6 +200,45 @@ function Peds.actor(parent,id,cf,action)
     Peds.pose(model,action)
     return model
 end
+-- R102: nobody in this city dies. Whoever is hit falls, gets up and runs; the driver of a shot or burning car gets out and runs too.
+-- The way of a runner: onto the pavement if he stands on the road, then along whatever is free, away from the danger.
+local function way(from,away,length)
+    local clear=Peds.clear or function() return true end
+    local pts={from}
+    local function dot(d) return away and d:Dot(away) or 0 end
+    if not clear(from,.4) then
+        local best,score
+        for _,r in ipairs({7,12,18,26,36}) do
+            for i=0,11 do
+                local a=i*math.pi/6 local d=V(math.sin(a),0,math.cos(a)) local q=from+d*r
+                if clear(q,1) then local k=dot(d)*8-r*.2 if not score or k>score then best,score=q,k end end
+            end
+            if best then break end
+        end
+        if best then pts[2]=best from=best end
+    end
+    local best,score
+    for i=0,15 do
+        local a=i*math.pi/8 local d=V(math.sin(a),0,math.cos(a)) local free=0
+        for k=1,7 do if not clear(from+d*(k*length/7),.8) then break end free=k end
+        local k=free+dot(d)*1.7
+        if free>0 and (not score or k>score) then best,score=from+d*(free*length/7),k end
+    end
+    pts[#pts+1]=best or from+(away and away.Magnitude>.1 and away.Unit or V(0,0,1))*8
+    return pts
+end
+-- one step along the way: place on the ground, direction, and whether he has arrived
+local function follow(w,dt,speed)
+    local go=dt*speed
+    while go>0 do
+        local to=w[w.i+1] if not to then return w.at,w.dir,true end
+        local d=V(to.X-w.at.X,0,to.Z-w.at.Z) local l=d.Magnitude
+        if l>.05 then w.dir=d.Unit end
+        if l>go then w.at+=w.dir*go go=0 else w.at=V(to.X,w.at.Y,to.Z) w.i+=1 go-=l end
+    end
+    return w.at,w.dir,false
+end
+Peds.way,Peds.follow=way,follow
 function Peds.driverPool(G,parent)
 local folder=Instance.new("Folder")folder.Name="TrafficPeople"folder.Parent=parent
 local pool,live={},{}local total=0
@@ -375,6 +414,26 @@ local desired=center+across*(rec.radius*.87*sign)+V(0,rec.radius*.22,.08)
 reach(rec,side,function(shoulderAt)return desired:Lerp(shoulderAt+V(sign*.15,-.82*rec.scale,-.25*rec.scale),down)end,down)
 end
 end
+-- R102: startled: he leans back and holds his hands before his face (k 0..1), instead of falling on the wheel
+local function startle(rec,k)
+if k<=0 then return end
+for _,side in ipairs({"Left","Right"})do
+local sign=side=="Left"and -1 or 1
+local s,e=rec.joints[side.."Shoulder"],rec.joints[side.."Elbow"]
+applyJoint(s,s.turn:Lerp(A(1.5,0,sign*.12),k))applyJoint(e,e.turn:Lerp(A(1.5,0,0),k))
+end
+end
+-- running on his own feet: phase in radians, k 0 standing .. 1 running
+local function stride(rec,phase,k)
+local s,c=math.sin(phase),math.cos(phase)
+poseJoint(rec,"Root",A(-.1*k,0,0))poseJoint(rec,"Waist",A(-.1*k,s*.12*k,0))poseJoint(rec,"Neck",A(.16*k,-s*.1*k,0))
+poseJoint(rec,"LeftHip",A((.18+s*.92)*k,0,0))poseJoint(rec,"RightHip",A((.18-s*.92)*k,0,0))
+poseJoint(rec,"LeftKnee",A(-(.28+1.15*math.max(0,c))*k,0,0))poseJoint(rec,"RightKnee",A(-(.28+1.15*math.max(0,-c))*k,0,0))
+poseJoint(rec,"LeftAnkle",A(.1*k,0,0))poseJoint(rec,"RightAnkle",A(.1*k,0,0))
+poseJoint(rec,"LeftShoulder",A((.1-s*.95)*k,0,-.06))poseJoint(rec,"RightShoulder",A((.1+s*.95)*k,0,.06))
+poseJoint(rec,"LeftElbow",A(1.45*k,0,0))poseJoint(rec,"RightElbow",A(1.45*k,0,0))
+poseJoint(rec,"LeftWrist",A(0,0,0))poseJoint(rec,"RightWrist",A(0,0,0))
+end
 local function seat(rec,a,obj)
 local dims=obj:GetAttribute("NYDDriverDims")or V(7,4.7,16)
 local wheel=obj:GetAttribute("NYDDriverWheel")or V(-1.3,2.7,-1.7)
@@ -420,9 +479,9 @@ rec.at=C(wheel.X,rootY,seatZ)rec.wheel=wheel rec.radius=radius
 rec.sourceWheel=obj:GetAttribute("NYDDriverWheelMeasured")==true
 rec.slump=a.driverState=="incapacitated"and 1 or 0 rec.angle=0 rec.phase=0 rec.elapsed=1
 rec.lastAngle=0 rec.lastGlance=0 rec.lastSlump=rec.slump
-poseJoint(rec,"Waist",A(-.06-.38*rec.slump,0,0))
-poseJoint(rec,"Neck",A(.05-.38*rec.slump,0,-.12*rec.slump))
-arms(rec,0,rec.slump)poseFrames(rec)
+poseJoint(rec,"Waist",A(-.06+.08*rec.slump,0,0))
+poseJoint(rec,"Neck",A(.05-.12*rec.slump,0,0))
+arms(rec,0,0)startle(rec,rec.slump)poseFrames(rec)
 end
 local function sources()
 local shelf=bank()if not shelf then return{}end
@@ -486,55 +545,70 @@ local falls,made={},0
 local function hide(rec)
 local s=rec.spill rec.spill=nil
 rec.model.Parent=nil neutral(rec)
+if rec.faint then rec.faint=nil for _,p in ipairs(rec.parts)do p.LocalTransparencyModifier=0 end end
 local bin=pool[rec.source]or{}pool[rec.source]=bin bin[#bin+1]=rec
 return s
 end
--- The driver was hit: he slumps, the car rolls out, the door opens and he falls out onto the road.
-function P:spill(a)
+-- The driver was hit or his car burns (R102): he is startled, the car rolls out, the door opens, he gets out and runs to the pavement.
+-- quick: the car has blown up, he is out of it already.
+function P:spill(a,quick)
 local rec=live[a]
 if not rec then return false end
 live[a]=nil a.driverActor=nil a.spilled=true
 actors[rec.model]=nil rec.model:SetAttribute("Pedestrian",nil)
 local dims=a.obj and a.obj:GetAttribute("NYDDriverDims")or V(7,4.7,16)
-rec.spill={t=0,a=a,obj=a.obj,car=a.driverFrame or a.obj:GetPivot(),half=dims.X*.5,seat=rec.at,from=rec.slump}
+rec.spill={t=quick and 9 or 0,a=a,obj=a.obj,car=a.driverFrame or a.obj:GetPivot(),half=dims.X*.5,seat=rec.at,from=rec.slump,quick=quick}
+rec.stand=rec.model:FindFirstChildOfClass("Humanoid").HipHeight+rec.root.Size.Y*.5
 falls[#falls+1]=rec
 if #falls>7 then hide(table.remove(falls,1))end
 return true
 end
-local LIE={Root=A(0,0,0),Waist=A(-.12,.18,.1),Neck=A(.1,.55,.2),LeftShoulder=A(-.1,0,-1.05),RightShoulder=A(.1,0,1.25),LeftElbow=A(.35,0,0),RightElbow=A(.3,0,0),
-LeftWrist=A(0,0,0),RightWrist=A(0,0,0),LeftHip=A(.5,0,-.12),RightHip=A(.12,0,.16),LeftKnee=A(-.85,0,0),RightKnee=A(-.3,0,0),LeftAnkle=A(-.4,0,0),RightAnkle=A(-.5,0,0)}
 function P:tick(dt,v)
 made=0
 for i=#falls,1,-1 do
 local rec=falls[i]local s=rec.spill
 s.t+=dt
 local a=s.a local same=a.obj==s.obj and a.obj~=nil and a.obj.Parent~=nil
-if s.out then
-if s.u<1 then
-s.u=math.min(1,s.u+dt/.72)
+if s.way then -- on his feet
+local at,dir,there=follow(s.way,dt,16.5*(.72+.28*rec.scale))
+s.run+=dt
+s.face=s.face:Lerp(dir,math.min(1,dt*9))if s.face.Magnitude<.05 then s.face=dir end
+stride(rec,s.run*10.4,1)poseFrames(rec)
+driverFrame(rec,CFrame.lookAt(at,at+s.face)*C(0,rec.stand+math.abs(math.sin(s.run*10.4))*.14,0),true)
+if there or s.run>9 then
+s.gone=(s.gone or 0)+dt*2.4 rec.faint=true
+for _,p in ipairs(rec.parts)do p.LocalTransparencyModifier=math.min(1,s.gone)end
+end
+if (s.gone or 0)>=1 or (at.X-v.x)^2+(at.Z-v.z)^2>330^2 then table.remove(falls,i)hide(rec)end
+elseif s.out then
+s.u=math.min(1,s.u+dt/.62)
 local u=s.u local e=u*u*(3-2*u)
-for name,j in pairs(rec.joints)do applyJoint(j,s.turn[name]:Lerp(LIE[name],e))end
+stride(rec,0,.4*e)
+for name,j in pairs(rec.joints)do applyJoint(j,s.turn[name]:Lerp(j.turn,e))end
 poseFrames(rec)
 local x0,y0=s.seat.X,s.seat.Y
 local side=x0>0 and 1 or -1
-local x=x0+(side*(s.half+2.3)-x0)*(1-(1-u)^1.7)
-local y=y0+(.74*rec.scale-y0)*u^2.2
-local turn=A(0,0,-side*math.pi*.5*e)*A(0,side*1.42*e,0)
-driverFrame(rec,s.car*C(x,y,s.seat.Z+.5*u)*turn,true)
+local x=x0+(side*(s.half+1.9)-x0)*(1-(1-u)^1.5)
+local y=y0+(rec.stand-y0)*e
+driverFrame(rec,s.car*C(x,y,s.seat.Z+.4*u)*A(0,-side*1.35*e,0),true)
 if same and G.trafficDoor then G.trafficDoor(s.obj,side<0 and"L"or"R",math.min(1.05,u*2.6))end
-elseif s.t>26 or (s.car.X-v.x)^2+(s.car.Z-v.z)^2>330^2 then table.remove(falls,i)hide(rec)
+if u>=1 then
+local p=s.car*V(x,0,s.seat.Z+.4)local out=s.car:VectorToWorldSpace(V(side,0,0))
+local flee=V(p.X-v.x,0,p.Z-v.z)flee=flee.Magnitude>.5 and flee.Unit or out
+local away=out*.8+flee
+s.way=way(p,away.Magnitude>.1 and away.Unit or out,46)s.way.i=1 s.way.at=p s.way.dir=out s.face=out s.run=0
 end
 else
 if same and a.driverFrame then s.car=a.driverFrame end
-local k=math.min(1,s.t/.35)
+local k=math.min(1,s.t/.2)
 rec.slump=math.max(rec.slump,k)
-poseJoint(rec,"Waist",A(-.06-.38*rec.slump,0,.16*k))
-poseJoint(rec,"Neck",A(.05-.38*rec.slump,0,-.12*rec.slump))
-arms(rec,0,rec.slump)poseFrames(rec)
+poseJoint(rec,"Waist",A(-.06+.08*rec.slump,0,0))
+poseJoint(rec,"Neck",A(.05-.12*rec.slump,0,0))
+arms(rec,0,0)startle(rec,rec.slump)poseFrames(rec)
 driverFrame(rec,s.car*s.seat,true)
 if not same then table.remove(falls,i)hide(rec)
 elseif s.t>.45 and(a.velocity<2.5 or s.t>2.2)then
-s.out=true s.u=0 s.turn={}
+s.out=true s.u=s.quick and .96 or 0 s.turn={}
 for name,j in pairs(rec.joints)do s.turn[name]=j.turn end
 end
 end
@@ -573,9 +647,9 @@ local angle=rec.angle+(desired-rec.angle)*.35 rec.angle=angle
 local glance=(quality>=3 and not far and math.sin(rec.phase*.7+(a.id or 0))*.045 or 0)*(1-rec.slump)
 if math.abs(angle-rec.lastAngle)<.004 and math.abs(glance-rec.lastGlance)<.004 and math.abs(rec.slump-rec.lastSlump)<.002 then if move then driverFrame(rec,at*rec.at,false)end return end
 rec.lastAngle=angle rec.lastGlance=glance rec.lastSlump=rec.slump
-poseJoint(rec,"Waist",A(-.06-.38*rec.slump,0,0))
-poseJoint(rec,"Neck",A(.05-.38*rec.slump,glance+angle*.18,-.12*rec.slump))
-arms(rec,angle,rec.slump)poseFrames(rec)driverFrame(rec,at*rec.at,false)
+poseJoint(rec,"Waist",A(-.06+.08*rec.slump,0,0))
+poseJoint(rec,"Neck",A(.05-.12*rec.slump,glance+angle*.18,0))
+arms(rec,angle,0)startle(rec,rec.slump)poseFrames(rec)driverFrame(rec,at*rec.at,false)
 end
 function P:release(a)
 local rec=live[a]live[a]=nil a.driverActor=nil a.driverVisualObj=nil a.driverVisualFlow=nil a.driverVisualRetry=nil
@@ -628,26 +702,41 @@ function Peds.near(at,r)
     end
     return o
 end
+-- R102: a hit throws him down for a moment; then he gets up and runs away, and at the end of his way he is gone from sight
+local LIE,RISE=1.25,.7
+local risers={}
+local function let(rec) -- the ragdoll ends: joints instead of ball sockets
+    for _,o in ipairs(rec.made) do o:Destroy() end table.clear(rec.made)
+    if rec.floor then rec.floor:Destroy() rec.floor=nil fallen-=1 end
+end
+local function remove(rec) let(rec) actors[rec.model]=nil if rec.model.Parent then rec.model:Destroy() end end
 function Peds.hit(model,impulse)
     local a=actors[model]
-    if not a or a.down or not model.Parent then return false end
+    if not a or a.down and not a.up or not model.Parent then return false end
 if a.driver then
 if a.unavailable and a.unavailable()then a.down=true return true end
 return false
 end
-    a.down=true
-    if fallen>=9 then model:Destroy() return true end
-    fallen+=1
     local root=model.PrimaryPart
+    local lift=model:GetAttribute("Lift") or 2.9
+    local ground=root.Position.Y-lift+(a.current=="sit" and .64 or 0)
+    for i=#risers,1,-1 do if risers[i].model==model then ground=risers[i].ground table.remove(risers,i) end end
+    a.down=true a.up=nil
+    if fallen>=9 then actors[model]=nil model:Destroy() return true end
+    fallen+=1
     local floor=Instance.new("Part")
     floor.Name="RagdollFloor" floor.Anchored=true floor.Transparency=1
     floor.CanQuery=false floor.CanTouch=false floor.Size=V(124,.35,124)
-    floor.CFrame=C(root.Position-V(0,model:GetAttribute("Lift")+.2,0))
+    floor.CFrame=C(root.Position.X,ground-.2,root.Position.Z)
     floor.Parent=model
-    task.delay(4,function()
-        fallen-=1 actors[model]=nil model:Destroy()
-    end)
+    local velocity=typeof(impulse)=="Vector3" and impulse or V(0,5,0)
+    if velocity.Magnitude>50 then velocity=velocity.Unit*50 end
+    local flat=V(velocity.X,0,velocity.Z)
+    local rec={model=model,a=a,root=root,floor=floor,ground=ground,lift=lift,t=0,links={},made={},away=flat.Magnitude>1 and flat.Unit or root.CFrame.LookVector}
     for _,track in pairs(a.tracks) do track:Stop(0) end
+    a.current=nil
+    if a.neck and a.neutral then a.neck.C0=a.neutral end
+    for _,joint in ipairs(a.arms) do joint[1].C0=joint[2] end
     for _,j in ipairs(model:GetDescendants()) do
         if j:IsA("Motor6D") and j.Part0 and j.Part1 and j.Part0~=root and j.Part1~=root then
             local u,v=Instance.new("Attachment"),Instance.new("Attachment")
@@ -659,18 +748,55 @@ end
             local no=Instance.new("NoCollisionConstraint")
             no.Part0=j.Part0 no.Part1=j.Part1 no.Parent=j.Part0
             j.Enabled=false
+            rec.links[#rec.links+1]={j=j,c0=j.C0}
+            for _,o in ipairs({u,v,joint,no}) do rec.made[#rec.made+1]=o end
         end
     end
-    local velocity=typeof(impulse)=="Vector3" and impulse or V(0,5,0)
-    if velocity.Magnitude>50 then velocity=velocity.Unit*50 end
     for _,p in ipairs(model:GetChildren()) do
         if p:IsA("BasePart") and p~=floor then
             p.Anchored=false p.Massless=false p.CanCollide=p~=root
             p.AssemblyLinearVelocity=velocity
         end
     end
+    risers[#risers+1]=rec
     return true
 end
+function Peds.risen(dt)
+    for i=#risers,1,-1 do
+        local rec=risers[i] local a,root=rec.a,rec.root
+        rec.t+=dt
+        if not rec.model.Parent or not root.Parent then remove(rec) table.remove(risers,i)
+        elseif not rec.from then
+            if rec.t>=LIE then
+                for _,l in ipairs(rec.links) do local p,q=l.j.Part0,l.j.Part1 l.bent=p and q and p.CFrame:ToObjectSpace(q.CFrame)*l.j.C1 or l.c0 end
+                rec.from=root.CFrame
+                let(rec)
+                for _,p in ipairs(rec.model:GetChildren()) do if p:IsA("BasePart") then p.CanCollide=false p.Massless=p~=root p.AssemblyLinearVelocity=Vector3.zero p.AssemblyAngularVelocity=Vector3.zero end end
+                root.Anchored=true
+                for _,l in ipairs(rec.links) do l.j.C0=l.bent l.j.Enabled=true end
+                local at=V(rec.from.X,rec.ground,rec.from.Z)
+                rec.way=way(at,rec.away,60) rec.way.i=1 rec.way.at=at
+                local to=rec.way[2] or at+rec.away local d=V(to.X-at.X,0,to.Z-at.Z) rec.way.dir=d.Magnitude>.05 and d.Unit or rec.away rec.face=rec.way.dir
+                rec.to=CFrame.lookAt(at,at+rec.face)*C(0,rec.lift,0)
+            end
+        elseif not a.up then
+            local u=math.min(1,(rec.t-LIE)/RISE) local e=u*u*(3-2*u)
+            for _,l in ipairs(rec.links) do l.j.C0=l.bent:Lerp(l.c0,e) end
+            root.CFrame=rec.from:Lerp(rec.to,e)
+            if u>=1 then a.up=true Peds.pose(rec.model,"run") end
+        else
+            local at,dir,there=follow(rec.way,dt,15.5)
+            rec.face=rec.face:Lerp(dir,math.min(1,dt*9)) if rec.face.Magnitude<.05 then rec.face=dir end
+            root.CFrame=CFrame.lookAt(at,at+rec.face)*C(0,rec.lift,0)
+            if there or rec.t>9 then
+                rec.gone=(rec.gone or 0)+dt*2.4
+                for _,p in ipairs(rec.model:GetDescendants()) do if p:IsA("BasePart") or p:IsA("Decal") then p.LocalTransparencyModifier=math.min(1,rec.gone) end end
+                if rec.gone>=1 then remove(rec) table.remove(risers,i) end
+            end
+        end
+    end
+end
+function Peds.fallen() return risers end
 local panic={}
 local driverAlert
 function Peds.panic(id,center,expires)
@@ -1052,6 +1178,7 @@ function Peds.crowd(G,R,parent)
     local scene=workspace:FindFirstChild("ApexWorld")
     return function(v,dt,driving)
         clock+=dt
+        Peds.risen(dt)
         local drizzle=G.light and G.light.rain or 0
         local target=math.clamp((drizzle-.20)/.65,0,1)
         rainMood+=(target-rainMood)*math.min(1,dt*1.6)

@@ -27,7 +27,7 @@ Weapons (Sketchfab, used as in-game weapon models):
 - "Glock17" by R4fsan_ — https://sketchfab.com/3d-models/0e30e2b86d1048cd8de2aa7dbb6eacf0 (Sketchfab Free Standard)
 - "Low-Poly M1911" by TastyTony — https://sketchfab.com/3d-models/117f542d21954ae0a59afaedadcff338 (CC BY 4.0)
 - "Makarov Pistol Handgun Free" by dsamuta — https://sketchfab.com/3d-models/fc8763e751234b80a4ab9168576ec658 (CC BY 4.0)
-- "Taser X26 Low Poly" by MoxAlehin — https://sketchfab.com/3d-models/4f3d6c6b94ae4d959bb00da11f5ef098 (CC BY 4.0)
+- (до R101, больше не используется) "Taser X26 Low Poly" by MoxAlehin — https://sketchfab.com/3d-models/4f3d6c6b94ae4d959bb00da11f5ef098 (CC BY 4.0)
 - "MP5 Submachine Gun" by Rotuma — https://sketchfab.com/3d-models/a73b61932a0e4eecb5db5c63c158aa24 (CC BY 4.0)
 - "Realistic Thompson M1A1" by kommanderkarl — https://sketchfab.com/3d-models/2c53d826010741cd95216ce4a71a69c9 (CC BY 4.0)
 - "Remington 870 Police Magnum 12 Gauge Shotgun" by haoliu95 — https://sketchfab.com/3d-models/eea11de7e9d24b6683962b8388c319eb (CC BY 4.0)

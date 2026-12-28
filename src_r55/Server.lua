@@ -15,7 +15,7 @@ local db,changed,pending
 changed,pending={},{}
 pcall(function()db=game:GetService("DataStoreService"):GetDataStore("NYDVideo_1")end)
 local function validPrefs(n)
-    return type(n)=="number" and n%1==0 and n>=0 and n<500000 and string.match(string.format("%06d",n),"^[0-4][01][0-2][1-3][1-5][1-5]$")~=nil
+    return type(n)=="number" and n%1==0 and n>=0 and n<50000000 and string.match(string.format("%08d",n),"^[0-4][0-4][0-4][01][0-2][1-3][1-5][1-5]$")~=nil -- R102: two digits more, the automatic level that held
 end
 local function flush(p)
     local n=changed[p]
@@ -294,7 +294,7 @@ local WEAPONS={
     makarov={title="ПМ",damage=28,rate=.17,mag=8,reserve=56,reload=1.6,spread=.013,range=230,speed=1130,zero=90,kick=.020,price=900},
     m1911={title="Colt M1911",damage=46,rate=.2,mag=7,reserve=49,reload=1.7,spread=.012,range=260,speed=900,zero=90,kick=.030,price=2200},
     snub={title="Colt Python .357",damage=82,rate=.42,mag=6,reserve=24,reload=2.45,spread=.010,range=340,speed=1580,zero=90,kick=.052,price=4200},
-    taser={title="Taser X26",taser=true,damage=0,rate=1.6,mag=1,reserve=20,reload=1.9,spread=.002,range=38,kick=.01,price=1200},
+    taser={title="Сеткомёт",taser=true,damage=0,rate=1.6,mag=1,reserve=20,reload=1.9,spread=.002,range=38,kick=.01,price=1200},
     smg={title="H&K MP5",damage=22,rate=.062,mag=30,reserve=120,reload=2.1,spread=.013,auto=true,range=430,speed=1440,zero=120,kick=.007,price=4500,black=true},
     thompson={title="Thompson M1A1",damage=27,rate=.07,mag=30,reserve=120,reload=2.6,spread=.016,auto=true,range=380,speed=1010,zero=120,kick=.012,price=7900,black=true},
     shotgun={title="Remington 870",damage=13,rate=.85,mag=7,reserve=35,reload=.55,shells=true,pellets=9,spread=.055,range=165,speed=1450,kick=.05,price=4800},
@@ -853,7 +853,7 @@ end
 -- R59: weapons made of the meshes of tools_guns with everything that is mounted on them.
 local function realGun(kind,on)
     local shelfFolder=game:GetService("ReplicatedStorage"):FindFirstChild("NYDAssets")
-    if not shelfFolder or not Atelier.Guns.read(shelfFolder,"g59_"..kind) then return nil end
+    if not shelfFolder or not Atelier.Guns.read(shelfFolder,"g59_"..(Atelier.Guns.MODEL[kind] or kind)) then return nil end
     local tool=Instance.new("Tool")
     tool.Name="NYD_"..kind tool.CanBeDropped=false tool.RequiresHandle=true
     tool.Grip=kind=="grenade" and CFrame.new(0,-.05,0) or CFrame.new(0,-.06,.02)*CFrame.Angles(math.rad(-6),0,0)
@@ -1601,7 +1601,8 @@ armsRemote.OnServerEvent:Connect(function(p,op,origin,direction,ads,requestTool,
     Atelier.lastKind[p]=k Atelier.lastShot[p]=now
     local gap=now-(shotAt[p] or 0) shotAt[p]=math.max(now,shotAt[p] or 0)+spec.rate
     if spec.melee then
-        -- Baton / chainsaw: everything within reach in a frontal cone.
+        -- The baton: everything within reach in a frontal cone. R102: the chain saw is a tool, it cuts cars only (module Arms), never people
+        if k=="chainsaw" then return end
         local look=Vector3.new(direction.X,0,direction.Z)
         look=look.Magnitude>.01 and look.Unit or root.CFrame.LookVector
         local checked,ray={},RaycastParams.new() ray.FilterDescendantsInstances={c}
@@ -1664,16 +1665,9 @@ armsRemote.OnServerEvent:Connect(function(p,op,origin,direction,ads,requestTool,
             local model=part:FindFirstAncestorOfClass("Model")
             local victim=model and model:FindFirstChildOfClass("Humanoid")
             if victim and victim.Health>0 and not Players:GetPlayerFromCharacter(model) and spec.taser then
-                -- Taser: no damage, the target drops and twitches for four seconds.
+                -- R102: the net gun (its old id stays, it is written in the saves). No harm: he sits under the net for six seconds
                 struck=1
-                victim.PlatformStand=true
-                local expires=os.clock()+4
-                model:SetAttribute("Tased",expires)
-                task.delay(4,function()
-                    if victim.Parent and model:GetAttribute("Tased")==expires then
-                        victim.PlatformStand=false model:SetAttribute("Tased",nil)
-                    end
-                end)
+                require(script.Parent.Cops).net(model,victim,6)
                 if model:GetAttribute("Police") then Wanted.add(p,1,"taser") end
             elseif victim and victim.Health>0 and Players:GetPlayerFromCharacter(model) then -- R90: another player
                 local head=part.Name=="Head"

@@ -9,7 +9,7 @@ Guns.INFO={
  makarov={muz={0,0.34,-0.78},opt={0,0.395,-0.02},mag={0,-0.34,0.03},sight=0.415},
  m1911={muz={0,0.29,-0.99},opt={0,0.375,-0.02},under={0,0.18,-0.8},mag={0,-0.35,0.08},sight=0.405},
  snub={muz={0,0.245,-1.2},opt={0,0.295,-0.45},sight=0.33},
- taser={muz={0,0.11,-0.77},sight=0.24},
+ taser={muz={0,0.17,-1.18},sight=0.36},
  smg={muz={0,0.362,-1.44},fore={0,0.2,-0.94},opt={0,0.51,-0.32},under={0,0.22,-0.92},side={0.121,0.37,-1.02},sight=0.55,magbox={-0.034,-0.386,-0.769,0.094,0.349,-0.463}},
  thompson={muz={0,0.31,-1.55},fore={0,0.22,-1.13},opt={0,0.345,-0.03},under={0,0.18,-1.13},side={0.057,0.25,-1.13},sight=0.42,magbox={-0.047,-0.474,-0.483,0.044,0.219,-0.303}},
  shotgun={muz={0,0.31,-2.38},fore={0,0.2,-1.42},opt={0,0.36,-0.51},under={0,0.15,-2.08},side={0.049,0.26,-2.11},sight=0.38},
@@ -28,8 +28,8 @@ Guns.INFO={
  molotov={muz={0,0.46,-0.05},sight=0.16},
 }
 Guns.INFO.ar15=Guns.INFO.rifle
-Guns.MODEL={ar15="rifle"} -- R85: sold under another name, the same meshes
-Guns.ASSETS={{"g59_kit",104469545583084},{"g59_pistol",94256934041290},{"g59_makarov",81762421308928},{"g59_m1911",93416583105201},{"g59_snub",87713140686596},{"g59_taser",136732321044504},{"g59_smg",90613192722419},{"g59_thompson",111752600305041},{"g59_shotgun",94063799842018},{"g59_saiga",94923003744050},{"g59_rifle",124898991152297},{"g59_ak",134656642570836},{"g59_tigr",82089523963224},{"g59_polar",72234521941550},{"g59_belt",106718291601478},{"g59_minigun",105955757843155},{"g59_six",108926625316967},{"g59_rocket",89311005809840},{"g59_grenade",72368204821405},{"g59_uzi",111263971210473},{"g59_obrez",86101219918633},{"g59_molotov",89326820264720}}
+Guns.MODEL={ar15="rifle",taser="netgun"} -- R85: sold under another name, the same meshes
+Guns.ASSETS={{"g59_kit",104469545583084},{"g59_pistol",94256934041290},{"g59_makarov",81762421308928},{"g59_m1911",93416583105201},{"g59_snub",87713140686596},{"g59_netgun",89666577428138},{"net_dome",136412894486276},{"g59_smg",90613192722419},{"g59_thompson",111752600305041},{"g59_shotgun",94063799842018},{"g59_saiga",94923003744050},{"g59_rifle",124898991152297},{"g59_ak",134656642570836},{"g59_tigr",82089523963224},{"g59_polar",72234521941550},{"g59_belt",106718291601478},{"g59_minigun",105955757843155},{"g59_six",108926625316967},{"g59_rocket",89311005809840},{"g59_grenade",72368204821405},{"g59_uzi",111263971210473},{"g59_obrez",86101219918633},{"g59_molotov",89326820264720}}
 -- ===================================================================== sections and what fits where
 Guns.SLOTS={{"muz","ДУЛО"},{"opt","ПРИЦЕЛ"},{"mag","МАГАЗИН"},{"und","РУКОЯТЬ"},{"side","ЛАЗЕР И ФОНАРЬ"},{"met","МЕТАЛЛ"},{"fur","НАКЛАДКИ"}}
 Guns.STOCK={muz="Без насадки",opt="Открытый прицел",mag="Штатный магазин",und="Без рукояти",side="Ничего",met="Заводское покрытие",fur="Заводские накладки"}
@@ -180,6 +180,17 @@ Guns.read=read
 -- colours of the sources that look wrong next to the others: ammunition box, warhead, launcher
 Guns.TINT={minigun={S=0x6A6E75},belt={M=0x47523A},rocket={R=0x5B6238},six={poly=0x84725A}}
 local function rgb(n) return Color3.fromRGB(floor(n/65536),floor(n/256)%256,n%256) end
+-- R102: the net of the net gun (tools/guns/netgun.py), open, its floor at the origin of `at`. Used by the server (module Cops) and by the devices
+function Guns.net(at,parent)
+    local list,src={},read(game:GetService("ReplicatedStorage"):FindFirstChild("NYDAssets"),"net_dome") if not src then return list end
+    for _,q in ipairs(src) do
+        local c=q.src:Clone() for _,x in ipairs(c:GetChildren()) do x:Destroy() end
+        c.Name="Net" c.Size=q.size c.Color=rgb(q.hex) c.Material=MATS[q.class] or MATS.cloth c.CFrame=at*q.cf
+        c.Anchored=true c.CanCollide=false c.CanQuery=false c.CanTouch=false c.CastShadow=false c.Parent=parent
+        list[#list+1]=c
+    end
+    return list
+end
 local function lum(n) return (floor(n/65536)*.3+floor(n/256)%256*.59+n%256*.11)/255 end
 -- every piece of the weapon with its parts: {src,cf,size,color,mat,alpha,shine,group}
 function Guns.pieces(shelf,kind,on)
@@ -259,7 +270,7 @@ function Guns.put(r,cf,by) -- by: extra movement of a group (magazine, hands)
 end
 function Guns.drop(r) if r then for _,p in ipairs(r.parts) do p:Destroy() end end end
 -- ===================================================================== the bench of the gun store: the weapon lies in front of the player
-local GROUP={uzi="Пистолет-пулемёт",obrez="Дробовик",ar15="Полуавтомат",molotov="Зажигательная смесь",pistol="Пистолет",makarov="Пистолет",m1911="Пистолет",snub="Револьвер",taser="Шокер",smg="Пистолет-пулемёт",thompson="Пистолет-пулемёт",shotgun="Дробовик",saiga="Дробовик",rifle="Автомат",ak="Автомат",tigr="Снайперская винтовка",polar="Снайперская винтовка",belt="Пулемёт",minigun="Пулемёт",grenade="Граната",six="Гранатомёт",rocket="Гранатомёт",baton="Ближний бой",chainsaw="Ближний бой"}
+local GROUP={uzi="Пистолет-пулемёт",obrez="Дробовик",ar15="Полуавтомат",molotov="Зажигательная смесь",pistol="Пистолет",makarov="Пистолет",m1911="Пистолет",snub="Револьвер",taser="Ловит сетью",smg="Пистолет-пулемёт",thompson="Пистолет-пулемёт",shotgun="Дробовик",saiga="Дробовик",rifle="Автомат",ak="Автомат",tigr="Снайперская винтовка",polar="Снайперская винтовка",belt="Пулемёт",minigun="Пулемёт",grenade="Граната",six="Гранатомёт",rocket="Гранатомёт",baton="Ближний бой",chainsaw="Ближний бой"}
 function Guns.bench(c)
 local G,player,camera,shop=c.G,c.player,c.camera,c.shop
 local Text=c.Shoot -- module Arms: fall of the damage
@@ -377,7 +388,7 @@ draw=function()
     local dark=data.mode=="black" local title=page==1 and (dark and "ЧЁРНЫЙ РЫНОК" or "LIBERTY ARMS") or it.title
     if page>1 then local b=frame(L,8,8,34,34,P.panel,0,9,"TextButton") b.Name="Back" b.Text="‹" b.TextColor3=rgb(P.fg) b.TextSize=26 b.Font=Enum.Font.GothamBold b.Activated:Connect(function() go(page-1) end) end
     label(L,page>1 and 50 or 14,6,lw-130,22,title,15,P.fg,nil,true)
-    label(L,page>1 and 50 or 14,25,lw-130,16,page==1 and (dark and "ИЗЫМУТ, ЕСЛИ ПОГИБНЕТЕ" or "ОРУЖИЕ И СНАРЯЖЕНИЕ") or page==2 and "ЧТО МЕНЯЕМ" or Guns.TITLE[slot],10,P.amber)
+    label(L,page>1 and 50 or 14,25,lw-130,16,page==1 and (dark and "ИЗЫМУТ, ЕСЛИ ВЫБУДЕТЕ" or "ОРУЖИЕ И СНАРЯЖЕНИЕ") or page==2 and "ЧТО МЕНЯЕМ" or Guns.TITLE[slot],10,P.amber)
     label(L,lw-116,8,106,32,money(cash()),15,P.green,RIGHT,true)
     local rows={}
     if page==1 then

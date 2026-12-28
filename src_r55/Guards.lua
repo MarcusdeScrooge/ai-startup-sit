@@ -173,7 +173,7 @@ local function walk(g,t)
     local out=root and h and h.Health>0 and p:GetAttribute("OnFoot")==true for _,k in ipairs({"InApartment","InParking","InStore","InScene","Studio","Flying"}) do if p:GetAttribute(k) then out=false end end
     for i,a in pairs(g.men) do if a.h.Health<=0 and not a.dead then a.fall() end g.life[i]=a.dead and 0 or a.h.Health end
     if not out then for _,a in pairs(g.men) do if not a.dead then a.m:Destroy() end end g.men={} g.wait=t+1 return end
-    if g.life[1]<=0 and g.life[2]<=0 then Guards.remove(g) if S.say then S.say(p,"ОХРАНА ПОГИБЛА") end return end
+    if g.life[1]<=0 and g.life[2]<=0 then Guards.remove(g) if S.say then S.say(p,"ОХРАНА ВЫБЫЛА") end return end
     if t<(g.wait or 0) then return end
     local look=V(root.CFrame.LookVector.X,0,root.CFrame.LookVector.Z) look=look.Magnitude>.1 and look.Unit or V(0,0,-1)
     local mid=CFrame.lookAt(root.Position,root.Position+look) g.at=root.Position

@@ -1,6 +1,6 @@
 -- Server-side foot patrol. Camera samples affect spawn placement only.
 local Cops={}
-local V,C=Vector3.new,CFrame.new
+local V,C,A=Vector3.new,CFrame.new,CFrame.Angles
 local Force=require(game:GetService("ReplicatedStorage"):WaitForChild("Apex"):WaitForChild("Force"))
 function Cops.count(stars) return Force.tier(stars).count end
 -- Only server rays can advance these counters. LF, LR, RF, RR are bits 0..3;
@@ -108,10 +108,67 @@ local function officer(players)
     return m
 end
 -- a body that walks, and falls like one: joints become ball sockets. For officers and for guards (module Guards).
+-- R102: nobody stays lying: he falls, and a second later there is a puff of smoke instead of him
+function Cops.puff(at)
+    local spot=Instance.new("Attachment") spot.Name="Puff" spot.Parent=workspace.Terrain spot.WorldPosition=at
+    local e=Instance.new("ParticleEmitter") e.Texture="rbxassetid://126272360167807" e.FlipbookLayout=Enum.ParticleFlipbookLayout.Grid2x2 e.FlipbookMode=Enum.ParticleFlipbookMode.Random e.FlipbookStartRandom=true
+    e.Rate=70 e.Lifetime=NumberRange.new(.45,.9) e.Speed=NumberRange.new(2,5) e.SpreadAngle=Vector2.new(180,180) e.Rotation=NumberRange.new(0,360) e.RotSpeed=NumberRange.new(-50,50) e.Drag=2.5 e.Acceleration=V(0,2.5,0) e.LightInfluence=1
+    e.Color=ColorSequence.new(Color3.fromRGB(236,238,242)) e.Size=NumberSequence.new({NumberSequenceKeypoint.new(0,1.1),NumberSequenceKeypoint.new(1,3.6)}) e.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,.25),NumberSequenceKeypoint.new(1,1)}) e.Parent=spot
+    task.delay(.24,function() e.Enabled=false end)
+    game:GetService("Debris"):AddItem(spot,1.6)
+end
+-- R102: the net of the net gun. He sits down on the ground under it, struggles, and after `sec` seconds he is free again
+function Cops.net(m,h,sec)
+    local r=m:FindFirstChild("HumanoidRootPart") if not r or h.Health<=0 then return false end
+    m:SetAttribute("Tased",os.clock()+sec)
+    if m:GetAttribute("Netted") then return true end -- the net that lies on him holds longer
+    m:SetAttribute("Netted",true)
+    local cf=r.CFrame local floorY=cf.Y-h.HipHeight-r.Size.Y*.5
+    local look=V(cf.LookVector.X,0,cf.LookVector.Z) look=look.Magnitude>.05 and look.Unit or V(0,0,-1)
+    -- the seated clip of the avatars bends his legs whatever joints the figure has
+    local sit=nil
+    pcall(function()
+        local clip=Instance.new("Animation") clip.AnimationId="rbxassetid://2506281703"
+        sit=(h:FindFirstChildOfClass("Animator") or Instance.new("Animator",h)):LoadAnimation(clip) clip:Destroy()
+        sit.Priority=Enum.AnimationPriority.Action4 sit.Looped=true sit:Play(.12)
+    end)
+    r.AssemblyLinearVelocity=Vector3.zero r.Anchored=true
+    local low=V(cf.X,floorY+r.Size.Y*.5+.34,cf.Z) local seat=CFrame.lookAt(low,low+look)
+    r.CFrame=seat
+    local list=require(game:GetService("ReplicatedStorage"):WaitForChild("Apex"):WaitForChild("Guns")).net(CFrame.lookAt(V(cf.X,floorY,cf.Z),V(cf.X,floorY,cf.Z)+look),m)
+    local free=false
+    local function release()
+        if free then return end free=true
+        for _,p in ipairs(list) do p:Destroy() end
+        m:SetAttribute("Netted",nil) m:SetAttribute("Tased",nil)
+        if sit then pcall(function() sit:Stop(.15) end) end
+        if not r.Parent then return end
+        r.Anchored=false
+        if h.Health>0 then local up=V(cf.X,floorY+h.HipHeight+r.Size.Y*.5+.1,cf.Z) r.CFrame=CFrame.lookAt(up,up+look) end
+        pcall(function() r:SetNetworkOwner(nil) end)
+    end
+    h.HealthChanged:Connect(function(hp) if hp<=0 then release() end end)
+    task.spawn(function()
+        local k=0
+        while not free and m.Parent and os.clock()<(m:GetAttribute("Tased") or 0) do
+            k+=1 r.CFrame=seat*A(0,(k%2==0 and 1 or -1)*.11,(k%4<2 and 1 or -1)*.05) -- he turns to and fro in it
+            task.wait(.3)
+        end
+        release()
+    end)
+    return true
+end
 function Cops.rig(m,h,r)
     local debris=game:GetService("Debris")
-    h.Died:Connect(function()
-        debris:AddItem(m,12)
+    local fallen=false
+    local function fall()
+        if fallen then return end fallen=true
+        debris:AddItem(m,4)
+        task.delay(1.05,function()
+            if not m.Parent then return end
+            local at=m:FindFirstChild("UpperTorso") or r if at and at.Parent then Cops.puff(at.Position) end
+            m:Destroy()
+        end)
         -- Ragdoll: joints become ball sockets and the body takes the last hit's push. No blood.
         pcall(function()
             for _,j in ipairs(m:GetDescendants()) do
@@ -131,7 +188,8 @@ function Cops.rig(m,h,r)
             if torso and typeof(push)=="Vector3" then torso:ApplyImpulse(push*torso.AssemblyMass*28) end
             h:ChangeState(Enum.HumanoidStateType.Physics)
         end)
-    end)
+    end
+    h.Died:Connect(fall) h.HealthChanged:Connect(function(hp) if hp<=0 then fall() end end)
     local anim=h:FindFirstChildOfClass("Animator") or Instance.new("Animator",h)
     local tracks,current={}
     for i,id in ipairs({507777826,507767714}) do
@@ -150,6 +208,7 @@ function Cops.rig(m,h,r)
         end
         if current then current:AdjustSpeed(math.clamp(speed/(speed>12 and 16 or 10),.5,1.3)) end
     end)
+    m:GetAttributeChangedSignal("Netted"):Connect(function() if current then current:Stop(.1) current=nil end end)
 end
 function Cops.start(store)
     local R=require(store:WaitForChild("Region"))

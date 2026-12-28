@@ -1,5 +1,5 @@
 import re,sys,numpy as np,cv2,glob,os,lab,eng,holes
-G=open('/home/claude/ai-startup-sit/src_r55/Geometry.lua').read(); V3=G[G.index('G.V3={'):]
+V3=open('/home/claude/ai-startup-sit/src_r55/Bodies.lua').read()
 def doors(n):
     m=re.search(r'\b%s=\{'%n,V3); 
     if not m: return None

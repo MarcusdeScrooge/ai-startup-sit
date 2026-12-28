@@ -422,7 +422,7 @@ function Heist.client(c)
             local r=box(list,gx,gy,gw,rh,0x2A1D22,0,14) r.Name="Weapons"
             local q=Atlas.sign(r,"arms",0xFF7A66,46) q.Position=U(38,rh/2)
             text(r,72,rh/2-29,gw-72-150,24,"Оружие",17,paper,nil,black)
-            local d=wrap(text(r,72,rh/2-4,gw-72-148,38,"Автоматы, гранаты, РПГ. Погибнете: изымут",13,dim)) d.TextSize=13
+            local d=wrap(text(r,72,rh/2-4,gw-72-148,38,"Автоматы, гранаты, РПГ. Выбудете: изымут",13,dim)) d.TextSize=13
             button(r,gw-142,rh/2-20,130,40,"ВЫБРАТЬ",16,0xFF7A66,0x14181F,function() close(shop) if G.openCatalog then G.openCatalog() end end).Name="Guns"
             gy+=rh+8
         end

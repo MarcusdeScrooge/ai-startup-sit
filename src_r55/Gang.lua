@@ -286,7 +286,7 @@ function Gang.client(c)
     function on.note(t,k) c.say(t,nil,3.2,k and Gang.color(k)) K.stale() end
     function on.made(who,n,k) if who~=player.DisplayName then K.row("Новая банда: "..names(Gang.name(n),k)) end end
     function on.ask(who,n,k,id) K.asked={id=id,n=n,c=k,who=who,till=os.clock()+20} K.card() K.stale() end
-    function on.kill(a,ka,b,kb,sum) K.row(names(a,ka).."  убил  "..names(b,kb)..(sum and "   +"..cash(sum) or "")) end
+    function on.kill(a,ka,b,kb,sum) K.row(names(a,ka).."  вывел из боя  "..names(b,kb)..(sum and "   +"..cash(sum) or "")) end
     function on.won(who,sum) c.say("ВЫ ПОБЕДИЛИ: "..who,sum>0 and "+"..cash(sum) or nil,2.8,0x9BE36C) end
     function on.taken(z,n,k) local m=player:GetAttribute("GangN")==n if m then c.say("РАЙОН "..z.." ВАШ","КАССА КОПИТ "..cash(Gang.RATE).." В МИНУТУ",4,Gang.color(k)) c.chime() else K.row("Район "..z..": "..names(Gang.name(n),k)) end end
     function on.lost(z,why,k) c.say("РАЙОН "..z.." ПОТЕРЯН",why=="raid" and "НАЛЁТ НЕ ОТБИЛИ" or nil,3.6,0xFF7A5C) end

@@ -212,8 +212,14 @@ a.driverState="incapacitated"a.driverSince=self.time
 endCab(a)
 a.goal=0 a.desired=a.lane a.shift=nil a.round=nil a.roundHold=nil a.blink=0
 a.panicUntil=nil a.freezeUntil=nil a.sirenNear=nil a.stuck=0
-if G.driverPool and G.driverPool.spill then G.driverPool:spill(a)end
+if G.driverPool and G.driverPool.spill then G.driverPool:spill(a,a.quick)end
 return true
+end
+-- R102: whoever sat in a car that blows up is out of it and runs
+function flow:bail(a)
+if not a or a.kind==9 or a.spilled or not a.obj or unavailable(a)or not G.driverPool then return end
+if not a.driverActor then G.driverPool:attach(a,a.obj,flow)end
+if a.driverActor then a.quick=true self:driverUnavailable(a,a.driverActor)a.quick=nil end
 end
     local parked={}
     -- Static courtyard bays never move. Keep their original order, but omit inactive bays
@@ -298,6 +304,12 @@ end
         for i in pairs(activeParking) do if parked[i]==p then activeParking[i]=nil end end
         parkingRevision+=1
     end
+-- the parked car somebody saws at (module Arms): after a while its door is off the lock
+function flow:sawn(obj,time)
+for i in pairs(activeParking)do local p=parked[i]if p.car==obj then
+p.saw=p.sawOf==obj and(p.saw or 0)+time or time p.sawOf=obj
+return p.saw>=1.6 and p or nil,true,p.saw end end
+end
     function flow:pickFor(obj) for i in pairs(activeParking) do if parked[i].car==obj and self.onPick then self.onPick(parked[i],obj) return true end end end
     -- where a parked car stands now (it may have been pushed)
     function flow:bay(p) local k=p.body return k and k.x or p.x,k and k.y or p.y or .08,k and k.z or p.z,k and k.yaw or p.yaw end
@@ -1546,7 +1558,7 @@ if b.kind~=0 and a.e and b.e==a.e and b.sign~=a.sign and not b.curve and not a.f
                         end
                     end
                 end
-                if boom then a.wreck=true a.wreckUntil=self.time+40 a.velocity=0 a.free=nil end
+                if boom then a.wreck=true a.wreckUntil=self.time+40 a.velocity=0 a.free=nil self:bail(a) end
                 return true,boom,nil,what,out
             end
         end

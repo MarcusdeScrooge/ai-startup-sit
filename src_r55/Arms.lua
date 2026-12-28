@@ -143,11 +143,11 @@ function A.slot(n)
 end
 -- ===================================================================== sounds: a few voices per clip are kept and used again
 local SHOT={uzi=98923718149875,obrez=115097223835358,ar15=9113180776,molotov=132176641904643,pistol=131047803039358,m1911=3102797479,makarov=800000246,smg=98923718149875,thompson=109578422982479,shotgun=115097223835358,
-    saiga=113543931016554,rifle=9113180776,ak=1069677239,tigr=98063753863205,polar=628756229,belt=104304755498180,minigun=104304755498180,taser=9114277338,snub=120771468205926,
+    saiga=113543931016554,rifle=9113180776,ak=1069677239,tigr=98063753863205,polar=628756229,belt=104304755498180,minigun=104304755498180,taser=132176641904643,snub=120771468205926,
     six=86519281078679,rocket=2853035419,grenade=132176641904643}
 local BOOM={134825578212679,139210252225248,97393808540165,81147616496078,140615626179933}
 local STRIKE={concrete={85805517776968,91269662967532,78578946566141,131554175554758},glass={93748663519982,116374735080767},metal={7842407959,7842407284},
-    flesh={133794731281686,117224450347034},wood={100725736694571,131036980739699}}
+    wood={100725736694571,131036980739699}}
 local CLICK,MAGOUT,MAGIN,BOLT,CASING,TILL=9116321026,9113104176,9113104337,9116357355,{9113105142,9113105344},9113728049
 local voices={}
 local function oneShot(id,at,volume,speed,far)
@@ -210,8 +210,8 @@ local function strike(hit,pos,normal,part)
     local flesh=part and part.Parent and (part.Parent:FindFirstChildOfClass("Humanoid") or (part.Parent.Parent and part.Parent.Parent:FindFirstChildOfClass("Humanoid")))
     local kind=flesh and "flesh" or m==Enum.Material.Glass and "glass" or (m==Enum.Material.Metal or m==Enum.Material.DiamondPlate or m==Enum.Material.CorrodedMetal or part and (part:IsA("MeshPart") or part.Name=="CarHull")) and "metal"
         or (m==Enum.Material.Wood or m==Enum.Material.WoodPlanks) and "wood" or "concrete"
-    local list=STRIKE[kind]
-    oneShot(list[math.random(#list)],pos,.75,.95+math.random()*.1,260)
+    local list=STRIKE[flesh and "wood" or kind] -- R102: a dull knock on somebody's vest
+    oneShot(list[math.random(#list)],pos,flesh and .45 or .75,(flesh and .62 or .95)+math.random()*.1,260)
 end
 local function streak(from,to,done)
     local d=to-from local len=d.Magnitude
@@ -229,6 +229,7 @@ local function muzzleFlash(at,big)
     f.n=(f.n or 0)+1 if G.effects~=false and (big or f.n%3==1) then f.s:Emit(1) end
 end
 local function fxTick(dt)
+    if #A.nets>0 then G.safe("nets",A.netTick,dt) end
     local now=os.clock()
     for o in pairs(live) do
         o.at+=dt*1100
@@ -574,6 +575,7 @@ function A.fire()
         street.shotAt=now street.swing=now
         if kind~="chainsaw" then oneShot(132176641904643,hrp.Position,.9,.95+math.random()*.1,180)
         elseif now>(street.sawAt or 0) then street.sawAt=now+.85 oneShot(133850299035625,hrp.Position,1.2,1,220) end
+        if kind=="chainsaw" then local f=camera().CFrame.LookVector f=V3(f.X,0,f.Z) if f.Magnitude>.01 then G.safe("saw",A.saw,hrp,f.Unit,rate) end end
         -- a short step to the nearest target in front, and the body turns to it
         local range=t:GetAttribute("Range") or 6
         local r,d=A.meleeTarget(range+5)
@@ -635,6 +637,56 @@ street.fire=A.fire
 -- R67: an officer fires from the window of his moving patrol car
 function street.windowShot(from,to,kind,dust) report(kind or "pistol",from) muzzleFlash(from) streak(from,to) if dust then impact(to) end end
 -- ===================================================================== what the server says about shots
+-- R102: the net flies out of the gun, opens on the way and falls on the target (the server lays the one that stays) or on the ground
+A.nets={}
+function A.net(uid,origin,at,struck)
+    local mine=uid==player.UserId local d=at-origin
+    oneShot(SHOT.taser,origin,1.5,.62,220) oneShot(9116357355,origin,.8,.7,160)
+    if d.Magnitude<.5 then return end
+    if mine then -- the people of the street are known only here
+        local q=A.crowdParams if not q then q=RaycastParams.new() q.FilterType=Enum.RaycastFilterType.Include q.FilterDescendantsInstances={ny} A.crowdParams=q end
+        local ped=workspace:Raycast(origin,d,q) local pm,ph if ped then pm,ph=humanOf(ped.Instance) end
+        if pm and ph then at=ped.Position d=at-origin struck=false task.delay(d.Magnitude/150,function() pcall(Peds.hit,pm,d.Unit*9+V3(0,5,0)) end) A.hitMark(1) elseif struck then A.hitMark(1) end
+    end
+    local list=Guns and Guns.net(CF(origin),bag) or {} if #list==0 then return end
+    local parts={} for i,p in ipairs(list) do parts[i]={p=p,size=p.Size,rel=CF(origin):ToObjectSpace(p.CFrame)} end
+    A.nets[#A.nets+1]={t=0,from=origin,to=at,d=d.Unit,time=max(.08,d.Magnitude/150),parts=parts,keep=struck and struck~=0}
+end
+function A.netTick(dt)
+    for i=#A.nets,1,-1 do
+        local n=A.nets[i] n.t+=dt
+        local u=min(1,n.t/n.time) local gone=false
+        local flat=0 if n.t>n.time then if n.keep then gone=true else flat=min(1,(n.t-n.time)/.3) gone=n.t>n.time+2.2 end end
+        if not gone and not n.floor and flat>0 then local r=workspace:Raycast(n.to-n.d*.6+V3(0,1,0),V3(0,-14,0),A.aimParams) n.floor=r and r.Position.Y or n.to.Y-2.6 end
+        local s=.12+.88*u*u
+        local at=n.from:Lerp(n.to,u)-V3(0,1.6*s,0) if flat>0 then at=V3(at.X,at.Y+(n.floor-at.Y)*flat,at.Z) end
+        -- while it flies its opening looks forward; on the ground it lies flat
+        local fly=CFrame.lookAt(at,at+n.d)*CA(-pi/2*(1-flat)*.8,0,0) local low=1-.93*flat
+        for _,q in ipairs(n.parts) do
+            if gone then q.p:Destroy() else
+                q.p.Size=V3(q.size.X*s,max(.05,q.size.Y*s*low),q.size.Z*s) local r=q.rel.Position*s
+                q.p.CFrame=fly*CF(r.X,r.Y*low,r.Z)*q.rel.Rotation if flat>=1 then q.p.Transparency=clamp((n.t-n.time-1.5)/.7,0,1) end
+            end
+        end
+        if gone then table.remove(A.nets,i) end
+    end
+end
+-- the chain saw: sparks fly from the car in front of it, the lock of a parked one gives way
+function A.saw(hrp,look,dt)
+    local q=A.aimParams if not q then return end
+    local hit for _,y in ipairs({-.4,-1.4,.7}) do hit=workspace:Raycast(hrp.Position+V3(0,y,0),look*7.6,q) if hit and hit.Instance:FindFirstAncestorOfClass("Model") then break end end
+    if not hit then return end
+    impact(hit.Position,hit.Normal,hit.Instance)
+    oneShot(STRIKE.metal[math.random(#STRIKE.metal)],hit.Position,.4,1.3+math.random()*.3,160)
+    if (street.sawT or 0)>os.clock() then return end street.sawT=os.clock()+.2
+    local obj=hit.Instance:FindFirstAncestorOfClass("Model") while obj and obj.Parent and obj.Parent:IsA("Model") and obj.Parent~=ny do obj=obj.Parent end
+    local open,parked=nil,nil if flow.sawn and obj then open,parked=flow:sawn(obj,.2) end
+    if parked then
+        if open and open.toldOf~=obj then open.toldOf=obj if G.trafficDoor then pcall(G.trafficDoor,obj,"L",.55) end if flow.onSawn then flow.onSawn(open,obj) end end
+        return
+    end
+    street.cars_(hit,look,.5)
+end
 function A.hitMark(kind) -- 1 hit, 2 head, 3 kill, 4 kill by a head shot
     kind=kind==true and 1 or tonumber(kind) or 0
     if kind<=0 then return end
@@ -681,10 +733,13 @@ function street.confirm(origin,hitPos,hit,extra,quiet,params,kind,mine,harm)
     else if not extra then report(kind,origin,quiet) end streak(origin,at,function() strike((hit or own_~=nil) and not extra,at,normal,part) end) end
     if ped then
         local ok,done=pcall(Peds.hit,pm,d*38+V3(0,9,0))
-        if ok and done then A.hitMark(ped.Instance.Name=="Head" and 4 or 3) end
+        if ok and done then A.hitMark(1) end -- R102: he falls, gets up and runs
         return
     end
-    -- Cars take bullets too: glass breaks and enough hits set them on fire.
+    street.cars_(own_,d,harm)
+end
+-- Cars take bullets too: glass breaks and enough hits set them on fire. Returns the model that was hit
+function street.cars_(own_,d,harm)
     if own_ and own_.Instance then
         -- R98: my own car at the kerb. People bump into its hull, a box a little bigger than the body: the bullet stopped there, its hole
         -- hung in the air and the car stayed whole. Now it goes on into the body like in any other car (the server counts the harm).
@@ -737,7 +792,7 @@ local function wave(origin,radius,force,mine,depth,soft)
             if depth<4 then task.delay(.3+math.random()*.35,wave,at,9,15,mine,depth+1) end
         elseif near>.2 and not soft then pcall(G.wreckTraffic,obj,{near*.6,near*.6,near*.5,near*.5,near*.6,near*.6},delta.Unit*18*near,near*.8,origin) end
     end
-    for _,a in ipairs(flow.cars) do if a.obj and not a.racer then a.guns=a.guns or {hp=a.cash and 160 or nil} if a.cash and (a.obj:GetPivot().Position-origin).Magnitude<radius+8 then a.cash.hit=true end hit(a.obj,a.guns,function() a.wreck=true a.wreckUntil=flow.time+40 a.velocity=0 a.free=nil end) end end
+    for _,a in ipairs(flow.cars) do if a.obj and not a.racer then a.guns=a.guns or {hp=a.cash and 160 or nil} if a.cash and (a.obj:GetPivot().Position-origin).Magnitude<radius+8 then a.cash.hit=true end hit(a.obj,a.guns,function() a.wreck=true a.wreckUntil=flow.time+40 a.velocity=0 a.free=nil if flow.bail then flow:bail(a) end end) end end
     for _,cop in ipairs(A.patrols()) do if cop.model and cop.model.Parent then cop.guns=cop.guns or {hp=20} hit(cop.model,cop.guns,function() A.killCop(cop) if mine then remote:FireServer("copcar") end end) end end
     if mine==true and depth==0 and G.ride then G.ride.wave(origin,radius,force) end
     for _,m in ipairs(Peds.near and Peds.near(origin,radius+2) or {}) do
@@ -747,7 +802,7 @@ local function wave(origin,radius,force,mine,depth,soft)
             local block=workspace:Raycast(origin,d,params)
             if not block or (block.Position-r.Position).Magnitude<4 then
                 local push=(d.Unit*(26+30*(1-far/(radius+2)))+V3(0,24*(1-far/(radius+2))+8,0))
-                local ok,done=pcall(Peds.hit,m,push) if ok and done then kills+=1 end
+                pcall(Peds.hit,m,push)
             end
         end
     end
@@ -841,13 +896,7 @@ if remote then remote.OnClientEvent:Connect(function(op,uid,origin,hitPos,hit,st
     elseif op=="melee" and type(uid)=="number" and typeof(origin)=="Vector3" then
         impact(origin+V3(0,1.5,0)) oneShot(109316755832781,origin,1,.92+math.random()*.12,160)
         if uid==player.UserId then A.hitMark(hitPos==true and 3 or 1) if G.shake then S.fovKick=2 end end
-    elseif op=="taser" and typeof(origin)=="Vector3" and typeof(hitPos)=="Vector3" then
-        oneShot(SHOT.taser,origin,1.2,1,200)
-        for k=-1,1,2 do -- two thin wires
-            local d=hitPos-origin
-            local w=ghost(V3(.03,.03,max(.1,d.Magnitude)),Color3.fromRGB(120,190,255)) w.CFrame=CFrame.lookAt(origin+d/2,hitPos)*CF(k*.06,0,0) Debris:AddItem(w,.8)
-        end
-        if struck and uid==player.UserId then A.hitMark(1) end
+    elseif op=="taser" and typeof(origin)=="Vector3" and typeof(hitPos)=="Vector3" then A.net(uid,origin,hitPos,struck)
     elseif op=="volley" and typeof(origin)=="Vector3" and type(hitPos)=="table" then
         local mine=uid==player.UserId
         local shift=not mine and G.ride and G.ride.shift(uid,origin) or nil -- R84: somebody shoots out of a car

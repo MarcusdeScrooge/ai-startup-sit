@@ -23,19 +23,35 @@ function G.autoQualityStep(s,quality,active,dt)
         resetAuto(s) s.active=true s.quality=quality
     end
     s.cooldown=math.max(0,(s.cooldown or 0)-dt)
+    if s.cap then s.cap[2]-=dt if s.cap[2]<=0 then s.cap=nil end end -- R102: a level this device could not hold: not again for four minutes
+    -- R102: one long frame is a load from the net, not a slow device: it says nothing about the level
+    if dt>.2 and (s.hitch or 0)<8 then s.hitch=(s.hitch or 0)+1 return quality end
     if s.grace>0 then s.grace=math.max(0,s.grace-dt) return quality end
     s.elapsed+=dt s.frames+=1
     if dt>.05 then s.slow+=1 end
     -- R93: a phone that crawls is not asked to wait: one short bad window is enough, and the next step may come soon
     if quality>1 and s.elapsed>=3 and s.elapsed<6 and s.frames>=12 and s.frames<s.elapsed*17 and (s.cooldown<=0 or s.hurry) then
         s.elapsed,s.frames,s.slow,s.trend,s.streak=0,0,0,0,0
-        s.quality=quality-1 s.cooldown=30 s.hurry=true s.grace=3
+        s.quality=quality-1 s.cooldown=30 s.hurry=true s.grace=3 s.fast=nil s.cap={quality-1,240}
         return quality-1
     end
+    -- R102: the first minutes: a smooth device climbs a level every few seconds instead of driving two minutes on MEDIUM
+    if s.fast and s.elapsed>=2.5 then
+        local fps,slow=s.frames/s.elapsed,s.slow/s.frames
+        if fps>56 and slow<=.02 and quality<4 and not (s.cap and quality+1>s.cap[1]) then
+            s.elapsed,s.frames,s.slow,s.trend,s.streak=0,0,0,0,0 s.quality=quality+1 s.grace=1.5 s.cooldown=6 s.hitch=0
+            return quality+1
+        end
+    end
     if s.elapsed<6 then return quality end
-    s.hurry=nil
+    s.hurry=nil s.hitch=0
     local fps,slow=s.frames/s.elapsed,s.slow/s.frames
-    local direction=(fps<29 or slow>.10) and -1 or (fps>55 and slow<=.01) and 1 or 0
+    if s.fast and (quality>=4 or fps<50) then s.fast=nil end
+    -- R102: fifty frames a second with a short dip now and then is a good picture: an iPad Pro lost its ULTRA for that
+    local direction=(fps<29 or slow>.10 and fps<42) and -1 or (fps>55 and slow<=.01) and 1 or 0
+    if direction>0 and s.cap and quality+1>s.cap[1] then direction=0 end
+    -- a strong device goes below its floor only when it really crawls
+    if direction<0 and quality<=(s.floor or 1) and quality>1 and fps>=22 then direction=0 end
     if direction==0 then s.trend,s.streak=0,0
     elseif direction==s.trend then s.streak+=1
     else s.trend,s.streak=direction,1 end
@@ -46,6 +62,7 @@ function G.autoQualityStep(s,quality,active,dt)
         s.streak=0
         local q=math.clamp(quality+direction,1,4)
         if q~=quality then
+            if q<quality then s.cap={q,240} s.fast=nil end
             -- Let the new traffic/visual budget settle; only active driving counts towards cooldown.
             s.quality=q s.cooldown=30 s.grace=3
             return q
