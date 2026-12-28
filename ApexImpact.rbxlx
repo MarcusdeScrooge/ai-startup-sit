@@ -16662,7 +16662,7 @@ end
 end
 -- the car park is in use
 if G.trafficModel3 then
-local kinds={"civic_t3","e46_t3","challenger_t3","police97_t3","coupe_t3","gclass_t3","wraith_t3","kaveria_t3","miravo_t3"}
+local kinds={"corolla_t3","evo30_t3","funfer_t3","kiri_t3","sek_t3","gclass_t3","lord_t3","treff_t3","stamm_t3"}
 local paints={0xD8DBDD,0x1C1F23,0x5B636B,0x274566,0x6E1C22,0x8D9499}
 local k=0
 for row=1,2 do for i=0,14 do
@@ -23852,16 +23852,16 @@ Luna.TOWER={x=-3690,z=1080}
 Luna.SWING={x=-3700,z=1545,h=44}
 Luna.STRIP={x=-4440,start=2960,finish=1524,lane=10.5,wall=-4414}
 Luna.RAMPS={ -- x, z of the foot, turn, width, length, angle: the big jump, its landing, two kickers, the table
-    {x=-4010,z=2600,turn=0,w=30,l=62,a=.29},{x=-4010,z=2319,turn=2,w=36,l=74,a=.24},
+    {x=-4010,z=2600,turn=0,w=30,l=62,a=.29},{x=-4010,z=2349,turn=2,w=36,l=74,a=.24},
     {x=-4200,z=2700,turn=0,w=24,l=30,a=.2},{x=-4200,z=2576.6,turn=2,w=26,l=34,a=.17},
     {x=-3830,z=2640,turn=0,w=30,l=46,a=.2},{x=-3830,z=2469.8,turn=2,w=30,l=46,a=.2},
 }
 Luna.TABLE={x=-3830,z=2554.9,w=30,l=80.2,y=9.14} -- the flat top between the last two
-Luna.HOOP={x=-4010,z=2470,y=28}
+Luna.HOOP={x=-4010,z=2482,y=28}
 Luna.ASSETS={{"r97_wheel",71907364598521},{"r97_track1",114069024798604},{"r97_track2",95874192705873},{"r97_track3",121410036871702},{"r97_track4",70552450233050},{"r97_train",126277944727571},{"r97_tower",114609283091158},{"r97_swing",106665519075158},{"r97_gate",91413372717432},{"r97_kiosk",107098579769693},{"r97_lamp",77895589063631},{"r97_garland",78405072288855},{"r97_duck",80794566310411},{"r97_ring",101655665895800}}
 Luna.NAMES={coaster="LUNA EXPRESS",tower="СВОБОДНОЕ ПАДЕНИЕ",swing="ЦЕПОЧНАЯ КАРУСЕЛЬ",wheel="КОЛЕСО ОБОЗРЕНИЯ"}
 -- the ladder of the strip: beat one rival to meet the next. et: his time over 402 metres
-Luna.RIVALS={{name="ТИМ",car="civic_t3",paint=0xD8DBDD,et=16.2,prize=1200},{name="МЭЙ",car="e46_t3",paint=0x274566,et=13.9,prize=2500},{name="РЭЙ",car="challenger_t3",paint=0xB3261E,et=12.2,prize=4500},{name="НИКО",car="kaveria_t3",paint=0x1C1F23,et=10.9,prize=8000},{name="ВЕРА",car="miravo_t3",paint=0xE2B65A,et=9.8,prize=14000}}
+Luna.RIVALS={{name="ТИМ",car="corolla_t3",paint=0xD8DBDD,et=16.2,prize=1200},{name="МЭЙ",car="funfer_t3",paint=0x274566,et=13.9,prize=2500},{name="РЭЙ",car="evo30_t3",paint=0xB3261E,et=12.2,prize=4500},{name="НИКО",car="sek_t3",paint=0x1C1F23,et=10.9,prize=8000},{name="ВЕРА",car="bolide_t3",paint=0xE2B65A,et=9.8,prize=14000}}
 Luna.AGAIN=300
 -- ------------------------------------------------------------------------------------------------ the plan of the ground
 local function rampFrame(r) return C(r.x,0,r.z)*A(0,r.turn*pi/2,0) end
@@ -23883,9 +23883,10 @@ function Luna.deck(emit) -- kinds: Ground, Road (asphalt), Sand, Rail (a wall)
         local f=rampFrame(r) local flat=r.l*cos(r.a)
         emit("Road",f*A(r.a,0,0)*C(0,-1.5,-r.l/2),V(r.w,3,r.l))
         local n=floor(flat/7) -- what stands under it: from the side and from behind it is a wall
-        for i=2,n do local z=(i-.5)*flat/n local top=(z-flat/n/2)*math.tan(r.a)-3.4 if top>1.3 then emit("Rail",f*C(0,top/2,-z),V(r.w-1,top,flat/n)) end end
-        emit("Rail",f*C(0,r.l*sin(r.a)/2-.9,-flat-.5),V(r.w-.6,max(1.5,r.l*sin(r.a)-1.8),.9))
+        for i=2,n do local z=(i-.5)*flat/n local top=(z-flat/n/2)*math.tan(r.a)-4.2 if top>1.3 then emit("Rail",f*C(0,top/2,-z),V(r.w-1,top,flat/n)) end end
+        local lip=max(1.3,r.l*sin(r.a)-3.6) emit("Rail",f*C(0,lip/2,-flat-.5),V(r.w-.6,lip,.9))
     end
+    emit("Rail",C(-4010,3.6,2478.5),V(34,7.2,96)) -- the row of containers one jumps over
     local t=Luna.TABLE emit("Road",C(t.x,t.y-1.02,t.z),V(t.w,2,t.l))
     -- people walk round the rides, not through them
     local w=Luna.WHEEL for _,s in ipairs({-1,1}) do for _,q in ipairs({-1,1}) do emit("Rail",C(w.x+s*15,3,w.z+q*36),V(8,6,8)) end end
@@ -23973,7 +23974,7 @@ Luna.BOARD={coaster={-4060,8.2,1597,12},tower={-3690,2.5,1093,9},swing={-3700,2.
 -- ------------------------------------------------------------------------------------------------ the server
 -- c: R,store,players(),rootOf(p),profile,touch(p),earn(p,sum,reason),spend(p,sum),note(p,text),carAt,now()
 function Luna.server(c)
-    local X=c.R.origin local S={seat={},runs={},last={}}
+    local X=c.R.origin local S={seat={},runs={},last={},carAt=c.carAt}
     local clock=c.now or function() return workspace:GetServerTimeNow() end
     local ground=Instance.new("Folder") ground.Name="NYDLunaGround"
     Luna.deck(function(kind,cf,size)
@@ -24251,7 +24252,7 @@ function Park.client(c)
         local t=Luna.TABLE for _,s in ipairs({-1,1}) do part(f,O*C(t.x+s*(t.w/2+.4),t.y-.6,t.z),V(.8,2.6,t.l),0xE8486B) for d=-3,3 do part(f,O*C(t.x+s*(t.w/2-.6),t.y/2-1,t.z+d*12),V(.9,t.y,.9),0x8A909C,M.Metal) end end
         local h=Luna.HOOP raise("r97_ring",O*C(h.x,h.y-15.5,h.z),f,{skip=set("legs")}) for _,s in ipairs({-1,1}) do part(f,O*C(h.x+s*17.5,(h.y+6)/2,h.z),V(1.4,h.y+6,1.4),0x8A909C,M.Metal,{shadow=true}) part(f,O*C(h.x+s*15.6,h.y,h.z),V(4,1.2,1.2),0x8A909C,M.Metal) end
         K.flame={} for i=0,((G.quality or 2)>=3 and 9 or 5) do local a=i/((G.quality or 2)>=3 and 10 or 6)*2*pi local p=part(f,O*C(h.x+13.6*cos(a),h.y+13.6*sin(a),h.z),V(2.4,.4,.4),0,nil,{alpha=1}) local e=Instance.new("ParticleEmitter") e.Texture="rbxasset://textures/particles/fire_main.dds" e.Rate=G.effects==false and 0 or 13 e.Lifetime=NumberRange.new(.4,.8) e.Speed=NumberRange.new(3,6) e.Size=NumberSequence.new(2.6,.3) e.LightEmission=1 e.LightInfluence=0 e.Acceleration=V(0,8,0) e.Color=ColorSequence.new(rgb(0xFFC46A),rgb(0xE0451C)) e.Transparency=NumberSequence.new(.25,1) e.Parent=p K.flame[#K.flame+1]=e end
-        if G.trafficModel3 then for i=0,6 do local ok,m=pcall(G.trafficModel3,({"taxi_t3","corolla_t3","taxi_t3","sprinter_t3","taxi_t3","corolla_t3","taxi_t3"})[i+1],({0xF2B30C,0x6E1C22,0xF2B30C,0xD8DBDD,0xF2B30C,0x274566,0xF2B30C})[i+1],false) if ok and m then m:PivotTo(O*C(-4010,.2,2416+i*17.4)*A(0,pi/2,0)) m.Parent=f if G.trafficCrush then pcall(G.trafficCrush,m,{.6*(i%2),.8,.4,0,.5,.3*(i%3)}) end end pause() end end
+        for i=0,5 do local z=2436+i*17 part(f,O*C(-4010+(i%2*2-1)*2,4.2,z)*A(0,.05*(i%3-1),0),V(34,8.4,8.6),({0x3E6B8C,0xB5452F,0x4B7A52,0xC98B2B,0x6A5A8C,0x8C8F94})[i+1],M.CorrodedMetal,{shadow=true}) for k=-3,3 do part(f,O*C(-4010+(i%2*2-1)*2+k*4.8,4.2,z)*A(0,.05*(i%3-1),0),V(.5,8,8.9),({0x335A76,0x9A3A28,0x3F6845,0xAD7724,0x594C78,0x7A7D82})[i+1],M.CorrodedMetal) end end pause()
         for i=0,41 do local a=i/42*2*pi local x,z=-4010+302*math.clamp(cos(a)*1.35,-1,1),2510+440*math.clamp(sin(a)*1.35,-1,1) for k=0,1 do local p=part(f,O*C(x,1+k*1.3,z)*A(0,a,pi/2),V(1.3,3.4,3.4),0x1C1D20,nil,{shape=Enum.PartType.Cylinder}) if k==1 and i%2==0 then p.Color=rgb(0xE8486B) end end end
         local g=part(f,O*C(-3960,14,2050),V(70,6,.7),0x1B1E33) text(g,N.Back,"СТАНТ-АРЕНА",0xFFC24A,Enum.Font.FredokaOne) text(g,N.Front,"СТАНТ-АРЕНА",0xFFC24A,Enum.Font.FredokaOne) for _,s in ipairs({-1,1}) do part(f,O*C(-3960+s*36,8.5,2050),V(1.2,17,1.2),0x8A909C,M.Metal) end
         pause()
@@ -24299,7 +24300,8 @@ function Park.client(c)
     end
     -- everybody who rides sits where his seat is
     local function riders(now)
-        for _,p in ipairs(Players:GetPlayers()) do
+        local all={player} for _,p in ipairs(Players:GetPlayers()) do if p~=player then all[#all+1]=p end end
+        for _,p in ipairs(all) do
             local q=p:GetAttribute("Luna") local ch=p.Character local r=ch and ch:FindFirstChild("HumanoidRootPart")
             if q and r then
                 local ride,seat=q:match("^(%a+):(%d+)$") if ride then
@@ -24369,7 +24371,10 @@ function Park.client(c)
     local function rival(on)
         if on and not drag.car and G.trafficModel3 then
             local r=Luna.RIVALS[min(#Luna.RIVALS,(player:GetAttribute("LunaStep") or 0)+1)] drag.r=r
-            local ok,m=pcall(G.trafficModel3,r.car,r.paint) if ok and m then drag.car=m m.Parent=top m:PivotTo(O*C(Luna.STRIP.x-drag.side*Luna.STRIP.lane,.12,Luna.STRIP.start+2)) end
+            local side=drag.side task.spawn(function() -- the model is built over a few frames
+                local ok,m=pcall(G.trafficModel3,r.car,r.paint) if not ok then warn("[NYD] luna rival: "..tostring(m)) return end if not m then return end
+                if drag.state=="off" or drag.car then m:Destroy() return end drag.car=m m:PivotTo(O*C(Luna.STRIP.x-side*Luna.STRIP.lane,.12,Luna.STRIP.start+2)) m.Parent=top
+            end)
         elseif not on and drag.car then drag.car:Destroy() drag.car=nil end
     end
     local LONG=Luna.STRIP.start-Luna.STRIP.finish
@@ -24928,6 +24933,7 @@ function R.testWall(v,D)
 end
 R.bounds={west=-4600,east=6900,north=-1570,south=4520}
 -- East River. A single layout feeds both the car index and server Humanoids.
+R.stunt={-4330,2060,-3690,2960} -- R97: the arena of LUNA SHORE
 R.piers={{-674,102,38,"YORKVILLE"},{628,124,44,"SUTTON"},{1990,152,52,"MIDTOWN"},{3108,110,40,"MURRAY"},{3945,131,46,"BELLEVUE"}}
 -- R54: a spit of land with the beach house between two piers (module Villa): from x to x, from z to z beyond the quay
 R.beach={2936,1135,3336,1465}
@@ -25326,19 +25332,24 @@ function R.world()
         end
         if v.y-target>2.6 or v.airborne then
             -- R58: the springs may not throw the car up, only the road it left; after that it falls like a stone
-            if not v.airborne then v.dy=math.min(v.dy or 0,abs(v.speed)*max(0,v.grade or 0)*.6,26) end
+            -- R97: over the ramps of the arena a car really flies: all of its climb counts and it hangs in the air longer
+            local q=R.stunt local show=q and v.x-R.origin>q[1] and v.x-R.origin<q[3] and v.z>q[2] and v.z<q[4]
+            if not v.airborne then v.dy=show and math.min(abs(v.speed)*max(0,v.climb or 0),44) or math.min(v.dy or 0,abs(v.speed)*max(0,v.grade or 0)*.6,26) end
             v.airborne=true
-            v.dy=(v.dy or 0)-h*112
+            v.dy=(v.dy or 0)-h*(show and 62 or 112)
             v.y=v.y+v.dy*h
             if v.y<=target then
                 v.airborne=false
-                if v.dy< -34 then
-                    D.impact(v,-v.dy*.84,v.roll>0 and .72 or -.72,v.pitch>.04 and -1 or 1,"landing")
+                -- how hard: what the fall is steeper than the ground it meets (a landing ramp takes the blow away)
+                local hard=v.dy-abs(v.speed)*clamp((heights[1]+heights[3]-heights[2]-heights[4])/(4*s.axle),-.5,0)
+                if hard< -34 then
+                    D.impact(v,-hard*.84,v.roll>0 and .72 or -.72,v.pitch>.04 and -1 or 1,"landing")
                 end
                 v.dy=0 v.y=target v.bob=(v.bob or 0)-.12
             end
             return clamp(v.dy/max(60,abs(v.speed)),-.42,.3) -- the nose follows the flight
         end
+        v.climb=max(v.grade or 0,(v.climb or 0)-h*1.1) -- the slope it has just driven up
         v.dy=clamp((v.dy or 0)+((target-v.y)*345-(v.dy or 0)*32)*h,-70,70)
         v.y=max(target-.25,v.y+v.dy*h)
         v.camber=clamp((heights[3]+heights[4]-heights[1]-heights[2])/(4*s.track),-.32,.32)
@@ -42699,7 +42710,7 @@ footRemote.OnServerEvent:Connect(function(p,op,arg,car0,how)
         task.delay(6,function() if root.Parent and root.Anchored and p:GetAttribute("OnFoot") then root.Anchored=false end end)
     elseif op=="landed" then
         if p:GetAttribute("OnFoot") and root and root.Anchored then root.Anchored=false root.AssemblyLinearVelocity=Vector3.zero end
-    elseif op=="enter" then
+    elseif op=="enter" and not p:GetAttribute("Luna") then
         if p:GetAttribute("InStore") or p:GetAttribute("InApartment") then return end
         local car=carAt[p]
         if not p:GetAttribute("OnFoot") or not root or not car or p:GetAttribute("NoCar") or p:GetAttribute("Ride") then return end
@@ -44687,7 +44698,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-24) versionTag.TextSize=11 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R96" versionTag.Parent=hud
+versionTag.Text="NYD R97" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -46047,6 +46058,7 @@ print("[NYD] Ready",#R.edges,"road segments",#Motors,"cars")
       </Item>
     </Item>
   </Item>
+
 
 
 
