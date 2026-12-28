@@ -65,6 +65,7 @@ def render(pic,guis):
         paste(np.array(l),int(x),int(y),clip)
     def pic_(m,x,y,w,h,clip): # pictures of the game that lie on this computer (tools/map/ids.json: number -> file)
         f=IDS.get(m[0])
+        if f and not os.path.exists(f): f=None # a picture that lies on the other developer's machine: a plain field instead
         if not f: return
         q=IMG.get(f) or IMG.setdefault(f,Image.open(f).convert('RGBA'))
         rx,ry,rw,rh=m[1],m[2],m[3] or q.width,m[4] or q.height

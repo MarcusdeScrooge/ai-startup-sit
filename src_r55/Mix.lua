@@ -4,6 +4,7 @@
 local Mixer={}
 local ENGINE=71830233465767 -- engine_bank_synth: fully synthetic V8 loops (banks built from recordings never loaded in game)
 local FX=93932483925239
+local AIR=81096570520600 -- R122: tools/sound/air.py: wind 0-6, tyres 6.5-12.5, four cars passing from 13 every 1.6 s
 local BANDS={ -- start, length, firing frequency (Hz) of each seamless loop inside the engine bank
     {name="idle",at=0,len=1.5,f=48},
     {name="low",at=1.8,len=1.2,f=95},
@@ -154,6 +155,22 @@ function Mixer.create(parent)
     local scrape=source("Scrape","rbxassetid://90697422186291",true,{34.655,2.4},0,0,0) -- R80: the last piece of the crash bank
     local wind=source("Velocity",ENGINE,true,{7.8,4},-8,-2,-4)
     local road=source("Asphalt","rbxasset://sounds/action_falling.ogg",true,nil,2,-6,-12)
+    -- R122: speed is heard: wind that grows and rises, the roar of the tyres on asphalt. Until the bank is there the two old loops play.
+    local gale=source("Wind",AIR,true,{0,6},0,0,0,true)
+    local tread=source("Tread",AIR,true,{6.5,6},0,0,0,true)
+    warm({gale,tread})
+    -- cars that go by: a few sounds with a place in the world, taken in turn
+    local passers,passAt,passN,lane={},0,0,setmetatable({},{__mode="k"})
+    local function passer()
+        passN+=1 local i=(passN-1)%4+1 local p=passers[i]
+        if not p then
+            local h=Instance.new("Part") h.Name="PassingCar" h.Anchored=true h.CanCollide=false h.CanQuery=false h.CanTouch=false h.CastShadow=false h.Transparency=1 h.Size=Vector3.new(.2,.2,.2) h.Parent=workspace
+            local s=Instance.new("Sound") s.Name="Passing" s.SoundId="rbxassetid://"..string.format("%.0f",AIR) s.RollOffMode=Enum.RollOffMode.InverseTapered s.RollOffMinDistance=16 s.RollOffMaxDistance=130
+            s.PlaybackRegionsEnabled=true s.PlaybackRegion=NumberRange.new(13+1.6*(i-1),14.4+1.6*(i-1)) s.Parent=h
+            p={h=h,s=s} passers[i]=p
+        end
+        return p
+    end
     local pool={}
     local function shot(clip,count,low,mid,high)
         pool[clip]={}
@@ -421,6 +438,31 @@ function Mixer.create(parent)
         end
     end
     mix.bang=bang mix.setOf=setOf
+    -- R122: a car of the street that has just gone past: heard where it is, louder the faster the two passed one another
+    function mix:traffic(cars,v,dt)
+        passAt=math.max(0,passAt-dt)
+        if self.muted or not cars or not loaded(gale) then return end
+        local fx,fz=math.sin(v.yaw),-math.cos(v.yaw)
+        for _,a in ipairs(cars) do
+            local dx,dz=a.x-v.x,a.z-v.z
+            local ahead=dx*fx+dz*fz
+            local was=lane[a]
+            if ahead>-60 and ahead<60 and math.abs((a.y or 0)-(v.y or 0))<9 then
+                lane[a]=ahead
+                if was and passAt==0 and (was>0)~=(ahead>0) and math.abs(was-ahead)<40 then
+                    local side=math.abs(-dx*fz+dz*fx)
+                    local rel=math.abs(v.speed-(a.velocity or 0)*(math.sin(a.yaw or 0)*fx-math.cos(a.yaw or 0)*fz))
+                    if side<30 and rel>45 and a.obj then
+                        local p=passer() passAt=.16
+                        p.h.CFrame=CFrame.new(a.x,(a.y or 0)+2,a.z)
+                        p.s.Volume=math.clamp((rel-30)/170,.12,1)*(self.inside and .6 or 1.15)*math.min(1,self.master/.7)
+                        p.s.PlaybackSpeed=.82+math.min(.42,rel/600)+math.random()*.1
+                        p.s.TimePosition=p.s.PlaybackRegion.Min p.s:Play() self.passed=(self.passed or 0)+1
+                    end
+                end
+            elseif was then lane[a]=nil end
+        end
+    end
     function mix:kind(s) return Mixer.voice(s)[7] end
     function mix:tick(s,v,dt,inside,garage)
         local rpm,drive=v.rpm,v.throttle
@@ -500,10 +542,20 @@ function Mixer.create(parent)
         local rubbing=math.max(v.scrape or 0,pulse,v.dragging or 0)
         scrape.src.Volume=self.master*math.clamp(rubbing*.6,0,.45)
         scrape.src.PlaybackSpeed=.8+air*.4
-        road.src.Volume=self.master*(v.surface=="grass" and .22 or v.surface=="dirt" and .26 or .1)*air
+        local loose=v.surface=="grass" or v.surface=="dirt"
+        local new=loaded(gale) and loaded(tread) and not garage
+        road.src.Volume=self.master*(v.surface=="grass" and .22 or v.surface=="dirt" and .26 or new and 0 or .1)*air
         road.src.PlaybackSpeed=.55+air*.95
-        wind.src.Volume=self.master*.27*air*air
+        wind.src.Volume=new and 0 or self.master*.27*air*air
         wind.src.PlaybackSpeed=.64+air*.48
+        do -- R122
+            local a=math.min(1.15,air) local open=inside and voice.openRoof
+            local g=new and .68*math.clamp((a-.14)/.86,0,1.15)^1.5*(open and .95 or inside and .5 or 1) or 0
+            local t=new and not v.airborne and .46*math.min(1,a*1.25)^1.1*(inside and .8 or 1)*(loose and .2 or 1) or 0
+            loopVolume(gale,self.master*g) loopVolume(tread,self.master*t)
+            if g>0 then gale.src.PlaybackSpeed=.78+.5*a gale.eq.HighGain=clampEQ(-9*(1-math.min(1,a))-(inside and not open and 14 or 0)) end
+            if t>0 then tread.src.PlaybackSpeed=.62+.55*a tread.eq.HighGain=clampEQ(-7*(1-math.min(1,a))-(inside and not open and 11 or 0)+(self.wet and 5 or 0)) tread.eq.LowGain=inside and 3 or 0 end
+        end
         -- Dynamics smooths throttle across fixed physics steps. A single-frame >.6
         -- to <.2 test never triggers under normal input. Arm on real load; consume
         -- once on release within half a second, not on small repeated pedal changes.

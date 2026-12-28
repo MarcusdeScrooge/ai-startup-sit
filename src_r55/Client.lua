@@ -427,6 +427,11 @@ do
     local nextAt,maxRows,small,lastSig,shownAt=0,8,false,"",0
     -- Fits the space between the wallet and the minimap (which scales with the 1280x720 HUD); on short phone screens
     -- it moves to the top centre, list only, and folds away a few seconds after the last change.
+    local function damageTop(s) -- R122: below the line of the radio, it used to lie on it
+        local y=G.hotLow and 330+math.floor(140*s) or 314
+        if input.TouchEnabled and not G.hotLow and G.radio and G.radio.state().on and not ui.portrait then y=math.max(y,math.floor(((G.chipY or 0)+50)*(ui.scale or 1))-(gui.IgnoreGuiInset and 0 or 58)) end
+        return y
+    end
     local function layout()
         local cam=workspace.CurrentCamera
         local vp=cam and cam.ViewportSize or Vector2.new(1280,720)
@@ -436,9 +441,9 @@ do
             holder.AnchorPoint=Vector2.new(.5,0) holder.Position=UDim2.new(.5,0,0,54)
             uiScale.Scale=math.clamp(vp.Y/560,.6,1) car.Visible=false list.Position=UDim2.fromOffset(2,0) maxRows=4
         else
-            holder.AnchorPoint=Vector2.new(0,0) holder.Position=UDim2.new(0,24,0,G.hotLow and 330+math.floor(140*s) or 314)
+            holder.AnchorPoint=Vector2.new(0,0) holder.Position=UDim2.new(0,24,0,damageTop(s))
             uiScale.Scale=math.clamp(vp.Y/720,.7,1.25) car.Visible=true list.Position=UDim2.fromOffset(66,0)
-            maxRows=math.clamp(math.floor((524*s-(G.hotLow and 330+140*s or 314)-8)/(21*uiScale.Scale)),0,8)
+            maxRows=math.clamp(math.floor((524*s-damageTop(s)-8)/(21*uiScale.Scale)),0,8)
         end
     end
     damageUi=function(v,skin,now)
@@ -1209,8 +1214,8 @@ local soundLabel=Instance.new("TextLabel")
 soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,20) soundLabel.BackgroundTransparency=1
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
-local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-24) versionTag.TextSize=11 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R119" versionTag.Parent=hud
+local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-18) versionTag.TextSize=9 versionTag.TextColor3=Color3.fromRGB(160,170,180)
+versionTag.Text="NYD R122" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -1262,19 +1267,10 @@ function G.placeExit()
     exitButton.Size=small and UDim2.fromOffset(math.floor(122*math.max(f/.6,.8)),36) or UDim2.fromOffset(150,46)
     exitButton.TextSize=small and 13 or 16
     exitButton.AnchorPoint=Vector2.new(1,0)
-    local y=(vert and 288 or math.max(61/f,77)+97)*f-inset
-    if ui.hopOn and not vert then -- R58: right of the button of the suspension, in the same row
-        exitButton.Size=UDim2.fromOffset(math.floor(math.min(150,124*f)),math.floor(math.max(30,39*f))) y+=2*f
-    end
-    -- R68: low screens leave no room between the buttons and the speedometer: a lower button, and beside the dial if that is not enough
-    local right=22*f
-    if not on and not vert and input.TouchEnabled then
-        local room=vp.Y-451*f-(y+inset)-3
-        if room<exitButton.Size.Y.Offset then
-            if room>=30 then exitButton.Size=UDim2.fromOffset(exitButton.Size.X.Offset,math.floor(room))
-            else right=345*f end
-        end
-    end
+    -- R122: under the two rows of buttons; on an upright phone in the line of the first row, left of it
+    local y=(vert and (ui.rowTop or 109) or ui.below or 174)*f-inset
+    local right=30*f
+    if vert then local edge=((ui.rowLeft or 320)-8)*f exitButton.Size=UDim2.fromOffset(math.floor(math.min(exitButton.Size.X.Offset,edge-12)),math.floor((ui.rowTall or 60)*f)) right=vp.X-edge end
     exitButton.Position=on and UDim2.new(1,-12,0,52-inset) or -- on foot: under the stars, the right side is free there
          UDim2.new(1,-math.floor(right),0,math.floor(y))
 end
@@ -2267,7 +2263,9 @@ local function render(delta)
             G.leak(rig.body.PrimaryPart.CFrame,rig.skin.front,(v.front or 0)>.7 and "oil" or "coolant")
         end
     end
+    mix.wet=G.wet
     local mixed,why=pcall(mix.tick,mix,spec,v,dt,cameraMode==3,garage)
+    if mixed and not garage then mixed,why=pcall(mix.traffic,mix,flow.cars,v,dt) end -- R122
     if not mixed and not G.mixWarned then G.mixWarned=true warn("[NYD] audio tick failed:",why) end
     if rig and rig.flames then
         if mix.pops~=rig.seenPops then
