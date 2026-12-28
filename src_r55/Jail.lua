@@ -288,7 +288,7 @@ function Jail.client(c)
     local function label(parent,x,y,w,h,text,size,color,font,align) local t=Instance.new("TextLabel") t.BackgroundTransparency=1 t.Position=UDim2.fromOffset(x,y) t.Size=UDim2.fromOffset(w,h) t.Text=text t.TextSize=size t.Font=font or Enum.Font.GothamBold t.TextColor3=rgb(color) t.TextXAlignment=align or Enum.TextXAlignment.Left t.TextTruncate=Enum.TextTruncate.AtEnd t.Parent=parent return t end
     local function button(parent,x,y,w,h,text,color,ink,fn) local b=Instance.new("TextButton") b.Position=UDim2.fromOffset(x,y) b.Size=UDim2.fromOffset(w,h) b.BackgroundColor3=rgb(color) b.BorderSizePixel=0 b.AutoButtonColor=true b.Selectable=false b.Font=Enum.Font.GothamBlack b.TextSize=14 b.TextColor3=rgb(ink) b.Text=text b.Parent=parent local u=Instance.new("UICorner") u.CornerRadius=UDim.new(0,10) u.Parent=b b.Activated:Connect(fn) return b end
     local net local function send(op) if net then net:FireServer(op) end end
-    local card=box(gui,0,0,372,118,0x0D1218,.08,14) card.Name="JailCard" card.AnchorPoint=Vector2.new(.5,0) local scale=Instance.new("UIScale") scale.Parent=card
+    local card=box(gui,0,0,372,118,0x0D1218,.08,14) card.Name="JailCard" card.AnchorPoint=Vector2.new(1,0) local scale=Instance.new("UIScale") scale.Parent=card
     box(card,0,0,6,118,0xE07A2C,0,3) local title=label(card,18,10,200,20,"BLACKROCK",16,0xF4F8FC,Enum.Font.GothamBlack) local time=label(card,222,6,134,30,"0:00",27,0xFFB03A,Enum.Font.GothamBlack,Enum.TextXAlignment.Right)
     local sub=label(card,18,33,338,18,"",13,0xA9BACB,Enum.Font.GothamMedium) box(card,18,58,336,5,0x2A3440,0,3) local fill=box(card,18,58,336,5,0xE07A2C,0,3)
     local bail=button(card,18,72,164,36,"ЗАЛОГ",0xFFB03A,0x14181F,function() local t=os.clock() if K.sure and t-K.sure<4 then K.sure=nil send("bail") else K.sure=t K.paint() end end) bail.Name="JailBail"
@@ -296,7 +296,7 @@ function Jail.client(c)
     function K.left() local t=player:GetAttribute("Jail") return type(t)=="number" and max(0,t-workspace:GetServerTimeNow()) or nil end
     function K.paint()
         local left=K.left() local on=left~=nil if gui.Enabled~=on then gui.Enabled=on end if not on then return end
-        local vp=workspace.CurrentCamera.ViewportSize local tall=vp.X<vp.Y local k=tall and math.clamp(vp.X/430,.7,1.1) or math.clamp(vp.Y/760,.66,1.12) scale.Scale=k card.Position=UDim2.new(.5,0,0,tall and 118 or floor(14*k)+(vp.Y<500 and 0 or 20))
+        local vp=workspace.CurrentCamera.ViewportSize local tall=vp.X<vp.Y local k=tall and math.clamp(vp.X/430,.7,1.1) or math.clamp(vp.Y/760,.58,1.12) scale.Scale=k card.Position=UDim2.new(1,-12,0,tall and 330 or vp.Y<500 and 43 or 26)
         local total,why=max(1,player:GetAttribute("JailFor") or 60),player:GetAttribute("JailWhy") time.Text=Jail.clock(left) fill.Size=UDim2.fromOffset(336*math.clamp(1-left/total,0,1),5)
         local dug=workspace:GetAttribute("NYDTunnel") or 0
         sub.Text=dug>100 and "ПОДКОП ОТКРЫТ: ШЕСТАЯ КАМЕРА" or K.word and os.clock()<K.word.t and K.word.s or why=="cop" and "Срок за бойца SWAT. Работа быстро его сокращает" or "Работа в мастерской сокращает срок"

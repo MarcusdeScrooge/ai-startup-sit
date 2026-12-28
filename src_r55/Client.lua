@@ -2149,7 +2149,7 @@ local function render(delta)
         ui:update(v,spec,trial,score,now,dt)
         ui:hopButton(spec.cannon or spec.police and spec.squad~="army" or not spec.street and G.works~=nil and G.works.can(spec),G.works and G.works.hop.mode or 0,spec.cannon and (G.cannon and G.cannon.ready() and "ОГОНЬ ИЗ ПУШКИ" or "ЗАРЯЖАЕТСЯ…") or spec.police and (G.sirenOn and "СИРЕНА: ВКЛЮЧЕНА" or "СИРЕНА") or nil)
         if damageUi then damageUi(v,rig.skin,now) end
-        if G.swat then local on=G.swat.on() if on then local a,b=G.swat.left("spikes"),G.swat.left("pulse") ui:dutyRow(true,{a>0 and "ШИПЫ  "..math.ceil(a) or "ШИПЫ",b>0 and "ИМПУЛЬС  "..math.ceil(b) or "ИМПУЛЬС","КОМАНДЫ"}) else ui:dutyRow(false) end end
+        if G.swat then local on=G.swat.on() if on then local a,b=G.swat.left("spikes"),G.swat.left("pulse") ui:dutyRow(true,{a>0 and "ШИПЫ  "..math.ceil(a) or "ШИПЫ",b>0 and "ИМПУЛЬС  "..math.ceil(b) or "ИМПУЛЬС","КОМАНДЫ"}) else ui:dutyRow(false) end ui:plate(not G.swat.busy()) end
     end
     effects:tick(dt)
     local interior=v.edge and v.edge.tunnel

@@ -22530,7 +22530,7 @@ return {
         glass={{p={-42.375,7.8,21},r={1,0,0,0,1,0,0,0,1},s={6.75,14,0.12},c="9fc4dc",a=0.72},{p={-35.125,7.8,21},r={1,0,0,0,1,0,0,0,1},s={6.75,14,0.12},c="9fc4dc",a=0.72},{p={-27.875,7.8,21},r={1,0,0,0,1,0,0,0,1},s={6.75,14,0.12},c="9fc4dc",a=0.72},{p={-20.625,13.1,21},r={1,0,0,0,1,0,0,0,1},s={6.75,4,0.12},c="9fc4dc",a=0.72},{p={-13.375,13.1,21},r={1,0,0,0,1,0,0,0,1},s={6.75,4,0.12},c="9fc4dc",a=0.72},{p={-6.125,7.8,21},r={1,0,0,0,1,0,0,0,1},s={6.75,14,0.12},c="9fc4dc",a=0.72},{p={1.125,7.8,21},r={1,0,0,0,1,0,0,0,1},s={6.75,14,0.12},c="9fc4dc",a=0.72},{p={8.375,7.8,21},r={1,0,0,0,1,0,0,0,1},s={6.75,14,0.12},c="9fc4dc",a=0.72}},
         neon={{p={-17,16.2,22.5},r={1,0,0,0,1,0,0,0,1},s={36,0.14,0.12},c="3f8cff"},{p={-17,22,22.5},r={1,0,0,0,1,0,0,0,1},s={36,0.14,0.12},c="3f8cff"},{p={34,12.5,22},r={1,0,0,0,1,0,0,0,1},s={41,0.12,0.12},c="3f8cff"},{p={-17,5.95,-20.26},r={1,0,0,0,1,0,0,0,1},s={39,0.08,0.08},c="9cc4ff"},{p={-17,9.35,-20.26},r={1,0,0,0,1,0,0,0,1},s={39,0.08,0.08},c="9cc4ff"},{p={-17,12.75,-20.26},r={1,0,0,0,1,0,0,0,1},s={39,0.08,0.08},c="9cc4ff"},{p={-31.5,0.68,13.86},r={1,0,0,0,1,0,0,0,1},s={11.6,0.1,0.06},c="3f8cff"}},
         live={{p={-34,12,8},c="e6efff",r=30,b=0.8,night=false},{p={-17,12,-6},c="e6efff",r=32,b=0.9,night=false},{p={0,12,6},c="e6efff",r=30,b=0.8,night=false},{p={24,12,0},c="e6efff",r=30,b=0.7,night=false},{p={44,12,0},c="e6efff",r=30,b=0.7,night=false},{p={-17,14,27},c="bcd4ff",r=30,b=0.9,night=true},{p={34,13,27},c="bcd4ff",r=30,b=0.8,night=true}},
-        marks={["table"]={-17,3.4,8.2,3.1416},["desk"]={-31.5,0.33,9.6,0},["join"]={-31.5,3.4,15.4,3.1416},["arms"]={-17,3.4,-13.6,0},["locker"]={-39.6,3.4,-4,1.5708},["spawn"]={-17,3.4,13,0},["bay1"]={24,0.4,-2,3.1416},["bay2"]={44,0.4,-2,3.1416},["garage"]={34,3.4,8,0},["pad"]={-17,16.7,0,0},["jail"]={4,3.4,-13,3.1416}}},
+        marks={["table"]={-17,3.4,8.2,3.1416},["desk"]={-31.5,0.33,9.6,0},["join"]={-31.5,3.4,15.4,3.1416},["arms"]={-17,3.4,-13.6,0},["locker"]={-36.8,3.4,-4,1.5708},["spawn"]={-17,3.4,13,0},["bay1"]={24,0.4,-2,3.1416},["bay2"]={44,0.4,-2,3.1416},["garage"]={34,3.4,8,0},["pad"]={-17,16.7,0,0},["jail"]={4,3.4,-13,3.1416}}},
     jail_block={asset=119703965673921,
         solids={{p={-33,4.9,-12.4},r={1,0,0,0,1,0,0,0,1},s={0.6,9.2,10.2}},{p={-31.4,4.6,-7.4},r={1,0,0,0,1,0,0,0,1},s={2.6,9,0.3}},{p={-25.5,4.6,-7.4},r={1,0,0,0,1,0,0,0,1},s={2.4,9,0.3}},{p={-29.4,1.3,-15.8},r={1,0,0,0,1,0,0,0,1},s={6.2,2,2.5}},{p={-24,4.9,-12.4},r={1,0,0,0,1,0,0,0,1},s={0.6,9.2,10.2}},{p={-22.4,4.6,-7.4},r={1,0,0,0,1,0,0,0,1},s={2.6,9,0.3}},{p={-16.5,4.6,-7.4},r={1,0,0,0,1,0,0,0,1},s={2.4,9,0.3}},{p={-20.4,1.3,-15.8},r={1,0,0,0,1,0,0,0,1},s={6.2,2,2.5}},{p={-15,4.9,-12.4},r={1,0,0,0,1,0,0,0,1},s={0.6,9.2,10.2}},{p={-13.4,4.6,-7.4},r={1,0,0,0,1,0,0,0,1},s={2.6,9,0.3}},{p={-7.5,4.6,-7.4},r={1,0,0,0,1,0,0,0,1},s={2.4,9,0.3}},{p={-11.4,1.3,-15.8},r={1,0,0,0,1,0,0,0,1},s={6.2,2,2.5}},{p={-6,4.9,-12.4},r={1,0,0,0,1,0,0,0,1},s={0.6,9.2,10.2}},{p={-4.4,4.6,-7.4},r={1,0,0,0,1,0,0,0,1},s={2.6,9,0.3}},{p={1.5,4.6,-7.4},r={1,0,0,0,1,0,0,0,1},s={2.4,9,0.3}},{p={-2.4,1.3,-15.8},r={1,0,0,0,1,0,0,0,1},s={6.2,2,2.5}},{p={3,4.9,-12.4},r={1,0,0,0,1,0,0,0,1},s={0.6,9.2,10.2}},{p={4.6,4.6,-7.4},r={1,0,0,0,1,0,0,0,1},s={2.6,9,0.3}},{p={10.5,4.6,-7.4},r={1,0,0,0,1,0,0,0,1},s={2.4,9,0.3}},{p={6.6,1.3,-15.8},r={1,0,0,0,1,0,0,0,1},s={6.2,2,2.5}},{p={12,4.9,-12.4},r={1,0,0,0,1,0,0,0,1},s={0.6,9.2,10.2}},{p={21,4.9,-12.4},r={1,0,0,0,1,0,0,0,1},s={0.6,9.2,10.2}},{p={13.6,4.6,-7.4},r={1,0,0,0,1,0,0,0,1},s={2.6,9,0.3}},{p={19.5,4.6,-7.4},r={1,0,0,0,1,0,0,0,1},s={2.4,9,0.3}},{p={15.6,1.3,-15.8},r={1,0,0,0,1,0,0,0,1},s={6.2,2,2.5}},{p={-6,9.7,-10.1},r={1,0,0,0,1,0,0,0,1},s={55,0.7,7.4}},{p={-24,1.8,2},r={1,0,0,0,1,0,0,0,1},s={7.4,3,2.9}},{p={-26.4,1.2,-0.5},r={1,0,0,0,1,0,0,0,1},s={1.4,1.8,1.4}},{p={-26.4,1.2,4.5},r={1,0,0,0,1,0,0,0,1},s={1.4,1.8,1.4}},{p={-24,1.2,-0.5},r={1,0,0,0,1,0,0,0,1},s={1.4,1.8,1.4}},{p={-24,1.2,4.5},r={1,0,0,0,1,0,0,0,1},s={1.4,1.8,1.4}},{p={-21.6,1.2,-0.5},r={1,0,0,0,1,0,0,0,1},s={1.4,1.8,1.4}},{p={-21.6,1.2,4.5},r={1,0,0,0,1,0,0,0,1},s={1.4,1.8,1.4}},{p={-11,1.8,2},r={1,0,0,0,1,0,0,0,1},s={7.4,3,2.9}},{p={-13.4,1.2,-0.5},r={1,0,0,0,1,0,0,0,1},s={1.4,1.8,1.4}},{p={-13.4,1.2,4.5},r={1,0,0,0,1,0,0,0,1},s={1.4,1.8,1.4}},{p={-11,1.2,-0.5},r={1,0,0,0,1,0,0,0,1},s={1.4,1.8,1.4}},{p={-11,1.2,4.5},r={1,0,0,0,1,0,0,0,1},s={1.4,1.8,1.4}},{p={-8.6,1.2,-0.5},r={1,0,0,0,1,0,0,0,1},s={1.4,1.8,1.4}},{p={-8.6,1.2,4.5},r={1,0,0,0,1,0,0,0,1},s={1.4,1.8,1.4}},{p={2,1.8,2},r={1,0,0,0,1,0,0,0,1},s={7.4,3,2.9}},{p={-0.4,1.2,-0.5},r={1,0,0,0,1,0,0,0,1},s={1.4,1.8,1.4}},{p={-0.4,1.2,4.5},r={1,0,0,0,1,0,0,0,1},s={1.4,1.8,1.4}},{p={2,1.2,-0.5},r={1,0,0,0,1,0,0,0,1},s={1.4,1.8,1.4}},{p={2,1.2,4.5},r={1,0,0,0,1,0,0,0,1},s={1.4,1.8,1.4}},{p={4.4,1.2,-0.5},r={1,0,0,0,1,0,0,0,1},s={1.4,1.8,1.4}},{p={4.4,1.2,4.5},r={1,0,0,0,1,0,0,0,1},s={1.4,1.8,1.4}},{p={-37,5.3,8.2},r={1,0,0,0,1,0,0,0,1},s={8.8,10,8.8}},{p={19.4,4.9,-12.4},r={1,0,0,0,1,0,0,0,1},s={0.6,9.2,10.2}},{p={26,4.3,-14.4},r={1,0,0,0,1,0,0,0,1},s={5.2,8,3.6}},{p={33.6,4.3,-16.4},r={1,0,0,0,1,0,0,0,1},s={6.4,8,1.8}},{p={39.4,2.4,-5},r={0,0,-1,0,1,0,1,0,0},s={3.9,4.2,3.6}},{p={39.4,2.4,-0.6},r={0,0,-1,0,1,0,1,0,0},s={3.9,4.2,3.6}},{p={39.4,2.4,3.8},r={0,0,-1,0,1,0,1,0,0},s={3.9,4.2,3.6}},{p={33,1.8,9.5},r={1,0,0,0,1,0,0,0,1},s={3,3,2.2}},{p={28,1.8,12.5},r={1,0,0,0,1,0,0,0,1},s={3,3,2.2}},{p={22,3.3,12.2},r={1,0,0,0,1,0,0,0,1},s={6,6,2}},{p={0,-0.1,0},r={1,0,0,0,1,0,0,0,1},s={85,0.8,37}},{p={0,10,-18},r={1,0,0,0,1,0,0,0,1},s={84,20,1}},{p={-42,10,0},r={1,0,0,0,1,0,0,0,1},s={1,20,36}},{p={42,10,0},r={1,0,0,0,1,0,0,0,1},s={1,20,36}},{p={-23.25,10,18},r={1,0,0,0,1,0,0,0,1},s={37.5,20,1}},{p={23.25,10,18},r={1,0,0,0,1,0,0,0,1},s={37.5,20,1}},{p={0,14.85,18},r={1,0,0,0,1,0,0,0,1},s={9,10.3,1}},{p={0,21,0},r={1,0,0,0,1,0,0,0,1},s={85,1.2,37}}},
         glass={{p={-37,6.5,4},r={1,0,0,0,1,0,0,0,1},s={8,5.6,0.1},c="9fd0dc",a=0.75},{p={-32.8,6.5,8.2},r={0,0,1,0,1,0,-1,0,0},s={8,5.6,0.1},c="9fd0dc",a=0.75}},
@@ -25976,6 +25976,8 @@ function Jail.client(c)
         part(top,O*C(x0,2,z0+s*(hz+2.1)),V(hx*2+4,4,.3),0x6F6D65,M.Concrete) part(top,O*C(x0,H+.3,z0+s*hz),V(hx*2+5,.6,5),0x7C7A71,M.Concrete)
         part(top,O*C(x0+s*(hx+2.1),2,z0-(hz-1+8-hz)/2-hz/2+1),V(.3,4,hz+8-Jail.GAP/2),0x6F6D65,M.Concrete) part(top,O*C(x0+s*hx,H+.3,z0),V(5,.6,hz*2+5),0x7C7A71,M.Concrete)
     end
+    for i=-5,5 do for _,s in ipairs({-1,1}) do if s<0 or abs(i)>1 then part(top,O*C(x0+i*21.5,H/2,z0+s*(hz+2.3)),V(2.6,H,.9),0x88857A,M.Concrete) end part(top,O*C(x0+i*21.5,H/2,z0+s*(hz-2.3)),V(2.6,H,.9),0x88857A,M.Concrete) end end -- ribs of the walls
+    for _,i in ipairs({-4,-3,-2,-1,2,3,4}) do for _,s in ipairs({-1,1}) do for _,q in ipairs({-1,1}) do part(top,O*C(x0+s*(hx+q*2.3),H/2,z0+i*21.5),V(.9,H,2.6),0x88857A,M.Concrete) end end end
     for x=Jail.LAND[4]+16,846,40 do part(top,O*C(Jail.BRIDGE,.04,x),V(.5,.05,18),0xF5C265) end -- the middle line of the bridge
     for z=Jail.LAND[4]+30,840,74 do for _,s in ipairs({-1,1}) do part(top,O*C(Jail.BRIDGE+s*13.4,-11,z),V(4,20,5),0x74797C,M.Concrete) part(top,O*C(Jail.BRIDGE+s*14.6,8,z),V(.5,16,.5),0x2F3338,M.Metal) local l=part(top,O*C(Jail.BRIDGE+s*13,16,z),V(3.4,.3,.9),0xFFE3A8,M.Neon) if s==1 then local q=Instance.new("PointLight") q.Color=rgb(0xFFDFA6) q.Range=30 q.Brightness=1 q.Shadows=false q.Enabled=false q.Parent=l game:GetService("CollectionService"):AddTag(q,"NYDNight") end end end
     -- the gate: two steel wings in the south wall, the name over it
@@ -26009,7 +26011,7 @@ function Jail.client(c)
             part(near,f*C(k*2.05,2,0),V(.1,3.4,8),0xC8BFA6,M.Concrete,{alpha=.75}).Name="Crack"..(k<0 and 1 or 2) end
         -- stones at the shore
         local rnd=Random.new(7) local L=Jail.LAND for i=1,q>=3 and 84 or q==2 and 46 or 24 do local side=i%4 local a=rnd:NextNumber() local x=side==0 and L[1] or side==1 and L[3] or L[1]+(L[3]-L[1])*a local z=side==2 and L[2] or side==3 and L[4] or L[2]+(L[4]-L[2])*a
-            if not (side==3 and abs(x-Jail.BRIDGE)<26) and not (side==2 and abs(x+4300)<22) then local s=rnd:NextNumber(9,24) part(near,O*C(x,rnd:NextNumber(-7,-2),z)*A(rnd:NextNumber()*3,rnd:NextNumber()*6,rnd:NextNumber()*3),V(s,s*rnd:NextNumber(.6,.95),s*rnd:NextNumber(.6,1)),snow and i%3==0 and 0xC9D1D8 or ({0x5E625F,0x6B6E68,0x525652})[i%3+1],M.Slate) end end
+            if not (side==3 and abs(x-Jail.BRIDGE)<26) and not (side==2 and abs(x+4300)<22) then local s=rnd:NextNumber(12,30) local h=s*rnd:NextNumber(.34,.5) part(near,O*C(x,rnd:NextNumber(.6,2.6)-h/2,z)*A(rnd:NextNumber(-.3,.3),rnd:NextNumber()*6,rnd:NextNumber(-.3,.3)),V(s,h,s*rnd:NextNumber(.55,.9)),snow and i%3==0 and 0xC9D1D8 or ({0x5E625F,0x6B6E68,0x525652})[i%3+1],M.Slate) end end
         -- the drain and the old car beside it
         local d=O*Jail.DRAIN part(near,d*C(0,-.6,4.6)*A(0,pi/2,0),V(10,7,7),0x6E6C64,M.Concrete,{shape=Enum.PartType.Cylinder}) part(near,d*C(0,-.6,-.5)*A(0,pi/2,0),V(.2,5.8,5.8),0x0E1012,nil,{shape=Enum.PartType.Cylinder})
         if G.trafficModel3 then local ok,m=pcall(G.trafficModel3,"sialia_t3",0x7A5A3C) if ok and m then m.Name="JailCarLook" m:PivotTo(O*C(-4309,.06,73)*A(0,pi/2,0)) m.Parent=near end end
@@ -26026,7 +26028,7 @@ function Jail.client(c)
     local function label(parent,x,y,w,h,text,size,color,font,align) local t=Instance.new("TextLabel") t.BackgroundTransparency=1 t.Position=UDim2.fromOffset(x,y) t.Size=UDim2.fromOffset(w,h) t.Text=text t.TextSize=size t.Font=font or Enum.Font.GothamBold t.TextColor3=rgb(color) t.TextXAlignment=align or Enum.TextXAlignment.Left t.TextTruncate=Enum.TextTruncate.AtEnd t.Parent=parent return t end
     local function button(parent,x,y,w,h,text,color,ink,fn) local b=Instance.new("TextButton") b.Position=UDim2.fromOffset(x,y) b.Size=UDim2.fromOffset(w,h) b.BackgroundColor3=rgb(color) b.BorderSizePixel=0 b.AutoButtonColor=true b.Selectable=false b.Font=Enum.Font.GothamBlack b.TextSize=14 b.TextColor3=rgb(ink) b.Text=text b.Parent=parent local u=Instance.new("UICorner") u.CornerRadius=UDim.new(0,10) u.Parent=b b.Activated:Connect(fn) return b end
     local net local function send(op) if net then net:FireServer(op) end end
-    local card=box(gui,0,0,372,118,0x0D1218,.08,14) card.Name="JailCard" card.AnchorPoint=Vector2.new(.5,0) local scale=Instance.new("UIScale") scale.Parent=card
+    local card=box(gui,0,0,372,118,0x0D1218,.08,14) card.Name="JailCard" card.AnchorPoint=Vector2.new(1,0) local scale=Instance.new("UIScale") scale.Parent=card
     box(card,0,0,6,118,0xE07A2C,0,3) local title=label(card,18,10,200,20,"BLACKROCK",16,0xF4F8FC,Enum.Font.GothamBlack) local time=label(card,222,6,134,30,"0:00",27,0xFFB03A,Enum.Font.GothamBlack,Enum.TextXAlignment.Right)
     local sub=label(card,18,33,338,18,"",13,0xA9BACB,Enum.Font.GothamMedium) box(card,18,58,336,5,0x2A3440,0,3) local fill=box(card,18,58,336,5,0xE07A2C,0,3)
     local bail=button(card,18,72,164,36,"ЗАЛОГ",0xFFB03A,0x14181F,function() local t=os.clock() if K.sure and t-K.sure<4 then K.sure=nil send("bail") else K.sure=t K.paint() end end) bail.Name="JailBail"
@@ -26034,7 +26036,7 @@ function Jail.client(c)
     function K.left() local t=player:GetAttribute("Jail") return type(t)=="number" and max(0,t-workspace:GetServerTimeNow()) or nil end
     function K.paint()
         local left=K.left() local on=left~=nil if gui.Enabled~=on then gui.Enabled=on end if not on then return end
-        local vp=workspace.CurrentCamera.ViewportSize local tall=vp.X<vp.Y local k=tall and math.clamp(vp.X/430,.7,1.1) or math.clamp(vp.Y/760,.66,1.12) scale.Scale=k card.Position=UDim2.new(.5,0,0,tall and 118 or floor(14*k)+(vp.Y<500 and 0 or 20))
+        local vp=workspace.CurrentCamera.ViewportSize local tall=vp.X<vp.Y local k=tall and math.clamp(vp.X/430,.7,1.1) or math.clamp(vp.Y/760,.58,1.12) scale.Scale=k card.Position=UDim2.new(1,-12,0,tall and 330 or vp.Y<500 and 43 or 26)
         local total,why=max(1,player:GetAttribute("JailFor") or 60),player:GetAttribute("JailWhy") time.Text=Jail.clock(left) fill.Size=UDim2.fromOffset(336*math.clamp(1-left/total,0,1),5)
         local dug=workspace:GetAttribute("NYDTunnel") or 0
         sub.Text=dug>100 and "ПОДКОП ОТКРЫТ: ШЕСТАЯ КАМЕРА" or K.word and os.clock()<K.word.t and K.word.s or why=="cop" and "Срок за бойца SWAT. Работа быстро его сокращает" or "Работа в мастерской сокращает срок"
@@ -26069,7 +26071,7 @@ function Jail.client(c)
         if slow<=0 then slow=.25
             K.paint()
             if not near and far2<1500^2 then build() end if near then local s=far2<1700^2 if (near.Parent~=nil)~=s then near.Parent=s and top or nil end end
-            block=block or workspace:FindFirstChild("NYDJail") and workspace.NYDJail:FindFirstChild("Room_jail_block")
+            block=block or workspace:FindFirstChild("NYDJail") and workspace.NYDJail:FindFirstChild("Room_jail_block") K.block=block
             if block then local s=far2<(K.shown and 820 or 700)^2 or player:GetAttribute("Jail")~=nil if s~=K.shown then K.shown=s block.Parent=s and workspace.NYDJail or nil far.Parent=not (s and block:GetAttribute("Baked")) and top or nil elseif s and far.Parent and block:GetAttribute("Baked") then far.Parent=nil end elseif not far.Parent then far.Parent=top end
             local jail=workspace:FindFirstChild("NYDJail") if jail and near then for n=1,2 do local w=jail:FindFirstChild("JailWeak"..n) local open=w~=nil and w.Transparency>.5 if K["open"..n]~=open then K["open"..n]=open for _,q in ipairs(near:GetChildren()) do if q.Name=="Crack"..n then q.Transparency=open and 1 or q.Size.Z>1 and .75 or 0 end end end
                 local fuse=w and w:GetAttribute("Fuse") if fuse and far2<700^2 then local s_=max(0,fuse-workspace:GetServerTimeNow()) if K.beep~=ceil(s_*2) then K.beep=ceil(s_*2) local b=Instance.new("Sound") b.SoundId="rbxasset://sounds/electronicpingshort.wav" b.Volume=.7 b.RollOffMaxDistance=320 b.PlaybackSpeed=s_<3 and 1.5 or 1 b.PlayOnRemove=true b.Parent=w b:Destroy() end end end end
@@ -26433,7 +26435,7 @@ function Swat.client(c)
     local function label(parent,x,y,w,h,text,size,color,font,align) local t=Instance.new("TextLabel") t.BackgroundTransparency=1 t.Position=UDim2.fromOffset(x,y) t.Size=UDim2.fromOffset(w,h) t.Text=text t.TextSize=size t.Font=font or Enum.Font.GothamBold t.TextColor3=rgb(color) t.TextXAlignment=align or Enum.TextXAlignment.Left t.TextTruncate=Enum.TextTruncate.AtEnd t.Parent=parent return t end
     local function button(parent,x,y,w,h,text,size,color,ink,fn) local b=Instance.new("TextButton") b.Position=UDim2.fromOffset(x,y) b.Size=UDim2.fromOffset(w,h) b.BackgroundColor3=rgb(color) b.BorderSizePixel=0 b.Selectable=false b.Font=Enum.Font.GothamBlack b.TextSize=size b.TextColor3=rgb(ink) b.Text=text b.Parent=parent local u=Instance.new("UICorner") u.CornerRadius=UDim.new(0,12) u.Parent=b b.Activated:Connect(fn) return b end
     local edge=screen("NYDFear",1) local sides={} for i=0,1 do local f=Instance.new("Frame") f.BorderSizePixel=0 f.Size=UDim2.fromScale(.2,1) f.Position=UDim2.fromScale(i*.8,0) f.Parent=edge local g=Instance.new("UIGradient") g.Rotation=i==0 and 0 or 180 g.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,0),NumberSequenceKeypoint.new(1,1)}) g.Parent=f sides[i+1]=f end
-    local trap=screen("NYDNet",30) local card=box(trap,0,0,420,190,0x0D1218,.1,18) card.AnchorPoint=Vector2.new(.5,.5) card.Position=UDim2.fromScale(.5,.62) local cardScale=Instance.new("UIScale") cardScale.Parent=card
+    local trap=screen("NYDNet",30) local card=box(trap,0,0,420,190,0x0D1218,.1,18) card.AnchorPoint=Vector2.new(.5,.5) card.Position=UDim2.fromScale(.5,.5) local cardScale=Instance.new("UIScale") cardScale.Parent=card
     local tTitle=label(card,16,12,388,24,"ВЫ В СЕТИ",20,RED,Enum.Font.GothamBlack,Enum.TextXAlignment.Center) local tBar=box(card,20,44,380,8,0x2A3440,0,4) local tFill=box(card,20,44,380,8,RED,0,4)
     local tear=button(card,20,64,380,66,"ЖМИТЕ, ЧТОБЫ ВЫРВАТЬСЯ",19,GOLD,0x14181F,function() send("tear") K.pull=(K.pull or 0)+1 end) tear.Name="NetTear" local pay=button(card,20,140,380,40,"ПРЕДЛОЖИТЬ ВЗЯТКУ",14,0x2B3645,0xF4F8FC,function() send("bribe") end) pay.Name="NetBribe"
     input.InputBegan:Connect(function(io) if trap.Enabled and (io.KeyCode==Enum.KeyCode.Space or io.KeyCode==Enum.KeyCode.E or io.KeyCode==Enum.KeyCode.ButtonA or io.KeyCode==Enum.KeyCode.ButtonX) then send("tear") K.pull=(K.pull or 0)+1 end end)
@@ -26505,14 +26507,14 @@ function Swat.client(c)
     -- ---------- the page in the phone
     function K.page(p,w,h,u)
         local box_,text,para,btn,P=u.box,u.text,u.para,u.button,u.colors local x=player:GetAttribute("SwatX") or 0 local r=Swat.rank(x) local nxt=Swat.RANKS[r+1] local in_=player:GetAttribute("SwatIn") local duty=K.on()
-        local a=box_(p,0,0,w,92,0x13233C,0,14) a.Name="SwatHead" text(a,14,8,w-150,24,in_ and Swat.title(r) or "UNIT 9  •  SWAT",18,P.paper,u.left,u.heavy) text(a,14,32,w-150,16,in_ and "Задержано: "..(player:GetAttribute("SwatN") or 0)..(nxt and "   •   до звания "..nxt[1]..": "..(nxt[2]-x) or "") or "Ловите игроков со звёздами: до $10,000 за одного",12,0x9DB9DE,u.left)
+        local a=box_(p,0,0,w,92,0x13233C,0,14) a.Name="SwatHead" text(a,14,8,w-150,24,in_ and Swat.title(r) or "UNIT 9  •  SWAT",18,P.paper,u.left,u.heavy) text(a,14,32,w-150,16,in_ and "Задержано: "..(player:GetAttribute("SwatN") or 0)..(nxt and (u.tall and "   •   ещё " or "   •   до звания "..nxt[1]..": ")..(nxt[2]-x) or "") or u.tall and "До $10,000 за одного" or "Ловите игроков со звёздами: до $10,000 за одного",12,0x9DB9DE,u.left)
         box_(a,14,62,w-28,8,0x22375A,0,4) box_(a,14,62,max(8,(w-28)*(nxt and (x-Swat.RANKS[r][2])/(nxt[2]-Swat.RANKS[r][2]) or 1)),8,0x5C9BFF,0,4)
         btn(a,w-130,10,118,40,not in_ and "В ШТАБ" or duty and "ЗАКОНЧИТЬ" or "НА СЛУЖБУ",12,duty and P.line or P.amber,duty and P.paper or P.ink,function() if not in_ then c.go({kind="mark",icon="●",name="UNIT 9",p=(Swat.frame(R)*C(-17,0,30)).Position}) u.close() else send("duty",not duty) task.delay(.4,u.draw) end end).Name="SwatDuty"
         local y=102
         if not duty then
-            local s=u.scroll(p,0,y,w,h-y,250) para(s,4,0,w-24,240,"Штаб UNIT 9 на Вест-Сайде, угол 43-й. Войдите и нажмите «Поступить на службу».\n\n•  броня держит втрое дольше, преступники со звёздами видны на карте\n•  сеть, шипы, импульс, который глушит чужой двигатель\n•  с сержанта вы командуете патрулём, дальше кордоном, вертолётом и бронёй\n•  кто выведет вас из строя, сядет на 15 минут\n\nНа службу берут без розыска. Преступление на службе её заканчивает.",13,P.dim) return
+            local s=u.scroll(p,0,y,w,h-y,250) para(s,4,0,w-24,240,"Штаб UNIT 9 на Вест-Сайде, синий значок на карте. Войдите и нажмите «Поступить на службу».\n\n•  урон по вам на треть меньше, преступники со звёздами видны на карте\n•  сеть, шипы, импульс, который глушит чужой двигатель\n•  с сержанта вы командуете патрулём, дальше кордоном, вертолётом и бронёй\n•  кто выведет вас из строя, сядет на 15 минут\n\nНа службу берут без розыска. Преступление на службе её заканчивает.",13,P.dim) return
         end
-        local cw=(w-4*6)/5 for i,q in ipairs(Swat.CARS) do local m for _,o in ipairs(Motors) do if o.id==q.id then m=o end end local ok=r>=q.rank local b=btn(p,(i-1)*(cw+6),y,cw,50,"",11,ok and P.panel or P.ink,P.paper,function() send("car",i) u.close() end) b.Name="SwatCar"..i text(b,2,7,cw-4,18,m and m.series or q.id,u.tall and 10 or 12,ok and P.paper or P.dim,u.mid,u.heavy) text(b,2,27,cw-4,15,ok and "ВЫЗВАТЬ" or Swat.title(q.rank),u.tall and 9 or 10,ok and P.mint or P.dim,u.mid) end y+=58
+        local cw=(w-4*6)/5 for i,q in ipairs(Swat.CARS) do local m for _,o in ipairs(Motors) do if o.id==q.id then m=o end end local ok=r>=q.rank local b=btn(p,(i-1)*(cw+6),y,cw,50,"",11,ok and P.panel or P.ink,P.paper,function() send("car",i) u.close() end) b.Name="SwatCar"..i text(b,2,7,cw-4,18,m and m.series or q.id,u.tall and (#(m and m.series or "")>20 and 8 or 10) or 12,ok and P.paper or P.dim,u.mid,u.heavy) text(b,2,27,cw-4,15,ok and "ВЫЗВАТЬ" or Swat.title(q.rank),u.tall and 9 or 10,ok and P.mint or P.dim,u.mid) end y+=58
         local ow=(w-3*6)/4 for i,o in ipairs(Swat.ORDERS) do local ok=r>=o.rank local l=left(o.k) local b=btn(p,(i-1)*(ow+6),y,ow,50,"",11,ok and 0x1D2A3C or P.ink,P.paper,function() send("order",o.k) u.close() end) b.Name="SwatOrder"..i text(b,2,7,ow-4,18,o.name,u.tall and 11 or 13,ok and P.paper or P.dim,u.mid,u.heavy) text(b,2,27,ow-4,15,not ok and Swat.title(o.rank) or l>0 and ceil(l).." С" or "ПО ЦЕЛИ",u.tall and 9 or 10,ok and P.amber or P.dim,u.mid) end y+=60
         text(p,2,y,w,18,#K.list>0 and "В РОЗЫСКЕ" or "СЕЙЧАС НИКОГО НЕ ИЩУТ",12,P.dim,u.left,u.heavy) y+=22 local at=me() local list=u.scroll(p,0,y,w,max(40,h-y),#K.list*48) list.Name="SwatList"
         for i,q in ipairs(K.list) do local row=box_(list,0,(i-1)*48,w-12,43,q.u==K.target and 0x3A2C18 or P.panel,0,12) text(row,12,4,w-170,19,q.n.."   "..string.rep("★",max(1,q.s)),14,q.hot and 0xFF7A5C or P.paper,u.left,u.heavy) local d=at and spotOf(q) text(row,12,23,w-170,16,(q.lost and "Скрылся" or q.car and "В машине" or "Пешком")..(d and "  •  "..metres((d-at).Magnitude) or "")..(q.hot and "  •  вывел из строя бойца" or ""),11,P.dim) btn(row,w-126,5,106,33,q.u==K.target and "ЦЕЛЬ" or "ВЫБРАТЬ",12,q.u==K.target and P.amber or P.line,q.u==K.target and P.ink or P.paper,function() send("pick",q.u) K.target=q.u u.draw() end).Name="SwatPick"..q.u end
@@ -26527,7 +26529,7 @@ function Swat.client(c)
             local ok,t=pcall(function() local s=workspace:GetAttribute("NYDCall") return s and game:GetService("HttpService"):JSONDecode(s) end) K.call=ok and type(t)=="table" and t or nil
             prompt() lamps() paint()
             local wail=G.sirenOn==true and not street.on and v~=nil and select(3,c.car()).police==true if wail~=K.wail then K.wail=wail send("siren",wail) end
-            local hq=workspace:FindFirstChild("NYDUnit9") hall=hall or hq and hq:FindFirstChild("Room_hq_unit9") if hall and hq then local d=((workspace.CurrentCamera.CFrame.Position-Swat.frame(R).Position)*V(1,.4,1)).Magnitude local s=d<(K.shown and 900 or 780) if s~=K.shown then K.shown=s hall.Parent=s and hq or nil end if d<420 and not K.bays and G.trafficModel3 then K.bays=K.show() elseif K.bays then local s2=d<520 for _,m in ipairs(K.bays) do if (m.Parent~=nil)~=s2 then m.Parent=s2 and c.scene or nil end end end end
+            local hq=workspace:FindFirstChild("NYDUnit9") hall=hall or hq and hq:FindFirstChild("Room_hq_unit9") K.hall=hall if hall and hq then local d=((workspace.CurrentCamera.CFrame.Position-Swat.frame(R).Position)*V(1,.4,1)).Magnitude local s=d<(K.shown and 900 or 780) if s~=K.shown then K.shown=s hall.Parent=s and hq or nil end if d<420 and not K.bays and G.trafficModel3 then K.bays=K.show() elseif K.bays then local s2=d<520 for _,m in ipairs(K.bays) do if (m.Parent~=nil)~=s2 then m.Parent=s2 and c.scene or nil end end end end
         end
         if K.fear and os.clock()-K.fear.at>1.6 then K.fear=nil end
         local n=K.netted() if trap.Enabled~=n then trap.Enabled=n end if n then local l=(player:GetAttribute("Net") or 0)-now() tFill.Size=UDim2.fromOffset(380*clamp(l/Swat.NET,0,1),8) pay.Text="ПРЕДЛОЖИТЬ ВЗЯТКУ"..(K.price and "  "..cash(K.price) or "") K.pull=max(0,(K.pull or 0)-dt*7) tear.Size=UDim2.fromOffset(380-6*min(1,K.pull),66-4*min(1,K.pull)) end
@@ -42183,7 +42185,7 @@ function UI.create(G,player,input,R,palette,action)
     local lampBtn=btn(controls,121,53,118,39,"ФАРЫ","lamps",14,glass)
     btn(controls,0,53,113,39,"КАРТА","map",14,ice,dark)
     local hopBtn=btn(controls,0,99,239,39,"ПОДВЕСКА","hop",14,glass) hopBtn.Visible=false -- R57: only in a car that can do it
-    local duty={} for i=1,3 do duty[i]=btn(controls,(i-1)*124,144,i==3 and 121 or 118,39,"","duty"..i,13,glass) duty[i].Visible=false duty[i].Name="Duty"..i end -- R104: spikes, pulse, orders of the squad
+    local duty={} for i=1,3 do duty[i]=btn(hud,0,0,156,56,"","duty"..i,15,glass) duty[i].Visible=false duty[i].Name="Duty"..i end -- R104: spikes, pulse, orders of the squad
     local map=frame(hud,0,0,200,200,dark,.37,25)
     local mapScale=Instance.new("UIScale") mapScale.Scale=.86 mapScale.Parent=map
     local zoneName=label(map,0,7,200,23,"",13,ice,center) zoneName.ZIndex=5
@@ -42286,6 +42288,7 @@ function UI.create(G,player,input,R,palette,action)
     local status=label(logo,0,83,302,22,"ПОДГОТОВКА ТРАССЫ",14,sub,center)
     local ui={toastUntil=0,scale=1,touch=touch,gui=gui,portrait=false,width=1280,height=720,w=1280,h=720}
     function ui:hopButton(on,mode,text) if hopBtn.Visible~=on then hopBtn.Visible=on ui.hopOn=on if ui.onHop then ui.onHop() end end local t=text or mode==1 and "ПОДВЕСКА: ПРЫГАЕТ" or mode==2 and "ПОДВЕСКА: ТАНЦУЕТ" or "ПОДВЕСКА" if hopBtn.Text~=t then hopBtn.Text=t end end
+    function ui:plate(on) if head.Visible~=on then head.Visible=on end end -- the score steps aside for a line of the chase
     function ui:dutyRow(on,words) if ui.dutyOn~=on then ui.dutyOn=on for _,b in ipairs(duty) do b.Visible=on end end if on then for i,b in ipairs(duty) do if b.Text~=words[i] then b.Text=words[i] end end end end
     ui.menuFrame=menu
     ui.clock=time
@@ -42381,7 +42384,7 @@ function UI.create(G,player,input,R,palette,action)
         best.Position=U(W-602,vert and 219 or H-90)
         controls.Position=U(W-394,math.max(61/factor,vert and 109 or 77))
         hopBtn.Position=vert and U(-251,53) or U(0,99) -- upright phones: beside the buttons, the score stands below them
-        for i,b in ipairs(duty) do b.Position=U((i-1)*124,vert and 99 or 144) end
+        for i,b in ipairs(duty) do b.Position=vert and U(W-394+(i-1)*126,H-562) or U(W/2-246+(i-1)*166,H-(touch and 82 or 112)) b.Size=vert and U(120,50) or U(156,56) end -- under the thumbs, between steering and pedals
         head.Position=U((W-324)*.5,vert and 217 or 71)
         if self.fitMessage then self:fitMessage() end
         map.Position=U(27,touch and (vert and H-437 or math.max(93,61/factor)) or H-200)
@@ -42406,7 +42409,7 @@ function UI.create(G,player,input,R,palette,action)
             local py=f.Position.Y.Offset+(parent and parent.Position.Y.Offset or 0)
             return x>=px and x<px+f.Size.X.Offset and y>=py and y<py+(h or f.Size.Y.Offset)
         end
-        if inside(left) or inside(pedals) or inside(controls,nil,92) or inside(hopBtn,controls) or inside(duty[1],controls) or inside(duty[2],controls) or inside(duty[3],controls) or inside(map) or inside(bench,head) then return false end
+        if inside(left) or inside(pedals) or inside(controls,nil,92) or inside(hopBtn,controls) or inside(duty[1]) or inside(duty[2]) or inside(duty[3]) or inside(map) or inside(bench,head) then return false end
         -- Includes buttons belonging to the other HUD modules (phone, exit, prompts, etc.).
         local ok,hits=pcall(function() return gui.Parent:GetGuiObjectsAtPosition(pos.X,pos.Y) end)
         if ok and type(hits)=="table" then
@@ -48143,7 +48146,7 @@ local function render(delta)
         ui:update(v,spec,trial,score,now,dt)
         ui:hopButton(spec.cannon or spec.police and spec.squad~="army" or not spec.street and G.works~=nil and G.works.can(spec),G.works and G.works.hop.mode or 0,spec.cannon and (G.cannon and G.cannon.ready() and "ОГОНЬ ИЗ ПУШКИ" or "ЗАРЯЖАЕТСЯ…") or spec.police and (G.sirenOn and "СИРЕНА: ВКЛЮЧЕНА" or "СИРЕНА") or nil)
         if damageUi then damageUi(v,rig.skin,now) end
-        if G.swat then local on=G.swat.on() if on then local a,b=G.swat.left("spikes"),G.swat.left("pulse") ui:dutyRow(true,{a>0 and "ШИПЫ  "..math.ceil(a) or "ШИПЫ",b>0 and "ИМПУЛЬС  "..math.ceil(b) or "ИМПУЛЬС","КОМАНДЫ"}) else ui:dutyRow(false) end end
+        if G.swat then local on=G.swat.on() if on then local a,b=G.swat.left("spikes"),G.swat.left("pulse") ui:dutyRow(true,{a>0 and "ШИПЫ  "..math.ceil(a) or "ШИПЫ",b>0 and "ИМПУЛЬС  "..math.ceil(b) or "ИМПУЛЬС","КОМАНДЫ"}) else ui:dutyRow(false) end ui:plate(not G.swat.busy()) end
     end
     effects:tick(dt)
     local interior=v.edge and v.edge.tunnel
@@ -48624,6 +48627,8 @@ print("[NYD] Ready",#R.edges,"road segments",#Motors,"cars")
       </Item>
     </Item>
   </Item>
+
+
 
 
 

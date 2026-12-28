@@ -7864,6 +7864,24 @@ do
     each("ask",function() G.ask2({name="SwatBribe",title="Беглец предлагает $2,450",sub="Отпустить? Проверка ловит каждого третьего",yes="ВЗЯТЬ",no="АРЕСТ"},function() end) end) local q=pg:FindFirstChild("SwatBribe") if q then q:Destroy() end
     S.tick=tk S.stop(me,"self") pr.life=life0 VIEW=Vector2.new(844,390) _G.DUMP=table.concat(pics,"\n") report("SWATUI104 pictures",#pics)
   end)
+  guard("bump104",function() -- R104: cars of players push one another; a police car of somebody else has its bar, its colour and its siren
+    local X=R.origin local Players=REAL:GetService("Players") local bag2=Instance.new("Folder") bag2.Name="Bumper" bag2.Parent=workspace local gch=Players:CreateHumanoidModelFromDescriptionAsync(Instance.new("HumanoidDescription"),Enum.HumanoidRigType.R15) gch.Parent=workspace
+    local mate=proxy(bag2,{UserId=7654377,Name="Bumper",DisplayName="Таран",Character=gch,Parent=Players,IsA=function(_,c) return c=="Player" or c=="Instance" end,IsFriendsWith=function() return false end}) guestTestPlayers[#guestTestPlayers+1]=mate guestTestOutbox[mate]={} H.profile[mate]={cash=5000,owned={studio=true},life={},gear={},ammo={},rev=0} mate:SetAttribute("OnFoot",false) mate:SetAttribute("CarHealth",100)
+    local kind for i,m in ipairs(Motors) do if m.id=="unit9_pursuit" then kind=i end end player:SetAttribute("OnFoot",false) player:SetAttribute("NoCar",false) player:SetAttribute("InApartment",false) player:SetAttribute("Peace",nil) player:SetAttribute("Wanted",0) flow.enabled=false
+    local lane=X-640+13 local other={x=lane,z=1500,v=0} local clock_=0
+    local function run(sec,mine,each) for i=1,math.floor(sec*30) do other.z-=other.v/30 clock_+=1/30 if clock_>=.11 then clock_=0 remote("Drivers").OnClientEvent:Fire(mate.UserId,other.x,0,other.z,0,0,kind,1,0) end if mine then v.speed=mine end frames(1,1/30) task.wait(1/60) if each then each() end end end
+    index=1 spawn() place({x=lane,y=0,z=1700,yaw=0}) flow.protect=0 v.speed=0 run(1.4)
+    local a=flow.remote[mate.UserId] assert(a and a.obj,"his car is not here") mate:SetAttribute("Siren",true) run(.6) local lit=0 for _,q in ipairs(a.bar or {}) do if q.part.Transparency<.5 then lit+=1 end end report("BUMP104 bar",a.bar and #a.bar,"siren",a.wail~=nil,"kit",a.obj:GetAttribute("Kit")) assert(a.bar and #a.bar==4 and a.wail,"a police car without its bar") mate:SetAttribute("Siren",nil) run(.4) assert(not a.wail)
+    -- I run into his car that stands
+    place({x=lane,y=0,z=1560,yaw=0}) flow.protect=0 local before=0 v.speed=90 local least=1e9 for i=1,60 do local s0=v.speed run(1/30) least=math.min(least,math.abs(v.z-other.z)) if v.speed<s0-18 then before=s0 break end end report("BUMP104 met at",string.format("%.1f studs, %.0f -> %.0f",math.abs(v.z-other.z),before,v.speed)) assert(before>50 and v.speed<before*.75 and least>11,"it went through him")
+    -- he runs into me from behind
+    place({x=lane,y=0,z=1400,yaw=0}) v.speed=0 flow.protect=0 other.z=1460 other.v=110 local z0=v.z run(1.2) report("BUMP104 pushed me by",string.format("%.0f studs",z0-v.z),"speed",string.format("%.0f",v.speed),"wear",string.format("%.1f",v.worst or 0)) assert(z0-v.z>12,"I was not pushed")
+    -- side by side at rest: nothing shakes
+    other.v=0 place({x=lane,y=0,z=1200,yaw=0}) v.speed=0 other.z=1200 other.x=lane+7.6 run(1) local x0=v.x run(1.2) report("BUMP104 rest",string.format("%.2f",math.abs(v.x-x0))) assert(math.abs(v.x-x0)<.5,"it shakes")
+    -- in peace nobody pushes
+    player:SetAttribute("Peace",true) place({x=lane,y=0,z=1400,yaw=0}) v.speed=0 other.x=lane other.z=1460 other.v=110 z0=v.z run(1.2) assert(math.abs(z0-v.z)<1,"pushed in peace") player:SetAttribute("Peace",nil)
+    table.remove(guestTestPlayers,table.find(guestTestPlayers,mate)) guestTestOutbox[mate]=nil H.profile[mate]=nil bag2:Destroy() gch:Destroy() report("BUMP104 PASS")
+  end)
   guard("pvp98",function() -- bullets in my own parked car, plates, the armed bike
     local V=Vector3.new local X=R.origin local W=module("Works") local Cm=module("Copter")
     -- plates: fewer blows get through, more weight, less pull; not every car
