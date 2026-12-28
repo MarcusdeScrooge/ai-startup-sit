@@ -148,6 +148,7 @@ function UI.create(G,player,input,R,palette,action)
     local lampBtn=btn(controls,121,53,118,39,"ФАРЫ","lamps",14,glass)
     btn(controls,0,53,113,39,"КАРТА","map",14,ice,dark)
     local hopBtn=btn(controls,0,99,239,39,"ПОДВЕСКА","hop",14,glass) hopBtn.Visible=false -- R57: only in a car that can do it
+    local duty={} for i=1,3 do duty[i]=btn(controls,(i-1)*124,144,i==3 and 121 or 118,39,"","duty"..i,13,glass) duty[i].Visible=false duty[i].Name="Duty"..i end -- R104: spikes, pulse, orders of the squad
     local map=frame(hud,0,0,200,200,dark,.37,25)
     local mapScale=Instance.new("UIScale") mapScale.Scale=.86 mapScale.Parent=map
     local zoneName=label(map,0,7,200,23,"",13,ice,center) zoneName.ZIndex=5
@@ -250,6 +251,7 @@ function UI.create(G,player,input,R,palette,action)
     local status=label(logo,0,83,302,22,"ПОДГОТОВКА ТРАССЫ",14,sub,center)
     local ui={toastUntil=0,scale=1,touch=touch,gui=gui,portrait=false,width=1280,height=720,w=1280,h=720}
     function ui:hopButton(on,mode,text) if hopBtn.Visible~=on then hopBtn.Visible=on ui.hopOn=on if ui.onHop then ui.onHop() end end local t=text or mode==1 and "ПОДВЕСКА: ПРЫГАЕТ" or mode==2 and "ПОДВЕСКА: ТАНЦУЕТ" or "ПОДВЕСКА" if hopBtn.Text~=t then hopBtn.Text=t end end
+    function ui:dutyRow(on,words) if ui.dutyOn~=on then ui.dutyOn=on for _,b in ipairs(duty) do b.Visible=on end end if on then for i,b in ipairs(duty) do if b.Text~=words[i] then b.Text=words[i] end end end end
     ui.menuFrame=menu
     ui.clock=time
     ui.mapClock=mapClock
@@ -344,6 +346,7 @@ function UI.create(G,player,input,R,palette,action)
         best.Position=U(W-602,vert and 219 or H-90)
         controls.Position=U(W-394,math.max(61/factor,vert and 109 or 77))
         hopBtn.Position=vert and U(-251,53) or U(0,99) -- upright phones: beside the buttons, the score stands below them
+        for i,b in ipairs(duty) do b.Position=U((i-1)*124,vert and 99 or 144) end
         head.Position=U((W-324)*.5,vert and 217 or 71)
         if self.fitMessage then self:fitMessage() end
         map.Position=U(27,touch and (vert and H-437 or math.max(93,61/factor)) or H-200)
@@ -368,7 +371,7 @@ function UI.create(G,player,input,R,palette,action)
             local py=f.Position.Y.Offset+(parent and parent.Position.Y.Offset or 0)
             return x>=px and x<px+f.Size.X.Offset and y>=py and y<py+(h or f.Size.Y.Offset)
         end
-        if inside(left) or inside(pedals) or inside(controls,nil,92) or inside(hopBtn,controls) or inside(map) or inside(bench,head) then return false end
+        if inside(left) or inside(pedals) or inside(controls,nil,92) or inside(hopBtn,controls) or inside(duty[1],controls) or inside(duty[2],controls) or inside(duty[3],controls) or inside(map) or inside(bench,head) then return false end
         -- Includes buttons belonging to the other HUD modules (phone, exit, prompts, etc.).
         local ok,hits=pcall(function() return gui.Parent:GetGuiObjectsAtPosition(pos.X,pos.Y) end)
         if ok and type(hits)=="table" then

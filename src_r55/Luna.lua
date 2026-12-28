@@ -50,7 +50,7 @@ function Luna.deck(emit) -- kinds: Ground, Road (asphalt), Sand, Rail (a wall)
     emit("Road",C(-4010,-.95,2510),V(620,2,900)) emit("Road",C(-3960,-.955,1965),V(70,2,200)) -- the arena and its gate
     emit("Road",C(-3530,-.95,1950),V(150,2,120)) -- the car park
     emit("Sand",C(-3530,-.6,2560),V(240,1.4,1060))
-    emit("Rail",C(-3960,1.5,L[2]+1),V(1120,4,2)) emit("Rail",C(-3960,1.5,L[4]-1),V(1120,4,2)) emit("Rail",C(L[1]+1,1.5,1990),V(2,4,2258))
+    emit("Rail",C(-4460.3,1.5,L[2]+1),V(119.4,4,2)) emit("Rail",C(-3885.7,1.5,L[2]+1),V(971.4,4,2)) --[[R104: the way to BLACKROCK]] emit("Rail",C(-3960,1.5,L[4]-1),V(1120,4,2)) emit("Rail",C(L[1]+1,1.5,1990),V(2,4,2258))
     emit("Rail",C(L[3]-1,1.5,1340),V(2,4,956)) emit("Rail",C(L[3]-1,1.5,1985),V(2,4,206))
     emit("Rail",C(Luna.STRIP.wall,1.4,1958),V(1.4,3,1930))
     for _,r in ipairs(Luna.RAMPS) do

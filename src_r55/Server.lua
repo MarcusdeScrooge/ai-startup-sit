@@ -792,13 +792,15 @@ local function bust(p,kind,who)
     p:SetAttribute("Getaway",nil) p:SetAttribute("NYDOwnDriving",nil)
     local cash=Economy.get(p)
     local fine=kind=="blown" and 0 or math.floor(cash*.1) -- blown up by somebody: no fine
+    local officer=Atelier.swat~=nil and Atelier.swat.on[p]~=nil if officer then fine=0 end -- R104: the squad pays for its own
+    if Atelier.swat and Atelier.jail and not officer then local ok,sec,why,by=pcall(Atelier.swat.term,p,kind) if ok and sec then Atelier.jail.sentence(p,sec,why,by) end end
     if fine>0 then Economy.spend(p,fine,kind) end
     setStars(p,0)
     if Atelier.hustle then Atelier.hustle.drop(p) end
     if Atelier.career and kind~="blown" then Atelier.career.event(p,"bust") end
     p:SetAttribute("OnFoot",false)
     p:SetAttribute("CarHealth",100)
-    footRemote:FireClient(p,"busted",kind,fine,who,Atelier.seize(p))
+    footRemote:FireClient(p,"busted",kind,fine,who,officer and {} or Atelier.seize(p))
     task.delay(.2,function() if p.Parent then pcall(function() p:LoadCharacter() end) end end)
 end
 local function pistol()
@@ -1134,7 +1136,7 @@ local function hooked(p)
 end
 Players.PlayerAdded:Connect(hooked)
 for _,p in ipairs(Players:GetPlayers()) do task.spawn(hooked,p) end
-Players.PlayerRemoving:Connect(function(p) if Atelier.gang then Atelier.gang.gone(p) end Atelier.showcaseParking[p]=nil Atelier.showcaseIndex[p]=nil carAt[p]=nil carBearing[p]=nil carStamp[p]=nil seenAt[p]=nil shotAt[p]=nil bustAt[p]=nil collisionAt[p]=nil earnWindow[p]=nil end)
+Players.PlayerRemoving:Connect(function(p) if Atelier.gang then Atelier.gang.gone(p) end if Atelier.swat then Atelier.swat.gone(p) end if Atelier.jail then Atelier.jail.gone(p) end Atelier.showcaseParking[p]=nil Atelier.showcaseIndex[p]=nil carAt[p]=nil carBearing[p]=nil carStamp[p]=nil seenAt[p]=nil shotAt[p]=nil bustAt[p]=nil collisionAt[p]=nil earnWindow[p]=nil end)
 local Wanted={}
 -- R80: stars are earned. Deeds are added up; the next star comes when the sum has reached its level AND some time has passed since
 -- the last one. So one killed officer is not a star any more, and five stars are the end of a long fight, not of three shots.
@@ -1157,6 +1159,7 @@ function Wanted.add(p,n,reason)
     if typeof(p)~="Instance" or not p:IsA("Player") then return end
     if Atelier.ride then p=Atelier.ride.driver(p) or p end -- R84: what a passenger does is on the account of the car
     n=tonumber(n) or 1
+    if Atelier.swat and Atelier.swat.on[p] and not Atelier.swat.sin(p,reason) then return stars(p) end -- R104: an officer at work
     if Atelier.crime.cost[reason] then Atelier.crime.add(p,reason,n)
     else local goal=math.min(stars(p)+n,math.max(4,stars(p))) if goal>stars(p) then setStars(p,goal) end end
     seenAt[p]=math.max(seenAt[p] or 0,os.clock()+5) return stars(p)
@@ -1392,7 +1395,8 @@ Force.share=function(p)
 end
 function Atelier.hurtCar(v,amount,by)
     if parked(v) or amount<=0 then return end
-    if by and by~=v and Atelier.gang and (Atelier.gang.mates(by,v) or by:GetAttribute("Peace") or v:GetAttribute("Peace")) then return end -- R90
+    if by and by~=v and Atelier.gang and (Atelier.gang.mates(by,v) or by:GetAttribute("Peace") or v:GetAttribute("Peace")) and not (Atelier.swat and Atelier.swat.law(by,v)) then return end -- R90
+    if by and by~=v and Atelier.swat then if Atelier.swat.law(by,v)==false then return end amount*=Atelier.swat.weight(by,v) end -- R104
     amount*=Force.share(v)
     local left=math.max(0,(v:GetAttribute("CarHealth") or 100)-amount)
     if left<=0 then if by and by~=v and Atelier.gang then Atelier.gang.last[v]={p=by,t=os.clock()} pcall(Atelier.gang.fell,v) end Atelier.blow(v,by) else v:SetAttribute("CarHealth",left) end
@@ -1544,9 +1548,35 @@ do
         Atelier.gang=require(store:WaitForChild("Gang")).server({R=R,store=store,players=function() return Players:GetPlayers() end,profile=profile,Economy=Economy,Guards=Atelier.guards,place=Atelier.guards.place,
             touch=function(p) local pr=profile[p] if pr then pr.rev=(pr.rev or 0)+1 dirty[p]=true end end,wanted=function(p,n,why) Wanted.add(p,n,why) end,
             mates=function(p,q) local ride=Atelier.ride return ride~=nil and (ride.driver(p)==q or ride.driver(q)==p) end,hurt=function(p,h,damage,from) R.damagePlayer(p,h,damage,from) end,
-            event=function(p,kind) if Atelier.career then pcall(Atelier.career.event,p,kind) end end})
+            event=function(p,kind) if Atelier.career then pcall(Atelier.career.event,p,kind) end end,
+            law=function(p,q) if Atelier.swat then return Atelier.swat.law(p,q) end end,weight=function(p,q) return Atelier.swat and Atelier.swat.weight(p,q) or 1 end,felled=function(p,q) return Atelier.swat and Atelier.swat.felled(p,q) end})
     end)
     if not ok then warn("[NYD] guards: "..tostring(err)) end
+    -- R104: UNIT 9 and BLACKROCK (modules Swat and Jail)
+    ok,err=pcall(function()
+        local SwatM=require(store:WaitForChild("Swat")) local function touch(p) local pr=profile[p] if pr then pr.rev=(pr.rev or 0)+1 dirty[p]=true end end local function note(p,text) footRemote:FireClient(p,"note",text) end
+        local function stand(p,cf) return Atelier.estate and Atelier.estate.leaveAt(p,cf) end local function event(p,kind) if Atelier.career then pcall(Atelier.career.event,p,kind) end end
+        local function give(p,id,pos,yaw) return Atelier.estate and Atelier.estate.give(p,id,pos,yaw) end
+        local function strip(p) for _,b in ipairs({p:FindFirstChild("Backpack") or false,p.Character or false}) do if b then for _,t in ipairs(b:GetChildren()) do if t:IsA("Tool") and t:GetAttribute("Kind") then t:Destroy() end end end end end
+        -- the net over a player: he sits, held by the server, until his time is up or he has torn it
+        local function dome(ch,h,sec)
+            local r=ch.HumanoidRootPart h:UnequipTools() local cf=r.CFrame local floor_=cf.Y-h.HipHeight-r.Size.Y*.5 local look=Vector3.new(cf.LookVector.X,0,cf.LookVector.Z) look=look.Magnitude>.05 and look.Unit or Vector3.new(0,0,-1)
+            local sit=nil pcall(function() local clip=Instance.new("Animation") clip.AnimationId="rbxassetid://2506281703" sit=(h:FindFirstChildOfClass("Animator") or Instance.new("Animator",h)):LoadAnimation(clip) sit.Priority=Enum.AnimationPriority.Action4 sit.Looped=true sit:Play(.12) end)
+            r.AssemblyLinearVelocity=Vector3.zero r.Anchored=true local low=Vector3.new(cf.X,floor_+r.Size.Y*.5+.34,cf.Z) r.CFrame=CFrame.lookAt(low,low+look)
+            local at=Vector3.new(cf.X,floor_,cf.Z) local list={} pcall(function() list=require(store:WaitForChild("Guns")).net(CFrame.lookAt(at,at+look),ch) end) local off=false
+            local function release() if off then return end off=true for _,q in ipairs(list) do q:Destroy() end if sit then pcall(function() sit:Stop(.15) end) end if r.Parent then local up=Vector3.new(cf.X,floor_+h.HipHeight+r.Size.Y*.5+.1,cf.Z) r.CFrame=CFrame.lookAt(up,up+look) r.Anchored=false end end
+            task.delay(sec,release) return release
+        end
+        Atelier.jail=require(store:WaitForChild("Jail")).server({R=R,store=store,players=function() return Players:GetPlayers() end,profile=profile,touch=touch,rootOf=rootOf,Economy=Economy,note=note,stars=stars,setStars=setStars,Guards=Atelier.guards,stand=stand,
+            home=function(p) if Atelier.estate then Atelier.estate.arrive(p) end end,strip=strip,arm=function(p) local pr=profile[p] if pr then for _,k in ipairs(ORDER) do if k=="pistol" or pr.owned[k] then giveWeapon(p,k) end end end end,
+            car=give,event=event,dress=function(p,on) if p.Character then SwatM.dress(p.Character,on and "inmate" or nil) end end,onEscape=function(p,by,left) if Atelier.swat then Atelier.swat.escape(p,by,left) end end})
+        Atelier.swat=SwatM.server({R=R,store=store,players=function() return Players:GetPlayers() end,profile=profile,touch=touch,rootOf=rootOf,carAt=carAt,pace=Atelier.pace,bearing=carBearing,Economy=Economy,note=note,stars=stars,setStars=setStars,Guards=Atelier.guards,
+            place=Atelier.guards.place,young=function(p) return Atelier.gang~=nil and Atelier.gang.young(p) end,bust=bust,stand=stand,car=give,dome=dome,jail=function() return Atelier.jail end,event=event,
+            give=function(p,k) local pr=profile[p] local had=pr and (pr.owned[k] or pr.found and pr.found[k]) return Atelier.pick(p,k) and not had end,
+            take=function(p,kinds) local pr=profile[p] if not pr then return end for k in pairs(kinds or {}) do if not pr.owned[k] and pr.found and pr.found[k] then pr.found[k]=nil pr.ammo[k]=nil for _,b in ipairs({p:FindFirstChild("Backpack") or false,p.Character or false}) do if b then for _,t in ipairs(b:GetChildren()) do if t:IsA("Tool") and t:GetAttribute("Kind")==k then t:Destroy() end end end end end end end,
+            indoors=function(p) return p:GetAttribute("InApartment") or p:GetAttribute("InParking") or p:GetAttribute("Studio") or p:GetAttribute("InScene") or p:GetAttribute("GuestVisit") end})
+    end)
+    if not ok then warn("[NYD] squad: "..tostring(err)) end
 end
 -- R55: the device sends where it aims; what is hit, how often, how far, with which ammunition is decided here.
 Atelier.lastKind,Atelier.lastShot=setmetatable({},{__mode="k"}),setmetatable({},{__mode="k"})
@@ -1669,6 +1699,8 @@ armsRemote.OnServerEvent:Connect(function(p,op,origin,direction,ads,requestTool,
                 struck=1
                 require(script.Parent.Cops).net(model,victim,6)
                 if model:GetAttribute("Police") then Wanted.add(p,1,"taser") end
+            elseif victim and victim.Health>0 and spec.taser then -- R104: the squad catches players with it
+                if Atelier.swat and Atelier.swat.net(p,Players:GetPlayerFromCharacter(model),victim) then struck=1 end
             elseif victim and victim.Health>0 and Players:GetPlayerFromCharacter(model) then -- R90: another player
                 local head=part.Name=="Head"
                 if not spec.taser and Atelier.gang and Atelier.gang.strike(p,Players:GetPlayerFromCharacter(model),victim,spec.damage*(head and 1.8 or 1)*Atelier.shoot.fade(k,spec.range,(hitPos-origin).Magnitude),origin) then struck=victim.Health<=0 and (head and 4 or 3) or head and 2 or 1 end
@@ -1736,7 +1768,7 @@ do
     end)
     if not ok then warn("[NYD] auction: "..tostring(err)) end
     ok,err=pcall(function()
-        Atelier.estate=require(store:WaitForChild("Estate")).server({R=R,copter=function() return Atelier.copter end,Motors=require(store:WaitForChild("Motors")),Economy=Economy,PRICES=PRICES,profile=profile,
+        Atelier.estate=require(store:WaitForChild("Estate")).server({R=R,belong=function(p) return Atelier.jail and Atelier.jail.arrive(p) or Atelier.swat and Atelier.swat.arrive(p) end,copter=function() return Atelier.copter end,Motors=require(store:WaitForChild("Motors")),Economy=Economy,PRICES=PRICES,profile=profile,
             store=store,foot=footRemote,stars=stars,rootOf=rootOf,toCar=toCar,carAt=carAt,auction=Atelier.auction,Market=require(store:WaitForChild("Market")),players=function() return Players:GetPlayers() end,
             showcaseParking=function(p) return Atelier.showcaseParking[p],Atelier.showcaseIndex[p],carStamp[p] end,
             hustle=function() return Atelier.hustle end,career=Atelier.career,

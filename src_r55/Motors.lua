@@ -267,4 +267,11 @@ function M.sourceReady(m)
     if ref and body>=4 and (not m.fixedLivery or livery>=6 and not missing) and wheels.FR and wheels.FL and wheels.RR and wheels.RL and (not m.sourceMeshes or mesh>=m.sourceMeshes) and (type(expected)~="number" or mesh>=expected) then checked[model]=true return true end
     return false
 end
+-- R104: what the squad drives (module Swat): the same bodies, tuned, with plates. duty: given by the base, never stolen, sold or found in the street
+for _,q in ipairs({{"street_police97",{id="unit9_cruiser",series="ИНСПЕКТОР",top=292,accel=58,grip=1.12,armour=.8,paint=0x10151C}},{"street_police",{id="unit9_pursuit",series="ПОГОНЯ",top=330,accel=72,grip=1.22,armour=.75,paint=0x0D1016}},{"street_gpolice",{id="unit9_gelande",series="ШТУРМ 63",top=304,accel=68,grip=1.14,armour=.55,paint=0x15181F}},
+    {"street_swat",{id="unit9_bastion",series="BASTION",top=238,accel=46,grip=1.08,armour=.28,paint=0x15181D}},{"r91_bolide",{id="unit9_zero",series="ПЕРЕХВАТЧИК",top=452,accel=94,grip=1.36,armour=.7,paint=0x0B0E13}}}) do
+    local e=q[2] for _,m in ipairs(M) do if m.id==q[1] then for k,v in pairs(m) do if e[k]==nil then e[k]=v end end e.gears={} for i,g in ipairs(m.gears) do e.gears[i]=math.floor(g*e.top/m.top) end break end end
+    e.title="UNIT 9" e.kind="СЛУЖЕБНАЯ МАШИНА SWAT" e.duty=true e.police=true e.street=true e.hidden=true e.steal=false e.price=0 e.robux=nil e.auctionOnly=nil e.class=nil e.color=1 e.fence=nil
+    table.insert(M,e)
+end
 return M

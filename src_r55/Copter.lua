@@ -265,7 +265,7 @@ function Copter.server(c)
         c.Economy.spend(p,min(f.m.bike and 500 or Copter.REPAIR,c.Economy.get(p)),"copter_repair")
         c.bust(p,"blown")
     end
-    net.OnServerEvent:Connect(function(p,op,a,b,d,e)
+    net.OnServerEvent:Connect(function(p,op,a,b,d,e) if p:GetAttribute("Jail") then return end
         if op=="buy" and type(a)=="string" then S.buy(p,a,b)
         elseif op=="board" then S.board(p)
         elseif op=="land" then S.land(p,a,b,d,e)

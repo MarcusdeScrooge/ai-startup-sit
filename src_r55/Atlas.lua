@@ -83,6 +83,8 @@ function Atlas.shore(sheet,K,x0,z0,z)
     -- R99: the tower, the beach house, the terminal, and SOLITUDE in the sea
     f(-3548,1592,-3452,1688,0xE9ECF0,14,3) f(-3576,2040,-3484,2088,0xE99A86,4,3) f(-3491,916,-3445,944,0xE9ECF0,4,3) f(-3564,931,-3506,989,0x8E98A5,29,2)
     f(-4060-150,4270-156,-4060+150,4270+178,0xE6D3A0,140) f(-4060-112,4270-118,-4060+112,4270+142,0x86B878,105,1) f(-4102,4246,-4018,4294,0xF4F0E6,4,2) f(-4097,4206,-4035,4221,0x4FC3D9,4,2) f(-4087,4337,-4028,4396,0x8E98A5,30,2)
+    -- R104: the bridge and the walls of BLACKROCK
+    f(-4399,460,-4373,900,0xF7F8F9,nil,1) f(-4480,40,-3980,470,0xA9AE9C,60) f(-4399,94,-4061,386,0xF7F8F9,16,1) f(-4373,120,-4087,360,0xA9AE9C,8,2) f(-4354,136,-4106,344,0x5B616A,4,3) f(-4346,144,-4114,336,0xB9BDBE,2,4) f(-4272,148,-4188,184,0x6E757E,2,5)
     return layer
 end
 -- a round sign with a drawing
@@ -123,7 +125,7 @@ function Atlas.open(c)
     local pic=Atlas.picture(sheet,K,Atlas.X0,Atlas.Z0,1) pic.soft=G.quality<=2 Atlas.shore(sheet,K,Atlas.X0,Atlas.Z0,1)
     -- names of the quarters, the same size at every zoom
     local quarters={}
-    for _,n in ipairs({{"ЦЕНТРАЛЬНЫЙ ПАРК",-500,-700},{"МИДТАУН",-240,1480},{"ВЕСТ-САЙД",-2380,1480},{"LUNA SHORE",-3960,1500},{"ИСТ-САЙД",2280,2230},{"ТАЙМС-СКВЕР",-1010,2230},{"ПЛЯЖ",3230,1090},{"LIBERTY FIELD",5600,3480},{"ИСТ-РИВЕР",3620,2350}}) do
+    for _,n in ipairs({{"ЦЕНТРАЛЬНЫЙ ПАРК",-500,-700},{"МИДТАУН",-240,1480},{"ВЕСТ-САЙД",-2380,1480},{"LUNA SHORE",-3960,1500},{"BLACKROCK",-4230,560},{"ИСТ-САЙД",2280,2230},{"ТАЙМС-СКВЕР",-1010,2230},{"ПЛЯЖ",3230,1090},{"LIBERTY FIELD",5600,3480},{"ИСТ-РИВЕР",3620,2350}}) do
         local a,b=(n[2]-Atlas.X0)*K,(n[3]-Atlas.Z0)*K
         local t=text(sheet,a,b,260,24,n[1],max(13,ceil(12/q)),0xEAF2F8,mid,black) t.AnchorPoint=V2(.5,.5) t.ZIndex=3 t.TextTransparency=.12 t.TextTruncate=Enum.TextTruncate.None
         local s=Instance.new("UIStroke") s.Color=rgb(0x16202B) s.Thickness=2 s.Transparency=.35 s.Parent=t

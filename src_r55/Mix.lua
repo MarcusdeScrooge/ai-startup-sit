@@ -46,6 +46,7 @@ VOICE.bars={"de8",.76,1,4,-1,-6,"deep",.08,turbo=.6} VOICE.kyber={"ev",.82,.55,2
 VOICE.street_swat={"de8",.72,1,4,-1,-6,"deep",.1,turbo=.6} VOICE.street_bastion=VOICE.street_swat VOICE.street_btr={"de8",.6,1.1,5,-1,-8,"deep",.05,turbo=.8} -- R89
 VOICE.street_gpolice=VOICE.gelande VOICE.street_garmy=VOICE.gelande -- R83
 VOICE.street_police={"us8",.96,.9,2,0,-2,"deep",.2} VOICE.street_police97={"us8",.99,.92,2,1,-1,"deep",.2}
+VOICE.unit9_cruiser=VOICE.street_police97 VOICE.unit9_pursuit=VOICE.street_police VOICE.unit9_gelande=VOICE.street_gpolice VOICE.unit9_bastion=VOICE.street_swat VOICE.unit9_zero=VOICE.r91_bolide or VOICE.bolide -- R104
 Mixer.VOICE=VOICE
 local STREET={{"i4",.95,.7,1,0,-4,"hard",.05},{"i4",.88,.72,2,0,-5,"hard",.05},{"six",.85,.7,1,-1,-5,"hard",.05},{"us8",.95,.8,2,0,-4,"deep",.1}}
 function Mixer.voice(s)

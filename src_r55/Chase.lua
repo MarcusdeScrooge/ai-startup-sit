@@ -401,6 +401,14 @@ end
 -- ===================================================================== the police of one player
 -- c: R,D,G,flow,street,spec (police car), make(kind)->body, sight(from,body), state()->v,spec,index,paint, wanted(), searching(),
 -- say(op,...) to the server, note(text), view()->position and look of the camera, clear(pos,pos) free line, label (stars)
+-- spikes: one tyre is gone, the others are hurt: the car still drives, but no longer runs away
+function Chase.burst(v,first)
+    local cr=v.corners cr[first]=max(cr[first],.94)
+    for i=1,4 do if i~=first then cr[i]=max(cr[i],.55) end end
+    v.limp=0 for i=1,4 do if cr[i]>=.92 then v.limp+=1 end end
+    v.toe=(cr[3]-cr[1])*.125+(cr[4]-cr[2])*.044
+    v.drag=max(v.drag or 0,(cr[1]^2+cr[2]^2+cr[3]^2+cr[4]^2)*2.12+v.limp*4.8)
+end
 function Chase.new(c)
     local R,D,flow,street=c.R,c.D,c.flow,c.street
     local net=Chase.graph(R)
@@ -1031,14 +1039,7 @@ function Chase.new(c)
                 local a0,a1=b.s0,b.s1
                 if r>a0 and l<a1 and abs(v.y)<2 then
                     b.done=true
-                    local cr=v.corners
-                    -- one tyre is gone, the others are hurt: the car still drives, but no longer runs away
-                    local first=l>a0-1.5 and l<a1 and 1 or 3
-                    cr[first]=max(cr[first],.94)
-                    for i=1,4 do if i~=first then cr[i]=max(cr[i],.55) end end
-                    v.limp=0 for i=1,4 do if cr[i]>=.92 then v.limp+=1 end end
-                    v.toe=(cr[3]-cr[1])*.125+(cr[4]-cr[2])*.044
-                    v.drag=max(v.drag or 0,(cr[1]^2+cr[2]^2+cr[3]^2+cr[4]^2)*2.12+v.limp*4.8)
+                    Chase.burst(v,l>a0-1.5 and l<a1 and 1 or 3)
                     M.stats.spikes=(M.stats.spikes or 0)+1
                     if c.burst then c.burst() end
                 end
@@ -1189,7 +1190,8 @@ function Chase.new(c)
             end
         end
         if stars>0 and now>=orderAt then orderAt=now+.8 if not searching then orders(stars) end end
-        if M.block or not foot and Force.tier(stars).block then roadBlock(stars,v) end
+        local hard=stars>0 and c.blocked and c.blocked() and max(stars,4) or stars -- R104: a lieutenant of the squad has closed the road
+        if M.block or not foot and Force.tier(hard).block then roadBlock(hard,v) end
         if stars>0 then look(v,tx,tz,foot) end
         -- for the street traffic: who drives with a siren, and what stands in the way
         local sirens=street.sirens or {} street.sirens=sirens table.clear(sirens) flow.sirens=sirens
@@ -1247,7 +1249,7 @@ end
 
 -- R83: the working light bar, right where the body has its own; the same for theirs and for one that was stolen
 local BAR={police97_t3={w=3.4,y=5.12,z=1.15,h=.36,d=1.05},police_t3={w=4.15,y=5.34,z=1.40,h=.42,d=1.15},gclass_t3={w=4.7,y=6.99,z=.82,h=.34,d=1.05}}
-BAR.gclass_v3=BAR.gclass_t3 BAR.bastion_t3={w=4.4,y=8.06,z=-2,h=.42,d=1.15} BAR.bastion_v3=BAR.bastion_t3
+BAR.gclass_v3=BAR.gclass_t3 BAR.bolide_t3={w=2.9,y=4.12,z=0,h=.24,d=.62} BAR.bolide_v3=BAR.bolide_t3 BAR.bastion_t3={w=4.4,y=8.06,z=-2,h=.42,d=1.15} BAR.bastion_v3=BAR.bastion_t3
 function Chase.bar(m,kit,frame)
     local b=BAR[kit] if not b then return nil end
     local C,V=CFrame.new,Vector3.new
@@ -1366,7 +1368,7 @@ function Chase.client(c)
         strip.Parent=c.scene
     end
     local M
-    M=Chase.new({R=c.R,D=c.D,flow=c.flow,street=street,label=c.label,look=c.look,first=6,make=make,clear=clear,spikes=spikes,
+    M=Chase.new({blocked=function() return (player:GetAttribute("SwatBlock") or 0)>workspace:GetServerTimeNow() end,R=c.R,D=c.D,flow=c.flow,street=street,label=c.label,look=c.look,first=6,make=make,clear=clear,spikes=spikes,
         spec=setmetatable({top=300,accel=50,grip=1.08},{__index=c.Motors[3]}),
         fastSpec=setmetatable({top=314,accel=64,grip=1.15},{__index=c.Motors[3]}),
         swatSpec=setmetatable({top=262,accel=44,grip=1.02},{__index=c.Motors[5]}),

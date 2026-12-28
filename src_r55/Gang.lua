@@ -118,6 +118,7 @@ function Gang.server(c)
     function S.young(p) if p:GetAttribute("Bold") then return false end return now()-(S.since[p] or now())<Gang.FRESH and (p:GetAttribute("Level") or 1)<3 end
     function S.mates(p,q) return p==q or S.of[p]~=nil and S.of[p]==S.of[q] or c.mates~=nil and c.mates(p,q)==true end
     function S.can(p,q) -- yes or no, and why not
+        if c.law and p~=q then local yes,why=c.law(p,q) if yes~=nil then if yes and S.young(p) then p:SetAttribute("Bold",true) end return yes,why end end -- R104: the squad and whoever it hunts
         if S.mates(p,q) then return false,p~=q and "ЭТО СВОЙ" or nil end
         if p:GetAttribute("Peace") then return false,"У ВАС МИРНЫЙ РЕЖИМ" end if q:GetAttribute("Peace") then return false,"ИГРОК В МИРНОМ РЕЖИМЕ" end
         if q:GetAttribute("InApartment") or q:GetAttribute("InParking") or q:GetAttribute("InStore") or q:GetAttribute("InScene") or q:GetAttribute("GuestVisit") then return false end
@@ -129,11 +130,12 @@ function Gang.server(c)
     function S.strike(p,q,h,damage,from) -- true: it hurt; h: the body of q
         if not h or h.Health<=0 then return false end
         local t=now() local yes,why=S.can(p,q) if not yes then if why and t-(said[p] or -9)>6 then said[p]=t tell(p,"note",why) end return false end
-        S.last[q]={p=p,t=t} S.fight[p]=t S.fight[q]=t c.hurt(q,h,damage*Gang.HURT,from) return true
+        S.last[q]={p=p,t=t} S.fight[p]=t S.fight[q]=t c.hurt(q,h,damage*Gang.HURT*(c.weight and c.weight(p,q) or 1),from) return true
     end
     function S.fell(q) -- q died on foot: was it somebody?
         local k=S.last[q] S.last[q]=nil if not k or now()-k.t>12 or not k.p.Parent then return end
-        local p=k.p local seen=S.pairs[p] or {} S.pairs[p]=seen local again=(seen[q.UserId] or -1e9)>now()-300 seen[q.UserId]=now()
+        local p=k.p if c.felled and c.felled(p,q) then return p,0 end
+        local seen=S.pairs[p] or {} S.pairs[p]=seen local again=(seen[q.UserId] or -1e9)>now()-300 seen[q.UserId]=now()
         local price=q:GetAttribute("Bounty") or 0 local sum=0
         if not again then sum=200+price q:SetAttribute("Bounty",nil) p:SetAttribute("Bounty",min(5000,(p:GetAttribute("Bounty") or 0)+300)) c.Economy.add(p,sum,"bounty") if c.event then c.event(p,"duel") end end
         c.wanted(p,1,"murder") local a,b=S.of[p],S.of[q] all("kill",p.DisplayName,a and a.c,q.DisplayName,b and b.c,price>0 and sum or nil) tell(p,"won",q.DisplayName,sum) return p,sum

@@ -580,7 +580,7 @@ a.driverState="alive"a.spilled=nil a.driverEpoch=(a.driverEpoch or 0)+1 a.driver
     for i,e in ipairs(R.links) do
         if e.len>300 then
             -- denser city streets: a car every ~300 studs, alternating directions
-            local n=e.airport and 1 or e.airportApproach and 20 or math.max(1,math.floor(e.len/300)) -- few cars on the bridge and the island
+            local n=e.jail and 0 or e.airport and 1 or e.airportApproach and 20 or math.max(1,math.floor(e.len/300)) -- few cars on the bridge and the island
             for k=1,n do
                 local q=(k+i)%2==0 and 1 or -1
                 -- lane centres between the kerbs (R49): inner and outer lane, never the pavement
@@ -2192,7 +2192,7 @@ if G.driverPool and a.driverFrame then G.driverPool:pose(a,a.driverFrame,dt,G.qu
                     a.worn=worn
                     -- Other players: their real garage car (index 1-4), not a traffic body picked by number.
                     local M3=G.motors and G.motors[a.kind]
-                    a.obj=(G.trafficModel3 and M3 and M3.asset and (not M3.cannon and G.trafficModel3(M3.asset.."_v3",a.color,nil,G.works and G.works.of(owner,M3.id)) or G.trafficModel3(M3.asset.."_t3",a.color))) or model(G,a.kind,a.color)
+                    a.obj=(G.trafficModel3 and M3 and M3.asset and (not M3.cannon and G.trafficModel3(M3.asset.."_v3",M3.police and M3.paint or a.color,nil,G.works and G.works.of(owner,M3.id)) or G.trafficModel3(M3.asset.."_t3",M3.police and M3.paint or a.color))) or model(G,a.kind,a.color)
                     a.hurt=a.damage>0 a.worst=0
                     a.obj.Parent=parent
                     a.last=goal
@@ -2207,6 +2207,17 @@ if G.driverPool and a.driverFrame then G.driverPool:pose(a,a.driverFrame,dt,G.qu
                     if a.damage>0 then G.trafficCrush(a.obj,zones) end
                 end
                 a.last=a.frame or a.last and a.last:Lerp(goal,math.min(1,dt*13)) or goal
+                -- R104: cars of players push one another: every device moves its own car, the other one weighs what it weighs
+                if a.stamp and self.time-a.stamp<.7 and not a.frame and not garage and not self.footMode and not self.realCar and not v.tumble and not a.tilt and self.time>(self.protect or 0) and owner and not owner:GetAttribute("Peace") and not game:GetService("Players").LocalPlayer:GetAttribute("Peace") then
+                    local at=a.last.Position local ex,ez=at.X-v.x,at.Z-v.z local pace=math.abs(v.speed)*dt+3
+                    if ex*ex+ez*ez<(19+pace)^2 and math.abs(at.Y-(v.y or 0))<4 then
+                        local b=a.box or {} a.box=b local look=a.last.LookVector local d=a.obj:GetAttribute("Kit") and G.V3 and G.V3[a.obj:GetAttribute("Kit")]
+                        b.x,b.z,b.y,b.yaw,b.velocity,b.mass=at.X,at.Z,at.Y,math.atan2(look.X,-look.Z),(a.vx or 0)*look.X+(a.vz or 0)*look.Z,G.motors and G.motors[a.kind] and G.motors[a.kind].mass or 1550 b.dims=d and d.dims or nil b.free=b.free or {} b.free.vx,b.free.vz,b.free.w=a.vx or 0,a.vz or 0,0 b.out=nil
+                        local hit,closing=D.contact(v,b,b.px and at.X-b.px-v.x+px or 0,b.pz and at.Z-b.pz-v.z+pz or 0)
+                        if closing>0 then contact=true end if hit and self.onBump then self.onBump(uid,v.hit and v.hit.force or .3) end
+                        b.px,b.pz=at.X,at.Z
+                    elseif a.box then a.box.px=nil end
+                end
                 local y,pitch,roll,up if owner then y,pitch,roll,up=G.works.other(uid) end
                 if y then
                     G.wheelGround(a.obj,a.last*C(0,up,0)) a.obj:PivotTo(a.last*C(0,y,0)*A(pitch,0,roll)) a.hops=true

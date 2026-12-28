@@ -869,6 +869,7 @@ command=function(key)
     elseif key=="garage" then if trial.bench or not G.estate then toGarage() else G.estate.home() end
     elseif key=="music" then if G.radio then G.radio.toggle() end
     elseif key=="settings" then if G.estate then G.estate.settings() end
+    elseif key=="duty1" then if G.swat then G.swat.send("spikes") end elseif key=="duty2" then if G.swat then G.swat.send("pulse") end elseif key=="duty3" then if G.swat then G.swat.orders() end
     elseif key=="hop" then if spec.cannon then if G.cannon then G.cannon.fire() end elseif spec.police then G.sirenOn=not G.sirenOn elseif G.works then G.works.cycle(spec,v.speed) end
     elseif key=="map" then if G.openMap then G.openMap() end
     elseif key=="lamps" then
@@ -892,7 +893,7 @@ input.InputBegan:Connect(function(io,processed)
     if processed or not ready or player:GetAttribute("OnFoot") or G.photoOn then return end
     local k=io.KeyCode
     down[k]=true
-    local key=(garage and inMenu or keyboard)[k]
+    local key=(garage and inMenu or keyboard)[k] if not garage and G.swat and G.swat.on() then key=k==button.One and "duty1" or k==button.Two and "duty2" or k==button.Three and "duty3" or key end
     if key then command(key) end
     if (garage or cameraMode==4) and (io.UserInputType==Enum.UserInputType.MouseButton1 or io.UserInputType==Enum.UserInputType.Touch) then
         drag=io dragX=io.Position.X dragY=io.Position.Y
@@ -1392,7 +1393,7 @@ if footRemote then
                         ui:message("МОДЕЛЬ НЕ ЗАГРУЗИЛАСЬ  •  МАШИНА В ПАРКИНГЕ",3.5,now) return
                     end
                 end
-                index=i paint=Motors[i].color or 1 G.homeIndex=i
+                index=i paint=Motors[i].color or 1 if not Motors[i].street then G.homeIndex=i end
                 G.stolen=nil
                 if G.estate then paint,G.rims=G.estate.look(Motors[i].id) end
                 if G.leaveStudio then G.leaveStudio() end
@@ -1404,7 +1405,7 @@ if footRemote then
                 if type(turn)~="number" then task.delay(.4,function() footRemote:FireServer("hijack",at) end) end
                 motion.sweep()
                 if G.estate then G.estate.veil(false) end
-                ui:message("ВАША "..(Motors[i].title or Motors[i].name).." "..(Motors[i].series or "").."  •  ХОРОШЕЙ ДОРОГИ",3.2,now)
+                if Motors[i].duty then G.sirenOn=true ui:message(input.TouchEnabled and "СЛУЖЕБНАЯ МАШИНА  •  СИРЕНА И КОМАНДЫ СПРАВА" or "СЛУЖЕБНАЯ МАШИНА  •  H СИРЕНА,  1 ШИПЫ,  2 ИМПУЛЬС,  3 КОМАНДЫ",5,now) else ui:message("ВАША "..(Motors[i].title or Motors[i].name).." "..(Motors[i].series or "").."  •  ХОРОШЕЙ ДОРОГИ",3.2,now) end
             end
             return
         end
@@ -1463,7 +1464,7 @@ street.force=module("Force").client(G,street,chase,scene)
 G.onEnterCar=function() if street.on and footRemote then footRemote:FireServer("enter") end end
 -- Hijack: the traffic car becomes your car (closest model of your garage), the traffic actor leaves the street.
 local hijackMap={}
-for i,s in ipairs(Motors) do if s.asset and not s.auctionOnly and not s.cabin then hijackMap[s.asset.."_t3"]=i hijackMap[s.asset.."_v3"]=i end end
+for i,s in ipairs(Motors) do if s.asset and not s.auctionOnly and not s.cabin and not s.duty then hijackMap[s.asset.."_t3"]=i hijackMap[s.asset.."_v3"]=i end end
 -- R80: crashes of others (street cars, patrol cars, a wreck that rolls over the road) are heard and seen where they happen
 flow.plated=function(a) -- R98: how long the side glass of another player's car holds
     local who=a.uid and game:GetService("Players"):GetPlayerByUserId(a.uid) local m=Motors[a.kind or 0] local q=who and m and G.works and G.works.of(who,m.id) if not q then return 1 end
@@ -1899,7 +1900,7 @@ local function streetTick(dt)
     local tx,tz=v.x,v.z
     if onFoot then local _,hrp=character() if hrp then tx,tz=hrp.Position.X,hrp.Position.Z end end
     street.top=spec and spec.top
-    if not garage then chase.tick(dt,v,tx,tz,onFoot,clamp(player:GetAttribute("Wanted") or 0,0,5),now) elseif #street.cops>0 then chase.clear() end
+    if not garage then local hot=clamp(player:GetAttribute("Wanted") or 0,0,5) if hot>0 then hot=max(hot,player:GetAttribute("SwatPress") or 0) end chase.tick(dt,v,tx,tz,onFoot,hot,now) elseif #street.cops>0 then chase.clear() end
     street.sirenTick()
     if outside and not street.ride then if now>(street.doorAt or 0) then street.doorAt=now+.2 street.copDoors(tx,tz) if G.ride then local _,r=character() G.ride.doors(r and r.Position) end end
     elseif street.copPrompt and street.copPrompt.Enabled then street.copPrompt.Enabled=false end
@@ -2015,6 +2016,7 @@ local function render(delta)
     if G.perks then G.safe("perks",G.perks.tick,math.min(delta,.1)) end
     if G.trade then G.safe("trade",G.trade.tick,math.min(delta,.1)) end
     if G.gangs then G.safe("gangs",G.gangs.tick,math.min(delta,.1)) end
+    if G.swat then G.safe("swat",G.swat.tick,math.min(delta,.1)) end if G.jail then G.safe("jail",G.jail.tick,camera.CFrame.Position,math.min(delta,.1)) end
     if G.market then G.safe("market",G.market.tick,math.min(delta,.1)) end
     if G.cannon then G.safe("cannon",G.cannon.tick,math.min(delta,.1)) end
     do local e=G.lodEye or {n=0} local q=camera.CFrame e.x,e.z,e.lx,e.lz,e.n=q.X,q.Z,q.LookVector.X,q.LookVector.Z,(e.n+1)%600 G.lodEye=e end
@@ -2103,7 +2105,7 @@ local function render(delta)
     ui:layout(camera.ViewportSize.X,camera.ViewportSize.Y)
     local gas,turn,lock=inputs()
     if rig.cabin and rig.cabin.inside then G.wetcab=1 G.roofed=adaptation>.36 G.safe("wet",rig.cabin.wet,rig.cabin,v) else G.wetcab=0 end
-    if G.hold then gas,turn,lock=0,0,true end
+    if G.hold then gas,turn,lock=0,0,true end if G.swat and G.swat.stalled() then gas=min(gas,0) end -- R104: a pulse of the squad has stopped the engine
     v.mass=spec.mass or 1550 v.ramp=spec.ramp==true
     v.dims=rig.skin and rig.skin.meta and rig.skin.meta.dims or nil
     if cameraMode==4 and not v.crashComplete and math.abs(gas)>.06 then cameraMode=1 setMode() end
@@ -2147,6 +2149,7 @@ local function render(delta)
         ui:update(v,spec,trial,score,now,dt)
         ui:hopButton(spec.cannon or spec.police and spec.squad~="army" or not spec.street and G.works~=nil and G.works.can(spec),G.works and G.works.hop.mode or 0,spec.cannon and (G.cannon and G.cannon.ready() and "ОГОНЬ ИЗ ПУШКИ" or "ЗАРЯЖАЕТСЯ…") or spec.police and (G.sirenOn and "СИРЕНА: ВКЛЮЧЕНА" or "СИРЕНА") or nil)
         if damageUi then damageUi(v,rig.skin,now) end
+        if G.swat then local on=G.swat.on() if on then local a,b=G.swat.left("spikes"),G.swat.left("pulse") ui:dutyRow(true,{a>0 and "ШИПЫ  "..math.ceil(a) or "ШИПЫ",b>0 and "ИМПУЛЬС  "..math.ceil(b) or "ИМПУЛЬС","КОМАНДЫ"}) else ui:dutyRow(false) end end
     end
     effects:tick(dt)
     local interior=v.edge and v.edge.tunnel
@@ -2349,6 +2352,23 @@ do local ok,res=pcall(function() return module("Trade").client({G=G,R=R,player=p
 do local ok,res=pcall(function() return module("Perks").client({G=G,player=player,street=street,Motors=Motors,palette=palette,freeze=G.freeze,message=function(t) ui:message(t,4,os.clock()) end,chime=function() mix:chime() end}) end) if ok then G.perks=res else warn("[NYD] perks: "..tostring(res)) end end
 do local ok,res=pcall(function() return module("Gang").client({G=G,R=R,player=player,street=street,chime=function() mix:chime() end,
     say=function(a,b,s,k) if street.on then arms.say(a,b,s,k) else ui:message(b and a.."  •  "..b or a,s or 3,os.clock()) end end}) end) if ok then G.gangs=res else warn("[NYD] gangs: "..tostring(res)) end end
+-- R104: the squad that hunts players, and the prison
+function G.ask2(o,done) -- o: name,title,sub,yes,no,sec
+    local gui=player:WaitForChild("PlayerGui") local old=gui:FindFirstChild(o.name) if old then old:Destroy() end
+    local s=Instance.new("ScreenGui") s.Name=o.name s.ResetOnSpawn=false s.DisplayOrder=57 s.IgnoreGuiInset=true s.Parent=gui
+    local vp=camera.ViewportSize local k=math.clamp(math.min(vp.X/900,vp.Y/520),.62,1.2) if vp.X<vp.Y then k=math.clamp(vp.X/460,.62,1.2) end
+    local function round(q,r) local u=Instance.new("UICorner") u.CornerRadius=UDim.new(0,r*k) u.Parent=q end
+    local f=Instance.new("Frame") f.AnchorPoint=Vector2.new(.5,0) f.Position=UDim2.new(.5,0,0,(vp.X<vp.Y and 210 or 108)*k) f.Size=UDim2.fromOffset(440*k,126*k) f.BackgroundColor3=Color3.fromRGB(12,17,24) f.BackgroundTransparency=.06 f.BorderSizePixel=0 f.Parent=s round(f,16)
+    local function text(y,h,msg,size,color,font) local t=Instance.new("TextLabel") t.BackgroundTransparency=1 t.Position=UDim2.fromOffset(16*k,y*k) t.Size=UDim2.fromOffset(408*k,h*k) t.Font=font t.TextSize=size*k t.TextColor3=color t.Text=msg t.TextTruncate=Enum.TextTruncate.AtEnd t.Parent=f end
+    text(10,24,o.title,18,Color3.fromRGB(244,248,252),Enum.Font.GothamBlack) text(35,18,o.sub or "",13,Color3.fromRGB(157,176,194),Enum.Font.GothamMedium)
+    for i,q in ipairs({{12,252,o.yes,0xFFB03A,0x14181F,true},{272,156,o.no,0x2B3645,0xF4F8FC,false}}) do local b=Instance.new("TextButton") b.Position=UDim2.fromOffset(q[1]*k,66*k) b.Size=UDim2.fromOffset(q[2]*k,48*k) b.BackgroundColor3=G.color(q[4]) b.BorderSizePixel=0 b.Font=Enum.Font.GothamBlack b.TextSize=16*k b.TextColor3=G.color(q[5]) b.Text=q[3] b.Name=q[6] and "Yes" or "No" b.Selectable=false b.Parent=f round(b,12) b.Activated:Connect(function() if s.Parent then s:Destroy() done(q[6]) end end) end
+    task.delay(o.sec or 24,function() if s.Parent then s:Destroy() end end)
+end
+do local say=function(a,b,s,k) if street.on then arms.say(a,b,s,k) else ui:message(b and a.."  •  "..b or a,s or 3,now) end end
+    local go=function(q) if G.life then pcall(G.life.go,q,true) end end local row=function(t) if G.gangs then G.gangs.row(t) end end
+    local ok,res=pcall(function() return module("Swat").client({G=G,R=R,player=player,street=street,flow=flow,Motors=Motors,Chase=module("Chase"),store=root,say=say,chime=function() mix:chime() end,sound=sound,row=row,go=go,ask=G.ask2,character=character,scene=scene,
+        car=function() if garage or visiting or G.limbo then return nil end return v,rig,spec end}) end) if ok then G.swat=res else warn("[NYD] swat: "..tostring(res)) end
+    ok,res=pcall(function() return module("Jail").client({G=G,R=R,player=player,street=street,store=root,say=say,chime=function() mix:chime() end,sound=sound,row=row,go=go,ask=G.ask2}) end) if ok then G.jail=res else warn("[NYD] jail: "..tostring(res)) end end
 do local ok,res=pcall(function() return module("Armour").client({G=G,street=street,camera=camera,player=player,foot=footRemote,car=function() return v,rig,spec end,garage=function() return garage end}) end) if ok then G.cannon=res else warn("[NYD] cannon: "..tostring(res)) end end
 do local ok,res=pcall(function() return module("Yard").client({G=G,R=R,Estate=module("Estate")}) end) if ok and res.frame then G.yard=res elseif not ok then warn("[NYD] yard: "..tostring(res)) end end
 do local ok,res=pcall(function() return module("Showroom").client({G=G,R=R,Yard=module("Yard"),Atlas=module("Atlas"),Estate=module("Estate"),Motors=Motors,player=player,street=street,run=run,mix=mix,freeze=G.freeze,car=function() return Vector3.new(v.x,v.y or 0,v.z) end,net=function() return G.estateNet end}) end)

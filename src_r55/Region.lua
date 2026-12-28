@@ -162,6 +162,7 @@ do
 end
 do -- R97: 42nd Street runs on west over the causeway to LUNA SHORE (module Luna draws it)
     road(-2760,1850,-4400,1850,"LUNA SHORE",22) local e=R.links[#R.links] e.airport=true e.luna=true
+    road(-4386,1866,-4386,104,"BLACKROCK ROAD",13) e=R.links[#R.links] e.airport=true e.jail=true -- R104: from there north to the prison (module Jail)
 end
 -- height and slope of the bridge at a world x
 function R.viaduct(x)
@@ -187,11 +188,12 @@ R.dealers={
     -- R88: an open yard with old cheap cars, the nearest one to the first flat (module Yard)
     {id="yard",lot=67,name="UNCLE MO",tag="ДЁШЕВО И НА ХОДУ",desc="Площадка старых машин: от $9,000. Вход пешком",class=4,tier=4,open=true},
 }
+R.bases={[4]="swat"} -- R104: UNIT 9 (module Swat)
 R.plots={} -- R92: lawns with a house of its own, filled below
 function R.greenUse(i)
     local g=R.greens[i]
     for _,d in ipairs(R.dealers) do if d.lot==i then return "dealer" end end
-    if R.plots[i] then return "home" end
+    if R.plots[i] then return "home" end if R.bases[i] then return "base" end
     local w,d=g[3]-g[1],g[4]-g[2]
     if i%3==2 and math.max(w,d)>=70 then return "parking" end
     if i%6==4 and math.min(w,d)>=66 then return "court" end

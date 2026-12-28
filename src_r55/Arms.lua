@@ -1447,6 +1447,7 @@ function A.robTick()
             end
         end
     end
+    if G.swat and G.swat.busy() then local at=street.on and pos or c.car() if at and (mine==nil or G.swat.fear) then local a1,a2,far_,at_,part,col=G.swat.goal(at) if a1 then mine=true line(a1,a2,far_,at_,part,col) end end end -- R104
     if mine==nil and G.gangs and pos and street.on then local a1,a2,far_,at_,part,col=G.gangs.goal(pos) if a1 then mine=true line(a1,a2,far_,at_,part,col) end end -- R90: the district one stands in
     if mine==nil then line(nil) end
 end
@@ -1552,7 +1553,7 @@ function A.tick(dt,outside)
     fxTick(dt) A.layout()
     for _,f in pairs(A.air) do f.step(dt) end
     A.laser(outside and A.held() or nil)
-    if now>(A.slowAt or 0) then A.slowAt=now+.1 if street.on or job.sum then A.robTick() elseif goal.Visible then line(nil) end if street.on then A.manyAt=(A.manyAt or 0)+1 if A.manyAt%2==0 then lookUp() end if not A.jumpDone and A.mode=="touch" then pcall(jumpSkin) if A.manyAt%20==0 then A.jumpDone=true end end end end
+    if now>(A.slowAt or 0) then A.slowAt=now+.1 if street.on or job.sum or G.swat and G.swat.busy() then A.robTick() elseif goal.Visible then line(nil) end if street.on then A.manyAt=(A.manyAt or 0)+1 if A.manyAt%2==0 then lookUp() end if not A.jumpDone and A.mode=="touch" then pcall(jumpSkin) if A.manyAt%20==0 then A.jumpDone=true end end end end
     starsTick(now)
     local ch,hrp,hum=character()
     local held=outside and A.held() or nil
@@ -1576,6 +1577,7 @@ function A.tick(dt,outside)
     if S.sprint and S.crouch then A.crouch(false) end
     if S.crouch and (hum.Jump or not outside) then A.crouch(false) end
     local want=S.crouch and Arms.CROUCH or S.sprint and Arms.SPRINT or held and (S.ads>.5 and Arms.AIM or Arms.RUN) or Arms.WALK
+    if G.swat then if G.swat.netted() then want=0 elseif G.swat.on() then want*=1.08 end end -- R104: the squad runs a little faster
     if abs(hum.WalkSpeed-want)>.05 then hum.WalkSpeed=want end
     if not S.hip or S.hipFor~=hum then S.hip=hum.HipHeight S.hipFor=hum end
     local hip=S.hip-(S.crouch and .365*S.hip or 0)

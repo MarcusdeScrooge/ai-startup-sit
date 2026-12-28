@@ -1152,7 +1152,7 @@ function Estate.server(c)
     -- the first arrival and every return after a death or an arrest: at home
     function E.arrive(p)
         if not ready[p] or not profile[p] then return end
-        share(p)
+        share(p) if c.belong and c.belong(p) then return end -- R104: to prison, or back to the base of the squad
         local id=p:GetAttribute("Home") or "studio"
         for _=1,3 do
             enter(p,id,"room")
@@ -1352,6 +1352,10 @@ function Estate.server(c)
         c.place(p,pos,yaw) c.toCar(p)
         c.foot:FireClient(p,"takecar",i,pos,yaw)
     end
+    function E.give(p,id,pos,yaw) -- R104: a car that is not his own: of the squad, or an old one for a fugitive
+        local i for n,m in ipairs(Motors) do if m.id==id then i=n end end if not i or not c.rootOf(p) then return end if c.hustle() then c.hustle().drop(p) end
+        away(p) p:SetAttribute("NoCar",false) p:SetAttribute("CarHealth",100) p:SetAttribute("NYDOwnDriving",id) c.place(p,pos,yaw) c.toCar(p) c.foot:FireClient(p,"takecar",i,pos,yaw) return true
+    end
     local ops={}
     function ops.ready(p)
         if ready[p] then return end
@@ -1435,7 +1439,7 @@ function Estate.server(c)
     -- These guest operations are synchronous and independently validated; rate-limit each verb.
     local guestVerb={guestInvite=true,guestAccept=true,guestDecline=true,guestLeave=true,guestEndHost=true}
     local guestAt=setmetatable({},{__mode="k"})
-    net.OnServerEvent:Connect(function(p,op,a,b,d)
+    net.OnServerEvent:Connect(function(p,op,a,b,d) if p:GetAttribute("Jail") and op~="ready" then return end
         if op=="showcase" then local ok,err=pcall(E.showcase.request,p,a,b,d) if not ok then warn("[NYD] showcase: "..tostring(err)) end return end
         local fn=type(op)=="string" and ops[op]
         if not fn then return end

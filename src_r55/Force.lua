@@ -228,7 +228,7 @@ end
 function Force.detonate(f,pos)
     local p=f.p
     tell(p,"blast",pos)
-    if not Force.tier(p:GetAttribute("Wanted")).tank then return end
+    if not Force.tier(Force.level(p)).tank then return end
     local at,h=target(p,os.clock())
     if not at or not clear(p,pos+V(0,.5,0),at) then return end
     local damage=Force.shellDamage((at-pos).Magnitude)
@@ -427,8 +427,11 @@ local function unitStep(p,s,u,t,dt,at,h,active)
     end
     return true
 end
+function Force.level(p) -- R104: what the squad has ordered counts like stars
+    local n,k=p:GetAttribute("Wanted") or 0,p:GetAttribute("SwatPress") return n>0 and type(k)=="number" and math.max(n,k) or n
+end
 function Force.step(p,t)
-    local tier=Force.tier(p:GetAttribute("Wanted"))
+    local tier=Force.tier(Force.level(p))
     local s=states[p]
     if not tier.gun and not (s and (s.tank or s.tank2 or s.air)) then
         if s then s.airArrival=nil s.tankArrival=nil s.tank2Arrival=nil s.at=nil s.sample=nil s.fire.gun=nil end
