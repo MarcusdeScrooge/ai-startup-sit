@@ -1911,8 +1911,11 @@ end
 do
     local told={}
     local function why(e) return debug.traceback(tostring(e),2) end
+    G.heavy={} -- R98: what each part costs: total and worst, for the frame log
     function G.safe(name,f,...)
+        local t0=os.clock()
         local r=table.pack(xpcall(f,why,...))
+        local t,h=os.clock()-t0,G.heavy[name] if not h then h={0,0} G.heavy[name]=h end h[1]+=t if t>h[2] then h[2]=t end
         if r[1] then return table.unpack(r,2,r.n) end
         local k=name..tostring(r[2]):sub(1,90)
         if not told[k] then told[k]=true warn("[NYD] "..name.." failed:",tostring(r[2]):sub(1,600)) end
@@ -2474,11 +2477,13 @@ task.spawn(function()
             -- R96: the way to the server and what the device is busy with: ping, traffic of the net, processor, picture, drawing calls
             pcall(function() part.ping=math.floor(player:GetNetworkPing()*1000) end)
             local stats=game:GetService("Stats")
-            for k,q in pairs({kin={"DataReceiveKbps",1},kout={"DataSendKbps",1},cpu={"RenderCPUFrameTime",10},gpu={"RenderGPUFrameTime",10},draw={"SceneDrawcallCount",1},shad={"ShadowsDrawcallCount",1},tri={"SceneTriangleCount",.001},beat={"HeartbeatTime",10000}}) do
+            for k,q in pairs({kin={"DataReceiveKbps",1},kout={"DataSendKbps",1},cpu={"RenderCPUFrameTime",10000},gpu={"RenderGPUFrameTime",10000},draw={"SceneDrawcallCount",1},shad={"ShadowsDrawcallCount",1},tri={"SceneTriangleCount",.001},beat={"HeartbeatTime",10000}}) do
                 pcall(function() local x=stats[q[1]] if type(x)=="number" and x==x then part[k]=math.floor(x*q[2]) end end)
             end
+            local rows,words={},{} for name,h in pairs(G.heavy) do rows[#rows+1]={name,h[1]/n*1000,h[2]*1000} end table.sort(rows,function(a,b) return a[2]+a[3]*.05>b[2]+b[3]*.05 end)
+            for i=1,math.min(4,#rows) do words[i]=string.format("%s %.1f/%.0f",rows[i][1],rows[i][2],rows[i][3]) end table.clear(G.heavy)
             pcall(function()
-                channel:FireServer("perf",{fps=math.floor(n/sum+.5),low=math.floor(1/math.max(slow,1e-3)+.5),mem=math.floor(mem),
+                channel:FireServer("perf",{slow=table.concat(words,", "),fps=math.floor(n/sum+.5),low=math.floor(1/math.max(slow,1e-3)+.5),mem=math.floor(mem),
                     q=G.quality,touch=input.TouchEnabled,h=cam and math.floor(cam.ViewportSize.Y) or 0,car=spec and spec.asset or "",
                     foot=player:GetAttribute("OnFoot")==true,part=part,x=math.floor((camera.CFrame.Position.X-R.origin)/100+.5)*100,z=math.floor(camera.CFrame.Position.Z/100+.5)*100})
             end)
@@ -2488,28 +2493,41 @@ task.spawn(function()
 end)
 -- R96: lamps of helidecks, shops, flats and banks far from the camera are put out: the engine sorts through every lit lamp of the
 -- world for each picture. A lamp comes back when one gets near; lamps that somebody else has switched off stay off.
+-- R98: in small bites. Before, a whole shelf (thousands of parts) was looked through at once every second: one frame in twenty was slow.
 task.spawn(function()
-    local shelves,turn={},0
+    local shelves,list,turn={},{},1 -- [folder]={lights,when}
     local out=setmetatable({},{__mode="k"})
-    while true do
-        task.wait(.35)
-        turn+=1
-        local eye=camera.CFrame.Position
-        local tops=workspace:GetChildren()
-        if turn%3==0 or turn<40 then -- one shelf at a time is looked through anew
-            local list={} for _,m in ipairs(tops) do if (m:IsA("Model") or m:IsA("Folder")) and (m.Name:sub(1,3)=="NYD" or m.Name=="TideBank") then list[#list+1]=m end end
-            local m=list[turn%math.max(1,#list)+1]
-            if m then local l={} for _,p in ipairs(m:GetDescendants()) do if p:IsA("Light") then l[#l+1]=p end end shelves[m]=#l>0 and l or nil end
-        end
-        for m,l in pairs(shelves) do
-            if not m.Parent then shelves[m]=nil continue end
-            for _,p in ipairs(l) do
-                local host=p.Parent local at=host and (host:IsA("BasePart") and host.Position or host:IsA("Attachment") and host.WorldPosition)
-                if at then
-                    local far=(at-eye).Magnitude>p.Range*2+(G.quality==1 and 90 or 190)
-                    if far then if p.Enabled then p.Enabled=false out[p]=true end
-                    elseif out[p] then out[p]=nil p.Enabled=true end
+    task.spawn(function()
+        while true do
+            task.wait(1.5)
+            local pick,oldest=nil,os.clock()-40
+            for _,m in ipairs(workspace:GetChildren()) do
+                if (m:IsA("Model") or m:IsA("Folder")) and (m.Name:sub(1,3)=="NYD" or m.Name=="TideBank") then local s_=shelves[m] if not s_ then pick=m break elseif s_.at<oldest then pick,oldest=m,s_.at end end
+            end
+            if pick then
+                local l,n,todo={},0,{pick}
+                while #todo>0 do -- by hand, two hundred pieces a frame
+                    local m=table.remove(todo)
+                    for _,p in ipairs(m:GetChildren()) do
+                        if p:IsA("Light") then l[#l+1]=p elseif not p:IsA("Decal") and not p:IsA("GuiBase") then todo[#todo+1]=p end
+                        n+=1 if n%200==0 then task.wait() end
+                    end
                 end
+                shelves[pick]={l=l,at=os.clock()} table.clear(list)
+                for m,s_ in pairs(shelves) do if not m.Parent then shelves[m]=nil else for _,p in ipairs(s_.l) do list[#list+1]=p end end end
+            end
+        end
+    end)
+    while true do
+        task.wait(.05)
+        local eye=camera.CFrame.Position
+        for _=1,min(24,#list) do
+            turn=turn%#list+1 local p=list[turn]
+            local host=p.Parent local at=host and (host:IsA("BasePart") and host.Position or host:IsA("Attachment") and host.WorldPosition)
+            if at then
+                local far=(at-eye).Magnitude>p.Range*2+(G.quality==1 and 90 or 190)
+                if far then if p.Enabled then p.Enabled=false out[p]=true end
+                elseif out[p] then out[p]=nil p.Enabled=true end
             end
         end
     end

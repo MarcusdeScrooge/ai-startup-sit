@@ -1036,6 +1036,76 @@ function G.tyreBurst(pos)
     end
     game:GetService("Debris"):AddItem(a,2.2)
 end
+-- R98: where a bullet really meets the car. The engine only knows rough hulls (a door with its mirror and window frame is one lump): marks
+-- hung in the air beside the doors of players' cars, and their side glass could hardly be hit. Module Shells has the measured outer shape.
+-- p,d: a point of the line and its way in the car's own frame; answers the point on the skin and the way out of it, or nil.
+local shells,opened=nil,{}
+local ABC={} do local s="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/" for i=1,64 do ABC[s:byte(i)]=i-1 end end
+local function shellOf(kit)
+    if opened[kit]~=nil then return opened[kit] end
+    if not shells then local m=script.Parent:FindFirstChild("Shells") shells=m and require(m) or {} end
+    local s=shells[kit] if not s then opened[kit]=false return false end
+    local t=table.create(#s) for i=1,#s do t[i]=ABC[s:byte(i)] or 0 end
+    opened[kit]=t return t
+end
+function G.trueHit(kit,meta,p,d)
+    local t=shellOf(kit) if not t or not meta or not meta.dims then return nil end
+    local NY,NZ,NX=shells.NY,shells.NZ,shells.NX
+    local W,H,F,B=meta.dims.width/2,meta.dims.height,meta.dims.front,meta.dims.rear
+    local floor,clamp,abs=math.floor,math.clamp,math.abs
+    local function side(y,z) -- half width there, 0: nothing
+        local v,u=y/H*NY-.5,(z-F)/(B-F)*NZ-.5
+        local i,k=clamp(floor(v+.5),0,NY-1),clamp(floor(u+.5),0,NZ-1)
+        if t[i*NZ+k+1]==0 then return 0 end
+        local i0,k0=clamp(floor(v),0,NY-2),clamp(floor(u),0,NZ-2) local fy,fz=clamp(v-i0,0,1),clamp(u-k0,0,1)
+        local sum,w=0,0
+        for a=0,1 do for b=0,1 do local q=t[(i0+a)*NZ+k0+b+1] local g=(a==0 and 1-fy or fy)*(b==0 and 1-fz or fz) if q>0 then sum+=q*g w+=g end end end
+        return w>.01 and (.35+(sum/w-1)/62*.65)*W or (.35+(t[i*NZ+k+1]-1)/62*.65)*W
+    end
+    local base=NY*NZ
+    local function face(which,x,y) -- the front (0) or rear (1) end of the body there
+        local i,k=clamp(floor(abs(x)/W*NX),0,NX-1),clamp(floor(y/H*NY),0,NY-1) local q=t[base+which*NX*NY+i*NY+k+1]
+        if q==0 then return nil end return which==0 and F+(q-1)/62*.6*(B-F) or B-(q-1)/62*.6*(B-F)
+    end
+    local function out(q) -- how far outside the skin
+        if q.Y<.05 or q.Y>H then return 9 end
+        local s=side(q.Y,q.Z) if s==0 then return 9 end
+        local a,b=face(0,q.X,q.Y),face(1,q.X,q.Y) if not a then return 9 end
+        return math.max(abs(q.X)-s,a-q.Z,q.Z-b)
+    end
+    if d.Magnitude<.01 then return nil end d=d.Unit
+    -- into the box of the car
+    local t0,t1=-60,60
+    for _,e in ipairs({{p.X,d.X,-W-.3,W+.3},{p.Y,d.Y,-.2,H+.3},{p.Z,d.Z,F-.3,B+.3}}) do
+        if abs(e[2])<1e-5 then if e[1]<e[3] or e[1]>e[4] then return nil end
+        else local a,b=(e[3]-e[1])/e[2],(e[4]-e[1])/e[2] if a>b then a,b=b,a end t0,t1=math.max(t0,a),math.min(t1,b) end
+    end
+    if t0>=t1 then return nil end
+    local s=t0
+    while s<t1 do
+        if out(p+d*s)<=0 then
+            local a,b=s-.1,s for _=1,5 do local m=(a+b)/2 if out(p+d*m)<=0 then b=m else a=m end end
+            local at=p+d*b local h=.2
+            local n=Vector3.new(out(at+Vector3.new(h,0,0))-out(at-Vector3.new(h,0,0)),0,out(at+Vector3.new(0,0,h))-out(at-Vector3.new(0,0,h)))
+            local up=(side(math.max(.1,at.Y-.25),at.Z)-side(at.Y+.25,at.Z)) if abs(n.X)>abs(n.Z) and up>0 and up<2 then n=n.Unit+Vector3.new(0,up/.5*.6,0) end
+            if n.Magnitude<.01 or n.X~=n.X or n.Magnitude>15 then n=-d end
+            if d.Y<-.45 and out(at+Vector3.new(0,.45,0))>0 and out(at-d*.4)>0 then n=(n.Magnitude>.01 and n.Unit*.35 or Vector3.zero)+Vector3.yAxis end -- from above: roof, bonnet, boot
+            if n:Dot(d)>0 then n=-d end
+            return at,n.Unit
+        end
+        s+=.1
+    end
+    return nil
+end
+-- the pane at a point of the skin, out of the sets of a car: set, is it still there
+function G.paneAt(sets,at)
+    for _,set in ipairs(sets or {}) do
+        if set.kind=="pane" then
+            local c=set.cf.Position local p=set.parts and set.parts.whole or set.part local s=p and p.Size
+            if s and math.abs(at.Y-c.Y)<s.Y*.49 and math.abs(at.Z-c.Z)<s.Z*.5+.05 and math.abs(at.X-c.X)<s.X*.5+.4 then return set,set.cur~="gone" end
+        end
+    end
+end
 local function breakPane(obj,part,pos,state)
     if not (G.paneAway and G.paneAway(obj,part)) then part:SetAttribute("Alpha0",part.Transparency) part.Transparency=1 end
     for _,c in ipairs(part:GetChildren()) do if c.Name=="NYDImpact" then c:Destroy() end end
@@ -1069,17 +1139,30 @@ function G.carShot(obj,part,pos,state,harm,dir,normal)
         if not flat[corner] then flat[corner]=true state.flatAt=os.clock() G.tyreBurst(pos) end
         return false,"tyre"
     end
-    local glass=part:GetAttribute("Glass")==true and part.Transparency<1
+    -- R98: from the rough hull to the measured skin: the true place, and the pane if there is one
+    local rec,kit=G.trafficSkins and G.trafficSkins[obj],obj:GetAttribute("Kit")
+    local function precise(at,way,was)
+        if not rec or not kit or not way then return end
+        local f=obj:GetPivot() local q,n=G.trueHit(kit,rec.meta,f:PointToObjectSpace(at),f:VectorToObjectSpace(way)) if not q then return end
+        local set,there=G.paneAt(rec.sets,q) if set and not there then return nil,nil,nil,true end
+        if rec.field and G.fieldAt then q+=G.fieldAt(rec.meta,rec.field,q) end
+        local p=set and set.parts[set.cur] or was if not set and p:GetAttribute("Glass") then for _,o in ipairs(obj:GetChildren()) do if o:IsA("MeshPart") and o:GetAttribute("Panel")==nil and not o:GetAttribute("Glass") and o.CastShadow then p=o break end end end
+        return f*q,f:VectorToWorldSpace(n),p
+    end
+    local hole=false
+    do local a,b,q,through=precise(pos,dir,part) if through then hole=true elseif a then pos,normal,part=a,b,q end end
+    local glass=not hole and part:GetAttribute("Glass")==true and part.Transparency<1
     state.hp=(state.hp or 16)-harm*(glass and .4 or 1)
     local out
     if dir and part:IsA("BasePart") then
-        pierce(obj,part,pos,normal or -dir,state,harm)
+        if not hole then pierce(obj,part,pos,normal or -dir,state,harm) end
         -- through the cabin and out on the other side: nearly always through glass, through sheet metal only with a rifle
-        if math.random()<(glass and .92 or math.clamp((harm-.75)*.7,0,.8)) then
+        if math.random()<((glass or hole) and .92 or math.clamp((harm-.75)*.7,0,.8)) then
             local rp=RaycastParams.new() rp.FilterType=Enum.RaycastFilterType.Include rp.FilterDescendantsInstances={obj}
             local far=workspace:Raycast(pos+dir*21,-dir*19.6,rp)
             if far and (far.Position-pos).Magnitude>2.4 and not G.tyreOf(obj,far.Instance) then
-                pierce(obj,far.Instance,far.Position,far.Normal,state,harm) out=far.Position
+                local a,b,q,through=precise(far.Position,-dir,far.Instance)
+                if not through then pierce(obj,q or far.Instance,a or far.Position,b or far.Normal,state,harm) end out=a or far.Position
             end
         end
     end
@@ -2270,7 +2353,22 @@ function G.patrolMark(rig,v,q,dir,kind,wheel)
     params.FilterType=Enum.RaycastFilterType.Include
     params.FilterDescendantsInstances=parts
     local pos=frame*at
-    local hit=workspace:Raycast(pos-ray*6,ray*11,params)
+    local hit
+    if kind~="tyre" and rig.kit and skin.meta then -- R98: the measured skin instead of the rough hulls
+        local q,n=G.trueHit(rig.kit.name,skin.meta,at,dir)
+        if q then
+            local set,there=G.paneAt(skin.sets,q)
+            if set and not there then for _,p in ipairs(restore) do p.CanQuery=false end return end -- through the empty frame
+            local part
+            for p,k in pairs(entries) do if set and k~=true and k.set==set then part=p break end end
+            if not part then for p,k in pairs(entries) do if k~=true and k.e.cat~="G" then local r=k.e.cf:PointToObjectSpace(q) local s=k.e.size/2 if math.abs(r.X)<s.X+.3 and math.abs(r.Y)<s.Y+.3 and math.abs(r.Z)<s.Z+.3 then part=p break end part=part or p end end end
+            if part then
+                if skin.field and G.fieldAt then q+=G.fieldAt(skin.meta,skin.field,q) end
+                hit={Position=frame*q,Normal=frame:VectorToWorldSpace(n),Instance=part}
+            end
+        end
+    end
+    if not hit then hit=workspace:Raycast(pos-ray*6,ray*11,params) end
     if not hit then
         local inward=frame.Position+frame.UpVector*(h*.39)-pos
         if inward.Magnitude>.01 then hit=workspace:Raycast(pos-inward.Unit*4,inward.Unit*9,params) end

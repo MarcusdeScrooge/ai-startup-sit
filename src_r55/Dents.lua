@@ -460,6 +460,7 @@ function Dents.install(G)
         local roof=rec.roof or 0
         local F,I=G.crushField(meta,rec.dents,roof),G.crushField(meta,rec.dents,roof,true)
         local frame=obj:GetPivot()
+        rec.field=F
         G.bendBones(rec.bones,frame,F) G.bendBones(rec.inner,frame,I)
         if not meta.doorStatic then
             rec.fit={L=hangDoor(meta,F,"L",roof),R=hangDoor(meta,F,"R",roof)}
@@ -494,7 +495,7 @@ function Dents.install(G)
             G.unbendBones(rec.bones) G.unbendBones(rec.inner)
             G.wheelPush(obj,nil)
         end
-        rec.dents={} rec.roof=nil rec.bent=nil rec.fit=nil rec.angle=nil rec.lost=nil rec.sprung=nil
+        rec.dents={} rec.roof=nil rec.bent=nil rec.fit=nil rec.angle=nil rec.lost=nil rec.sprung=nil rec.field=nil
         for _,side in ipairs({"L","R"}) do for _,k in ipairs(rec.doors[side]) do if k.part.Parent==obj then k.part.CFrame=frame*k.cf end end end
         for _,set in ipairs(rec.sets) do
             set.dead=nil

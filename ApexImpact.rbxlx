@@ -4737,7 +4737,7 @@ local puffs=pool(8,function()
 end)
 local function impact(pos,normal,part)
     local o=puffs.take() o.p.CFrame=CF(pos) o.e:Emit(G.quality>1 and 14 or 6) o.d:Emit(G.quality>1 and 6 or 2)
-    if normal and part and part.Anchored and not part:FindFirstAncestorOfClass("Model") then
+    if normal and part and part.Anchored and part.Name~="CarHull" and part.Name~="Hull" and not part:FindFirstAncestorOfClass("Model") then
         local h=holes.take() h.t=os.clock()+14 h.p.CFrame=CFrame.lookAt(pos+normal*.015,pos+normal*2)*CA(0,pi/2,0)
     end
 end
@@ -4747,7 +4747,7 @@ local function strike(hit,pos,normal,part)
     impact(pos,normal,part)
     local m=part and part:IsA("BasePart") and part.Material
     local flesh=part and part.Parent and (part.Parent:FindFirstChildOfClass("Humanoid") or (part.Parent.Parent and part.Parent.Parent:FindFirstChildOfClass("Humanoid")))
-    local kind=flesh and "flesh" or m==Enum.Material.Glass and "glass" or (m==Enum.Material.Metal or m==Enum.Material.DiamondPlate or m==Enum.Material.CorrodedMetal or part and part:IsA("MeshPart")) and "metal"
+    local kind=flesh and "flesh" or m==Enum.Material.Glass and "glass" or (m==Enum.Material.Metal or m==Enum.Material.DiamondPlate or m==Enum.Material.CorrodedMetal or part and (part:IsA("MeshPart") or part.Name=="CarHull")) and "metal"
         or (m==Enum.Material.Wood or m==Enum.Material.WoodPlanks) and "wood" or "concrete"
     local list=STRIKE[kind]
     oneShot(list[math.random(#list)],pos,.75,.95+math.random()*.1,260)
@@ -5225,6 +5225,13 @@ function street.confirm(origin,hitPos,hit,extra,quiet,params,kind,mine,harm)
     end
     -- Cars take bullets too: glass breaks and enough hits set them on fire.
     if own_ and own_.Instance then
+        -- R98: my own car at the kerb. People bump into its hull, a box a little bigger than the body: the bullet stopped there, its hole
+        -- hung in the air and the car stayed whole. Now it goes on into the body like in any other car (the server counts the harm).
+        if own_.Instance.Name=="CarHull" and own_.Instance:GetAttribute("OwnCar") then
+            local cf=c.ownFrame and c.ownFrame()
+            if cf then remote:FireServer("carhit",player.UserId,own_.Position,(cf:PointToObjectSpace(own_.Position)-V3(0,2,0))/V3(3.75,2.3,8),cf:VectorToObjectSpace(d)) A.hitMark(1) end
+            return
+        end
         for uid,a in pairs(flow.remote or {}) do
             if a.obj and not a.boomed and own_.Instance:IsDescendantOf(a.obj) then
                 -- R80: the car of another player: his glass cracks and falls out, tyres burst, holes stay (module Traffic: markRemote)
@@ -12906,6 +12913,7 @@ Works.SLOTS={
     {id="exhaust",name="ВЫХЛОП",note="Громче голос, отстрелы с пламенем при сбросе газа",view=2.75,power=true,opts={{"ЗАВОДСКОЙ",0},{"СПОРТИВНЫЙ",6000},{"ПРЯМОТОК С ОТСТРЕЛАМИ",15000}}},
     {id="brake",name="ТОРМОЗА",note="Короче тормозной путь",view=-1.32,power=true,opts={{"ЗАВОДСКИЕ",0},{"СПОРТИВНЫЕ",5500},{"КАРБОН-КЕРАМИКА",18000}}},
     {id="tyre",name="ШИНЫ",note="Лучше держат в поворотах",view=-1.32,power=true,opts={{"ЗАВОДСКИЕ",0},{"СПОРТИВНЫЕ",4500},{"ПОЛУСЛИКИ",13000}}},
+    {id="armour",name="БРОНЯ",note="Пули, взрывы и тараны наносят меньше вреда. Машина становится тяжелее",view=-1.1,power=true,opts={{"БЕЗ БРОНИ",0},{"ПРОТИВООСКОЛЬЧАТАЯ",22000},{"КЛАСС B6",55000},{"КЛАСС B7  •  ПОЛНАЯ",120000}}},
     {id="finish",name="ПОКРЫТИЕ",note="Лак по всему кузову, цвет остаётся вашим",view=-.8,opts={{"ГЛЯНЕЦ",0},{"МЕТАЛЛИК",3500},{"САТИН",6500},{"ПЕРЛАМУТР",9000},{"МАТОВЫЙ",12000},{"КЭНДИ",16000}}},
     {id="hood",name="КАПОТ",note="Лёгкий капот, рисунок карбона под лаком",view=-.42,high=true,carbon=true,opts={{"В ЦВЕТ КУЗОВА",0},{"КАРБОН",8000},{"КОВАНЫЙ КАРБОН",14000}}},
     {id="boot",name="КРЫШКА БАГАЖНИКА",note="Хорошо смотрится вместе с капотом",view=2.62,high=true,carbon=true,opts={{"В ЦВЕТ КУЗОВА",0},{"КАРБОН",6000},{"КОВАНЫЙ КАРБОН",11000}}},
@@ -12921,12 +12929,17 @@ Works.SLOTS={
     {id="air",name="АКТИВНАЯ ПОДВЕСКА",note="Машина прыгает и танцует: кнопка на экране или клавиша H",view=-1.2,opts={{"ЗАВОДСКАЯ",0},{"ПРЫГАЕТ И ТАНЦУЕТ",35000}}},
 }
 -- factors on the figures of the car; the gears grow with the top speed
-Works.POWER={engine={{1,1},{1.10,1.03},{1.23,1.07},{1.40,1.12},{1.74,1.21}},gear={.145,.095,.05},exhaust={{1,1,0},{1.18,1.2,.2},{1.42,1.35,.55}},brake={1,1.13,1.28},tyre={1,1.045,1.09}}
+Works.POWER={engine={{1,1},{1.10,1.03},{1.23,1.07},{1.40,1.12},{1.74,1.21}},gear={.145,.095,.05},exhaust={{1,1,0},{1.18,1.2,.2},{1.42,1.35,.55}},brake={1,1.13,1.28},tyre={1,1.045,1.09},
+    -- R98: armour: the share of harm that gets through, weight, pull, top speed, how many bullets a side window holds
+    armour={{1,1,1,1,1},{.72,1.05,.975,.99,2},{.5,1.11,.94,.97,4},{.34,1.19,.89,.94,12}}}
+-- saloons, estates and big off-roaders carry plates; light sports cars and convertibles do not
+Works.PLATES={sovereign=true,regent=true,gelande=true,ironvale=true,braunhof=true,rampart=true,miravo=true,kaban=true,maywald=true,sek=true,stamm=true,lord=true,funfer=true,evo30=true,treff=true,kanzo=true}
+function Works.shield(mods) local a=mods and Works.POWER.armour[mods.armour or 1] or Works.POWER.armour[1] return a[1],a[5] end
 function Works.tune(m,mods)
     if not m or not mods then return m end
     local P=Works.POWER
-    local e,g,x,b,t=mods.engine or 1,mods.gear or 1,mods.exhaust or 1,mods.brake or 1,mods.tyre or 1
-    if e==1 and g==1 and x==1 and b==1 and t==1 then return m end
+    local e,g,x,b,t,a=mods.engine or 1,mods.gear or 1,mods.exhaust or 1,mods.brake or 1,mods.tyre or 1,mods.armour or 1
+    if e==1 and g==1 and x==1 and b==1 and t==1 and a==1 then return m end
     local s=setmetatable({base=m},{__index=m})
     local k=P.engine[e] or P.engine[1]
     s.accel=math.min(m.accel*k[1],math.max(m.accel,126))
@@ -12935,6 +12948,7 @@ function Works.tune(m,mods)
     s.gears={} for i,v in ipairs(m.gears) do s.gears[i]=v*q end
     s.shift=P.gear[g] s.brake=P.brake[b] or 1 s.grip=m.grip*(P.tyre[t] or 1)
     local l=P.exhaust[x] or P.exhaust[1]
+    if a>1 then local q=P.armour[a] or P.armour[1] s.mass=math.floor((m.mass or 1550)*q[2]+.5) s.accel*=q[3] s.top=math.floor(s.top*q[4]+.5) end
     s.loud=l[1]*(1+.05*(e-1)) s.popsK=l[2]*(1+.06*(e-1)) s.popsAdd=l[3]+(e==5 and .15 or 0)
     return s
 end
@@ -12943,11 +12957,12 @@ function Works.beam(mods) return mods and (mods.light==2 and Color3.fromRGB(214,
 function Works.gain(m,slot,opt)
     local a=Works.tune(m,{[slot]=opt})
     if slot=="engine" then return opt>1 and string.format("+%d%% тяги   •   %d км/ч",math.floor((a.accel/m.accel-1)*100+.5),a.top) or m.top.." км/ч"
+    elseif slot=="armour" then return opt>1 and string.format("−%d%% урона   •   +%d%% веса",math.floor((1-Works.POWER.armour[opt][1])*100+.5),math.floor((Works.POWER.armour[opt][2]-1)*100+.5)) or ""
     elseif slot=="gear" then return string.format("%.2f с на передачу",Works.POWER.gear[opt])
     elseif slot=="brake" then return opt>1 and string.format("+%d%% к торможению",math.floor((Works.POWER.brake[opt]-1)*100+.5)) or ""
     elseif slot=="tyre" then return opt>1 and string.format("+%.0f%% к сцеплению",(Works.POWER.tyre[opt]-1)*100) or "" end
 end
-local GROUP={engine=1,gear=1,exhaust=1,finish=2,hood=2,boot=2,trim=2,chrome=2,glass=2,light=2,brake=3,tyre=3,rims=3,cal=3,low=3,air=3,upholstery=4,cabintrim=4}
+local GROUP={armour=1,engine=1,gear=1,exhaust=1,finish=2,hood=2,boot=2,trim=2,chrome=2,glass=2,light=2,brake=3,tyre=3,rims=3,cal=3,low=3,air=3,upholstery=4,cabintrim=4}
 local bySlot={} for _,s in ipairs(Works.SLOTS) do bySlot[s.id]=s s.group=GROUP[s.id] end
 Works.slot=bySlot
 -- A precolored source UV atlas supports only truthful visible tones, not a new material.
@@ -13037,6 +13052,7 @@ function Works.fits(m,slot)
     if slot=="exhaust" then return m.id~="aervelto" end
     if slot=="cal" then local w=Works.WHEELS[m.asset] return w~=nil and w.cal~=nil end
     if slot=="rims" then local w=Works.WHEELS[m.asset] return w~=nil and w.rim~=nil end
+    if slot=="armour" then return Works.PLATES[m.id]==true end
     if slot=="air" then return m.air~=true and m.class==3 end
     return true
 end
@@ -15753,6 +15769,8 @@ end
 -- one bullet in the car of player p: what it struck is counted, his own device and everybody near draw it. by: who fired, his device
 -- has drawn it already
 function Force.mark(p,q,dir,by)
+    local share=Force.share and Force.share(p) or 1
+    if share<.8 and q.Y<-.25 and math.random()>share then q=V(q.X,-.1,q.Z) end -- R98: run-flat tyres: the bullet leaves a mark on the door instead
     local code,kind,wheel=Force.vehicleHit(p:GetAttribute("PatrolDamage") or 0,q,p:GetAttribute("PatrolMid")==true)
     p:SetAttribute("PatrolDamage",code)
     local remote=Force.remote
@@ -16871,7 +16889,7 @@ Copter.models={
         text="Самый быстрый. Тонированные стёкла, места для всей компании"},
 }
 -- R91: the flying scooter of the special collection (module Perks). Not in the hall: it comes when it is called, wherever he stands
-Copter.BIKE={id="skybee",asset="r91_scooter",bike=true,title="SKYBEE",price=0,seats=1,top=215,climb=60,turn=2.2,grip=2.1,radius=2.6,tall=5.2,length=12,eye=V(0,6.15,-.35),color=1,spool=.8,text="Летающий мопед"}
+Copter.BIKE={id="skybee",asset="r91_scooter",bike=true,title="SKYBEE",price=0,seats=1,top=215,fast=1.6,climb=60,turn=2.2,grip=2.1,radius=2.6,tall=5.2,length=12,eye=V(0,6.15,-.35),color=1,spool=.8,text="Летающий мопед"}
 Copter.assets={{"r91_scooter",86576433161173},{"r72_light",97247192153531},{"r72_mid",102796490621446},{"r72_big",132748759853928}}
 Copter.colors={{"БЕЛЫЙ",0xE9EDF0},{"ЧЁРНЫЙ",0x121417},{"ГРАФИТ",0x4A5058},{"СИНИЙ",0x16457E},{"БОРДОВЫЙ",0x6E1420},{"ЗЕЛЁНЫЙ",0x1D4A38},{"ПЕСОЧНЫЙ",0xC2A878},{"ОРАНЖЕВЫЙ",0xD9691E}}
 -- the second colour: stripe and nose, by the number of the first
@@ -16902,10 +16920,14 @@ function Copter.read(s)
     if not byId[id] then return nil end
     return {id=id,m=byId[id],color=tonumber(color),x=tonumber(x),y=tonumber(y),z=tonumber(z),yaw=tonumber(yaw)}
 end
+-- R98: the rockets of the bike: four in the tubes, a new one every 2.2 seconds. The server fires them like every other rocket.
+Copter.ROCKET={title="РАКЕТА SKYBEE",damage=150,arc=520,drop=6,radius=13,range=900,zero=0}
+Copter.TUBES,Copter.RELOAD,Copter.PACE=4,2.2,.3
+function Copter.tubes(n,since) return min(Copter.TUBES,n+max(0,since)/Copter.RELOAD) end
 -- One step of a flight, checked: may it get from a to b in dt seconds?
 function Copter.legal(m,a,b,dt)
     local flat=math.sqrt((a.x-b.x)^2+(a.z-b.z)^2)
-    return flat<=m.top*1.12*dt+14 and abs(a.y-b.y)<=(m.climb*1.5+20)*dt+12
+    return flat<=m.top*(m.fast or 1)*1.12*dt+14 and abs(a.y-b.y)<=(m.climb*1.5+20)*dt+12
 end
 -- ===================================================================== server
 function Copter.server(c)
@@ -17046,6 +17068,19 @@ function Copter.server(c)
         show(p)
         release(p,C(x,y+3.4,z)*A(0,-yaw,0)*C(-f.m.radius-3.5,0,-4))
     end
+    function S.rocket(p,aim)
+        local f=S.fly[p]
+        if not f or not f.m.bike or not c.launch or typeof(aim)~="Vector3" or aim~=aim then return false end
+        local t=os.clock() local n=Copter.tubes(f.tubes or Copter.TUBES,t-(f.tubesAt or 0))
+        if n<1 or t-(f.shotAt or -9)<Copter.PACE-.1 then return false end
+        local from=V(f.x,f.y+2.6,f.z) local d=aim-from
+        if d.Magnitude<5 or d.Magnitude>2200 then return false end
+        f.tubes,f.tubesAt,f.shotAt=n-1,t,t
+        local params=RaycastParams.new() params.FilterDescendantsInstances={p.Character} params.RespectCanCollide=true
+        local dir=d.Unit local wall=workspace:Raycast(from,dir*9,params)
+        c.launch(p,nil,"rocket",Copter.ROCKET,wall and wall.Position-dir*.6 or from+dir*9,dir,params)
+        return true
+    end
     function S.cancel(p) -- leaves, dies: the machine goes home
         local f=S.fly[p]
         if not f then return end
@@ -17080,6 +17115,7 @@ function Copter.server(c)
         elseif op=="board" then S.board(p)
         elseif op=="land" then S.land(p,a,b,d,e)
         elseif op=="crash" then S.crash(p)
+        elseif op=="rocket" then S.rocket(p,a)
         elseif op=="ready" then show(p) end
     end)
     -- ---------- the decks themselves: real parts, so that a machine, its pilot and his guests stand on them
@@ -17343,17 +17379,18 @@ function Copter.world(G,R,skip)
 end
 -- The motion itself, free of pictures: s holds x,y,z,yaw,vx,vy,vz; stick x,y -1..1, lift -1..1. Returns "crash" or nil.
 function Copter.step(m,s,x,y,lift,dt,W)
+    local top=m.top*(s.fast or 1)
     -- on the ground nothing happens until the rotor turns fast enough
     if s.ground and s.power<.92 then lift=0 end
     local ease=function(old,new,rate) return old+(new-old)*(1-math.exp(-dt*rate)) end
     s.sx,s.sy=ease(s.sx or 0,s.ground and 0 or x,3.2),ease(s.sy or 0,s.ground and 0 or y,2.2) -- the stick has weight
     local flat=math.sqrt(s.vx^2+s.vz^2)
-    s.turn=ease(s.turn or 0,s.sx*m.turn*(1-.38*min(1,flat/m.top)),4)
+    s.turn=ease(s.turn or 0,s.sx*m.turn*(1-.38*min(1,flat/top)),4)
     s.yaw+=s.turn*dt
     local fx,fz=sin(s.yaw),-cos(s.yaw)
     -- it goes where the disc leans: forward speed follows the nose, a turn carries it sideways a little
     local f,q=s.vx*fx+s.vz*fz,s.vx*-fz+s.vz*fx
-    local want=s.ground and 0 or s.sy*(s.sy<0 and m.top*.32 or m.top)
+    local want=s.ground and 0 or s.sy*(s.sy<0 and top*.32 or top)
     f=ease(f,want,(abs(s.sy)>.08 and .42 or .5)*m.grip) q=ease(q,0,1.15*m.grip)
     s.vx,s.vz=fx*f-fz*q,fz*f+fx*q
     local near_=clamp((s.above or 0)/26,0,1) -- close to the ground everything is gentle
@@ -17367,7 +17404,7 @@ function Copter.step(m,s,x,y,lift,dt,W)
     local n,safe=W.block(from,to,m.radius,m.tall)
     if n then
         local speed=-(s.vx*n.X+s.vz*n.Z)
-        if speed>62 then return "crash" end
+        if speed>(m.bike and 118 or 62) then return "crash" end
         if speed>0 then s.vx+=n.X*speed*1.35 s.vz+=n.Z*speed*1.35 s.bump=speed end
         to=V(safe.X,to.Y,safe.Z)
     end
@@ -17375,16 +17412,16 @@ function Copter.step(m,s,x,y,lift,dt,W)
     local rest=water and floorY+5 or floorY+.05
     if to.Y<=rest then
         local flat=math.sqrt(s.vx^2+s.vz^2)
-        if not s.ground and (flat>95 or s.vy<-46) and not water then return "crash" end
+        if not s.ground and (flat>(m.bike and 210 or 95) or s.vy<(m.bike and -75 or -46)) and not water then return "crash" end
         to=V(to.X,rest,to.Z) s.vy=max(0,s.vy)
         s.ground=not water and lift<=0
         if s.ground then s.vx*=max(0,1-dt*5) s.vz*=max(0,1-dt*5) end
     elseif to.Y>rest+.4 then s.ground=false end
     s.x,s.y,s.z=to.X,to.Y,to.Z s.above=s.y-floorY s.water=water
     if lift>0 and s.ground then s.ground=false end
-    local ahead=f/m.top
-    s.pitch=ease(s.pitch or 0,s.ground and 0 or -s.sy*.2-ahead*.07+clamp((f-want)/m.top,-1,1)*.05,2.4)
-    s.roll=ease(s.roll or 0,s.ground and 0 or -s.turn*(.1+.42*abs(ahead))+clamp(q/m.top,-1,1)*.3,2.4)
+    local ahead=f/top
+    s.pitch=ease(s.pitch or 0,s.ground and 0 or -s.sy*.2-ahead*.07+clamp((f-want)/top,-1,1)*.05,2.4)
+    s.roll=ease(s.roll or 0,s.ground and 0 or -s.turn*(.1+.42*abs(ahead))+clamp(q/top,-1,1)*.3,2.4)
     return nil
 end
 -- ===================================================================== device
@@ -17418,6 +17455,11 @@ function Copter.client(c)
     local pad=box(gui,0,1,34,-30,168,168,ink,.45,true) local nub=box(pad,.5,.5,0,0,66,66,white,.35,true)
     local up=button(gui,1,1,-34,-128,104,88,"▲",30) local dn=button(gui,1,1,-34,-30,104,88,"▼",30)
     local out=button(gui,1,1,-152,-30,116,64,"ВЫЙТИ",16,rgb(0x24303C),.1)
+    -- R98: the bike: rockets and turbo, a ring on what the rocket will follow
+    local shoot=button(gui,1,1,-152,-108,116,110,"РАКЕТА",17,rgb(0xB23A2E),.05) local turbo=button(gui,1,1,-284,-30,116,72,"ТУРБО",17,rgb(0x2C6FB2),.1) shoot.Visible=false turbo.Visible=false
+    local pips={} for i=1,Copter.TUBES do local d=Instance.new("Frame") d.AnchorPoint=Vector2.new(.5,1) d.Position=UDim2.new(0,58+(i-(Copter.TUBES+1)/2)*20,1,-12) d.Size=UDim2.fromOffset(14,8) d.BackgroundColor3=white d.BorderSizePixel=0 d.Parent=shoot local u=Instance.new("UICorner") u.CornerRadius=UDim.new(0,3) u.Parent=d pips[i]=d end
+    local gas=Instance.new("Frame") gas.AnchorPoint=Vector2.new(0,1) gas.Position=UDim2.new(0,14,1,-10) gas.Size=UDim2.fromOffset(88,6) gas.BackgroundColor3=mint gas.BorderSizePixel=0 gas.Parent=turbo
+    local ring=Instance.new("Frame") ring.AnchorPoint=Vector2.new(.5,.5) ring.Size=UDim2.fromOffset(44,44) ring.BackgroundTransparency=1 ring.Visible=false ring.Parent=gui do local u=Instance.new("UICorner") u.CornerRadius=UDim.new(1,0) u.Parent=ring local e=Instance.new("UIStroke") e.Name="Edge" e.Thickness=2.5 e.Color=amber e.Parent=ring end
     local keys=box(gui,0,1,24,-22,430,40,ink,.35) local keysText=word(keys,"W S вперёд и назад   •   A D поворот   •   ПРОБЕЛ вверх   •   CTRL вниз   •   F выйти",12,rgb(0xDCE4EA),Enum.Font.GothamMedium)
     gui.Parent=player:WaitForChild("PlayerGui")
     local toastTill=0
@@ -17455,6 +17497,40 @@ function Copter.client(c)
         if io==touch then touch=nil stick=Vector2.zero nub.Position=UDim2.fromScale(.5,.5) end
         if lookTouch and io==lookTouch.io then lookTouch=nil end
     end)
+    local boosting,firing=nil,nil
+    turbo.InputBegan:Connect(function(io) if io.UserInputType==Enum.UserInputType.Touch or io.UserInputType==Enum.UserInputType.MouseButton1 then boosting=io end end)
+    shoot.InputBegan:Connect(function(io) if io.UserInputType==Enum.UserInputType.Touch or io.UserInputType==Enum.UserInputType.MouseButton1 then firing=io K.rocket() end end)
+    input.InputEnded:Connect(function(io) if io==boosting then boosting=nil end if io==firing then firing=nil end end)
+    input.InputBegan:Connect(function(io,used) if K.flying and not used and (io.UserInputType==Enum.UserInputType.MouseButton1 or io.KeyCode==Enum.KeyCode.ButtonX) then firing=io K.rocket() end end)
+    -- what the rocket goes for: police, other players and their machines first, then any car, close to the middle of the picture; else the point one looks at
+    function K.aim()
+        local f=K.flying if not f then return end
+        local cam=workspace.CurrentCamera.CFrame local from=V(f.s.x,f.s.y+2.6,f.s.z)
+        local nose=A(0,-f.s.yaw,0).LookVector local look=(V(nose.X,0,nose.Z)+V(0,cam.LookVector.Y*.55+.02,0)).Unit
+        local best,bk
+        local function try(p,vel,wide,worth)
+            local d=p-from local l=d.Magnitude if l<16 or l>700 then return end
+            if vel then p+=vel*(l/Copter.ROCKET.arc) d=p-from end
+            local a=math.acos(clamp(d.Unit:Dot(look),-1,1)) if a<wide and (not bk or a*worth<bk) then best,bk=p,a*worth end
+        end
+        local street=c.street or {}
+        for _,k in ipairs(street.cops or {}) do if not k.dead and k.v then try(V(k.v.x,(k.v.y or 0)+2.2,k.v.z),k.v.speed and V(sin(k.v.yaw),0,-cos(k.v.yaw))*k.v.speed,.42,.5) end end
+        local force=street.force for _,n in ipairs({"tank","tank2","air"}) do local u=force and force[n] if u and not u.down and u.frame then try(u.frame.Position+V(0,n=="air" and 0 or 4,0),nil,.45,.45) end end
+        for p,o in pairs(K.shown) do if p~=player and o.goal and p:GetAttribute("Flying") then try(o.goal.Position+V(0,3,0),o.speed,.42,.4) end end
+        for _,a in pairs(c.flow and c.flow.remote or {}) do if a.obj and not a.boomed then try(V(a.x,a.y+2.2,a.z),V(a.vx or 0,0,a.vz or 0),.42,.4) end end
+        for _,a in ipairs(c.flow and c.flow.cars or {}) do if a.obj and not (a.guns and a.guns.burnt) and a.x then try(V(a.x,(a.y or 0)+2,a.z),V(sin(a.yaw or 0),0,-cos(a.yaw or 0))*(a.velocity or 0),.3,1) end end
+        if best then return best,true end
+        local rp=RaycastParams.new() rp.FilterDescendantsInstances={folder,player.Character} rp.RespectCanCollide=false
+        local hit=workspace:Raycast(from+look*10,look*680,rp) return hit and hit.Position or from+look*680,false
+    end
+    function K.tubes() local f=K.flying return f and Copter.tubes(f.tubes or Copter.TUBES,os.clock()-(f.tubesAt or 0)) or 0 end
+    function K.rocket()
+        local f=K.flying if not f or not f.m.bike or f.sent or f.s.ground then return false end
+        local t=os.clock() local n=K.tubes() if n<1 or t-(f.shotAt or -9)<Copter.PACE then return false end
+        local aim=K.aim() if not aim then return false end
+        f.tubes,f.tubesAt,f.shotAt=n-1,t,t f.kick=1 net:FireServer("rocket",aim) K.shots=(K.shots or 0)+1
+        return true
+    end
     local axes={x=0,y=0,l=0,r=0}
     input.InputChanged:Connect(function(io)
         local d=function(n) return abs(n)<.14 and 0 or n end
@@ -17543,11 +17619,11 @@ function Copter.client(c)
         pad.Size=UDim2.fromOffset(low and 138 or 168,low and 138 or 168) pad.Position=UDim2.new(0,low and 26 or 34,1,low and -12 or -30)
         for i,b in ipairs({dn,up}) do b.Size=UDim2.fromOffset(low and 92 or 104,low and 74 or 88) b.Position=UDim2.new(1,low and -24 or -34,1,low and -14-(i-1)*82 or -30-(i-1)*98) end
         K.put={} for _,n in ipairs({"NYDArms","NYDPhotoButton"}) do local g=player.PlayerGui:FindFirstChild(n) if g and g.Enabled then g.Enabled=false K.put[#K.put+1]=g end end -- no gun, crouch and photo buttons at the stick
-        K.say(o.m.bike and "ДЕРЖИТЕ ВВЕРХ, ЧТОБЫ ВЗЛЕТЕТЬ" or "ВИНТ РАСКРУЧИВАЕТСЯ. ПОТОМ ДЕРЖИТЕ ВВЕРХ",4)
+        keysText.Text=o.m.bike and "W S A D полёт   •   ПРОБЕЛ и CTRL высота   •   SHIFT турбо   •   ЛКМ ракета   •   F выйти" or keysText.Text K.say(o.m.bike and "ДЕРЖИТЕ ВВЕРХ, ЧТОБЫ ВЗЛЕТЕТЬ  •  РАКЕТЫ НАВОДЯТСЯ САМИ" or "ВИНТ РАСКРУЧИВАЕТСЯ. ПОТОМ ДЕРЖИТЕ ВВЕРХ",4)
     end
     function K.finish()
         if not K.flying then return end
-        K.flying=nil gui.Enabled=false touch=nil lookTouch=nil
+        K.flying=nil gui.Enabled=false touch=nil lookTouch=nil boosting=nil firing=nil shoot.Visible=false turbo.Visible=false ring.Visible=false
         for _,g in ipairs(K.put or {}) do g.Enabled=true end K.put=nil
         workspace.CurrentCamera.FieldOfView=70
         c.freeze(false)
@@ -17580,6 +17656,14 @@ function Copter.client(c)
         if f.t%2<dt then W.filter() end
         local x,y,l=controls()
         if f.sent then x,y,l=0,0,0 end
+        if f.m.bike then -- turbo: three and a half seconds in the tank, six to fill it
+            local on=(boosting~=nil or held[Enum.KeyCode.LeftShift] or K.testTurbo) and not s.ground and (f.gas or 1)>(f.turbo and 0 or .12)
+            f.turbo=on f.gas=clamp((f.gas or 1)+(on and -dt/3.5 or dt/6),0,1) if on then y=1 end
+            s.fast=(s.fast or 1)+((on and f.m.fast or 1)-(s.fast or 1))*min(1,dt*(on and 3.2 or 1.4))
+            if firing then K.rocket() end
+            gas.Size=UDim2.fromOffset(floor(88*f.gas),6) local n=K.tubes() for i,d in ipairs(pips) do d.BackgroundTransparency=n>=i and 0 or .75 end
+            local aim,locked=K.aim() local p,seen=workspace.CurrentCamera:WorldToViewportPoint(aim) ring.Visible=seen and p.Z>0 and not s.ground ring.Position=UDim2.fromOffset(p.X,p.Y) ring.Edge.Color=locked and rgb(0xFF5640) or amber
+        end
         s.power=o.u.rate
         if not f.sent then
             local left=dt
@@ -17607,7 +17691,7 @@ function Copter.client(c)
         local at=eye+dir:VectorToWorldSpace(V(0,0,far))
         local floorY=W.floor(at.X,at.Y+30,at.Z) if at.Y<floorY+3 then at=V(at.X,floorY+3,at.Z) end
         cam.CFrame=CFrame.lookAt(at,eye+V(sin(s.yaw),0,-cos(s.yaw))*8) cam.Focus=C(eye)
-        cam.FieldOfView=70+9*clamp(math.sqrt(s.vx^2+s.vz^2)/f.m.top,0,1)
+        cam.FieldOfView=70+9*clamp(math.sqrt(s.vx^2+s.vz^2)/f.m.top,0,1)+(f.m.bike and 11*clamp((s.fast or 1)-1,0,.6)/.6 or 0) shoot.Visible=f.m.bike==true and not s.ground turbo.Visible=shoot.Visible and input.TouchEnabled if not f.m.bike then ring.Visible=false end
         if toast.Visible and os.clock()>toastTill then toast.Visible=false end
         local text=s.ground and s.power<.92 and string.format(f.m.bike and "ЗАПУСК ТУРБИНЫ   %d%%" or "РАСКРУТКА ВИНТА   %d%%",floor(s.power/.92*100)) or string.format("%d КМ/Ч     ВЫСОТА %d М%s",floor(math.sqrt(s.vx^2+s.vz^2)+.5),floor(max(0,s.above or 0)*.28+.5),s.ground and "     ГОТОВ" or s.water and "     ВОДА" or "")
         if text~=lastDash then lastDash=text dashText.Text=text dashText.TextColor3=s.ground and mint or s.water and amber or white end
@@ -21243,6 +21327,7 @@ function Dents.install(G)
         local roof=rec.roof or 0
         local F,I=G.crushField(meta,rec.dents,roof),G.crushField(meta,rec.dents,roof,true)
         local frame=obj:GetPivot()
+        rec.field=F
         G.bendBones(rec.bones,frame,F) G.bendBones(rec.inner,frame,I)
         if not meta.doorStatic then
             rec.fit={L=hangDoor(meta,F,"L",roof),R=hangDoor(meta,F,"R",roof)}
@@ -21277,7 +21362,7 @@ function Dents.install(G)
             G.unbendBones(rec.bones) G.unbendBones(rec.inner)
             G.wheelPush(obj,nil)
         end
-        rec.dents={} rec.roof=nil rec.bent=nil rec.fit=nil rec.angle=nil rec.lost=nil rec.sprung=nil
+        rec.dents={} rec.roof=nil rec.bent=nil rec.fit=nil rec.angle=nil rec.lost=nil rec.sprung=nil rec.field=nil
         for _,side in ipairs({"L","R"}) do for _,k in ipairs(rec.doors[side]) do if k.part.Parent==obj then k.part.CFrame=frame*k.cf end end end
         for _,set in ipairs(rec.sets) do
             set.dead=nil
@@ -23362,7 +23447,7 @@ local floor,min,max,clamp=math.floor,math.min,math.max,math.clamp
 Perks.PASS={bolide=2133843877,scooter=2134264676,duplex=2134101573,fortress=2133692194,ramp=2134310396,minigun=2134045506,guard=2133959923} -- R96: created 28.12.2026 by .github/passes.py (branch nyd/assets)
 Perks.ITEMS={
     {id="bolide",price=200,car="r91_bolide",title="ZEPHYR X1",kind="ГИПЕРКАР",text="Самая быстрая машина города: 468 км/ч и полный привод. Цвет выбираете сами",color=0xC9A24A},
-    {id="scooter",price=200,title="SKYBEE",kind="ЛЕТАЮЩИЙ МОПЕД",text="Вызывается по телефону куда угодно, взлетает с места и садится на любую крышу",color=0xF5B800},
+    {id="scooter",price=200,title="SKYBEE",kind="ЛЕТАЮЩИЙ МОПЕД С РАКЕТАМИ",text="Самонаводящиеся ракеты и турбо. Вызывается по телефону куда угодно, взлетает с места и садится на любую крышу",color=0xF5B800},
     {id="duplex",price=200,flat="duplex",title="ZENITH",kind="ДВУХЭТАЖНЫЕ АПАРТАМЕНТЫ",text="Зал высотой в два этажа, камин до потолка, спальня с ванной над городом, площадка для вертолёта",color=0x7FD0B0,image=101467157605354},
     {id="fortress",price=150,car="r91_fortress",title="FORTRESS",kind="БРОНИРОВАННЫЙ ВНЕДОРОЖНИК",text="Весит почти пять тонн. Две трети любого удара и выстрела остаются в броне",color=0x8E938A},
     {id="ramp",price=150,car="r91_ramp",title="KICKER",kind="МАШИНА-ТРАМПЛИН",text="Встречные машины и полиция взлетают по ней в воздух",color=0xE8493F},
@@ -24447,6 +24532,98 @@ function Park.client(c)
     return K
 end
 return Park
+]]></ProtectedString>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="NYD_Shells">
+        <Properties>
+          <string name="Name">Shells</string>
+          <ProtectedString name="Source"><![CDATA[-- made by tools/cars/shellmap.py: the outer shape of the car bodies for bullets (module Geometry, G.trueHit)
+return {NY=14,NZ=20,NX=4,
+ r63_sirocco_v3="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGi2yADCw9LNy8vN0NTV1QDCAJMAAKnIAADI1NDPzcvJyNjWAAAAxQBosccAAMjUz8/Pzs3N0NUAAADLmACrxADCyNTOzs/Ozs7R1QDCAMsAAIPBAAAA08zNzs7NzdHUAAAAyngAALjSAADOysrLy8vMz9MAAADIgwAAAMDV08bCw8THx8jL0NcA170AAAAAALq8te2ztba5vcPI0NHLvAAAAAAAAJ+r3KmnpaKbobrAvreiaAAAAAAAAJChnpyal5KKq6FwAAAAAAAAAAAAAH2UkpCMh5FsAAAAAAAAAAAAAAAAAGyEgn1vAAAAAAAAAP//BwcBBQwVIC4/TFlq//8ICgMHDhchL0BNW2v//w0PDQwUGyQzQ1Fh////JCQkJSYqMVpd///////r8vHv8/b29fbavZz//+vy6PTy9fT09dy7nv//6PHx7/Hy7u7wx67///+JcObm5eXi1WD///8=",
+ r63_velaro_v3="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAF4AAAAAAAAAAAAAAAAAAHW2yHh4ynjHw8G/vr/ExXBwcGwAALTIeL94eM/PzcrIyMnLcL5wygBmtsl4v3h4z8/Ozs3Nzc9wvnDNAHm2ynh4eADR0dHR0NDR0nCLcM+GAKzIeHh409PT09PT09PTcHBw0KMAALbTeHjS0tPT09PS09NwdHDOogAAAMDW1gDOzMzMy8zP0tRwcMyUAAAAALW7odgAuby9wcjN0dTSyAAAAAAAAABvqAAAAACtrr/HysW5AAAAAAAAAAB9AAAAAJqZlH0AAAAAAAAAAAAAAACDAAAAioQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//AQUCAQgUJEBJVF9s/0YDDQUDCxcoRE1YY///OgkQCggOFiVNV2Fu////JSUkIyQoMV/////////r9vn5+Pb49vSdbm3/R+Xv9vb4+Pf08qNj//87uvHz8/X19PDqu2////8oc+fo6Ofl4f////8=",
+ r64_vxr_v3="AAAAAAAAAAAAAAAAAAAAAAAAAABq1uAAnp7a2tzd3uDh4+QAAIQAAADF5J6entLU1tbX2NrbpKSlpZUAANTanp6e1NfNAMnK3eCkpKWlzABY29yenp7X2NjPy8nL46SkpaXTAADF3J6entjZ2dnVzsvjpKSlpdYAALXYnp7f2dnZ2trc2OHjpKXg0wAAAM6entzY2NfY2Nrd4OKkpeDMAAAAANHa2NXT09TV19rd4KSl34YAAAAAAABtlgCnqa2+xsrM1NjNAAAAAAAAAAB1kPqXlZGKgXEAAAAAAAAAAAAAAAB3hIWDf3hqAAAAAHhyAAAAAAAAAABrbm5oWAAAAAAAygAAAAAAAAAAAAAAAAAAAAAAAAAAAP8LDQkEBgwWIjtETliM/wsNBgYIERsoQElTXv//BwsLCwsRGSdPXf////8PFxEQFhogKbv//////73r8O7y7+3syLatooz/2Ojw7vHt7OvOwbGe//+95+zu8O7s5uaT/////7bi5unq6efk2v////8=",
+ maywald_v3="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAM/s7Ozs7Ozs1wAAAAAAAADCAAAA2dvc3t7e3N7dAAAAAAAAkdUAAADZ19fX1tbX19sAAADo24uA2AAAAN/d3t3d3d3c3wAAAObcoH/XAAAA4N3e3t7e3t/hAAAA5d65f9Dh5+fg3t7e3t/f4OHrAPDl3LZ4wNXg3dvb29zd3d/h4uTm5+DYrgBwpLvHzc/R0tTW19nf3dzb2NKoAAAAAGZ73by8vb/Dw8TFxcXFwGsAAAAAAACwsrOzt7SzsrOysbKsAAAAAAAAAACsqaqtqqqpqKelppIAAAAAAAAAAACfoaGdnJyamZuYZgAAAAAAAAAAAACOAG4Ah4V3ZnUAAP//CgEDDAICDTRMVmF///8LAwQMAwQPNkxXYob//wwGCAgJChZGT1pl//9FRA8PDxIYSVD///////8W9vj5+Pb09fPt6eL//wz1+Pj29vb08Ozo3///DN/29vX19fLt6OT//6rf7O/w7+7rV/////8=",
+ hai_v3="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH7YAAAAAAAAAAAAAAAAAAAAwQAAYNoAAADc19fX19fY2QAAAADey5h91gAAAN/a29ze4ODgAAAAAOHSqobQAAAA4Nvc3N3e3+HlAAAA4NOresrjAADf3d3e3t/g4uUAAOrd0akAr9fl4dzb3N3e3+Dh5Ovs5dnLoQAAqMXO0tXX2drc3d/h5OXd0sF5AAAAAIa6xNjJzM7Oz9HRz8e7pwAAAAAAAAAA4bu8vLy7ubezr5wAAAAAAAAAAABlsLGysrGvrKeUAAAAAAAAAAAAAAB+pKSlo6KedwAAAAAAAAAAAAAAAAAAjpKObAAAAAAAAP//EgIDAAAEFTFSW2Z1//8JAwQDAwcXMVNdaHj////oBwkJDRs6VmFshP//EA8OEhQbOFxc//////8W9fj49/n28+TXyLH//wn1+Pj5+PXx4tXFrf////X29vb18u3e0L+Z///X5unk6eTfw2L///8=",
+ sonder_v3="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAhccAAAAAAAAAAAAAAAAAAADIhYWF0c/Pz87Ozs/QhYWF0MAAbcyFhYXU0tPT09PT09WFhYXVyKd7y4WFhdbU1NTV1dXW2IWFhdXJqlvFhYWF2NjZ2dna2trbhYWF1curAMDZhd3Z2tvb3N3d3t7fhd7SyIkAms7W19fY2tvc3N3d3t3d18/EAAAAAK/FztLV19fY2NjY19TQycAAAAAAAAAAwvTFyMrKysnHw72zogAAAAAAAAAA6bm6vby8u7m2rAAAAAAAAAAAAAB8rq6vr6+vrqcAAAAAAAAAAAAAAACboaGioaKdAAAAAAAAAAAAAAAAAABwk5OSiAAAAAAAAP//CQMEBAYIG0hSW2Vy//8KBAUGCAsgSVNcZXT/QQ8QCAsMEiVOVl9qfP//FRMVFhggRldb//////8J+vn49fPx8tnPw7H//5/5+fj08/Lw183Br/9B1Pf29vPx7+zTx7ui///d4+Pj4NzRXF////8=",
+ kaban_v3="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADGAHV1y8zMzc3Nzc3NAAAAAAAAAMt1dXXS09TU1NTU1NSFhYXKxK6cznZ1ddXW19fX19fX14WFhdHKwQDFdnbU19fY2NnZ2dnZhYWF0svDAMTUdtTV1tbX19fX19fWhdHJwrkAv8vQ0tTV1tbW19fX19bTz8nCuQAAeMXLz9DQ0dHS0tLT1s/Lxr+3AAAAAAB1w+fGx8jHx8jHyMO+tq0AAAAAAAAAv7y9vr69vb28twAAAAAAAAAAAACVr7GysrGxsa6OAAAAAAAAAAAAAACjpKSkpKOjnQAAAAAAAAAAAAAAAACTlZWVlJEAAAAAAP//BQ8ACAsIFj1QWWFq//8GDwMGDAoaQVJaYmz//wkMBgkLDiNHVF1mcf///xUTGBwmQVz///////8XF/n6+Pf29tvRxrz//wbw+fr49/f22tDGuv//PfT4+ff39/bYzsO3////r+Dj0s/GX/////8=",
+ suprema_v3="AAAAAAAAAAAAAAAAAAAAAAAAAACE2N0AAAAAAAAAAAAAAAAAAAAAAACo4QAAW+Lm5+nq6ejpAAAA4NCKALXdb3IA4+Tl5+nq6+oAAADj0YYAsdwAogDl5eXl5OLq6wAAAOXHngCu14ediOjo6eno5ufqAAAA5MWEAKDOkIuN6Ojp6ejm4eftdXXixI8AW8Df6Ofm5eXl4+Hd2Ol17N7EgQAAdbzV2tzW2dnY19XS3eTh078AAAAAAGSFornCxMPDw8LAx8GihgAAAAAAAAAAAK/rtrW0sLKnnHoAAAAAAAAAAAAAAK2sq6mnpJ15AAAAAAAAAAAAAAAAAKKgn5yVAAAAAAAAAAAAAAAAAAAAAJGOfgAAAAAAAP8ACRIIAwYOGjFjbXeG/wMJEgkHDBIcNWRueIX/BxAYEA0QFiNJaHJ8jf8PGRoaHR8kMv9y/////yTj+fn29Pj19vfUwaf/JO32+PX19vPx4tK/q/8k6en28/Ty8OHVybmX/yTo6OTi5OTe/3f///8=",
+ civic_v3="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAABmAAAAAAAAAAAAAAAAAAAAAIfFhoaHh87Nzc/Q0dHRz4eHh8xwAMfUh4eH19fX19jY2djYh4eH07CMyNWHh4fa2tra2tvb2tqHh4fWuQC0yoeH3Nra29vb3Nzc3OWHh9a7AJ7D1drW2Nna2tvb29zb3eXf0FsAAHfDzdHV1tfY2dna2tnY2NTNbQAAAABmucfJzM/R09bX1tXTz8ltAAAAAAAAAL+7vb7AxcXFxsfDuwAAAAAAAAAAd7Cys7W4urm4t7SXAAAAAAAAAAAAo6WnqauurayrnAAAAAAAAAAAAAAAmZianZ+fnpYAAAAAAAAAAAAAAAAAdoiLjYuEAAAAAP8lAgcABwkYNFBaZG57/yoECAIHCxo3UlxmcH///wgHBw0RIT5VX2lz////FRkYISY6dWD//////0fe+fr69fPy9O3j2M7/Ne/4+fn09fXz7OLXzf//vfb39/Ly8vDo3dH///+87O/v6ebdY/////8=",
+ e46_v3="AAAAAAAAAAAAAAAAAAAAAAAAAACS6JycnPXi4uPj4+Li4QAAAAAAAGLOnJyc9eTk5eXl5uXknJyc8cyrb9OcnJz14uLj4+Pj4+KcnJzy1K9105ycnOXj5OTk5OXk45ycnOHXuwDAnJyc5eTk5OXl5ubknJyc5NrDALDlnJzk4+Pk5OTl5OL0nJzVyowAAKrt2t/h4uLj4+Pj4d/14tHHYgAAAACpw9PX2drc3d7e3dnUzcMAAAAAAAAApOzExsfIycfGx8S+tl8AAAAAAAAAtrm6u7y8u7m3spEAAAAAAAAAAAAArK2ur7CurKqAAAAAAAAAAAAAAAB6np+foZ+fgwAAANIAAAAAAAAAAABqi5CRjXEAAAAAAP8BCgkBCQgSJEZTXWhz/wIHCQIJChMrS1VfaXT/Bg0JCA4PHDVPWGJsjP8LExERGB0pS17//////8n39/j59fTz9eTTx7v/yfb2+Pn19PP04tHFuf/J9fX3+PTz8vPbzcCi/7Dm6+/x5N/ZYv////8=",
+ challenger_v3="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAJYAAAC7bGxsbMjHyMbGxsXKeHh4xbMAAMVsbGza0NDR0dDQz9N4eHjPvJSlymxsbN/V1dXV1dXU13h4eNTFr63NbGxs3tjY2NjY2NfWeHh41Mq+AM7cbGzY2dra2tra2djieI/RzMR6y9Lg39na29vb29va2d/i3dHNwgB/wsfLztDR0tPT1dTY2NrU0cwAAAAAYm2Oob73wMDBxM3PzcvGvgAAAAAAAAAAsOu0tLS0t7u2nAAAAAAAAAAAAABtqqmpqamtqp4AAAAAAAAAAAAAAAB5np2cnZ2TAAAAAAAAAAAAAAAAAAAAYW5rAAAAAAAAAP//BwcBAAkDDRtPWWV2//8JCQICCwQOJVFcZ3z//wwKBQQNBxVFWGJt//9GGRcVFRMYRmX////////p9fj5+vPz9NbJvqz///D09/j58/P01Me8p///6vT19/jz8vLQw7j//0yt293d4uTivv////8=",
+ porsche911_v3="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACM2QAAAAAAAIPL23O1c9nV1dXV1dfhfX19y7p/X8vdc8Fz29bV1dTU1+N9u33YwZBvzd5zu3Pc2dnZ2NbY5H67ftnAiHfK3XN8c93c3Nvb2dnifn9+2cKSAJrYc3x13t3d3dzb2uB/f+PWwZIAAMzgfOLc3Nzc3N7Z3eR/4NC3agAArM7Z1tTV1dbW1dPV3uDXw6MAAAAAAABufrr0u7u8u7q9v6yKjAAAAAAAAAAAlOWysa+qpZ6YhgAAAAAAAAAAAAAApqinpZ+ak4EAAAAAAAAAAAAAAABYnZuYlI0AAAAAAAAAAAAAAAAAAABdhoRhAAAAAAAAAP+XAQMBAgkUIz5TXWdz/5cCAwMECxYmQVZfanX/nggRCgkQGSdLXWdx//+lFBQTFRogLGP//////7Lx+vj3+ffr69rJuaP/svf49vj49evr18e2nv+p8vTz9PTv69nIuaX//6rb4eHh4NzUaf////8=",
+ gclass_v3="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAArNAAAAAAAAAAdMUAAAAAxMTExMXFxdkAAAAAzwB/xwAAAADJycnJysnJyQAAANbSAACy0AAA2MvLzMzMzMzLAAAAxb8AALa+2dnJzMzMzMzMzMza29vGs3UAtL3Dx8rNzc3Nzc3Nzc3Myse0hQAAAJKousjKycnJycnJyMfGw66HAAAAAAAAAPe9vcW9vb3FwcC+in4AAAAAAAAAvbm5wLm5ub+9vLkAYwAAAAAAAAC6tbW6tbW1urm3tQAAAAAAAAAAAACzs7Szs7O0tbOvAAAAAAAAAAAAAKipqampqampqaYAAP///wQCCgkKGlNXW19j////BAMJEQodU1dbX2P///8YCQ4PDitTV1tfZP//l04YHCL//1j/////////6erq+vr6+vjk4+L////t7ur6+vr6+OTj4v///+3u6unp6efm5OPh//+i6OnZ0///WP////8=",
+ wraith_v3="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH/Pf39/3t/e3d3d3Nzhf39/z7cAbNZ/f3/l5ebm5uXl5Oh/f3/XwoqS2X9/f+jp6urq6eno639/f9zLo3baf39/6uvs7Ozr6+rtf39/3MyreNh/f+zr6+3s7Ozr6+1/f+rayn1m1eXs6+rq6+zs6+vq6u3u5NXGdQCc2uHj5ebu6Ofn5uXj4+DXyr1iAAAApLXD0Nba29va2NTOxbOmlQAAAAAAAABjxfrGxsTBvbqwpIsAAAAAAAAAAACiu7q5t7SvqJYAAAAAAAAAAAAAAACtrq2rqKGPAAAAAAAAAAAAAAAAAACbnpiJAAAAAAAAAP//AgQAAgIEBR5QWWJt//8DBQIDAwUHIVFaY2///wgJBggIDBIoU1xmc///Eg8PDg8QF1Bj///////s9/r69/b08+HOu6j//9z2+fn29vPy4M27pv//8PP29/Py7+raw7WY///b4OXm5OHXtWj///8=",
+ corolla_t3="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAG62yAAAAMrKysrKysrKAAAAAAAAg5/KAAAAzMrJycnJycpnAAAAxZ9/uMwAAADOzs7Oz87MynAAAM/Gomu1zAAAz8/Q0NDR0M/NzAAAzsWkAKfG0QDPz9DQ0NDQ0M/ObQDLwY0Alr7JzczMzc7Ozs7Ozc3Nzci9aQAAp7zBwcDCxcfNycrKx8nIwrlqAAAAAK+30LS0tbW7vL6/wL+5qwAAAAAAAACvrKysra2sra2vrpYAAAAAAAAAAACioaGhoaGgnp6SAAAAAAAAAAAAAACUlJSTk5KTeQAAAAAAAAAAAAAAAAB5hYSDggAAAAAAAP//Aw0AAgsIFTFEUWBx//8EDgMEDgoWNEZTYXL//wkKCQsOEhs1SVZk//////8iISZ5/1FS//////+F+Pn69/f189/SxbX//3X4+Pn39fXy3tDDtP//g/X19vTx8e3bzrz//////9za1o7/Vlb///8=",
+ sprinter_t3="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWI6+k5OTzMzMzMzMzMzMk5OTxsXDg8WTk5PPz8/Pz8/Pz8/Tk5PHyMGHwcvRyMnJycnJycnJycjPy8jIvgC/yMjJycnJysrKysrKycnJycm5AJzDysrKysrKysrKysrKycnJyboAAF7C88LHysnGx8fHyMjIyMjHuQAAAADyvL2/xsPDw8PDw8PDw8S2AAAAALS3uLnAvb29vb29vb29vrcAAAAAALS0tbq3t7e3uLe3t7e3rAAAAAAAhbS1tra2tbW2tra2trWfAAAAAAAAqK2rq6urq6urq6urrYgAAAAAAAAAoaampqampqampaWkAP/UAAUCBQwdLDM7QkpW/9QDBgMHDh8tNDxDTFf/1AYKBwkRIi82PkVOW///PTkh//83Ov///////9r69/j4+Pf39/f39/T/8Pn2+Pf39/f39/f29P/a+PX29vb19fX19fPx//+zuMv//zs7//////8=",
+ eurovan_t3="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHW5ZnlmAAAAAAAAAAAAAHoAAAAAt8yDg4PJycjJycnJycmDgYLJyc0AxoGB0cjIxsfHx8fHx8iBgsfHxADGyMjJycnIycnJycnJycnJycnJbcjJycnKysjKysrK0srKysrKyskAgMHHx8jFx8nJycnJycnJycnJyAAAjsO+wMDFxsbGxsfGxsbGxsfGAAAAurq7vMG+vr6+w76+vr6+v78AAAC2t7e3vLq6urq+urq6urq7twAAAJazs7O4tbW1tbm1tbW1tbYAAAAAALCvr7OwsLCwtLCwsLCwtAAAAAAAiq6wsbGxsbGxsbGxsbGxAP//AQEFBwURGR8kKCw1//8FAQYHBhIcICUpLTb/KAcECAoHEx8kKCsvOf///+o2/5pX///////////19vX39/j29PTz8fD//9/29ff39/b09PPx8P/HzPb19/f39vX08/Hw////89T/pFz///////8=",
+ gourami_t3="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAG3Gnp2e4d/f397e3d3cmprRAAAAfNWe4Z7m5ebm5uXk4eObm97Wy32d1p+dnubk5eXl5OTl5pub49rRsJLWoZ6e5uXm5ubl5OXnm5vl29K3hdThn+fl5OXm5uXk4+acnOTY0Ld8zNrk5OLi4+Pj4+Ph4ufm3dTNnwCWx9LY297d3d3d3dzb3t3Vz8iMAAAAAJ3Bys7P0dHT09LSz8zIwXkAAAAAAACfwMLCwsHAv7y6tAAAAAAAAAAAAAC1tba2tbSzr6xvAAAAAAAAAAAAAACop6ioqKWiAAAAAAAAAAAAAAAAAACSmpyZfgAAAAAAAP//BAEFBQQCDClJUl1q//8FAgYGBgQOLEtVX23//wkIBQYICBI2UFljdv//Fw8PDw8UJmJX//////8E9fn5+ff29dzQxLH//wX1+fn49vb12c/Crv//CfP39/b09PPXzLyk//+q5Orr6uXdx1n///8=",
+ gclass_t3="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAArNAAAAAAAAAAdMUAAAAAxcXFxcXFxdkAAAAAzwB9xwAAAADJycnJysnJyQAAANbTAACyAAAA2MvLzMzMzMzLAAAAxb8AALa+2dnJzMzMzMzMzMza29vGs3UAs73Dx8rNzc3Nzc3Nzc3Myse0hQAAAJGousjKycnJycnJyMfGw66HAAAAAAAAAPe9vcW9vb3FwcC+i34AAAAAAAAAvbm5wLm5ub+9vLkAYwAAAAAAAAC6tbW6tbW1urm3tQAAAAAAAAAAAACzs7Szs7O0tbOvAAAAAAAAAAAAAKipqampqampqaYAAP///wQCCgkKGlNXW19j////BAMJEQodU1dbX2P///8XCQ4PDitTV1tfZP//l04YHCL//1j/////////6erq+vr6+vjk4+L////t7ur6+vr6+OTj4v///+3u6enp6Ofm5OPi//+i6enZ0///WP////8=",
+ coupe_v3="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIzGAAAAANfPzczLz9fW0gAAAAAAZrYAAAAA2crMztDS1NbbAAAA2ABlswBucnTbyczP0tXX2d8AAADaAHHDAAAAANvJzNDT1tnb3wAAANpgYrbcAADbxsnM0NPX2tzfAAAA2b0AlNMAANrY2NjZ2tra3N0AAOLXyAAAtNnb1dTT1NXW1tfY2eDi29HGAAAAX8PCwMLFyczNz9DS1dbRyb8AAAAAAAAAAJfwqKWjqLnGyMS6pgAAAAAAAAAAAKCgnpuYk5CQfwAAAAAAAAAAAAAAAJeTkIyGfgAAAAAAAAAAAAAAAAAAAHp9cwAAAAAAAP//AAUHAQILFiZha3aD//8CCAkEBQ0XKGRueYf//wcJCQoMEhsyaXSB////FxcWFhkeJpdy///////k7/b19/n59Pfk0rj//+Tv7vT2+Pn09+PPs///We/u8vX39/b1z53////l7vDx8fDr33r///8=",
+ iron_v3="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAC3AAAAAMG/vby8vL7CAAAAAACOacDOAAAAxMLBwMDAwsUAAAAAw6zFx9MAAADJx8bFxMXGygAAAADIvLTJ0gAAAMrIx8bGx8jMAAAA1svBtsrRAADSy8nHx8bHyMzYAADU0cOpyM3TAM3Jx8bFxMrGytIAANHLwgDIzc/PzcrHy8XExcfM0NTUz8vCAAAAAAAAAJ/2uLi5urzL0NDLv3MAAAAAAAAAALGztLS1tri4bwAAAAAAAAAAAAAAi6utrq+vrnwAAAAAAAAAAAAAAAAAoqSmp6NzAAAAAAAAAAAAAAAAAAAAjpaOAAAAAAAAAP//EgUAAwQDCVZdZGx0//8SBgEDBAMLWFtmbnf//xIHAgUEBRFcY2tzhP///7EcGxwiJLn////////k9vf4+fn3+NLHuqv//+T19/j4+Pf40MW4qP//5PX29vf399fMwLGb////sd/i6uDd1P////8=",
+ lt80_t3="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAANTU1NTU1NQAAAAAAAAAAMzUAAAA39/f39/f3wAAANvY0gAA1t0AAADq6urq6urq6gAA5ODbAADa3wAA7enp6eno6entAADn49uBANvg7O/n5+fn5+fn5+fr6ufi2wAA2t3g4+Tj5OTk5OTk5OXk49/YAAByz9TY2dnZ2dnZ2dnZ2drZ1c8AAAAAAABakgDBwcHCwsIAzcjCAAAAAAAAAAAAvra3t7e3uMXAAAAAAAAAAAAAAABqrKysra0AuQAAAAAAAAAAAAAAAACqoaGiogCpAAAAAAAAAAAAAAAAAACfoKCgnwAAAAAAAP///xAPDxkZDD9VXGNq////ERAPOxcNRFZdZGv///8SERHzDBZPWGBnb////xUQEPHvHbj/////////7u/09PPz48S/uWr////t8fTz9PPixL+5a////+3t9PPz8+LEvriy////6u/y8fDowP////8=",
+ sw80_t3="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAANXV1dXV1dUAAAAAAAAAAM3VAAAA4eHh4eHh4QAAANzZ0wAA194AAADs7Ozs7Ozs7AAA5eHcAADb4AAA7enp6ejo6OnsAADn49sAANvg6Ozm5ubm5ubm5ubo6Obi2gAA19vd4OLi4+Pj4+Pj4+Pj4t/XAAAAd8nS1dXU1NXV1dXV1dXU0ssAAAAAAAAAAMi9vb2+vr7BwL++wAAAAAAAAAAArbKzs7S0ALa1tbwAAAAAAAAAAAAAq6eoqKiwrKuqsQAAAAAAAAAAAACYnJydnaWhoAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//GRAPDxkHGP9YX2b/////ERAPFwgb/1lgZ/////8SERELCiVUW2Nq/////xQQEP8NL/////////8d7vDz9PPy/+bh2//////x8fPz9PL/5uHb/////+3t8/P08uvm4Nr/////6+8Q//Di//////8=",
+ urban_t3="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACiAAAAAAAAAAAAAAAAAAAAAAAAAMwAAAAA09HR0dHR0QAAAAAAxFwA1AAAAODX1dXV1dXV1QAAAADRoZvUAAAA3trZ2dnZ2dnZAAAAANSuANPjAADf3d3c3Nzc29vhAADf06MAxtvk4tfV1tfY2dna293m5t7LiQCexdPUzMrMzc7P0NHT1tvb1MRcAAAAbK+928HDxQAAx8jJy8vHvAAAAAAAAAC0tri6ALy9vgC7uLOsAAAAAAAAAACqra8AsbGyAK8Apo8AAAAAAAAAAAChpKUApqYAoqCbAAAAAAAAAAAAAABwk5aWlZOPi2EAAP//EQwBARb1CyZDUV5u//8RDAgC9RQMKkVTYHL//xIKCwUJCxIySVfhwP///xUREBEVJk9X//////8R8PL69vYL8+/r5uP//xHw8fn19fTy7+rl5P//Eu719/bz8vHs5+HB////Funr6ebhT1f///8=",
+ lb85_t3="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMEAAADCwcDAvwAAAAAAAAAAAAAAAAAAAMjJycnJycjIzAAAALcAXQDAAAAAxcbGxsbGxsbMAAAAvroAAL/G0MzBwsLCwsLBwcXSANG/vQAAp8HExMLBwcHBwcHBwcTEwsC+AAAAAHapsrm7vL6/v8LDxMTEwr+0AAAAAAAAAKioqaqqAAAAAAAAAAAAAAAAAAB0nZ6eoJwAAAAAAAAAAAAAAAAAAAAAk5OVAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///wkWChYLJUhPV///////CusKlQwmSFBY/////////wsKDi5LU1v///////8ZGyf/////////////Ghrz8/OWkpCN//////8K9fP08/SSkI3/////////8/Pz9EuRjf///////6zT0f////////8=",
+ cq89_t3="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAC/v7+/v7++vgAAAAC4AAAAAAAAAMLCwsLCwr6+AAAAAMLCsAC9AAAAxcbFxcXFwcEAAADKwcC4AL/C0MjIyMjIyMjExMTQ0MTDwrkAwMbKy8zMzMzLy8vLy8vLy8nHvgAAmLfDxcXFxsbGxMTExMTEw8GvAAAAAAAAALy8vb4AAAAAAAAAAAAAAAAAAAB9tLS0tgAAAAAAAAAAAAAAAAAAAAAArKyuAAAAAAAAAAAAAAAAAAAAAICkpKYAAAAAAAAAAAAAAAAAAAAAAI+VlgAAAAAAAAAAAP///wkABxgJFUhOVFph/////44IiwkWSU9VW2P///+LiwkKChtMU1lfbP//////Oij/////////////G/T19fX1SIuLi4v/////9PX29fWLi4uLi////4709fX19YuLi4uL///////NxP////////8=",
+ vantor_v3="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAKLRgICA2tvc3Nvb2tjUfQAAAAAAkNWAgIDf29vb29rb2gCAgICAvlyW1oCAgOHb29vb29zd3oCAgNrFlY/RgICA39zc3Nzb2tnbgICA3MmghsrdgODd3d7e3t7c2tjigOHYyZwAwdPc3Nvd3t7f3t3b2Nrf29LHlgCfw8zS1tXY2tvc29rY1tbTzcSQAAAAaZGtwsfN0NLS0tHPzcrFvoAAAAAAAACAvL2+v8C/vbu5tbCoAAAAAAAAAACVtbW2t7W0srCspmsAAAAAAAAAAACmq6uiqqmnpaCZdQAAAAAAAAAAAACeoJ+enJZ+AAAAAP//AwMACAIFCiZNV2Js//8ECwIDAwoLKU5ZZG7//wUGBgYHChA4U11odP//EBAQEhUbMG/////////A9vf4+vr5+PLr5NL//8D1+Pf4+Pj28Onhz///q+r09fX09PPr4+K8//+s4ePk49/ZvP////8=",
+ kaveria_v3="AAAAAAAAAAAAAAAAAAAAAAAAAACDxwAAANDOzs7Ozs7O0gAAAAAAAHHIAAAA0tDPz87Ny8rQAAAAyAAAZZEAAADV1NPS0dDQ0dYAAADOsZBuyQAAANfR0M7Ny87R1gAAANKqAGfGAAAA2NLQz87Mz9LWAAAA1q4AALrXAHPN1tPRz87Q1NfdAN3YxgAApcvc29nZ2drZ19bX2dzd2dTHAAAArsTO0dLT1NXP1tfR2NPOyrwAAAAAAHWgv8PDxMXFx8nLyMK8qAAAAAAAAAAAtbS0s7OysbCroZEAdgAAAAAAAAAAp6ajo6SinZZ5AAAAAAAAAAAAAABvl5SUlJOMXAAAAAAAAAAAAAAAAABogoJ5AAAAAAAAAP8BAwYEBgYIFC9VXmdz/wIFBQYHCAoXMldgaXT/CAsTEQoMEBxAWWJs//8XFxYVFhkhOf9f/////wHo9PPy7vLy9PfOv6v/Auzz8/Lv7vHz9dHAqf8I6OXv8PDw8O/yxrD//6HW2t7h4+TO/2P///8=",
+ regent_v3="AAAAAAAAAAAAAAAAAAAAAAAAAAAAyY+Pj8vKysrKysvLy44AAAAAAGzRj4+Pzs7Ozs/Pz8/Pj46OwreNZdCPj4/S09PT1NTV1daPjo7Kvp1y0I+Pj9fW19fX2NjZ2Y+Oj9DEo2rOj4+P29ra2trb29vbj4+P0sWjY8vej93b3Nzc3Nzc3Nzej97Rw5NbxNXb2Nna2tvb29vb29ve18y/hABjvs7Q0dLT09bc1NTU1NTNxbVxAAAAAHqfuLi3t7m5urq5t66eAAAAAAAAAAAAsa+vsK+vr62slgAAAAAAAAAAAABwpaWnpaWlpZ4AAAAAAAAAAAAAAACampuampuXAAAAAAAAAAAAAAAAAABokI+IXwAAAAAAAP8GAwAACAgEDStTW2Rw/wcFAgIICAYRMFRcZXT/CgkPCQ0LDR4+V2Bqh///ERISExUZLGJh/////7r4+fr69/b37dbNw7L/uff5+fn39vXo1MvBrf+v9PX29vTz8eDPxbmL//+vr93f3djNZmb///8=",
+ spectra_v3="AAAAAAAAAAAAAAAAAAAAAAAAAAButth5enre3eDk5+rv9PiQjQAAAG+z1Hl6et/U2eXo7PH1+JCQkNqJZ7jWenp62tTX2d/t8/X3kJCQ3pAAs9V6enrf2NfY2tvh9PiQkJDgkQCr0np6et/Y3NjZ2dnz+JCQkN+MAKHLenp63tfX3tjZ1/L4kJCQ3nAAAMTfenrd19TV3+LX7/aQkPjbagAAANTf39fSwMzS3OTp8fiQ89hkAAAAAMIAq8enp6uqx+Dn7/Po0wAAAAAAAABtnJqZmJmbmJPIynQAAAAAAAAAAACRjoyKiImCdwAAAAAAAAAAAAAAAACEgH16emwAAAAAAAAAAAAAAAAAAAAAYQAAAAAAAAAAAP8FCwoKBwwVITxOVmCe/wUFBQcJDRgmSFBYYnn/CwoKDA4RFyJMU13///8bHBscHiAkKZ7//////9T5+fX29fT089e9tqb/1N33+Pf39vPy27xijv/N8/T08/Dt7+/YY////7Tq6+zs6+rp5/////8=",
+ aervelto_v3="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAISEhITn5ePi4uTn6oSEhISQkKbchoaGhtra2tra2trbhoaGhtqQt+CGhoaG3NjX1dXX2t+ShoaG3IOu5IaGhobf2tjX19jb4YaGhobgtLrm64aG6+Pg3t3d3+Lm7YaGhuXBvObrhobq5OHf3t7g4+fshobt58EA5+uGhuvo5eTi4uPl6OyGhu3noQDQ4unm0LHCvsbQ2ODq7e/v7ehhAAAAAAAAfrW3t7e6vsDF0tnZvIwAAAAAAAAAn62usLG1s7OqiwCvAAAAAAAAAAAApaWmp6mloocAAAAAAAAAAAAAAACBm5ycnJR9AAAAAAAAAAAAAAAAAABgk5GAAAAAAAAAAP8WCgkDAgEKE0VSXGdz/xYKCQMCAgkTSVVeaHT/4AIEBQQDCBBVXGNrg/9GDAoKCgkJEr///////9/09fb5+fX09u3Lu6r/9ff39vn49fT27si5pf/19vb1+Pf08/Ptvq6V/7Xy7d3x8fDw4/////8=",
+ serafina_v3="AAAAAAAAAAAAAAAAAAAAAAAAAABut3l7fN7d28rKysrS1tqnqWUAAADHgICA3t7d2tbT09fZ6aSho4ZcAMmBgIG33t3a1tHMx7/so6Ki015rx4GAgd3e3drY1dDF5O6ioqPkYF7BgoGB3Nzc2tjX1cvj76KioukAALKEgYHZ2tnX1tXV2uDtoqKi6QAApN+Bg9vT1dPS0dHU2uf1oqTlXwAAx+PhzqnDx8jHyMvR3fP39N1qAAAAAAAAiqCrsbK4vMLM2ebgzQAAAAAAAABa3pyho6Shq6marbGlAAAAAAAAAABpipKVlZOYjHUAAAAAAAAAAAAAAABog4aGi4JdAAAAAAAAAAAAAAAAAAAAbnJmAAAAAAAAAP8CAQwFAgcPGkVOWGR5/wQLCwQGDBUfSFBbZ3j/Cw4OCwoOECFUYHD///8YFRQVFhgbIWH//////9Di7vf39vb4+tTFtaP/0OLu9ef09fb32sa0of/Q4uzv7eny69/ysv///7q46Ovt7u/t5v////8=",
+ valor_v3="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH/T09TV1dTUAAAAAAAAAJrUAAB25+fo6Ojo6OheXmBgAACO0uMAj3bv7+/v7+/v7mCVYN8AAJnf6gCOdvDw8PDw8PDwYJJg5dfHAN3sdnZ28PDw7/Dw8PBgAGDp3gAA1Ot2dobv8vHv7+/v72BgYO3j2AAA4eyD7ezs7Ovr6+vr8GDt6+LQAAAA3ebm5uXk5OTk5OTr7evm1AAAAAAAAAAAAAChv7+/zs3h3gAAAAAAAAAAAAAAAACosbCuqKCZAAAAAAAAAAAAAAAAAGmioZ+YkgAAAAAAAAAAAAAAAAAAAIqRjokAAAAAAP//gQ0VAAcRHGpCdoCJ//9ZDhYCCBIeNmt4gov//1QJBQULFR41c36Ikf//WBATDg8SFyWn///////H3+nx9vf089jIxsD//+Hs6fnz9fTz2MjGv///md/b+PP19/PYyMai//+oquTs8/X06tb///8=",
+ torvane_v3="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACXlpaWltnX19jY2Nrgi4uKiYMAAMCWlpaW397d3Nrb3d+Uk5OTznl9upaWlpbZ2dja3N3e35STk5POkQDA15aWltva2tnZ2NrflJOT4syIbLbYlpbc2NnZ2trZ2N7jk5PgzHMAq8/b3NvV1tfY2NjX2uHi4+DHAAB2wtDW1tLT1tfV1dTT093g2MJqAAAAirHBxsbHycvMzczMz8/KtgAAAAAAAACm67e4uLm4uLe2s6iTAAAAAAAAAACnqqurrKupp6OdjQAAAAAAAAAAAACenZ2dm5iVj4AAAAAAAAAAAAAAAACNjYuHeWYAAAAAAP//CgkBAwIFDidGUV1q//8NDAQLBgkTLUhTX2z//xEKERELDxcsTlll////FxcYGBofKbxc///////s+Pr49/b38/Hk1Ln//+v2+Pf29PXy7uHRtf//5fL08/Lx8e7o2sH///+w5+fn5uXh0V////8=",
+ saba_v3="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAMQAAADR0wAAAAAAAAAAAAAAAFuzyAAAANHQzszNzM/R3AAAAAAAALXLAAAA09LR0M7MygDcAAAAyQCFtMwAAADT0s/R0tHQ0d0AAADRWGm0ywAAANLQzszO0tPV3QAAANWmAKjFAADQ0tLOy8rJ0NfcAAAA07gAALrN0M/R09LSzskAANkAAOHTtwAAAMDKyMjP0NHR0s4A093g2s4AAAAAAKW8wPK+y83OztHT19jUyAAAAAAAAACl9a6urrPHys/Pzsq/AAAAAAAAAACZnJ+gnwAAAACbnp8AAAAAAAAAAACNjo+QAACKegAAAAAAAAAAAAAAAAAAgIF+AAAAAAAAAP//CxQCBQ0XIzNEUV9z//8K/wMGDhckNUZTYnb//wwNCAkPGSY2S1mL//9LS0shIiYuW5+0//////8LGPb4+fojN/BRyXP//wr/7vb4+CU58OjHdv//DA3y9fb2JjbvWYz//0uW5ujq6+vn4dL///8=",
+ phoenix_v3="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB+AAAA0MrKysrKyssAAAAAAAAAANYAAADc1tbW1tbX1gAAAADKAFzB3QAAAOHX3t7f39/fAAAA5dTGlMrfAAAA5N3k5eXl5ebvAADq2ssAzODvAH7l5ufn5+jo6O8AAObbzK7E2eDy6+Pi4uPk5eXn6AD04dXGAACh1trb29vb3N7e39zk5uTZzLMAAABcYHKftcXGy87PANjc2MWZAAAAAAAAAAAAALm/wsPExb+wYAAAAAAAAAAAAAAAnbK1t7e3rG0AAAAAAAAAAAAAAAAAAKiop6VnAAAAAAAAAAAAAAAAAABvjYl8AAAAAAAAAP//DQUTExP0DRdcY2uo//8OBu7/NRIPG15lbXX///8IBf/1BBI+YWhx////Qw4KCAcLFYL///////8NF/T3F/Ty4dHFuaj//w8G9f/18fLfz8O2o////wj0//Xx8dxhv7L///+m1+Hl5uLZyv////8=",
+ asti_v3="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADHAAAAAAAAAAAAAAAAAAAAANVes88AAADMxsfIyMjHyMjRAAAA3b0A1QAAANnP0NHR0dHR0dgAAADn28TVAAAA3NTV1tbW1tbW3QAAAObcsM/e5OPZ0dLT09PS09Pa4+fm4cuJv8XIyszP0NHR0dHR0dHQ0M/NyAAAb4+7xMnLzM3Nzc3Ozs7Ny8rEAAAAAAAAp/q/v78AwMHBwsTCwAAAAAAAAAAAsbKzswC0tba3t7YAAAAAAAAAAAAApaanp6ioqaupoQAAAAAAAAAAAACSmZqbm5qam5cAAAAAAAAAAAAAAAAAam9vbWMAAAAAAP//BhcXAhcGHU5VXWZ1//8G9PcCFQYdT1ZeZ3z//wj09wIGBixQWGBq1P//6xMODhJO//////////8b9Pj59vb17+Xc0s///+30+Pn29PXv5dzS0P//CPT5+fX19e/l3NbV///r8fj48d3///////8=",
+ tozzo_v3="AAAAAAAAAAAAAAAAAAAAAAAAAACc1QAAAAAAAAAAAAAAAAAAAAAAAHvRAAAA3dvb29vb29vbAAAAz8BdlNUAAADi29vb2tra2dkAAADQxaSg1gAAAN7e3t3d3dzc3AAAANTLr2HHAAAA39/f397e3t3dAAAA18+4ALvXAOHe3t7d3d3d3NzfANrTyAAAALzR1dbY2NnZ2djY19fX087GAAAAAIG2wsrMzs/Pz8/P0M7Lx8BYAAAAAAAAuru8vLy+AAC/vry5tAAAAAAAAAAAALK0tLSzsrGzsHoAAAAAAAAAAAB6p6mpqqmoAKdtAAAAAAAAAAAAAACanZ6enp2dWwAAAAAAAAAAAAAAAAB6j5CQkAAAAAAAAP8BFQEAFQYRJUdRWmRv/wLtAwL5BxQpSVJcZnL/BQsGBQsNGC1MVl//jf8PEA4OFhspcVb//////wQZ9/n68/Ml9N3RxLf/Be73+fnz8yn03dDCtP8IC/X29/Ly8vHZX/+o/xPc3ePo4tvAVv////8=",
+ kirir_v3="AAAAAAAAAAAAAAAAAAAAAAAAAABz0OcAAADX0dLS09PX4wAAAAAAAADJ5gAAfeHU1dbX2NnoAAAA3c9jANDrg3x+3dna29zc3eoAAADk2L2d0+8AAADa3N3e39/f6wAAAOrewQDA4gAA+NjZ2tvc3d3lAAAA8dytALjO8/f42tzd3t7f3+D0APbbyAAAALrP1tfW2Nrc3t/g3+Ts4dTHAAAAAIG2xsfMz9PY2tvb3NrV0MYAAAAAAAAAlAC7vQAAAAAAw7uskwAAAAAAAAAAAK6wswC1tQCzngAAAAAAAAAAAAAAAKSmAKmpAKMAAAAAAAAAAAAAAABzlpkAnJubZgAAAAAAAAAAAAAAAAAAjI2OjYEAAAAAAP8EBwoBBggTJ+1TXGZ1/wUIDAIHCRQp61VeaHf/CAsRBQoMFy9RW2Rt//8SFBIRGSAraf///////wsY+fn29RP07dLsw7z/DO75+fX09PPr0ezCuv8PEff39fLy8ejP7L///xvo7fDu4uLd//////8=",
+ rod_v3="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFpdYGP5+PfspK+2v8G/9wAAAAAAAAAAZPj2iZWmsLm7vr33AAAAAAAAW2tg+HqLmKeyu7y/vvayAJT1pADz+fhseouYqLO8vr+/7bKz97QAAH7lXmx6i5mns7u9wcC99vfsAAAAAABebXyLlqezu77BwL2747IAAAAAAF1tfoqXpbK8vsLAvbu5AAAAAAAAAAAAAH6irrm8wb+9uqsAAAAAAAAAAAAAAJymsLPBt6SRAAAAAAAAAAAAAAAAnKevssCzAAAAAAAAAAAAAAAAAACcrLa5vqIAAAAAAAAAAAAAAAAAAABqmaewAAAAAAAAAP8MFRUWFxgZEz1iZGVx//8CDBUgEyElT2JkZnP//1kHDBRVVlZhYmRogP//XwcKEBvD/////////wwZGfft5+Da0setq6f//wQm9+3m4NnSxq2rp///pMD17Obf2NDCraql//+sr+/l39P///////8=",
+ canyon_v3="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMzLy8vLzM3OAAAAAAAAAAAAAAAA1dPT09PU1dbfAAAA3s8AANkAAADa2NjY2Nja2+QAAObhzwAA2gAAANza2tra29zd5ujn5eDYAADZAADd3d3d3d3d3d7m5+Xj39cAANjc3d3d3d3d3d3d3eXl5OHd1wAA2Nvc3Nzc3Nzc3Nzc3Nzb2tjVAADS1NXV1dTU09LS0tLR0dHQzswAAAAAAHmUAL6+vr6+vr26sgAAAAAAAAAAAAAAu7u7u7u6ubahAAAAAAAAAAAAAJy3t7i3t7e1sFoAAAAAAAAAAAAAALS0tLS0s6+kAAAAAAAAAAAAAAAAi52ioqKegwAAAAAAAP//7wcWFhYFB8xITVFW///qCPLx8AgKKklOUlj//+8J8fAIBelCTFBVYP+e5wsKCQn/B//////////v8PLx8O7rzMjDUbT//+/w8vHw7usrx8K9sP//7/Dx8O/t6cjEv7ml/6Po6fDxCf/Z//////8=",
+ zhiga_v3="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACBAIGB19jY2dnY19YAAIgAubhazoGBgYHZ2dnZ2dnZ2F8AANLR0dbU3IGB4d/f39/f397e4V8A19fXAJvagYHi4uLi4uLi4uHffuLb2tnYz9ri4+Pj4+Pj4+Pj4uHf3dva2tnO2Nzg4eLj4+Pj4+Li4N7d29ra2AAAwtLb3d7e3t7e3t3c2tjVzb4AAAAAAAC+zMzMzMzMzMvKxAAAAAAAAAAAAIPFxcbGxsXFxcGmAAAAAAAAAAAAALq/v7+/v7+/ugAAAAAAAAAAAAAAj7m5ubm5ubetAAAAAAAAAAAAAAAAmKCjo6OimwAAAAAAAP//EAABBQUDFj5DSU9W/14QAQEFFAMWO0RJUFf//yUCAQwGBBtARUtRWv//OgYDCAYHKUn///////+9+fL29vjyzMbBu7X/aO758vb29/HLxcC6s///6fnx9vj37snDvrit//+k9/D29vbaf/////8=",
+ alamo_t3="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADe3t7e3t7e3t4AAADX1GEA2gAAAOTk5OTk5OTk5AAAAN/e1ADaAAAA5eXl5eXl5eXlAADk4N4AAADfAADl5ubm5ubm5uaMi+Lh3wAA2N3h4uTk5OTk5OTk5OTj4N/dAADC2dzd39/f39/f39/f3t3b2dcAAAAAkLfN1ezV1dXV1NTT0tDOywAAAAAAAAAAxsbGxsXHxwAAAAAAAAAAAAAAAAC9u7u7vQAAAAAAAAAAAAAAAAAAAACurgCxAAAAAAAAAAAAAAAAAAAAAKCjpAAAAAAAAAAAAP///xcDCBcXCSJRWF9l////7gkKjxYLJFJYYGb/////CwwMCw8sVFtiaP////8NDRDzFEb/////////G/T08vLz8Y6Mion////u9PT09PPxjoyKif/////08/Tz8/GPjYto//////Tz8/Pz2P////8=",
+ carter_t3="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAC4xAAAAM/OzczMy8rJAAAAAAAAAMTNAAAA2NfX1tXV1NIAAADIv1uNyNIAAADd3d3d3dzb2gAAAM3FswDD0gAAAN/f4ODg4N/eAAAA0Mi2ALrN3ADg3d7e3t7e3dzeAADPx5wAoMXQ3NfZ2trb29rZ2Nfc1c3FdwAAc7rKztDR0tTV1NTT1NLOyMFlAAAAAACWufDDxAAAAMnIxsO+twAAAAAAAAAAure4ubm5ugC2pAAAAAAAAAAAAACJqqysra2trZ0AAAAAAAAAAAAAAAAAnZ6fn5+aAAAAAAAAAAAAAAAAAACIkJKSjQAAAAAAAP//BAEAExMIFjNPWGFt//8HCAP2PwobO1FaY2///wsLBwoMESREVV9pg///TCMZHCIqR1r///////8XF/r69/MW9OHMv7L//wnv+fn2TvTz2sq9b///DQz4+PTzJPLRxbim//9Yr9nd3NnNWv////8=",
+ illinois_t3="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMLCw8PDw8PCAAAAAAAAAL0AAAAA0tPT09PT09IAAADNwqYAAAAAAAAAAAAAAAAA2wAAAADPvXXO1gAA3dvb29zc29vbAAAA0tIAAMvSAADZ2tra29va2toAANjRyZ0AtM7T1dfX2NjY2NjY2NjY1c/FAAAAdsLN0NHS09PT09PT09PSyrkAAAAAAAAAfQDExMXFxMQAxrcAAAAAAAAAAAAAALq6urq6ugC8AAAAAAAAAAAAAAAAsK+vAK+vsHwAAAAAAAAAAAAAAABxpaUApQCkAAAAAAAAAAAAAAAAAABpkpaUiQAAAAAAAP//EwcTAhPyGk9XX2dy////CvkEERIbUFhgaXT///8NBAgLECNSW2RsgP///9nnExYgO/////////8W9vkW8/Lw1czEvLH////2+QT08/DUzMO7sf////X4CPTy8FLJwLim////2egT4d3U//////8=",
+ murphy_t3="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAC4xAAAAMrKysrLy8vMAAAAwwAAAMXNAAAA09PT09PT09MAAADQynWTy9QAAADX2NjY2NjY2AAAANbSxgDG0gAA19XV1dXV1dXWAADa1dKEAMHN2gDW1tbW1tXW1tbXANPPyAAAtcbP0tPR0tLT09PT09PT0MzFAAAAab7Iy83NzMzMzMzMy8vKxsMAAAAAAABqufm/vr69vbwAALN5AAAAAAAAAAAAtbKysbGxsK+vAAAAAAAAAAAAAACApqalpaSkAHEAAAAAAAAAAAAAAACYmZmZmQCRAAAAAAAAAAAAAAAAAACFioqIegAAAAAAAP//CAUABxQLGTtSW2Ru//8JBwQICg0dP1NcZXD//wwKBgoMECNKVl9p/////9cWGiEr/1r///////8Y9vr18vPy5M3FvLP//wn1+fXy8vLhzMS6r///DPP38/Hx8NbJv2n/////3+/t3NT/Wv////8=",
+ kiri_t3="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADFAAAAAN3d3t7e39/fAAAA1ABeAMjfiIGE4uPk5ebm5uMAAADj0pSRz+AAAADl5ufo6enq6gAAAOnatHzJ4AAA6uLj5OXn5+foAAAA69u0AMfc6ADp5ebn6Onp6uruAOvf0QAAmc7e4+Li5Obo6evs6+vr493PAAAAALDL1NXZ3eLk5efn5+Tf2s0AAAAAAABvAAAAAAAAAADS0szCswAAAAAAAAAAtri7vb6/wAC8pAAAAAAAAAAAAAB5AK2vALKyAKsAAAAAAAAAAAAAAACOnqEApKOjAAAAAAAAAAAAAAAAAABxkwCVlAAAAAAAAP//BgoBAxQNIkJQWWRz//8HCgMEOg4jQ1JcZnT//woKBggKEijtV2G/fP//FxQSFRYfO8v///////8Y9/n39PTz8dLKw7r//+72+Pfz8/Lv0crCuf//CvT29fHx8e3Px7+v///f6ezt6ejny/////8=",
+ sialia_t3="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA29zc3Nzc3N0AAAAAAAAAAMsAAADg4eHh4eHh4uIAAADZ1mQA2wAAAOXl5eXl5eXm5gAA5OPhtADdAAAA5+fn6Ojn6Ojo6Ono5uTfAN/k6ejo6Ojp6enp6enp6enn5eEA2N3h4uPk5OXl5eXm5ubm5uTh3gAAAIGzx8zNzc7R0dLU1NTU0tDKAAAAAAAAxMHCwwDDw8PDw8LAAAAAAAAAAABpALq7ALq6ugC5uba6AAAAAAAAAACxsLGwsLCws6+uqwAAAAAAAAAAAACnAAAAAAAAAACkAAAAAAAAAAAAAAAAZ2lcAAAAAAAAAP///wgBGBgGJElQV19w////Cgv2FgYlSlFYYHz///8MCvb3CC9MU1ti/////xUOCwkKS///////////8/T29/f07+vn47L////y9Pb39/Tv6+bjof////P09vf39O9TW+L/////8fP19vfs//////8=",
+ trinity_t3="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAJbJAAAAz9DQ0NDQ0NDRAAAAxQAAjsoAAADU09PU1dbW1dQAAADKuYChygAAANbV1tbW19fW1gAAAMy8k3fHAAAA19bX19jY2NfXAAAAy76cAMDVANvX19fX2NjY19fbANrKvgAAtcfS0tTV1dbX19fV1dTWz8e9AAAAYb/FyczO0NLU1NPR0M3JwrkAAAAAAAAAv/nAwcfIycnIxsG7sAAAAAAAAACN8LO1tra1tACzr28AAAAAAAAAAAClpqaop6ampp4AAAAAAAAAAAAAAACZl5eYlwCTAAAAAAAAAAAAAAAAAAB5iYmJggAAAAAAAP//AQAABwgIGztOWGJw//8DAgIJCwseP09ZZHP//wYHBQgKDSFIUVxn////QBYXGBwmX1f///////8Z+Pn69gjzRebPwrP//wj29/j0Q/NG38y/r///DPP09fHw7+7Yx7n///+s2dnY1tC+V/////8=",
+ negot_t3="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAANbdAAAA4eLi4uLi4gAAAADb2AAA3OIAAADo6Ojo6OjoAAAAAOHdAADf5QAAAOrq6urq6urqAADn498AAODmAADr6+vr6+vr6+sAAObk3wAA3uXn6enp6enp6enp6enn5ODZAAAAz9TW2Nra29vb29vb29nW0csAAAAAAAAAAMrGxsbHx8fMgAAAAAAAAAAAAAAAs7y8vb29vcEAAAAAAAAAAAAAAAAAALOzs7OztwAAAAAAAAAAAAAAAACnqampqQCeAAAAAAAAAAAAAAAAAACkpKSkowAAAAAAAP//FhYWFhbuDsJYXmVr///////qCgoTwlhfZmz///////8NDCFUWmFob///////CwsLH/////////8aGhrv7+7pwr66trL//////+vv7enCvrq2sv///////+7t6cK+urWw//////8M7ezj//////8=",
+ chapman_t3="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA29TMzc3NzdsAAAAAAAAAAN8AAADk4tvc3Nzd5QAAAN/aAAAA4gAAAOfn5+fn5+joAADq5d8AAADiAAB46Ojo6Ojp6enq6efk3gAAAODj5ufo6Ojo5+fn5+fn5ePdAAAA2Nzf4OHi4uLi4uLi4+Ti39gAAABnhdTW19jY2NjY2dnb3dwAAAAAAAAAAAAAnsbGxsbGxcGoAAAAAAAAAAAAAAAAurq7u7q5rwAAAAAAAAAAAAAAAACHr7Cxr6tzAAAAAAAAAAAAAAAAAACWpKSbcAAAAAAAAP///xEgICAgERVWXmVt///////sPh8UHVhfZ2////////8W8hYxXGRrdf///2T////yFjf/////////JCTz8vLt2MjAt67//////+z08u3Yx7+3q/////////Ty7dfFvGuj////n/////Lxz/////8=",
+ ace_t3="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACqAAAAANvZ19bV1NTV2QAAAABbYwAAAAAA2NXU1NTU1NTWAAAAAJ12ANkAAADV09LR0dHR0tYAAADYoXex1wAAANXU09HQzs7O1N8AANKeXqrQ3+Lb1dTT09LR0dHS19/byVgAmL7Q1tbU09PS0tHR0NDR08/AAAAAj7PAxcfIyszO0NDPzs/KxbYAAAAAAKKzALm5AAC9v8DBwr+8rgAAAAAAAACp9a6urwCwsLCwr6yUAAAAAAAAAACco6KjAKOjo6MAnW4AAAAAAAAAAACPAJeXl5eXlgCOAAAAAAAAAAAAAAAAAImKiIUAAAAAAP//BQUCCw0IHPFHVGN3//8GBPkLBAod8EhWZHv//w72CwsNEh84TVtr////HRobHB4phlRZ//////8bFPn38/Mc8e7p5dX//+0U+fb08/Lw7ehkz///Dvb29fDu7OzoW9n///8e7Ovp5dzDVFr///8=",
+ taxi90_t3="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAvwAAAMXGxsbGxsbGAAAAAAAAALvNAAAA1dXW1tbW1tUAAADQxq8AAAAAAAAAAAAAAAAAAAAAAAAAwgDI0gAA3drb29vb29vbAADd08qtAL3P1gDY2NnZ2dnZ2dnbANfQxwAAAL7Q09XW1tbX19fW1tbW1M7BAAAAAAAAiZcAyAAAAAAAAMvLqAAAAAAAAAAAALe9vb0Avb0AAAAAAAAAAAAAAAAAALOysgCysbKeAAAAAAAAAAAAAAAAcqamAKampwAAAAAAAAAAAAAAAAAAc5aZmJQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//FAkUFPISNlZfZ3L/////C/n1EhM4V2Bpc/////8JBQwOGExaY2x8/////yH/Gh4q//////////8X9/n18/Liz8a+s//////3+fX08uLOxr2y//////b49fPx3szDuqv/////3v/j39r///////8=",
+ police97_t3="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAC4yAAAAMzMzc3Nzc3PAAAAxwAAasfQAAAA1tbW1tbW1tYAAADV0L6AydQAAADV1tbW1tbW1gAAANfTxwDCzgAA19XV1dXV1dbW2wDUz8sAALnJ0NXU09PT09PT09PT09HNxgAAAIjAyMzNzc3Nzc3NzMzMy8bDAAAAAAAAZLf4vr69vby8AACyagAAAAAAAAAAALKwsK+vr66tqwAAAAAAAAAAAAAAAKOioqKhAKMAAAAAAAAAAAAAAAAAZJSUlJQAagAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGwAAAAAAAAAAP//FAQEFAoXPlReaP////8KBQUJChhBVF9p/////w4IBwwOIEtXYrD/////pxsXICn/Wv////////8Y+Pry8/PhzMO5/////wr3+fLy8t7Lwbf/////Dvb48fHw1Me9sP////+n7fDd1v9a//////8=",
+ ambul_t3="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAC/v7+/v7+/v78AAAAAAAAArAAAAMbGxsbGxsbGxscAAADCvgC8xgDMyMjIycnJycnJyczNx8XCALzEyMnJycjJycnJycnJycnHxcMAu8THyMjIyMjIyMjIyMjIyMbEwgAAwsXGxsbGx8bGxsbGxsbGxMK/AAAAaLy8vLy6urq6uru7u7u5t7MAAAAAtbe3t7W1tbW0tbW1tbOxqgAAAACWsbGxsK+vr66wr6+urKqEAAAAAACqq6urq6qqqamoqKemowAAAAAAAJalpaWlpaWlpaWkoqCcAAAAAAAAAAAAAKCgoImHh5+cmYoAAP//AQUSEhIJ7iIpMTJF////BfDx8QkbIikxM0X///8G8PHxCu4kKzI4Y///////I/8j///////////z7/Dx8fHu6ufk4d3////v8PHx8e7r5+Th3f///+7w8fHx7uvn49/Z//////8k/yT///////8=",
+ travel_t3="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAysnJx8XEwsAAAAAAAAAAANQAAADDw8PDw8PDw9YAAADRyQAAwwAAyMjIyMjIyMjIyAAAx8TAWADDx8nJycnJycnJycnJycnHxcIAAADGyMjIyMjIyMjIyMjIyMbEwgAAw8fJycnGycnJycnJycnJx8XCAAAAvMHBwcHBwcDAwMC/v7+9u7cAAAAAuLq6uri4uLi4ubm5uLe0rgAAAACftbW1s7Ozs7K0s7Ozsa6XAAAAAACvsLCurq6tra6ura2rqQAAAAAAAKetra2trKyrq6qqqaelAAAAAAAAAH+en5+enp2dnJuamJMAAP//BwoXFxcIFyIoLzRE////C+7u7wgXIigvNET///8L7e8JCRgjKjE1Rv//PBIV//////////////8H8u76+u/uIufk49/////s+vr6+u7r6OTj3////+zt7+/v7uvo5OLc//+o387///////////8=",
+ lct_t3="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMbOAAAAAAAAAAAAAAAAAAAAAAAAxsbNzc0AAAAAAAAAAAAAAAAAAADExcXDwwDGxsbGxsbGxsbGxsYAAMLDxMTEAMbGxsbGxsbGxsbGxgAAvcDAwcEAxsbGxsbGxsbGxsbGAAAAvLy8vADHx8fHx8fHx8fHx8cAAI24t7e3AMfHx8fHx8fHx8fHxwAAAKurq6oAx8fHx8fHx8fHx8fHAAAAAAAAAADHx8fHx8fHx8fHx8cAAAAAAAAAAMjIyMjIyMjIyMjIyAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///wgWCBYMDxEWUVH2//8BCE4ITA0PEhZRUfj///8JCQlNDhATF1FR9v///x//////////////////CPf39/f39/f39/b//wEI9/f39/f39/f3+P///wn39/f39/f39/f2////H/////////////8=",
+ puck_v3="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMSFhoeH3t7f3+Dh4d/gioqK3gDU3dqHiYnf4OHh4uLi4eGMjIzd0rXL1omK4OHh4uPj5OTi4o6OjuLfpMjR3ODf4eLj4+Tk5OPi5Ojf3okAvcnU2N7h4uPj5OPk4+Lh4N3ahgAAAMTR19rb3N3e3t/e3dzc2tgAAAAAAAAAocXFxcbGwsLCwsLIxgAAAAAAAAAAwLm5ubq3t7e4vLy5AAAAAAAAAAByrqytraysra2ysAAAAAAAAAAAAACmoKCgnqGhnqWeAAAAAAAAAAAAAACTmJiXmZaSkwAAAP///woACAcIIUVSXGVx////CgAIBwgjSFRdZnH///8LAQYFCCZPVl9odP///xkEFhokNf//////////8ff69PT08u3l3NT////w9/r09PTy7OXc1P////D3+fT09PLs5NzS////7fX48PDv//////8=",
+ puck_t3="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMSFhoeH3t7f3+Dh4d/gioqK3gDU3dqHiYnf4OHh4uLi4eGMjIzd0rXL1omK4OHh4uPj5OTi4o6OjuLfpMjR3ODf4eLj4+Tk5OPi5Ojf3okAvcnU2N7h4uPj5OPk4+Lh4N3ahgAAAMTR19rb3N3e3t/e3dzc2tgAAAAAAAAAocXFxcbGwsLCwsLIxgAAAAAAAAAAwLm5ubq3t7e4vLy5AAAAAAAAAAByrqytraysra2ysAAAAAAAAAAAAACmoKCgnqGhnqWeAAAAAAAAAAAAAACTmJiXmZaSkwAAAP///woACAcIIUVSXGVx////CgAIBwgjSFRdZnH///8LAQYFCCZPVl9odP///xkEFhokNf//////////8ff69PT08u3l3NT////w9/r09PTy7OXc1P////D3+fT09PLs5NzS////7fX48PDv//////8=",
+ kasten_v3="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAYqGpqampk3x5e3sAAAAAANrTe3t84OHh4eHh4d97e3vKvADX4Nt8fOTk5OTk5OTk5Hx829Xf02nX3Hx85enp6enp6enpfHzf2dGpANPa3nzm6uvr6+vr6+zp5eDb0sUAztXZ3uTm6enp6efn5+Th3NfPrQBcx9DZ3eLj4+Pj4+Pl4NzY0skAAAAAAAB0ldfIyMzJydDLyMQAAAAAAAAAAAAAxL2+w7+/v7m8AAAAAAAAAAAAAACgs7W5tba8tAAAAAAAAAAAAAAAAACvq6+srLCsAAAAAAAAAAAAAAAAAHuhoaKcfgAAAAAAAP//CAcBBQUFDz9UWmFn//8ICAEGBgYPQVVbYWf//wkJAgcICRZRV11jcv//CwsFCQsRKVX////////R7Pr19fX01MfBurX//87r+vX19fPTxsC5sf//kun69Pb089PEvrii//8N4fXp8ejhr/////8=",
+ kasten_t3="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAYqGpqampk3x5e3sAAAAAANrTe3t84OHh4eHh4d97e3vKvADX4Nt8fOTk5OTk5OTk5Hx829Xf02nX3Hx85enp6enp6enpfHzf2dGpANPa3nzm6uvr6+vr6+zp5eDb0sUAztXZ3uTm6enp6efn5+Th3NfPrQBcx9DZ3eLj4+Pj4+Pl4NzY0skAAAAAAAB0ldfIyMzJydDLyMQAAAAAAAAAAAAAxL2+w7+/v7m8AAAAAAAAAAAAAACgs7W5tba8tAAAAAAAAAAAAAAAAACvq6+srLCsAAAAAAAAAAAAAAAAAHuhoaKcfgAAAAAAAP//CAcBBQUFDz9UWmFn//8ICAEGBgYPQVVbYWf//wkJAgcICRZRV11jcv//CwsFCQsRKVX////////R7Pr19fX01MfBurX//87r+vX19fPTxsC5sf//kun69Pb089PEvrii//8N4fXp8ejhr/////8=",
+ stamm_v3="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB9dnZ2wsHBwcHBwcF3d3cAAAAAANF2dnbOzs7Ozs7Ozs93d3fPzpuO2XZ2dtnZ2djY2NjY2nd3d93j3Jnhdnbi4eHh4eHh4eHhd3fh4uLfmeLk5+Ti4uLi4uLi4uLj4+Li4uCU4ODh4eHh4eHh4eHh4eHh4eHg2gBtsMbO0dPU1NTU1NTV1dbV09DAAAAAAAAAwcDBwcHBwcHFxQAAAAAAAAAAAACGuLm6vLq6ub25AAAAAAAAAAAAAAC0srK0srKxtAAAAAAAAAAAAAAAAICqq62rq62sAAAAAAAAAAAAAAAAAJGbn5yXhgAAAAAAAP//CAsCBQUFD0ZNU1pg//8ICwQFBQQQR05UW2H//woLBgYGBhhMUllfaf///w4ICAgIOFP////////J9Pn2+Pj00crDvLb//8X0+fb4+PTOyMK7tP//qPT59/j49MvFv7ii////5/j29/frVP////8=",
+ stamm_t3="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB8dnZ2wsHBwcHBwcF3d3cAAAAAANF2dnbOzs7Ozs7Ozs93d3fPzpuO2XZ2dtnZ2djY2NjY2nd3d93j3Jnhdnbi4eHh4eHh4eHhd3fh4uLfmeLk5+Ti4uLi4uLi4uLj4+Li4t+U4ODh4eHh4eHh4eHh4eHh4eHg2gBtsMbO0dPU1NTU1NTV1dbV09DBAAAAAAAAwcDBwcHBwcHFxQAAAAAAAAAAAACGuLm6vLq6ub25AAAAAAAAAAAAAAC0srK0srKxtAAAAAAAAAAAAAAAAICqq62rq62sAAAAAAAAAAAAAAAAAJGbn5yXhgAAAAAAAP//CAsCBQUFD0ZNU1pg//8ICwQFBQQQR05UW2H//woLBgYGBhhMUllfaf///w4ICAgIOFP////////J9Pn2+Pj00crDvLb//8X0+fb4+PTOyMK7tP//qPT59/j49MvFv7ii////5/j29/frVP////8=",
+ lord_v3="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADTAAAA5eXm5ufn5+cAAAAA2QAAk9kAAADh4eLj5OXm5OEAAADZzWa33QAAAOLi4+Tl5ebl4wAAAN7Vw4jXAAAA4uLj5OXl5ublAADj2M69YNLgAOTg4OHh4uPk5OQAAN/Uy7wAy9Xb3Nra29zc3d7e3t3c1s7FtgBjwsvP0NHS0tPU1dTT0dHMxb2vAAAAAACmwsTGx8jJyMjHx8K4sJgAAAAAAACJtri5urq6u7y5pAAAAAAAAAAAAACdqqusq6utraIAAAAAAAAAAAAAAACanZ2cnJyYAAAAAAAAAAAAAAAAAACJjY2KhQAAAAAAAP//BgIAAhT1ETpMVV9p//8HBAEDBBISPE5XYW3//woGBAcIChg/Ulxm////EQ0KDhAWNVX///////8Y9fr4+PX39tXJvbL//wf0+fj49/f11cm9sf//CvP49/f39vTRxbn///8R5u/n49rKWP////8=",
+ lord_t3="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADTAAAA5eXm5ufn5+cAAAAA2QAAk9kAAADh4eLj5OXm5OEAAADZzWa33QAAAOLi4+Tl5ebl4wAAAN7Vw4jXAAAA4uLj5OXl5ublAADj2M69YNLgAOTg4OHh4uPk5OQAAN/Uy7wAy9Xb3Nra29zc3d7e3t3c1s7FtgBjwsvP0NHS0tPU1dTT0dHMxb2vAAAAAACmwsTGx8jJyMjHx8K4sJgAAAAAAACJtri5urq6u7y5pAAAAAAAAAAAAACdqqusq6utraIAAAAAAAAAAAAAAACanZ2cnJyYAAAAAAAAAAAAAAAAAACJjY2KhQAAAAAAAP//BgIAAhT1ETpMVV9p//8HBAEDBBISPE5XYW3//woGBAcIChg/Ulxm////EQ0KDhAWNVX///////8Y9fr4+PX39tXJvbL//wf0+fj49/f11cm9sf//CvP49/f39vTRxbn///8R5u/n49rKWP////8=",
+ treff_v3="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAInRAAAA0dLS0tLT09TVAAAAzwAAlNMAAADT1NTU1NTU1NUAAADZy7CQ1gAAANPU1NXV1dXV1wAAANzOtgDLAAAA09TV1dbW1dbZAAAA2cy0AL90AN3S09PU1NTU19jeAOLSxZwAdcrWz87P0NHR0tLT1dfZ08m/XQAAAGy/x8jJycrQy8vLycrGv7gAAAAAAAAAqPO7vLy/vLy8vru1r34AAAAAAAAAra+xsbSxsbCwq3oAAAAAAAAAAAAAn6SmqaampqaAAAAAAAAAAAAAAABmlJmcmZuaagAAAAAAAAAAAAAAAABah46NhQAAAAAAAP//AQQABgcKIkZTXWh0//8DBQIHCA0oSVReaXb//wcGBgsNFDFLWGNw////EhAQExghf1r///////8Y9vn59/X09uDTxLT//wP2+Pn29PT13tHDs///B/b29/Xz8vPYzMD///8S5Ofl3tSKX/////8=",
+ treff_t3="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIrRAAAA0dLS0tLT09TVAAAAzwAAlNMAAADT1NTU1NTU1NUAAADZy7CQ1gAAANPU1NTV1dXV1wAAANzOtQDLAAAA09TV1dbV1dbZAAAA2cy0AL90ANzS09PU1NTU19jeAOHRxZsAdcrWz87P0NHR0tLT1dbZ08m+WwAAAGy/xsjJycrPy8vLycrGv7gAAAAAAAAAqPO7vLy/vLy8vrq1rn4AAAAAAAAAra+xsbSxsbCwrHoAAAAAAAAAAAAAn6SmqKampqaAAAAAAAAAAAAAAABmlJmcmZuaaQAAAAAAAAAAAAAAAABZh42NhQAAAAAAAP//AQMABgcKIkZTXWh0//8DBQIHCA0pS1ReaXb//wcGBgsNFDFMWGNw////EhAQExghf1r///////8Y9vj59/X09uDTxLT//wP2+Pn29PT13tHDs///B/b29/Xz8vPYzMD///8S5Ofl3tSKX/////8=",
+ funfer_v3="AAAAAAAAAAAAAAAAAAAAAAAAAAAAxQAAANLRAAAAAAAAAAAAAAAAAADQAAAA2gAA3Nzc3NzeAAAA0sqvsNgAAADg4ODg4OHh4eEAAADb1sbB3QAAAOjo6erq6uno5wAAAOXh2VjSAAAA5OXm5+fn5+fnAADo4NqzANDb6uPj4+Xm5+fo6Ojo6OPg3LMAic3Y3uHi4+Tm5+bl5eTi4NzZwAAAAHWmv9HW2dvc3t/g4eDe29a5AAAAAAAApPjIycrLy87N0dDNxbMAAAAAAAAAwMDAwcHCxcTFvQAAAAAAAAAAAABzs7S1tre6urcAAAAAAAAAAAAAAACmp6mqrK2uAAAAAAAAAAAAAAAAAAB4mZydnAAAAAAAAP8G9QIBEwQMJUpSW2Rw/wj1AwIHEg4oTFRcZXL/CwsFBAkIEzNPV2Boff8/EQsJEBIgTbn//////wb19/r19fT19tnOwrf/CPX3+fX09fX218zBtf8L9Pb59fT19PXUyL2s/1Pg8vby8vLy1/////8=",
+ funfer_t3="AAAAAAAAAAAAAAAAAAAAAAAAAAAAxQAAANLRAAAAAAAAAAAAAAAAAADQAAAA2gAA3Nzc3NzeAAAA0sqwsNgAAADg4ODg4OHh4eEAAADb1sbB3QAAAOfo6erq6uno5wAAAOXh2VjSAAAA5OXm5+fn5+fmAADo4NqzANDc6uPj4+Xm5+fo6Ojo6OPg3LMAic3Y3uHi4+Tl5ubl5eTi4NzZwAAAAHWmv9HW2dvc3t/g4eDe29a3AAAAAAAApPjIycrLy87N0dDNxbIAAAAAAAAAwMDAwcHCxcTFvQAAAAAAAAAAAABzs7S1tre6u7cAAAAAAAAAAAAAAACmp6mqrK2uAAAAAAAAAAAAAAAAAAB4mZydnAAAAAAAAP8G9QIBEwQMJUpSW2Rw/wj1AwIHEg4oTFRcZXL/CwsFBAkIEzNPV2Boff8/EQsJEBEgTbn//////wb19/r19fT19tnOwrf/CPX3+fX09fX218zBtf8L9Pb59fT19PXUyL2s/1Pg8vby8vLy1/////8=",
+ sek_v3="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADHAAAAAN7e3t7e3t0AAAAAywAAAMoAAAAA29zc3Nzb29wAAADUxwCb1AAAAOPj4uLh4eHh4QAAAN3UwJTV2gAA2tvb29vb29vcAADk18qNAMfXAADc3d3e39/g4ODn6uHZz64AyNTb293d4OHh4eHh4eHh39rQvgB7t8nO09XX2dna3dvb2trZ1Mu4AAAAAF6FrMbBwsPDxMTFyMO7sAAAAAAAAAAAtLi5ubm8ur23mQAAAAAAAAAAAACBr7CwsLOxsJEAAAAAAAAAAAAAAACgpaWkpaSRAAAAAAAAAAAAAAAAAFmWmZiUbgAAAAAAAP//BAwBAQYGCjBQWGBo//8GDQMDDAwNNVJaYmr//wkKBgYNDRdHV2Bocv//RxkODhcWOP9g//////8I9Pn19vf389PHu67//wrz+fX29/fz0sa6q///DfL49PX39vHQwrWj///W4ezk6Orj/2L///8=",
+ sek_t3="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADHAAAAAN7e3t7e3t0AAAAAywAAAMoAAAAA29zc3Nzb29wAAADUxwCb1AAAAOPj4uLh4eHh4QAAAN3UwJTV2gAA2tvb29vb29vcAADk18qNAMfXAADc3d3e39/g4ODn6uHZz64AyNTb293d4OHh4eHh4eHh39rQvgB7t8nO09XX2dna3dvb2trZ1Mu4AAAAAF6FrMbBwsPDxMTFyMO7sAAAAAAAAAAAtLi5ubm8ur23mQAAAAAAAAAAAACBr7CwsLOxsJEAAAAAAAAAAAAAAACgpaWkpaSRAAAAAAAAAAAAAAAAAFmWmZiUbgAAAAAAAP//BAwBAQYGCjBQWGBo//8GDQMDDAwNNVJaYmr//wkKBgYNDRdHV2Bocv//RxkODhcWOP9g//////8I9Pn19vf389PHu67//wrz+fX29/fz0sa6q///DfL49PX39vHQwrWj///W4ezk6Orj/2L///8=",
+ evo30_v3="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADjhoaG59zc3Nzb2+DkhoaG4tm+luSGhobp3Nzc29vb4+uGhobp386x6IaGhuzi4uHh4eHo74aGhu3l2QDfhoaG7OLi4uLh4efuhoaG7uXKAN3s8vHr4eHh4eHh5+3y9PLt48UAzdje4OHf4ODh4eHm6+/w7unhxQAAXKzJz9PT09PU1NTU1NPT09HFAAAAAAAAv/fExMTHxcXFyMZtvgAAAAAAAAByvby8vL+8vLy/sgAAAAAAAAAAAACosrKys7Ozs7IAAAAAAAAAAAAAAACkqKipqamskQAAAAAAAAAAAAAAAACSl5eYl4sAAAAAAP//CQYABwUFGERQWGFr//8IBAIODQgeSFBZYmz//wkGBRAJCiZKUltjdf//CwkHDQ0UQlj////////1+Pr29PP23PbOxrz///X4+vb19PXb9s3Fuv//+vj69fX19dn2ysKy///w9Pfz8/PxXf////8=",
+ evo30_t3="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADjhoaG59zc3Nzb2+DkhoaG4tm+luSGhobp3Nzc29vb4+uGhobp386x6IaGhuzi4uHh4eHo74aGhu3l2QDfhoaG7OLi4uLh4efuhoaG7uXKAN3s8vHr4eHh4eHh5+3y9PLt48UAzdje4OHf4ODh4eHm6+/w7unhxQAAXKzJz9PT09PU1NTU1NPT09HFAAAAAAAAv/fExMTHxcXFyMZtvgAAAAAAAAByvby8vL+8vLy/sgAAAAAAAAAAAACosrKys7Ozs7IAAAAAAAAAAAAAAACkqKipqamskQAAAAAAAAAAAAAAAACSl5eYl4sAAAAAAP//CQYABwUFGERQWGFr//8IBAIODQgeSFBZYmz//wkGBRAJCiZKUltjdf//CwkHDQ0UQlj////////1+Pr29PP23PbOxrz///X4+vb19PXb9s3Fuv//+vj69fX19dn2ysKy///w9Pfz8/PxXf////8=",
+ bastion_v3="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADTAAAAAAAAAAAA7AAAowAAAAAAAAAAAAAAAAAAAADHAACUAAAAAKOjo6Ojo6Oj7AAAANvbAK4AAADsvr6+vr6+vr6xlZWt29sAx+zs7NPT09PT09PT08zs7Ozb2wDT09XT09bV1dPV1dXT29vb29vbAKvQ0M7O1tXV1dXVytPb29vb29sAAAB6fH/T2NjV2NjV1QBvAAAAAAAAAAAAAADV1dXT1dXYAFoAAAAAAAAAAAAAANjY2NPY2NgAAAAAAAAAAAAAAAAAAAAAAFoAAAAAAAAAAP//ERERCQgJCA4lUVeA////TgsJCAkIDiVUWIr///9OCAoKCgwRTVVZ/////2RMSRYcERZOVFr///8UsfH29vb29sbJx6b///+x8fb29vb2ycixmv///7Hx9vb19vaxsbH/////6ub2+fb29rGxsf8=",
+ bastion_t3="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADTAAAAAAAAAAAA7QAAogAAAAAAAAAAAAAAAAAAAADHAACUAAAAAKOjo6Ojo6Oj7QAAANvbAK4AAADsvr6+vr6+vr6xlZWt29sAx+zs7NPT09PT09PT08zs7Ozb2wDT09XT09PV1dPV1dXT29vb29vbAKvQ0M7O1tXV1dXVytPb29vb29sAAAB6fH/T1tjV2NjV1QBwAAAAAAAAAAAAAADV1dXT1dXYAFsAAAAAAAAAAAAAANjY2NPY2NgAAAAAAAAAAAAAAAAAAAAAAFoAAAAAAAAAAP//ERERCQgJCA4lUVeA////TgsJCAkIDiVUWIr///9OCQoKCgwRTVVZ/////2RMSRYdERZOVFr///8VsfH29vb29sbJx6f///+x8fb29vb2ycixmv///7Hx9vb19vaxsbH/////6ub2+vb29rGxsf8=",
+ btr_v3="AAAAAAAAAOrsAAAA7QAAAAAAAAAAAAAAAAAA7u4AAOvu7gAAAAAAAAAAAAAAAADs3wAA7t/uAAAAAAAAAAAAAAAAAN/f6wDu6e4AAAAAAAAAAICAgICA39/rq+7p7oCAgICmAAAAgICAgIDs34Cy7t/ugICAgLEAAMCAgICAgO7ugMDq7u2TgICAvgAAvt2AgICj6uuAzoDtgKOAgIDIwgC82oCAgK6AgOfc6ICAroCA7tPNnLjH1Nre4ufr6enp7e3t7e3n39gAo7K+x8vP09bW1tfu1tnW1tPMxQAAAKi0ub2/v7/Awti/wr+/vbatAAAAAJ6mqampqa2tq6muurm2sK0AAAAAAAAAAAAAAAAAAHq5trEAAP////8bFhEMBwMJIC3//////xsWEQwHAgkgLf//////YhYRCQcCCSIyulxWU1JSGBkZGiZPlf///////+7x8/T2+Pr39P//////7vHz9Pb4+vf0///////u8fP09vj69/TApq2vsbGvrODx+OSo//8=",
+ btr_t3="AAAAAAAAAOrrAAAA7AAAAAAAAAAAAAAAAAAA7u4AAOru7QAAAAAAAAAAAAAAAADs3+kA7t/uAAAAAAAAAAAAAAAAAN/f6wDu6O4AAAAAAAAAAICAgICA39/rq+7o7oCAgICmAAAAgICAgIDs34Cx7t/ugICAgLEAAL/egICAgO7ugL/q7u2TgICAvgAAvdyAgICj6uuAzYDsgKOAgIDIwgC82YCAgK2AgObb6ICArYCA7dPNm7fH09ne4ubq6enp7e3t7e3n39gAo7K9xsrO09XV1dft1djV1dPMxQAAAKezuLy/v7+/wde/wr+/vLWtAAAAAJ2mqKioqKysqqiuurm2r60AAAAAAAAAcWcAAAAAAHm4trAAAP////8bFhEMBwMKIC1L/////xsWEQwHAgogLVD/////YhYRCQcCCiIyulxWU1JSGBkaGydRlP///////+7x8vT2+Pr39Hj/////7vHy9Pb4+vf0cP/////u8fL09vj69/S+pq2vsbGvrODx+OOo//8=",
+ bolide_v3="AAAAAAAAAAAAAAAAAAAAAAAAAAAA0/SJAPn6+vr6+fn5+fgAe9MAAAAA9QAAAPXv1eDgAPX3AAAAswAAAADuAAAA3vDO2QDt8esAAACkjQAAqO4AAHjo8M7d5uzv6wAAAJkAAACm7mEAeOe4z97n7O/qAAAAkQAAAADoAAB47sbU4ejs7+gAAABrAAAAAN9ccev26eLl6ezv5PcAAOcAAAAAAJQA8O3p6Ojpwe7w9AAA6AAAAAAAzu7i3t+uALi36O3q9/ftYwAAAAAAAAAAiACqraq24efp9/QAAAAAAAAAAAAAAJugnpeI09AA9QAAAAAAAAAAAAAAaoaCAAAAAAD1qHYAAAAAAAAAAAAAAAAAAAAAAAAAAP8C0QoHBhAeOENNWvlm/wYiHQkLNCU+SFNecP//DCBMEUkWISxXYKPm//8SGxobFxkdIyz/r////8zf4ObrNB447sjz+or/5unq6Obj4+jex/L5///k4OPn4UVGSOOyo+///9tmap+enkVl1//F//8=",
+ bolide_t3="AAAAAAAAAAAAAAAAAAAAAAAAAAAA0vSJAPn6+vn5+fn5+fkAe9MAAAAA9QAAAPXv1eDgAPX3AAAAswAAAADuAAAA3vDO2drt8esAAACjjAAAqe4AAHjo8M7d5uvv6wAAAJkAAACl7mEAeOi5z97n7O/qAAAAkQAAAADoAAB47sXU4efs7+gAAABrAAAAAN9ccer26eHl6ezv5PcAAOgAAAAAAJQA8Ozp6Ofowe7w9AAA6AAAAAAAze7j3d6uALi36O3q9/btYwAAAAAAAAAAiACqrau24efp9/QAAAAAAAAAAAAAAJugnpeI09AA9QAAAAAAAAAAAAAAaoVyAAAAAAD1p3YAAAAAAAAAAAAAAAAAAAAAAAAAAP8C0QoHBhAeOENNWvlm/wYiHQkLNCY+SFNecf//DCBMEUkWISxXYKLm//8SGhobFxkdIyz/r////8zf4ObrNB442Mjz+on/5unq6Obj4+jex/L5///j4OPn4UVGSOOyou///9tmap+enkVk1//E//8=",
+ ramp_v3="AAAAAAAAAAAAAAAAAAAAAAAAAACX8+6SkpLY7ufh2tMAtQAAAAAAAADz7pKSktnu5+Ha083CAABgYGAAAAAAkpKS2e7n4drSAJeqAGB9YAAAAAAAkpLZ7ufj2AAAmKEAYH1gAAAAAAAAktru597VAAAAAKNgfWAAAAAAAAAA4e3k29MAAAAAl2B9YAAAAAAAAAAAg+TZ01kAAACRYGBgqgAAAAAAAAAAANLOAAAAmgD2+fWVAAAAAAAAAAAAAMMAAACAAAAAAAAAAAAAAAAAAAAAALcAAHoAAAAAAAAAAAAAAAAAAAAAAABfAAAAAAAAAAAAAAAAAAAAAAAAAAAAYAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP8ADyIyQlBebnyPn7u//wAPIjJCUF5ufLWju7//BQ8fMEBOX25+j/////8ODSJQUFBgcP////////Dx8/b2+Pb27N/SxMT/qOnp9vb49/Xt39LFxP+ordy19/j69YKP/////5ebk7qMiO/s//////8=",
+ ramp_t3="AAAAAAAAAAAAAAAAAAAAAAAAAACX8+6SkpLY7ufh2tMAtQAAAAAAAADz7pKSktnu5+Ha083CAABgYGAAAAAAkpKS2e7n4drSAJeqAGB9YAAAAAAAkpLZ7ufj2AAAmKEAYH1gAAAAAAAAktru597VAAAAAKNgfWAAAAAAAAAA4e3k29MAAAAAl2B9YAAAAAAAAAAAg+TZ01kAAACRYGBgqgAAAAAAAAAAANLOAAAAmgD2+fWVAAAAAAAAAAAAAMMAAACAAAAAAAAAAAAAAAAAAAAAALcAAHoAAAAAAAAAAAAAAAAAAAAAAABfAAAAAAAAAAAAAAAAAAAAAAAAAAAAYAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP8ADyIyQlBebnyPn7u//wAPIjJCUF5ufLWju7//BQ8fMEBOX25+j/////8ODSJQUFBgcP////////Dx8/b2+Pb27N/SxMT/qOnp9vb49/Xt39LFxP+ordy19/j69YKP/////5ebk7qMiO/s//////8=",
+ r63_sirocco_v3="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGi2yADCw9LNy8vN0NTV1QDCAJMAAKnIAADI1NDPzcvJyNjWAAAAxQBosccAAMjUz8/Pzs3N0NUAAADLmACrxADCyNTOzs/Ozs7R1QDCAMsAAIPBAAAA08zNzs7NzdHUAAAAyngAALjSAADOysrLy8vMz9MAAADIgwAAAMDV08bCw8THx8jL0NcA170AAAAAALq8te2ztba5vcPI0NHLvAAAAAAAAJ+r3KmnpaKbobrAvreiaAAAAAAAAJChnpyal5KKq6FwAAAAAAAAAAAAAH2UkpCMh5FsAAAAAAAAAAAAAAAAAGyEgn1vAAAAAAAAAP//BwcBBQwVIC4/TFlq//8ICgMHDhchL0BNW2v//w0PDQwUGyQzQ1Fh////JCQkJSYqMVpd///////r8vHv8/b29fbavZz//+vy6PTy9fT09dy7nv//6PHx7/Hy7u7wx67///+JcObm5eXi1WD///8=",
+ r63_velaro_v3="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAF4AAAAAAAAAAAAAAAAAAHW2yHh4ynjHw8G/vr/ExXBwcGwAALTIeL94eM/PzcrIyMnLcL5wygBmtsl4v3h4z8/Ozs3Nzc9wvnDNAHm2ynh4eADR0dHR0NDR0nCLcM+GAKzIeHh409PT09PT09PTcHBw0KMAALbTeHjS0tPT09PS09NwdHDOogAAAMDW1gDOzMzMy8zP0tRwcMyUAAAAALW7odgAuby9wcjN0dTSyAAAAAAAAABvqAAAAACtrr/HysW5AAAAAAAAAAB9AAAAAJqZlH0AAAAAAAAAAAAAAACDAAAAioQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//AQUCAQgUJEBJVF9s/0YDDQUDCxcoRE1YY///OgkQCggOFiVNV2Fu////JSUkIyQoMV/////////r9vn5+Pb49vSdbm3/R+Xv9vb4+Pf08qNj//87uvHz8/X19PDqu2////8oc+fo6Ofl4f////8=",
+}
 ]]></ProtectedString>
         </Properties>
       </Item>
@@ -27176,6 +27353,80 @@ function G.tyreBurst(pos)
     end
     game:GetService("Debris"):AddItem(a,2.2)
 end
+-- R98: where a bullet really meets the car. The engine only knows rough hulls (a door with its mirror and window frame is one lump): marks
+-- hung in the air beside the doors of players' cars, and their side glass could hardly be hit. Module Shells has the measured outer shape.
+-- p,d: a point of the line and its way in the car's own frame; answers the point on the skin and the way out of it, or nil.
+local shells,opened=nil,{}
+local ABC={} do local s="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/" for i=1,64 do ABC[s:byte(i)]=i-1 end end
+local function shellOf(kit)
+    if opened[kit]~=nil then return opened[kit] end
+    if not shells then local m=script.Parent:FindFirstChild("Shells") shells=m and require(m) or {} end
+    local s=shells[kit] if not s then opened[kit]=false return false end
+    local t,n={},0
+    for i=1,#s,4 do
+        local a,b,c,d=ABC[s:byte(i)] or 0,ABC[s:byte(i+1)] or 0,ABC[s:byte(i+2)],ABC[s:byte(i+3)]
+        local v=a*262144+b*4096+(c or 0)*64+(d or 0)
+        t[n+1]=math.floor(v/65536) if c then t[n+2]=math.floor(v/256)%256 end if d then t[n+3]=v%256 end n+=3
+    end
+    opened[kit]=t return t
+end
+function G.trueHit(kit,meta,p,d)
+    local t=shellOf(kit) if not t or not meta or not meta.dims then return nil end
+    local NY,NZ,NX=shells.NY,shells.NZ,shells.NX
+    local W,H,F,B=meta.dims.width/2,meta.dims.height,meta.dims.front,meta.dims.rear
+    local floor,clamp,abs=math.floor,math.clamp,math.abs
+    local function side(y,z) -- half width there, 0: nothing
+        local v,u=y/H*NY-.5,(z-F)/(B-F)*NZ-.5
+        local i,k=clamp(floor(v+.5),0,NY-1),clamp(floor(u+.5),0,NZ-1)
+        if t[i*NZ+k+1]==0 then return 0 end
+        local i0,k0=clamp(floor(v),0,NY-2),clamp(floor(u),0,NZ-2) local fy,fz=clamp(v-i0,0,1),clamp(u-k0,0,1)
+        local sum,w=0,0
+        for a=0,1 do for b=0,1 do local q=t[(i0+a)*NZ+k0+b+1] local g=(a==0 and 1-fy or fy)*(b==0 and 1-fz or fz) if q>0 then sum+=q*g w+=g end end end
+        return w>.01 and sum/w/250*W or t[i*NZ+k+1]/250*W
+    end
+    local base=NY*NZ
+    local function face(which,x,y) -- the front (0) or rear (1) end of the body there
+        local i,k=clamp(floor(abs(x)/W*NX),0,NX-1),clamp(floor(y/H*NY),0,NY-1) local q=t[base+which*NX*NY+i*NY+k+1]
+        return q<255 and F+q/250*(B-F) or nil
+    end
+    local function out(q) -- how far outside the skin
+        if q.Y<.05 or q.Y>H then return 9 end
+        local s=side(q.Y,q.Z) if s==0 then return 9 end
+        local a,b=face(0,q.X,q.Y),face(1,q.X,q.Y) if not a then return 9 end
+        return math.max(abs(q.X)-s,a-q.Z,q.Z-b)
+    end
+    if d.Magnitude<.01 then return nil end d=d.Unit
+    -- into the box of the car
+    local t0,t1=-60,60
+    for _,e in ipairs({{p.X,d.X,-W-.3,W+.3},{p.Y,d.Y,-.2,H+.3},{p.Z,d.Z,F-.3,B+.3}}) do
+        if abs(e[2])<1e-5 then if e[1]<e[3] or e[1]>e[4] then return nil end
+        else local a,b=(e[3]-e[1])/e[2],(e[4]-e[1])/e[2] if a>b then a,b=b,a end t0,t1=math.max(t0,a),math.min(t1,b) end
+    end
+    if t0>=t1 then return nil end
+    local s=t0
+    while s<t1 do
+        if out(p+d*s)<=0 then
+            local a,b=s-.1,s for _=1,5 do local m=(a+b)/2 if out(p+d*m)<=0 then b=m else a=m end end
+            local at=p+d*b local h=.2
+            local n=Vector3.new(out(at+Vector3.new(h,0,0))-out(at-Vector3.new(h,0,0)),0,out(at+Vector3.new(0,0,h))-out(at-Vector3.new(0,0,h)))
+            local up=(side(math.max(.1,at.Y-.25),at.Z)-side(at.Y+.25,at.Z)) if abs(n.X)>abs(n.Z) and up>0 and up<2 then n=n.Unit+Vector3.new(0,up/.5*.6,0) end
+            if n.Magnitude<.01 or n.X~=n.X or n.Magnitude>15 then n=-d end
+            if n:Dot(d)>0 then n=-d end
+            return at,n.Unit
+        end
+        s+=.1
+    end
+    return nil
+end
+-- the pane at a point of the skin, out of the sets of a car: set, is it still there
+function G.paneAt(sets,at)
+    for _,set in ipairs(sets or {}) do
+        if set.kind=="pane" then
+            local c=set.cf.Position local p=set.parts and set.parts.whole or set.part local s=p and p.Size
+            if s and math.abs(at.Y-c.Y)<s.Y*.49 and math.abs(at.Z-c.Z)<s.Z*.5+.05 and math.abs(at.X-c.X)<s.X*.5+.4 then return set,set.cur~="gone" end
+        end
+    end
+end
 local function breakPane(obj,part,pos,state)
     if not (G.paneAway and G.paneAway(obj,part)) then part:SetAttribute("Alpha0",part.Transparency) part.Transparency=1 end
     for _,c in ipairs(part:GetChildren()) do if c.Name=="NYDImpact" then c:Destroy() end end
@@ -27189,7 +27440,7 @@ local function pierce(obj,part,pos,normal,state,harm)
     if glass then
         local kit=obj:GetAttribute("Kit") or ""
         local at=obj:GetPivot():PointToObjectSpace(part.Position)
-        local hold=kit:sub(1,4)=="r73_" and 1e9 or math.abs(at.X)<1.2 and 7 or 1.8
+        local hold=kit:sub(1,4)=="r73_" and 1e9 or (math.abs(at.X)<1.2 and 7 or 1.8)*(state.hold or 1)
         local panes=state.panes or {} state.panes=panes
         panes[part]=(panes[part] or 0)+harm
         if panes[part]>=hold then breakPane(obj,part,pos,state) return true end
@@ -27209,17 +27460,30 @@ function G.carShot(obj,part,pos,state,harm,dir,normal)
         if not flat[corner] then flat[corner]=true state.flatAt=os.clock() G.tyreBurst(pos) end
         return false,"tyre"
     end
-    local glass=part:GetAttribute("Glass")==true and part.Transparency<1
+    -- R98: from the rough hull to the measured skin: the true place, and the pane if there is one
+    local rec,kit=G.trafficSkins and G.trafficSkins[obj],obj:GetAttribute("Kit")
+    local function precise(at,way,was)
+        if not rec or not kit or not way then return end
+        local f=obj:GetPivot() local q,n=G.trueHit(kit,rec.meta,f:PointToObjectSpace(at),f:VectorToObjectSpace(way)) if not q then return end
+        local set,there=G.paneAt(rec.sets,q) if set and not there then return nil,nil,nil,true end
+        if rec.field and G.fieldAt then q+=G.fieldAt(rec.meta,rec.field,q) end
+        local p=set and set.parts[set.cur] or was if not set and p:GetAttribute("Glass") then for _,o in ipairs(obj:GetChildren()) do if o:IsA("MeshPart") and o:GetAttribute("Panel")==nil and not o:GetAttribute("Glass") and o.CastShadow then p=o break end end end
+        return f*q,f:VectorToWorldSpace(n),p
+    end
+    local hole=false
+    do local a,b,q,through=precise(pos,dir,part) if through then hole=true elseif a then pos,normal,part=a,b,q end end
+    local glass=not hole and part:GetAttribute("Glass")==true and part.Transparency<1
     state.hp=(state.hp or 16)-harm*(glass and .4 or 1)
     local out
     if dir and part:IsA("BasePart") then
-        pierce(obj,part,pos,normal or -dir,state,harm)
+        if not hole then pierce(obj,part,pos,normal or -dir,state,harm) end
         -- through the cabin and out on the other side: nearly always through glass, through sheet metal only with a rifle
-        if math.random()<(glass and .92 or math.clamp((harm-.75)*.7,0,.8)) then
+        if math.random()<((glass or hole) and .92 or math.clamp((harm-.75)*.7,0,.8)) then
             local rp=RaycastParams.new() rp.FilterType=Enum.RaycastFilterType.Include rp.FilterDescendantsInstances={obj}
             local far=workspace:Raycast(pos+dir*21,-dir*19.6,rp)
             if far and (far.Position-pos).Magnitude>2.4 and not G.tyreOf(obj,far.Instance) then
-                pierce(obj,far.Instance,far.Position,far.Normal,state,harm) out=far.Position
+                local a,b,q,through=precise(far.Position,-dir,far.Instance)
+                if not through then pierce(obj,q or far.Instance,a or far.Position,b or far.Normal,state,harm) end out=a or far.Position
             end
         end
     end
@@ -27235,6 +27499,18 @@ function G.carShot(obj,part,pos,state,harm,dir,normal)
         return true,"body",out
     end
     return false,glass and "glass" or "body",out
+end
+-- R98: the car of another player shows what the server knows about its health: smoke, then fire; whole again after a repair
+function G.sickCar(obj,health)
+    local root=obj.PrimaryPart if not root then return end
+    local at=root:FindFirstChild("Sick")
+    if health>=48 then if at then at:Destroy() end return end
+    if not at then
+        at=Instance.new("Attachment") at.Name="Sick" at.Position=Vector3.new(0,2.7,-5.6) at.Parent=root
+        emitter(at,"Smoke").Name="Smoke" emitter(at,"Fire").Name="Fire"
+    end
+    local k=(G.quality or 1)>=2 and 1 or .5
+    at.Smoke.Rate=(health<24 and 24 or 11)*k at.Fire.Rate=health<24 and 18*k or 0
 end
 -- Pooled traffic bodies come back whole.
 function G.mendTraffic(obj)
@@ -28398,7 +28674,22 @@ function G.patrolMark(rig,v,q,dir,kind,wheel)
     params.FilterType=Enum.RaycastFilterType.Include
     params.FilterDescendantsInstances=parts
     local pos=frame*at
-    local hit=workspace:Raycast(pos-ray*6,ray*11,params)
+    local hit
+    if kind~="tyre" and rig.kit and skin.meta then -- R98: the measured skin instead of the rough hulls
+        local q,n=G.trueHit(rig.kit.name,skin.meta,at,dir)
+        if q then
+            local set,there=G.paneAt(skin.sets,q)
+            if set and not there then for _,p in ipairs(restore) do p.CanQuery=false end return end -- through the empty frame
+            local part
+            for p,k in pairs(entries) do if set and k~=true and k.set==set then part=p break end end
+            if not part then for p,k in pairs(entries) do if k~=true and k.e.cat~="G" then local r=k.e.cf:PointToObjectSpace(q) local s=k.e.size/2 if math.abs(r.X)<s.X+.3 and math.abs(r.Y)<s.Y+.3 and math.abs(r.Z)<s.Z+.3 then part=p break end part=part or p end end end
+            if part then
+                if skin.field and G.fieldAt then q+=G.fieldAt(skin.meta,skin.field,q) end
+                hit={Position=frame*q,Normal=frame:VectorToWorldSpace(n),Instance=part}
+            end
+        end
+    end
+    if not hit then hit=workspace:Raycast(pos-ray*6,ray*11,params) end
     if not hit then
         local inward=frame.Position+frame.UpVector*(h*.39)-pos
         if inward.Magnitude>.01 then hit=workspace:Raycast(pos-inward.Unit*4,inward.Unit*9,params) end
@@ -28417,13 +28708,13 @@ function G.patrolMark(rig,v,q,dir,kind,wheel)
         -- R81: the pane that is cracked or gone is another finished piece (module Dents), the body does not blink under fire
         local set=k.set
         k.shots=(k.shots or 0)+1
-        if set and set.zone~=1 and k.shots>=2 then
+        if set and set.zone~=1 and k.shots>=(G.paneHold and G.paneHold() or 2) then
             if skin.dmg then skin.dmg.glass[zone]=2 end
             G.turnTo(set,"gone",body) k.gone=true k.broken=true
             for _,d in ipairs(p:GetChildren()) do if d.Name=="NYDImpact" then d:Destroy() end end
             G.shards(frame,loc,normal,frame.LookVector*v.speed,p.Color,.19,true)
             return
-        elseif set and set.zone==1 and k.shots>=2 and set.cur=="whole" and G.turnTo(set,"cracked",body) then k.part=set.parts.cracked end
+        elseif set and set.zone==1 and k.shots>=(G.paneHold and G.paneHold() or 2) and set.cur=="whole" and G.turnTo(set,"cracked",body) then k.part=set.parts.cracked end
         if skin.dmg then skin.dmg.glass[zone]=math.max(1,skin.dmg.glass[zone] or 0) end
     end
     marks[#marks+1]=scar(p,hit.Position,hit.Normal,glass,glass and .8 or 1.15) G.glideForget(body)
@@ -28472,7 +28763,7 @@ function G.hull(frame,meta,parent)
     local out={}
     for i,s in ipairs({{d.width*.9,d.height*.5,(d.rear-d.front)*.97,d.height*.3},{d.width*.72,d.height*.42,(d.rear-d.front)*.48,d.height*.72}}) do
         local p=Instance.new("Part")
-        p.Name="CarHull" p.Anchored=true p.CanTouch=false p.Transparency=1 p.CastShadow=false p.Size=Vector3.new(s[1],s[2],s[3])
+        p.Name="CarHull" p:SetAttribute("OwnCar",true) p.Anchored=true p.CanTouch=false p.Transparency=1 p.CastShadow=false p.Size=Vector3.new(s[1],s[2],s[3])
         p.CFrame=frame*CFrame.new(0,s[4],(d.front+d.rear)/2+(i==2 and .6 or 0)) p.Parent=parent
         out[i]=p
     end
@@ -38513,7 +38804,7 @@ if b.kind~=0 and a.e and b.e==a.e and b.sign~=a.sign and not b.curve and not a.f
     function flow:loosen_(a,out) loosen(self,a,out) end -- for the checks
     -- R80: bullets in the cars of other players. Their health is the server's business, here only glass, holes and tyres
     function flow:markRemote(a,part,pos,dir,normal,harm)
-        a.guns=a.guns or {} a.guns.hp=1e9
+        a.guns=a.guns or {} a.guns.hp=1e9 a.guns.hold=self.plated and self.plated(a) or 1
         return G.carShot(a.obj,part,pos,a.guns,harm or 1,dir,normal)
     end
     local ray=RaycastParams.new() ray.FilterType=Enum.RaycastFilterType.Include
@@ -39049,6 +39340,8 @@ if G.driverPool and a.driverFrame then G.driverPool:pose(a,a.driverFrame,dt,G.qu
                 local ahead=math.clamp(self.time-a.stamp,0,.3)
                 local goal=C(a.x+(a.vx or 0)*ahead,a.y+(a.vy or 0)*ahead+.055,a.z+(a.vz or 0)*ahead)*A(0,-a.yaw-(a.vw or 0)*ahead,0)*(a.tilt and Roll.unpack(a.tilt) or A(math.atan(a.grade),0,0))
                 local owner=G.works and game:GetService("Players"):GetPlayerByUserId(uid)
+                a.uid=uid
+                if a.obj and owner and self.time>(a.sickAt or 0) then a.sickAt=self.time+.7 G.sickCar(a.obj,owner:GetAttribute("CarHealth") or 100) end -- R98: it smokes and burns like a street car
                 local worn=owner and tostring(owner:GetAttribute("Mods"))..(owner:GetAttribute("Stolen") and "*" or "")
                 if a.obj and a.worn~=worn then a.obj:Destroy() a.obj=nil end
                 if not a.obj then
@@ -41965,6 +42258,8 @@ function saveWallet(p,last)
     else dirty[p]=true end
 end
 local Economy={}
+Atelier.pace,Atelier.paceAt=setmetatable({},{__mode="k"}),setmetatable({},{__mode="k"})
+Atelier.plates=require(store:WaitForChild("Works"))
 Atelier.HELP={taxi=true,parcel=true,race=true,fence=true,robbery=true,jump=true,radar=true,drift=true,fishing=true,cash_truck=true,luna=true}
 Atelier.FIRST=15000
 function Economy.get(p) return profile[p] and profile[p].cash or 0 end
@@ -42114,7 +42409,7 @@ net.OnServerEvent:Connect(function(p,x,y,z,b,g,index,paint,damage,tilt)
         if type(y)=="table" and #perfQueue<200 then
             local function num(k) return type(y[k])=="number" and math.clamp(y[k],0,100000) or 0 end
             table.insert(perfQueue,{t=os.time(),v=game.PlaceVersion,fps=num("fps"),low=num("low"),mem=num("mem"),q=num("q"),
-                touch=y.touch==true,h=num("h"),car=type(y.car)=="string" and y.car:sub(1,20) or "",foot=y.foot==true,x=type(y.x)=="number" and y.x==y.x and math.clamp(y.x,-20000,20000) or 0,z=type(y.z)=="number" and y.z==y.z and math.clamp(y.z,-20000,20000) or 0,n=#Players:GetPlayers(),sv=math.floor(serverPace*10)/10,part=(function() local o={} if type(y.part)=="table" then for _,k in ipairs({"tex","mesh","inst","lua","snd","phy","script","gui","ping","kin","kout","cpu","gpu","draw","shad","tri","beat"}) do local w=y.part[k] if type(w)=="number" and w==w then o[k]=math.floor(math.clamp(w,0,100000)) end end end return o end)()})
+                touch=y.touch==true,h=num("h"),car=type(y.car)=="string" and y.car:sub(1,20) or "",foot=y.foot==true,x=type(y.x)=="number" and y.x==y.x and math.clamp(y.x,-20000,20000) or 0,z=type(y.z)=="number" and y.z==y.z and math.clamp(y.z,-20000,20000) or 0,slow=type(y.slow)=="string" and y.slow:sub(1,90) or nil,n=#Players:GetPlayers(),sv=math.floor(serverPace*10)/10,part=(function() local o={} if type(y.part)=="table" then for _,k in ipairs({"tex","mesh","inst","lua","snd","phy","script","gui","ping","kin","kout","cpu","gpu","draw","shad","tri","beat"}) do local w=y.part[k] if type(w)=="number" and w==w then o[k]=math.floor(math.clamp(w,0,100000)) end end end return o end)()})
         end
         return
     end
@@ -42141,6 +42436,7 @@ net.OnServerEvent:Connect(function(p,x,y,z,b,g,index,paint,damage,tilt)
     if tilt~=nil and not (valid(tilt,16777215) and tilt>=0 and tilt%1==0) then tilt=nil end -- R80: how a rolling car lies, for the eyes only
     -- This relay carries cosmetic transforms only. Off-road coordinates are valid.
     if y< -30 or z< -6400 or x< -14600 then return end
+    do local was=carAt[p] local pace=was and (Vector3.new(x,y,z)-was).Magnitude/math.clamp(now-(Atelier.paceAt[p] or now-1),.05,2) or 0 Atelier.pace[p]=pace<900 and pace or 0 Atelier.paceAt[p]=now end -- R98: how fast it goes
     carAt[p]=Vector3.new(x,y,z) carBearing[p]=b damageAt[p]=damage
     Atelier.showcaseIndex[p]=index
     if now-(carStamp[p] or 0)>.25 then
@@ -42801,7 +43097,12 @@ local function parked(v) return not carAt[v] or v:GetAttribute("NoCar") or v:Get
 Atelier.byId={} for _,m in ipairs(require(store:WaitForChild("Motors"))) do if m.id then Atelier.byId[m.id]=m end end
 function Atelier.driven(p) local id=Atelier.hustle and Atelier.hustle.model(p) or p:GetAttribute("NYDOwnDriving") return id and Atelier.byId[id] or nil end
 function Atelier.cannonCar(i) local m=type(i)=="number" and require(store.Motors)[i] return m and m.cannon==true or false end
-Force.share=function(p) local m=Atelier.driven(p) return m and m.armour or 1 end
+Force.share=function(p)
+    local m=Atelier.driven(p) local k=m and m.armour or 1
+    if m and m.id and not m.armour then local l=profile[p] and profile[p].life local q=type(l)=="table" and type(l.mods)=="table" and l.mods[m.id] local on=type(q)=="table" and type(q.on)=="table" and q.on.armour -- R98: plates from the workshop
+        if type(on)=="number" and Atelier.plates.PLATES[m.id] then k=Atelier.plates.shield({armour=on}) end end
+    return k
+end
 function Atelier.hurtCar(v,amount,by)
     if parked(v) or amount<=0 then return end
     if by and by~=v and Atelier.gang and (Atelier.gang.mates(by,v) or by:GetAttribute("Peace") or v:GetAttribute("Peace")) then return end -- R90
@@ -42817,18 +43118,18 @@ function Atelier.carHit(p,uid,pos,q,dir)
     local s=Atelier.shots[p]
     if not s or os.clock()-s.t>1.2 or s.left<=0 or type(uid)~="number" or typeof(pos)~="Vector3" then return end
     local v=Players:GetPlayerByUserId(uid)
-    if not v or v==p or parked(v) then return end
+    if not v or v==p and not p:GetAttribute("OnFoot") or parked(v) then return end
     local car=carAt[v]+Vector3.new(0,2,0) local ok
     for _,d in ipairs(s.dirs) do
         local along=(car-s.origin):Dot(d)
-        if along>-9 and along<s.w.range and (s.origin+d*along-car).Magnitude<13 then ok=along break end
+        if along>-9 and along<s.w.range and (s.origin+d*along-car).Magnitude<13+math.min(34,(Atelier.pace[v] or 0)*.16) then ok=along break end
     end
     if not ok then return end
     s.left-=1
-    if typeof(q)=="Vector3" and typeof(dir)=="Vector3" and q.Magnitude<4 and dir.Magnitude>.5 and dir.Magnitude<1.5 and v:GetAttribute("OnFoot")~=true then
+    if typeof(q)=="Vector3" and typeof(dir)=="Vector3" and q.Magnitude<4 and dir.Magnitude>.5 and dir.Magnitude<1.5 then
         Force.mark(v,Vector3.new(math.clamp(q.X,-1,1),math.clamp(q.Y,-1,1),math.clamp(q.Z,-1,1)),dir.Unit,p)
     end
-    Atelier.hurtCar(v,s.w.damage*.22*Atelier.shoot.fade(s.k,s.w.range,math.max(0,ok)),p)
+    Atelier.hurtCar(v,s.w.damage*.22*Atelier.shoot.fade(s.k,s.w.range,math.max(0,ok)),v~=p and p or nil)
 end
 -- a bullet in the car of v is seen by everybody near: holes, cracked and fallen panes, flat tyres
 Force.spread=function(v,q,dir,by)
@@ -43495,7 +43796,7 @@ function _G.NYDArmsBuy(p,id)
 end
 end
 require(store:WaitForChild("Airport")).server(R)
-Atelier.copter=require(store:WaitForChild("Copter")).server({R=R,store=store,profile=profile,dirty=dirty,Economy=Economy,saveWallet=saveWallet,rootOf=rootOf,stars=stars,bust=bust,
+Atelier.copter=require(store:WaitForChild("Copter")).server({launch=function(...) return Atelier.launch(...) end,R=R,store=store,profile=profile,dirty=dirty,Economy=Economy,saveWallet=saveWallet,rootOf=rootOf,stars=stars,bust=bust,
     down=function(p,id) if Atelier.estate then Atelier.estate.fromRoof(p,id) end end})
 ]]></ProtectedString>
           <bool name="Disabled">false</bool>
@@ -44720,7 +45021,7 @@ end
 -- R55: everything about weapons on foot (controls, aim, recoil, camera, pose, effects, HUD, robbery line) is module Arms.
 local Guns=module("Guns")
 module("Boom").client({G=G,camera=function() return camera end,sound=function(...) if street.oneShot then street.oneShot(...) end end,ignore=function() return {player.Character or vehicles,vehicles,scene} end}) -- R59: every explosion of the game
-local arms=module("Arms").client({Guns=Guns,G=G,R=R,ui=ui,player=player,input=input,run=run,street=street,flow=flow,Peds=Peds,ny=ny,scene=scene,root=root,remote=armsRemote,
+local arms=module("Arms").client({ownFrame=function() local b=street.on and rig and rig.body and rig.body.PrimaryPart return b and b.CFrame end,Guns=Guns,G=G,R=R,ui=ui,player=player,input=input,run=run,street=street,flow=flow,Peds=Peds,ny=ny,scene=scene,root=root,remote=armsRemote,
     character=character,camera=function() return camera end,car=function() return Vector3.new(v.x,v.y,v.z) end})
 G.arms=arms
 -- R59: the own car is blown up. The driver sees it for two seconds, then the server takes him out of it.
@@ -44958,6 +45259,11 @@ G.onEnterCar=function() if street.on and footRemote then footRemote:FireServer("
 local hijackMap={}
 for i,s in ipairs(Motors) do if s.asset and not s.auctionOnly and not s.cabin then hijackMap[s.asset.."_t3"]=i hijackMap[s.asset.."_v3"]=i end end
 -- R80: crashes of others (street cars, patrol cars, a wreck that rolls over the road) are heard and seen where they happen
+flow.plated=function(a) -- R98: how long the side glass of another player's car holds
+    local who=a.uid and game:GetService("Players"):GetPlayerByUserId(a.uid) local m=Motors[a.kind or 0] local q=who and m and G.works and G.works.of(who,m.id) if not q then return 1 end
+    local _,h=module("Works").shield(q) return h
+end
+G.paneHold=function() local _,h=module("Works").shield(G.mods) return h>1 and h*2 or 2 end
 flow.onKnock=function(at,power,kind,slip)
     local d=(at-camera.CFrame.Position).Magnitude
     if d>420 then return end
@@ -45422,8 +45728,11 @@ end
 do
     local told={}
     local function why(e) return debug.traceback(tostring(e),2) end
+    G.heavy={} -- R98: what each part costs: total and worst, for the frame log
     function G.safe(name,f,...)
+        local t0=os.clock()
         local r=table.pack(xpcall(f,why,...))
+        local t,h=os.clock()-t0,G.heavy[name] if not h then h={0,0} G.heavy[name]=h end h[1]+=t if t>h[2] then h[2]=t end
         if r[1] then return table.unpack(r,2,r.n) end
         local k=name..tostring(r[2]):sub(1,90)
         if not told[k] then told[k]=true warn("[NYD] "..name.." failed:",tostring(r[2]):sub(1,600)) end
@@ -45794,7 +46103,7 @@ function G.photoFrame(dt) -- the city goes on around the player who takes pictur
     pcall(mix.tick,mix,spec,v,dt,false,true)
     mix.away=nil
 end
-do local ok,res=pcall(function() return module("Copter").client({G=G,R=R,player=player,input=input,street=street,mix=mix,ui=ui,root=root,freeze=G.freeze,now=function() return now end}) end) if ok then G.copter=res else warn("[NYD] helicopters: "..tostring(res)) end end
+do local ok,res=pcall(function() return module("Copter").client({flow=flow,G=G,R=R,player=player,input=input,street=street,mix=mix,ui=ui,root=root,freeze=G.freeze,now=function() return now end}) end) if ok then G.copter=res else warn("[NYD] helicopters: "..tostring(res)) end end
 do local ok,res=pcall(function() return module("Convoy").client({G=G,R=R,D=D,flow=flow,street=street,player=player,store=root,parent=scene,ui=ui,now=function() return now end}) end) if ok then G.convoy=res else warn("[NYD] cash truck: "..tostring(res)) end end
 do local ok,res=pcall(function() return module("Rise").client({G=G,R=R,player=player,street=street,mix=mix,Motors=Motors,freeze=G.freeze}) end) if ok then G.rise=res else warn("[NYD] rise: "..tostring(res)) end end
 do local ok,res=pcall(function() local kanzo for _,m in ipairs(Motors) do if m.id=="kanzo" then kanzo={asset=m.asset,paint=palette[m.color]} end end
@@ -45985,11 +46294,13 @@ task.spawn(function()
             -- R96: the way to the server and what the device is busy with: ping, traffic of the net, processor, picture, drawing calls
             pcall(function() part.ping=math.floor(player:GetNetworkPing()*1000) end)
             local stats=game:GetService("Stats")
-            for k,q in pairs({kin={"DataReceiveKbps",1},kout={"DataSendKbps",1},cpu={"RenderCPUFrameTime",10},gpu={"RenderGPUFrameTime",10},draw={"SceneDrawcallCount",1},shad={"ShadowsDrawcallCount",1},tri={"SceneTriangleCount",.001},beat={"HeartbeatTime",10000}}) do
+            for k,q in pairs({kin={"DataReceiveKbps",1},kout={"DataSendKbps",1},cpu={"RenderCPUFrameTime",10000},gpu={"RenderGPUFrameTime",10000},draw={"SceneDrawcallCount",1},shad={"ShadowsDrawcallCount",1},tri={"SceneTriangleCount",.001},beat={"HeartbeatTime",10000}}) do
                 pcall(function() local x=stats[q[1]] if type(x)=="number" and x==x then part[k]=math.floor(x*q[2]) end end)
             end
+            local rows,words={},{} for name,h in pairs(G.heavy) do rows[#rows+1]={name,h[1]/n*1000,h[2]*1000} end table.sort(rows,function(a,b) return a[2]+a[3]*.05>b[2]+b[3]*.05 end)
+            for i=1,math.min(4,#rows) do words[i]=string.format("%s %.1f/%.0f",rows[i][1],rows[i][2],rows[i][3]) end table.clear(G.heavy)
             pcall(function()
-                channel:FireServer("perf",{fps=math.floor(n/sum+.5),low=math.floor(1/math.max(slow,1e-3)+.5),mem=math.floor(mem),
+                channel:FireServer("perf",{slow=table.concat(words,", "),fps=math.floor(n/sum+.5),low=math.floor(1/math.max(slow,1e-3)+.5),mem=math.floor(mem),
                     q=G.quality,touch=input.TouchEnabled,h=cam and math.floor(cam.ViewportSize.Y) or 0,car=spec and spec.asset or "",
                     foot=player:GetAttribute("OnFoot")==true,part=part,x=math.floor((camera.CFrame.Position.X-R.origin)/100+.5)*100,z=math.floor(camera.CFrame.Position.Z/100+.5)*100})
             end)
@@ -45999,28 +46310,41 @@ task.spawn(function()
 end)
 -- R96: lamps of helidecks, shops, flats and banks far from the camera are put out: the engine sorts through every lit lamp of the
 -- world for each picture. A lamp comes back when one gets near; lamps that somebody else has switched off stay off.
+-- R98: in small bites. Before, a whole shelf (thousands of parts) was looked through at once every second: one frame in twenty was slow.
 task.spawn(function()
-    local shelves,turn={},0
+    local shelves,list,turn={},{},1 -- [folder]={lights,when}
     local out=setmetatable({},{__mode="k"})
-    while true do
-        task.wait(.35)
-        turn+=1
-        local eye=camera.CFrame.Position
-        local tops=workspace:GetChildren()
-        if turn%3==0 or turn<40 then -- one shelf at a time is looked through anew
-            local list={} for _,m in ipairs(tops) do if (m:IsA("Model") or m:IsA("Folder")) and (m.Name:sub(1,3)=="NYD" or m.Name=="TideBank") then list[#list+1]=m end end
-            local m=list[turn%math.max(1,#list)+1]
-            if m then local l={} for _,p in ipairs(m:GetDescendants()) do if p:IsA("Light") then l[#l+1]=p end end shelves[m]=#l>0 and l or nil end
-        end
-        for m,l in pairs(shelves) do
-            if not m.Parent then shelves[m]=nil continue end
-            for _,p in ipairs(l) do
-                local host=p.Parent local at=host and (host:IsA("BasePart") and host.Position or host:IsA("Attachment") and host.WorldPosition)
-                if at then
-                    local far=(at-eye).Magnitude>p.Range*2+(G.quality==1 and 90 or 190)
-                    if far then if p.Enabled then p.Enabled=false out[p]=true end
-                    elseif out[p] then out[p]=nil p.Enabled=true end
+    task.spawn(function()
+        while true do
+            task.wait(1.5)
+            local pick,oldest=nil,os.clock()-40
+            for _,m in ipairs(workspace:GetChildren()) do
+                if (m:IsA("Model") or m:IsA("Folder")) and (m.Name:sub(1,3)=="NYD" or m.Name=="TideBank") then local s_=shelves[m] if not s_ then pick=m break elseif s_.at<oldest then pick,oldest=m,s_.at end end
+            end
+            if pick then
+                local l,n,todo={},0,{pick}
+                while #todo>0 do -- by hand, two hundred pieces a frame
+                    local m=table.remove(todo)
+                    for _,p in ipairs(m:GetChildren()) do
+                        if p:IsA("Light") then l[#l+1]=p elseif not p:IsA("Decal") and not p:IsA("GuiBase") then todo[#todo+1]=p end
+                        n+=1 if n%200==0 then task.wait() end
+                    end
                 end
+                shelves[pick]={l=l,at=os.clock()} table.clear(list)
+                for m,s_ in pairs(shelves) do if not m.Parent then shelves[m]=nil else for _,p in ipairs(s_.l) do list[#list+1]=p end end end
+            end
+        end
+    end)
+    while true do
+        task.wait(.05)
+        local eye=camera.CFrame.Position
+        for _=1,min(24,#list) do
+            turn=turn%#list+1 local p=list[turn]
+            local host=p.Parent local at=host and (host:IsA("BasePart") and host.Position or host:IsA("Attachment") and host.WorldPosition)
+            if at then
+                local far=(at-eye).Magnitude>p.Range*2+(G.quality==1 and 90 or 190)
+                if far then if p.Enabled then p.Enabled=false out[p]=true end
+                elseif out[p] then out[p]=nil p.Enabled=true end
             end
         end
     end
@@ -46058,6 +46382,8 @@ print("[NYD] Ready",#R.edges,"road segments",#Motors,"cars")
       </Item>
     </Item>
   </Item>
+
+
 
 
 

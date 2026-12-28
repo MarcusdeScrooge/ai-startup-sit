@@ -27,15 +27,16 @@ def only(t):  # tests that are not asked for are left out of the script
         if not skip: o.append(l)
         if skip and re0.match(r'  end\)\s*$',l): skip=False
     return '\n'.join(o)
-MODS=['Airport','Copter','Guards','Convoy','Atlas','Heist','Showroom','Yard','Market','Gang','Perks','Aurora','Winter','Luna','LunaPark','LunaData','Armour','Liberty','Story','Motors','Region','Dynamics','Geometry','Coachwork','CoachMesh','Peds','Venues','Midtown','Shell','Wreck','Scenery','Traffic','Mix','Display','Force','Cops','Teller','Life','Hustle','Shine','Villa','Estate','Radio','Guns','Boom','Lamps','Roll','Posts','Dents','Lock','Ride','Boutique','Arms','Skies','Motion','Photo','Opening','Moments','Water','Prompts','Radar','CabinData','Cabin','Chase','Rivals','Career','Phone','Rise','Works','Auction','RoomsData','Rooms']
-def modules():
+MODS=['Airport','Copter','Guards','Convoy','Atlas','Heist','Showroom','Yard','Market','Gang','Perks','Aurora','Winter','Luna','LunaPark','LunaData','Shells','Armour','Liberty','Story','Motors','Region','Dynamics','Geometry','Coachwork','CoachMesh','Peds','Venues','Midtown','Shell','Wreck','Scenery','Traffic','Mix','Display','Force','Cops','Teller','Life','Hustle','Shine','Villa','Estate','Radio','Guns','Boom','Lamps','Roll','Posts','Dents','Lock','Ride','Boutique','Arms','Skies','Motion','Photo','Opening','Moments','Water','Prompts','Radar','CabinData','Cabin','Chase','Rivals','Career','Phone','Rise','Works','Auction','RoomsData','Rooms']
+def modules(big={}):
     # the modules travel packed (zstd + base64) and become real ModuleScripts in the engine: a script may have 1 MB at most
     import subprocess,json,tempfile
     src={}
     for m in MODS:
         if not os.path.exists(R+m+'.lua'): continue
         src[m]=f'''return function(game,script,require,typeof,_G,SRV,FIRE,FIREALL,TRIG,BIND,BRIDGE,invokes) return (function()\n{bridge(rdmod(m)).replace("workspace.CurrentCamera","_G.NYDCAM()") if m in ("Aurora","Luna","LunaPark","Winter","Perks","Copter","Guards","Convoy","Ride","Heist","Showroom","Liberty","Force","Cops","Teller","Peds","Hustle","Estate","Radio","Villa","Career","Works","Boutique","Auction","Market","Gang") else rdmod(m).replace("workspace.CurrentCamera","_G.NYDCAM()") if m in ("Chase","Life","Shine","Skies","Motion","Photo","Opening","Moments","Prompts","Phone","Rise","Lock") else rdmod(m)}\nend)() end'''
-    assert max(len(x) for x in src.values())<199000,{k:len(x) for k,x in src.items() if len(x)>150000}
+    src.update(big)
+    assert max(len(x) for x in src.values())<199990,{k:len(x) for k,x in src.items() if len(x)>150000}
     names=list(src); raw=''.join(src[n] for n in names).encode(); t=tempfile.NamedTemporaryFile().name; open(t+'.txt','wb').write(raw)
     js="const z=require('zlib'),f=require('fs');const b=f.readFileSync(process.argv[1]+'.txt');f.writeFileSync(process.argv[1]+'.z',z.zstdCompressSync(b,{pledgedSrcSize:b.length,params:{[z.constants.ZSTD_c_compressionLevel]:22,[z.constants.ZSTD_c_enableLongDistanceMatching]:1}}))"
     subprocess.run(['node','-e',js,t],check=True); import base64
@@ -45,7 +46,7 @@ def modules():
     o='local MODS={}\ndo local E=REAL:GetService("EncodingService") local function b85(s,size) local abc="0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz!#$%&()*+-;<=>?@^_`{|}~" local rev=buffer.create(256) for i=1,85 do buffer.writeu8(rev,abc:byte(i),i-1) end local r,src=buffer.readu8,buffer.fromstring(s) local n=#s//5 local out=buffer.create(n*4) for i=0,n-1 do local k=i*5 buffer.writeu32(out,i*4,bit32.byteswap((((r(rev,r(src,k))*85+r(rev,r(src,k+1)))*85+r(rev,r(src,k+2)))*85+r(rev,r(src,k+3)))*85+r(rev,r(src,k+4)))) end local cut=buffer.create(size) buffer.copy(cut,0,out,0,size) return cut end\n'
     o+='local all=buffer.tostring(E:DecompressBuffer(b85("'+z+'",'+str(len(zb))+'),Enum.CompressionAlgorithm.Zstd)) local at=1\n'
     o+='local box=Instance.new("Folder") box.Name="NYDTestModules" box.Parent=REAL:GetService("ServerStorage")\n'
-    o+='for _,q in ipairs({'+','.join('{"%s",%d}'%(n,len(src[n].encode())) for n in names)+'}) do local m=Instance.new("ModuleScript") m.Name=q[1] m.Source=all:sub(at,at+q[2]-1) at+=q[2] m.Parent=box MODS[q[1]]=function(game,script,req) return require(m)(game,script,req,typeof,_G,SRV,FIRE,FIREALL,TRIG,BIND,BRIDGE,invokes) end end end\n'
+    o+='for _,q in ipairs({'+','.join('{"%s",%d}'%(n,len(src[n].encode())) for n in names)+'}) do local m=Instance.new("ModuleScript") m.Name=q[1] m.Source=all:sub(at,at+q[2]-1) at+=q[2] m.Parent=box if q[1]:sub(1,3)=="BIG" then MODS[q[1]]=function(...) return require(m)(...) end continue end MODS[q[1]]=function(game,script,req) return require(m)(game,script,req,typeof,_G,SRV,FIRE,FIREALL,TRIG,BIND,BRIDGE,invokes) end end end\n'
     o+='''-- A server ModuleScript has one instance for both Server and MidtownService.
 local caches={}
 local function requirer(g)
@@ -90,15 +91,31 @@ TB='function(e) return debug.traceback(tostring(e),2) end'
 def scope(game,script,body,ok,err):
     # game/script are plain upvalues, so the script keeps all of its own 200 local registers
     return f'local {ok},{err}\ndo local game,script,require={game},{script},requirer({game})\n{ok},{err}=xpcall(function()\n{body}\nend,{TB}) end\n'
+# R98: the server and the client travel packed too, as two big modules; what they borrow from the frame comes as arguments
+frame=rd(D+'prelude.luau')+rd(D+'player.luau')
+def lent(pre,body):
+    names={'PART','CAM'}
+    for l in pre.split('\n'):
+        m=re.match(r'local function (\w+)',l)
+        if m: names.add(m.group(1)); continue
+        m=re.match(r'local ([\w, ]+?)\s*(=|$)',l)
+        if m: names|={x.strip() for x in m.group(1).split(',')}
+    return sorted(n for n in names-{'phase','script','game','require'} if (len(n)>1 or n=='H') and re.search(r'(?<![\w.:"])'+n+r'\b',body))
+def boxed(name,pre,script,body,ok,err):
+    if len(body)>199000: return scope('ClientGame' if name=='BIGcli' else 'ServerGame',script,body.replace('PHASE(name)','phase=name'),ok,err) # too long for a module: it goes as it is
+    a=lent(pre,body); big[name]='return function(game,script,require,_G,PHASE,'+','.join(a)+') return (function()\n'+body+'\nend)() end'
+    return f'local {ok},{err}=xpcall(function() MODS.{name}(ServerGame,{script},requirer(ServerGame),_G,function(n) phase=n end,{",".join(a)}) end,{TB})\n'.replace('ServerGame','ClientGame' if name=='BIGcli' else 'ServerGame')
+big={}
+test=test.replace('phase=name','PHASE(name)')
+one=boxed('BIGsrv',frame,'REAL:GetService("ServerScriptService").Apex.Server',srv+'\nHOOK({copter=Atelier.copter,liberty=Atelier.liberty,convoy=Atelier.convoy,heist=Atelier.heist,guards=Atelier.guards,pick=Atelier.pick,force=Force,giveWeapon=giveWeapon,profile=profile,WEAPONS=WEAPONS,loadWallet=loadWallet,saveWallet=saveWallet,dirty=dirty,job=game.JobId,career=Atelier.career,auction=Atelier.auction,economy=Economy,boutique=Boutique,estate=Atelier.estate,atelier=Atelier})','serverOK','serverErr')
+two=boxed('BIGcli',frame+'\n'+rd(D+'mid.luau'),'REAL:GetService("StarterPlayer").StarterPlayerScripts.Client',cli+'\n'+test,'clientOK','clientErr')
 part=sys.argv[2] if len(sys.argv)>2 else ''
-out='local PART='+('{'+','.join(x+'=true' for x in part.split(','))+'}' if part else 'nil')+'\n'+rd(D+'prelude.luau')+rd(D+'player.luau')+modules()+'phase="server"\n'
-out+=scope('ServerGame','REAL:GetService("ServerScriptService").Apex.Server',srv+'\nHOOK({copter=Atelier.copter,liberty=Atelier.liberty,convoy=Atelier.convoy,heist=Atelier.heist,guards=Atelier.guards,pick=Atelier.pick,force=Force,giveWeapon=giveWeapon,profile=profile,WEAPONS=WEAPONS,loadWallet=loadWallet,saveWallet=saveWallet,dirty=dirty,job=game.JobId,career=Atelier.career,auction=Atelier.auction,economy=Economy,boutique=Boutique,estate=Atelier.estate,atelier=Atelier})','serverOK','serverErr')
-out+='print("SERVER",serverOK,serverErr and tostring(serverErr):sub(1,500),string.format("%.1fs",os.clock()-T0))\nphase="midtownservice"\n'
+out='local PART='+('{'+','.join(x+'=true' for x in part.split(','))+'}' if part else 'nil')+'\n'+frame+modules(big)+'phase="server"\n'
+out+=one+'print("SERVER",serverOK,serverErr and tostring(serverErr):sub(1,500),string.format("%.1fs",os.clock()-T0))\nphase="midtownservice"\n'
 out+=scope('ServerGame','REAL:GetService("ServerScriptService").Apex.MidtownService',mid,'mOK','mErr')
 out+='print("MIDTOWN SERVICE",mOK,mErr and tostring(mErr):sub(1,400))\n'
 out+='local waited=0 repeat task.wait(.5) waited+=.5 local s=REAL:GetService("ReplicatedStorage"):FindFirstChild("NYDAssets") until (s and s:GetAttribute("Ready")) or waited>60\nprint("assets after",waited)\n'
-out+=rd(D+'mid.luau')
-out+=scope('ClientGame','REAL:GetService("StarterPlayer").StarterPlayerScripts.Client',cli+'\n'+test,'clientOK','clientErr')
+out+=rd(D+'mid.luau')+two
 out+='print("CLIENT",clientOK,clientErr and tostring(clientErr):sub(1,900))\n'
 out+='''print("== distinct errors",#order)
 for i,k in ipairs(order) do if i<=45 then print(string.format("ERR x%d [%s] %s",errors[k].n,errors[k].phase,k)) end end
