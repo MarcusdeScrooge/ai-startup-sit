@@ -63,6 +63,10 @@
     "assetId": "106300204668653",
     "type": "Audio"
   },
+  "audio/r106_surf.ogg": {
+    "assetId": "115486439223280",
+    "type": "Audio"
+  },
   "audio/r68_load.wav": {
     "assetId": "120498989241740",
     "type": "Audio"
@@ -569,6 +573,70 @@
   },
   "models/r104_jail_block.glb": {
     "assetId": "119703965673921",
+    "type": "Model"
+  },
+  "models/r106_bay_buoy.glb": {
+    "assetId": "132936901003333",
+    "type": "Model"
+  },
+  "models/r106_bay_guard.glb": {
+    "assetId": "99969584411408",
+    "type": "Model"
+  },
+  "models/r106_bay_shade.glb": {
+    "assetId": "76925822619919",
+    "type": "Model"
+  },
+  "models/r106_bay_ski.glb": {
+    "assetId": "103517929148785",
+    "type": "Model"
+  },
+  "models/r106_bay_tiki.glb": {
+    "assetId": "86443996575136",
+    "type": "Model"
+  },
+  "models/r106_bay_yacht.glb": {
+    "assetId": "98859023381582",
+    "type": "Model"
+  },
+  "models/r106_deco_coralie.glb": {
+    "assetId": "72584204376042",
+    "type": "Model"
+  },
+  "models/r106_deco_flamingo.glb": {
+    "assetId": "125198571220405",
+    "type": "Model"
+  },
+  "models/r106_deco_moonlight.glb": {
+    "assetId": "111788536439847",
+    "type": "Model"
+  },
+  "models/r106_deco_palmetto.glb": {
+    "assetId": "101030806235693",
+    "type": "Model"
+  },
+  "models/r106_deco_pelican.glb": {
+    "assetId": "97870606033703",
+    "type": "Model"
+  },
+  "models/r106_deco_seabreeze.glb": {
+    "assetId": "127429296493339",
+    "type": "Model"
+  },
+  "models/r106_garage_coral.glb": {
+    "assetId": "73423382671432",
+    "type": "Model"
+  },
+  "models/r106_house_azur.glb": {
+    "assetId": "122209578503496",
+    "type": "Model"
+  },
+  "models/r106_room_azur.glb": {
+    "assetId": "123453591887453",
+    "type": "Model"
+  },
+  "models/r106_room_pelican.glb": {
+    "assetId": "76163312845859",
     "type": "Model"
   },
   "models/r49_challenger_v3.glb": {
