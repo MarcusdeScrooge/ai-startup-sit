@@ -663,6 +663,10 @@
     "assetId": "131308869257679",
     "type": "Model"
   },
+  "models/r107_house_far.glb": {
+    "assetId": "93997816564141",
+    "type": "Model"
+  },
   "models/r107_house_ranch.glb": {
     "assetId": "110892916837117",
     "type": "Model"
@@ -2329,6 +2333,14 @@
   },
   "textures/night_windows_3.png": {
     "assetId": "98361488792462",
+    "type": "Image"
+  },
+  "textures/r107_map_1.png": {
+    "assetId": "75601527009654",
+    "type": "Image"
+  },
+  "textures/r107_map_2.png": {
+    "assetId": "86803495322357",
     "type": "Image"
   },
   "textures/r63_gothic_relic_ivory.png": {
