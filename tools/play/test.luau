@@ -7958,6 +7958,11 @@ do
     local t0=os.clock() for i=1,60*30 do down[Enum.KeyCode.W]=true frames(1,1/60) if L.drag.done or L.drag.state=="off" then break end if i%3==0 then task.wait() end end down={} do local ok,m=pcall(G.trafficModel3,"corolla_t3",0xffffff) report("LUNA97 model",ok,m,G.kit3("civic_t3")~=nil) end report("LUNA97 rival later",L.drag.car~=nil,L.drag.car and math.floor(L.drag.car:GetPivot().Z)) report("LUNA97 run",L.drag.done,L.drag.speed,"z",math.floor(v.z),L.drag.state) assert(L.drag.done,"the finish did not see the car")
     flow.enabled=true report("LUNA97 PASS")
   end)
+  guard("mapshot120",function() -- R120: the map as it stands on the screen, near and far, and the small one on the island
+    local shot,pics=shooter() index=1 spawn() VIEW=Vector2.new(1376,1032) place({x=R.origin-3690,y=0,z=1700,yaw=0}) frames(20) wait_(1) shot("radar_island") G.life.open() frames(10) wait_(1) shot("map_city")
+    local M_=G.life.mapObject() if M_ and M_.zoomBy then M_.zoomBy(.1) frames(6) shot("map_far") M_.zoomBy(20) frames(3) if M_.glide then M_.glide(R.origin-3960,1500,.9) local t=os.clock() while os.clock()-t<1.6 do frames(1) task.wait() end end shot("map_island") end
+    report("MAPSHOT") _G.DUMP=table.concat(pics,"\n")
+  end)
   guard("lap120",function() -- R120: the circuit in place of the rides: the way in, a lap, the clock, the money
     local V=Vector3.new local L,Luna=G.luna,module("Luna") local X=R.origin local S=H.atelier.luna assert(L and S and not Luna.RIDES,"no circuit") local pr=H.profile[me] flow.enabled=false player:SetAttribute("Wanted",0) local P=Luna.LAP
     local tight=9 for _,p in ipairs(P) do tight=math.max(tight,math.abs(p.bend)) end report("LAP120 track",#P,string.format("%.0f studs long",Luna.LONG))

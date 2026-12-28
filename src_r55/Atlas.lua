@@ -110,7 +110,7 @@ function Atlas.open(c)
     local pic=Atlas.picture(sheet,K,Atlas.X0,Atlas.Z0,1) pic.soft=G.quality<=2
     -- names of the quarters, the same size at every zoom
     local quarters={}
-    for _,n in ipairs({{"ЦЕНТРАЛЬНЫЙ ПАРК",-500,-700},{"МИДТАУН",-240,1480},{"ВЕСТ-САЙД",-2380,1480},{"APEX ISLAND",-3960,1960},{"MAPLE HILLS",380,-1980},{"SKYLINE DRIVE",-1000,-3080},{"BLACKROCK",-4230,560},{"CORAL BAY",4490,800},{"ИСТ-САЙД",2280,2230},{"ТАЙМС-СКВЕР",-1010,2230},{"ПЛЯЖ",3230,1090},{"LIBERTY FIELD",5600,3480},{"ИСТ-РИВЕР",3620,2350}}) do
+    for _,n in ipairs({{"ЦЕНТРАЛЬНЫЙ ПАРК",-500,-700},{"МИДТАУН",-240,1480},{"ВЕСТ-САЙД",-2380,1480},{"APEX ISLAND",-3960,1960},{"MAPLE HILLS",380,-1980},{"SKYLINE DRIVE",-1000,-3080},{"CORAL BAY",4490,800},{"ИСТ-САЙД",2280,2230},{"ТАЙМС-СКВЕР",-1010,2230},{"ПЛЯЖ",3230,1090},{"LIBERTY FIELD",5600,3480},{"ИСТ-РИВЕР",3620,2350}}) do
         local a,b=(n[2]-Atlas.X0)*K,(n[3]-Atlas.Z0)*K
         local t=text(sheet,a,b,260,24,n[1],max(13,ceil(12/q)),0xEAF2F8,mid,black) t.AnchorPoint=V2(.5,.5) t.ZIndex=3 t.TextTransparency=.12 t.TextTruncate=Enum.TextTruncate.None
         local s=Instance.new("UIStroke") s.Color=rgb(0x16202B) s.Thickness=2 s.Transparency=.35 s.Parent=t
@@ -416,10 +416,10 @@ function Atlas.open(c)
             local o=M.others[p.key]
             if not o then
                 local s=Atlas.sign(sheet,p.icon,p.color,ceil(signSize*.86)) s.ZIndex=9 local k=Instance.new("UIScale") k.Scale=1/zoom k.Parent=s
-                if p.name then local t=text(s,-60,signSize*.9,signSize+100,small+4,p.name,small,paper,mid) t.TextStrokeTransparency=.3 t.TextTruncate=Enum.TextTruncate.None end
-                o={b=s,scale=k} M.others[p.key]=o
+                local words if p.name then local t=text(s,-60,signSize*.9,signSize+100,small+4,p.name,small,paper,mid) t.TextStrokeTransparency=.3 t.TextTruncate=Enum.TextTruncate.None words=t end
+                o={b=s,scale=k,words=words} M.others[p.key]=o
             end
-            local u,v=px(p.x,p.z) o.b.Position=U(u,v) o.seen=now
+            local u,v=px(p.x,p.z) o.b.Position=U(u,v) o.seen=now local tell=not flat or p.icon=="friend" or p.icon=="guest" if o.words and o.words.Visible~=tell then o.words.Visible=tell end -- R120: from far away only the quarters have names
         end
         for key,o in pairs(M.others) do if o.seen~=now then o.b:Destroy() M.others[key]=nil end end
     end
