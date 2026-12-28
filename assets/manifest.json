@@ -2567,6 +2567,110 @@
     "assetId": "83063623066032",
     "type": "Image"
   },
+  "textures/r120_map_12.png": {
+    "assetId": "105287000995272",
+    "type": "Image"
+  },
+  "textures/r120_map_13.png": {
+    "assetId": "120807424632939",
+    "type": "Image"
+  },
+  "textures/r120_map_14.png": {
+    "assetId": "132258585396192",
+    "type": "Image"
+  },
+  "textures/r120_map_15.png": {
+    "assetId": "87016252355652",
+    "type": "Image"
+  },
+  "textures/r120_map_21.png": {
+    "assetId": "82817348634747",
+    "type": "Image"
+  },
+  "textures/r120_map_22.png": {
+    "assetId": "76123432100365",
+    "type": "Image"
+  },
+  "textures/r120_map_23.png": {
+    "assetId": "106543571629456",
+    "type": "Image"
+  },
+  "textures/r120_map_24.png": {
+    "assetId": "85845755620943",
+    "type": "Image"
+  },
+  "textures/r120_map_25.png": {
+    "assetId": "100807071658135",
+    "type": "Image"
+  },
+  "textures/r120_map_31.png": {
+    "assetId": "93363599129498",
+    "type": "Image"
+  },
+  "textures/r120_map_32.png": {
+    "assetId": "115179974491091",
+    "type": "Image"
+  },
+  "textures/r120_map_33.png": {
+    "assetId": "111297669701147",
+    "type": "Image"
+  },
+  "textures/r120_map_34.png": {
+    "assetId": "113521713234900",
+    "type": "Image"
+  },
+  "textures/r120_map_35.png": {
+    "assetId": "88817691687920",
+    "type": "Image"
+  },
+  "textures/r120_map_41.png": {
+    "assetId": "100433632736266",
+    "type": "Image"
+  },
+  "textures/r120_map_42.png": {
+    "assetId": "125458457037094",
+    "type": "Image"
+  },
+  "textures/r120_map_43.png": {
+    "assetId": "87593225953135",
+    "type": "Image"
+  },
+  "textures/r120_map_44.png": {
+    "assetId": "124239508489763",
+    "type": "Image"
+  },
+  "textures/r120_map_45.png": {
+    "assetId": "104814953283930",
+    "type": "Image"
+  },
+  "textures/r120_map_53.png": {
+    "assetId": "113699320144457",
+    "type": "Image"
+  },
+  "textures/r120_map_54.png": {
+    "assetId": "78729557340559",
+    "type": "Image"
+  },
+  "textures/r120_map_55.png": {
+    "assetId": "92559155978424",
+    "type": "Image"
+  },
+  "textures/r120_map_63.png": {
+    "assetId": "92623948916487",
+    "type": "Image"
+  },
+  "textures/r120_map_64.png": {
+    "assetId": "85755286324911",
+    "type": "Image"
+  },
+  "textures/r120_map_65.png": {
+    "assetId": "116485466033232",
+    "type": "Image"
+  },
+  "textures/r120_map_all.png": {
+    "assetId": "95192895332568",
+    "type": "Image"
+  },
   "textures/r63_gothic_relic_ivory.png": {
     "assetId": "136615313636708",
     "type": "Image"
