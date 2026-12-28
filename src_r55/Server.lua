@@ -1491,6 +1491,7 @@ function Atelier.detonate(f,pos)
             end
         end
     end
+    if Atelier.gold then Atelier.gold.blast(p,pos,math.clamp(w.damage*5,300,1800)) end
     for _,v in ipairs(Players:GetPlayers()) do
         if not parked(v) then
             local d=math.max(0,(carAt[v]+Vector3.new(0,1.8,0)-pos).Magnitude-6)
@@ -1577,6 +1578,15 @@ do
             indoors=function(p) return p:GetAttribute("InApartment") or p:GetAttribute("InParking") or p:GetAttribute("Studio") or p:GetAttribute("InScene") or p:GetAttribute("GuestVisit") end})
     end)
     if not ok then warn("[NYD] squad: "..tostring(err)) end
+    -- R105: the golden convoy
+    ok,err=pcall(function()
+        local teller=require(script.Parent:WaitForChild("Teller"))
+        Atelier.gold=require(store:WaitForChild("Gold")).server({R=R,store=store,players=function() return Players:GetPlayers() end,place=Atelier.guards.place,pay=function(p,sum,why) return Economy.add(p,sum,why) end,stars=stars,wanted=function(p,n) Wanted.add(p,n,"guards") end,
+            officer=function(p) return Atelier.swat~=nil and Atelier.swat.on[p]~=nil end,xp=function(p,n) if Atelier.swat then Atelier.swat.xp(p,n) end end,event=function(p,kind) if Atelier.career then pcall(Atelier.career.event,p,kind) end end,
+            shoot=function(p,from,at,h) Force.volley(p,{gun="rifle",body=8,damage=2.2},from,at,h,h and .42 or .5) end,
+            escape=function(p,sum,cf) local net=store:FindFirstChild("ShopVisit") if not net or not teller.hide then return end local spot=teller.hide(cf*Vector3.new(0,0,24)) if teller.escape then teller.escape(p,sum,spot) end net:FireClient(p,"paid",sum,spot,"all") end})
+    end)
+    if not ok then warn("[NYD] gold: "..tostring(err)) end
 end
 -- R55: the device sends where it aims; what is hit, how often, how far, with which ammunition is decided here.
 Atelier.lastKind,Atelier.lastShot=setmetatable({},{__mode="k"}),setmetatable({},{__mode="k"})
@@ -1691,6 +1701,7 @@ armsRemote.OnServerEvent:Connect(function(p,op,origin,direction,ads,requestTool,
         local result,hitPos=Atelier.shoot.cast(origin,dir,spec.range,spec.speed or 3000,spec.zero or 0,params)
         local part=result and result.Instance
         local struck=false
+        if part and Atelier.gold and part==Atelier.gold.hull then struck=not spec.taser and Atelier.gold.hit(p,spec.damage*.6*Atelier.shoot.fade(k,spec.range,(hitPos-origin).Magnitude)) and 1 or false part=nil end -- R105
         if part then
             local model=part:FindFirstAncestorOfClass("Model")
             local victim=model and model:FindFirstChildOfClass("Humanoid")
@@ -1712,7 +1723,7 @@ armsRemote.OnServerEvent:Connect(function(p,op,origin,direction,ads,requestTool,
                 if victim.Health<=0 then Wanted.fallen(p,model) end
             end
         end
-        batch[i]={hitPos,part~=nil,struck,math.floor(spec.damage/30*Atelier.shoot.fade(k,spec.range,(hitPos-origin).Magnitude)*100+.5)/100}
+        batch[i]={hitPos,part~=nil or struck~=false,struck,math.floor(spec.damage/30*Atelier.shoot.fade(k,spec.range,(hitPos-origin).Magnitude)*100+.5)/100}
         if i==1 then
             Wanted.add(p,stars(p)==0 and 1 or .07,"shots")
             shotEvent:Fire(p,origin,part,hitPos)

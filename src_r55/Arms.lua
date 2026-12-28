@@ -1448,6 +1448,7 @@ function A.robTick()
         end
     end
     if G.swat and G.swat.busy() then local at=street.on and pos or c.car() if at and (mine==nil or G.swat.fear) then local a1,a2,far_,at_,part,col=G.swat.goal(at) if a1 then mine=true line(a1,a2,far_,at_,part,col) end end end -- R104
+    if G.gold and mine==nil and (workspace:GetAttribute("NYDGold") or workspace:GetAttribute("NYDGoldAt")) then local at=street.on and pos or c.car() if at then local a1,a2,far_,at_,part,col=G.gold.goal(at) if a1 then mine=true line(a1,a2,far_,at_,part,col) end end end -- R105
     if mine==nil and G.gangs and pos and street.on then local a1,a2,far_,at_,part,col=G.gangs.goal(pos) if a1 then mine=true line(a1,a2,far_,at_,part,col) end end -- R90: the district one stands in
     if mine==nil then line(nil) end
 end
@@ -1553,7 +1554,7 @@ function A.tick(dt,outside)
     fxTick(dt) A.layout()
     for _,f in pairs(A.air) do f.step(dt) end
     A.laser(outside and A.held() or nil)
-    if now>(A.slowAt or 0) then A.slowAt=now+.1 if street.on or job.sum or G.swat and G.swat.busy() then A.robTick() elseif goal.Visible then line(nil) end if street.on then A.manyAt=(A.manyAt or 0)+1 if A.manyAt%2==0 then lookUp() end if not A.jumpDone and A.mode=="touch" then pcall(jumpSkin) if A.manyAt%20==0 then A.jumpDone=true end end end end
+    if now>(A.slowAt or 0) then A.slowAt=now+.1 if street.on or job.sum or G.swat and G.swat.busy() or workspace:GetAttribute("NYDGold") or workspace:GetAttribute("NYDGoldAt") then A.robTick() elseif goal.Visible then line(nil) end if street.on then A.manyAt=(A.manyAt or 0)+1 if A.manyAt%2==0 then lookUp() end if not A.jumpDone and A.mode=="touch" then pcall(jumpSkin) if A.manyAt%20==0 then A.jumpDone=true end end end end
     starsTick(now)
     local ch,hrp,hum=character()
     local held=outside and A.held() or nil

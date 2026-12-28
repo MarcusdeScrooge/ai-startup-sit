@@ -1238,7 +1238,7 @@ elseif a.hidden and flow.time<a.hidden then if a.taxi then endCab(a)end a.goal=a
             else if a.taxi then endCab(a) end a.goal=a.think and a.think(a) or a.cruise*.62 settle(a) end -- far away nobody waits at lights: the slower pace keeps the streets here as full as there
         end
         -- what else stands or drives in the street: police cars, a road block, the player's parked car (kind 0)
-        for _,b in ipairs(flow.things or empty) do near[#near+1]=b end
+        for _,b in ipairs(flow.things or empty) do near[#near+1]=b end for _,b in ipairs(flow.convoy or empty) do near[#near+1]=b end
         do -- the player's own car: parked, stopped or standing across the lane it is an obstacle like any other
             local m=flow.footMode and flow.realCar or v
             if not flow.preview and (flow.footMode or math.abs(m.speed)<14) and m.x then
