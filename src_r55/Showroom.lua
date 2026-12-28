@@ -264,9 +264,10 @@ function Show.client(c)
         for _,h in ipairs(K.halls) do
             local p=pos and h.base:PointToObjectSpace(pos)
             local d=p and V(p.X,0,p.Z).Magnitude or 1e9 local low=p and abs(p.Y)<60
-            if not h.crew then if low and d<h.near then h.crew={} for i=1,#h.homes do h.crew[i]=make(h,i) end end
+            if not h.crew then if low and d<h.near then h.crew={} h.made=0 end
             elseif not low or d>h.near+70 then drop(h) end
             if h.crew then
+                if h.made<#h.homes then h.made+=1 h.crew[#h.crew+1]=make(h,h.made) end -- R119: one salesman in a frame: three at once cost 10 ms
                 for _,s in ipairs(h.crew) do figure(s) end
                 serve(h,p,dt,walking and abs(p.X)<h.W and abs(p.Z)<h.D and abs(p.Y)<20 or false)
             end
