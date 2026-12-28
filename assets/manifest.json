@@ -299,6 +299,10 @@
     "assetId": "81762421308928",
     "type": "Model"
   },
+  "models/g59_netgun.glb": {
+    "assetId": "89666577428138",
+    "type": "Model"
+  },
   "models/g59_pistol.glb": {
     "assetId": "94256934041290",
     "type": "Model"
@@ -449,6 +453,10 @@
   },
   "models/m3_skin.glb": {
     "assetId": "125645714031705",
+    "type": "Model"
+  },
+  "models/net_dome.glb": {
+    "assetId": "136412894486276",
     "type": "Model"
   },
   "models/police_t3.glb": {
