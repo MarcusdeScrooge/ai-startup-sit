@@ -31,6 +31,11 @@ local function verify(data, binary)
     for _,n in ipairs({"NYDCarPaint","NYDChrome","NYDRim","NYDRubber","NYDTrim","NYDForged","NYDTwill"}) do
         local m=shelf:FindFirstChild(n) assert(m and m.ClassName=="MaterialVariant" and tostring(m.ColorMap):find("%d") and m.StudsPerTile>0,"Material "..n)
     end
+    -- R118: the surfaces of the city and what they stand for
+    for prop,n in pairs({AsphaltName="NYDAsphalt",PavementName="NYDSlabs",BrickName="NYDBrick",ConcreteName="NYDConcrete",GrassName="NYDGrass"}) do
+        local m=shelf:FindFirstChild(n) assert(m and m.ClassName=="MaterialVariant" and tostring(m.NormalMap):find("%d") and tostring(m.RoughnessMap):find("%d"),"Surface "..n)
+        assert(shelf[prop]==n,"Surface for "..prop)
+    end
     -- Existing uploaded wet asphalt maps must travel with the place, and the variant must retain asphalt physics.
     local wet=shelf:FindFirstChild("NYDWetAsphalt")
     assert(wet and wet.ClassName=="MaterialVariant" and wet.BaseMaterial==roblox.Enum.Material.Asphalt,"Wet asphalt base material")

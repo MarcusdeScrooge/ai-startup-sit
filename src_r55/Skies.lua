@@ -158,7 +158,9 @@ function Skies.new(G,player)
         local daylight=smooth(5.6,8.0,h)*(1-smooth(17.0,19.3,h))
         t.eds=clamp(t.eds+.14*daylight*(1-.5*over),0,1)
         t.out=t.out:Lerp(Color3.new(),.075*daylight)
-        t.sat*=.8
+        -- R118: clear air and clean colours. The evening used to drown in brown mist: far houses are seen again, the glow stays at the horizon
+        do local low=1-daylight t.den*=.84-.10*low*(1-over) t.haze*=.72-.17*low*(1-over) t.off+=.05 end
+        t.sat=t.sat*1.3+.02 t.con+=.022
         -- These are decorative, not the underlying lighting/weather. The lowest quality still
         -- sees all roads and the same weather, with cheaper bloom and sun glare on phones.
         local quality=clamp(G.quality or 2,1,4)

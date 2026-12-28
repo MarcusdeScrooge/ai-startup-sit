@@ -674,7 +674,7 @@ function NY.build(G,R,folder,progress)
     -- R49: raised pavement over every block, from kerb to kerb (R.blocks), with a pale kerb stone along the streets.
     for i,b in ipairs(R.blocks) do
         local w,d=b[3]-b[1],b[4]-b[2]
-        P(folder,C(X+(b[1]+b[3])/2,-.14,(b[2]+b[4])/2),w,.6,d,0xA39E94,M.Pavement).CastShadow=false
+        P(folder,C(X+(b[1]+b[3])/2,-.14,(b[2]+b[4])/2),w,.6,d,0x9C988E,M.Pavement).CastShadow=false
     end
     for _,k in ipairs(R.kerbs) do
         local w,d=math.max(k[3]-k[1],1),math.max(k[4]-k[2],1)
@@ -1441,7 +1441,7 @@ function NY.build(G,R,folder,progress)
             local top=28+rows*14
             if G.glaze and rows>0 then G.glaze(m,t*C(0,21+7*rows,-1.21),w*.94,14*rows,spacing,id) end
             if h>top+6 then
-                trim(0,(top+h)*.5,-.7,w*.91,h-top,1.5,0x425563,M.SmoothPlastic)
+                trim(0,(top+h)*.5,-.7,w*.91,h-top,1.5,0x425563,M.SmoothPlastic).Reflectance=.16 -- R118: panes give back the sky
                 if G.glaze then G.glaze(m,t*C(0,(top+h)*.5,-1.48),w*.9,math.floor((h-top)/14)*14,spacing,id+7) end
                 for j=1,unit-1 do trim(j*spacing-w*.5,(top+h)*.5,-1.48,2,h-top,1,stoneTint,steel) end
                 for j=top+10,h-2,28 do trim(0,j,-1.62,w,2.1,1.2,stoneTint,stone) end
@@ -2033,7 +2033,7 @@ function NY.build(G,R,folder,progress)
             for _,side in ipairs({-1,1}) do tree(C(X+x,0,445+side*44),28+6*cos(i),i*side+111) end
         end
     end
-    local asphalt=0x45484C
+    local asphalt=0x5E6166 -- R118: the new surface is darker by itself than the engine's
     local loop=R.roads[3]
     for _,x in ipairs({-640,170,810}) do
         local f=C(X+x,0,222.5)

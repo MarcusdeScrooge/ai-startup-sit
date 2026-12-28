@@ -17,7 +17,25 @@ def variants(x):
           ('NYDRubber',256,W,'103262397903255','107423412335670','108826833970268',1.5),('NYDTrim',256,W,'103262397903255','127134730127991',None,3),
           ('NYDForged',272,'78788706059130','132543563656133','108296575424769',None,2.3),('NYDTwill',272,'86080358433627','132543563656133','108296575424769',None,1.15),
           ('NYDWetAsphalt',1376,'100415570896626',None,'77744021674985','115040780840020',12)]
-    o='\n<Item class="MaterialService" referent="NYDMATSERVICE"><Properties><string name="Name">MaterialService</string></Properties>'
+    # R118: the surfaces of the whole city, computed by tools/mat/mat.py; each one stands for the engine's own material of that kind
+    city=[
+          ('NYDAsphalt',1376,'74960253046209','109599159012749','128239477435210',14,1,'AsphaltName'),
+          ('NYDSlabs',836,'123424131046575','106160093704568','129143888996601',11.4,0,'PavementName'),
+          ('NYDConcrete',816,'90047612522147','120759534110510','132690188223297',13,1,'ConcreteName'),
+          ('NYDBrick',848,'115122874627800','74399487039737','72450308217301',6.5,0,'BrickName'),
+          ('NYDAshlar',820,'111282058232353','131271254870472','112595318514716',11,0,'LimestoneName'),
+          ('NYDGranite',832,'81266670149508','82205943457113','70529278948981',7,1,'GraniteName'),
+          ('NYDSetts',880,'78773515031203','112832921220324','90110847410045',7.5,0,'CobblestoneName'),
+          ('NYDPlaster',2310,'113702173686865','80660247854313','79968897223564',10,1,'PlasterName'),
+          ('NYDPlanks',528,'108447021231194','117802439283747','90999021256928',6,0,'WoodPlanksName'),
+          ('NYDWood',512,'134320784998491','122494297854879','86977906788146',5,0,'WoodName'),
+          ('NYDGrass',1280,'135972875032801','73532966367672','114897039526525',9,1,'GrassName'),
+          ('NYDLeafyGrass',1284,'135972875032801','73532966367672','114897039526525',9,1,'LeafyGrassName'),
+          ('NYDSlate',800,'129848336042497','98844239079607','74250666955323',13,0,'SlateName'),
+          ('NYDTiles',2306,'118588005912677','103502011460255','139402144934153',4.8,0,'CeramicTilesName')]
+    o='\n<Item class="MaterialService" referent="NYDMATSERVICE"><Properties><string name="Name">MaterialService</string>'+''.join(f'<string name="{q[7]}">{q[0]}</string>' for q in city)+'</Properties>'
+    for n,base,c,nm,r,t,organic,_ in city:
+        o+=f'<Item class="MaterialVariant" referent="NYDMAT{n}"><Properties><string name="Name">{n}</string><token name="BaseMaterial">{base}</token><token name="MaterialPattern">{organic}</token>'+''.join(f'<Content name="{k}"><url>rbxassetid://{v}</url></Content>' for k,v in (('ColorMap',c),('NormalMap',nm),('RoughnessMap',r)))+f'<float name="StudsPerTile">{t}</float></Properties></Item>'
     for n,base,c,m,r,nm,t in rows:
         o+=f'<Item class="MaterialVariant" referent="NYDMAT{n}"><Properties><string name="Name">{n}</string><token name="BaseMaterial">{base}</token>'+''.join(f'<Content name="{k}"><url>rbxassetid://{v}</url></Content>' for k,v in (('ColorMap',c),('MetalnessMap',m),('NormalMap',nm),('RoughnessMap',r)) if v)+f'<float name="StudsPerTile">{t}</float></Properties></Item>'
     k=x.rindex('</roblox>'); return x[:k]+o+'<!--nyd-materials--></Item>\n'+x[k:]

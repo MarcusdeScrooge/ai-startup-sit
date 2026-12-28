@@ -121,7 +121,7 @@ function G.part(parent,cf,size,color,material,shape,trans,reflect)
         if material==M.Grass then color,material=0xD6DEE6,M.Snow elseif material==M.LeafyGrass then color=col(color):Lerp(Color3.fromRGB(232,239,246),.55)
         elseif size.Y<=1.4 and size.X*size.Z>150 and cf.Position.Y<2.4 and cf.UpVector.Y>.95 and not trans then -- R96: a breath of snow on pavements, squares and lots, salt on the roads: brown earth in December looked poor
             if material==M.Asphalt then color=col(color):Lerp(Color3.fromRGB(150,157,166),.13)
-            elseif WINTER_GROUND[material] then color=col(color):Lerp(Color3.fromRGB(222,229,238),.46) end
+            elseif WINTER_GROUND[material] then color=col(color):Lerp(Color3.fromRGB(222,229,238),material==M.Pavement and .2 or .34) end
         end
     end
     p.Color=col(color)
