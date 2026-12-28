@@ -8,7 +8,7 @@ for l in open(HERE+'/raw.txt',encoding='utf-8'):
     if 'LOG GUI|' in l:
         _,pic,gui,js=l.split('LOG GUI|',1)[0:1]+l.split('LOG GUI|',1)[1].rstrip('\n').split('|',2)
         D.setdefault(pic,collections.OrderedDict()).setdefault(gui,[]).append(js)
-VW={'small':(568,320),'land':(1180,820),'phone':(844,390),'port':(390,844),'pc':(1280,720),'pro':(1376,1032)}
+VW={"radar":(1376,1032),"map":(1376,1032),'small':(568,320),'land':(1180,820),'phone':(844,390),'port':(390,844),'pc':(1280,720),'pro':(1376,1032)}
 F={}
 IMG={}
 ROOT=os.environ.get('NYD_ROOT','/home/claude/ai-startup-sit')

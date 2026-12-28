@@ -130,7 +130,7 @@ function Panels.install(G)
                 if p and p.Parent==host then p.CFrame=frame*turn*k.cf end
             end
         end
-        if next(P.s) then G.innards(P,host,frame,meta,field,nose,tail) end
+        if next(P.s) or P.back then G.innards(P,host,frame,meta,field,nose,tail) end
     end
     -- what one sees where a bumper or a bonnet is gone: beam, crush boxes, radiators with their ribs, a hose and a wire that hang,
     -- and the walls of the bay: the sheets of many bodies have no back, without these one looked through the wing at the street
@@ -192,6 +192,15 @@ function Panels.install(G)
             for sd=-1,1,2 do wall(at(sd*W*.74,ty*.55,cabin),at(sd*W*.70,ty*.55,z1),.1,ty*.70) end
             wall(at(0,H*.30,cabin),at(0,H*.28,z1),W*1.44,.1)
         end
+        -- R119: a side pressed in opens a gap beside the door, and through a van one saw the street: a dark sheet stands behind it
+        if P.back and meta.doors then for side in pairs(P.back) do
+            local h=meta.doors[side] local van=Panels.LIDLESS[((host:GetAttribute("Kit") or ""):match("^(%w-)_")) or ""]
+            if h and h.z1 and h.y1 and (van or not (P.lost and P.lost[side])) then
+                local z0,z9=min(h.z,h.z1),max(h.z,h.z1) local high=(h.y1-h.y0)*(van and .94 or .56) local y=h.y0+high/2+.1
+                if van then z0+=(z9-z0)*.5 z9+=1.1 end
+                local mid=at(h.x*.80,y,(z0+z9)/2) wall(at(h.x*.80,y,z0),mid,.08,high) wall(mid,at(h.x*.80,y,z9),.08,high)
+            end
+        end end
         kits[host]={parts=parts,rel=rel,at=frame,t=os.clock()}
         -- not more than eight wrecks with their insides at a time: the oldest one loses its own
         local n,old,when=0,nil,1e9
@@ -254,7 +263,7 @@ function Panels.install(G)
             local p=k.set and k.set.parts[k.set.cur] or k.part
             if p and p.Parent==host then p.CFrame=frame*k.cf end
         end end
-        P.s={}
+        P.s={} P.back=nil P.lost=nil
     end
     -- the driven car: the wind lifts an open bonnet and tears it off; a hanging bumper drags with sparks and is lost after a while
     local drag

@@ -15,6 +15,7 @@ local LEVEL={
 Motion.LEVEL=LEVEL
 Motion.RUSH={"93244922493374","124023445206391"} Motion.VIGNETTE="83063623066032" -- R119: tools/mat/rush.py
 Motion.NAMES={[0]="СПОКОЙНО",[1]="ОБЫЧНО",[2]="ЯРКО"}
+function Motion.wide(fov,aspect,limit) if aspect<=1 then return fov end return min(fov,math.deg(2*math.atan(math.tan(math.rad(limit/2))/aspect))) end -- R121 (igor): the angle of Roblox is the one from top to bottom; on a long phone 76 of it are 119 across, that pulls the edges and makes sick
 function Motion.new(c)
     local G,R,D,player,ui=c.G,c.R,c.D,c.player,c.ui
     local M={names=Motion.NAMES}
@@ -102,11 +103,12 @@ function Motion.new(c)
         local aspect=clamp(ui.w/ui.h,.42,2.8)
         local fov=far and 62 or clamp(61+max(0,1.14-aspect)*40,60,86)
         fov=min(94,fov+(far and .5 or 1)*k.fov*m.vel^1.5+k.pulse*m.pulse)
+        if not far then fov=Motion.wide(fov,aspect,G.motion==2 and 112 or 106) end
         local width=({.31,.262,.226})[G.distance]
         local range=far and 33.2-2*k.drop*m.vel or 7.72+7.34/(2*aspect*math.tan(math.rad(fov*.5))*width)
         range=max(13.6,range+k.push*m.push)+7*m.roll M.range=range
-        local extra=((spec.name=="GELANDE" or spec.name=="VAN" or spec.name=="BOX") and 1.65 or 0)+(spec.name=="NORD" and .47 or 0)
-        local height=(far and 12.7 or 5.05-.95*k.drop*m.vel)+extra+2.4*m.roll
+        local roof=M.dims and M.dims.height or 5 -- R121 (igor): the eye stays above the roof of this car, or the road behind it is hidden; vans, jeeps and trucks are up to 8 studs high
+        local height=(far and 12.7+max(0,roof-6) or max(5.05-.95*k.drop*m.vel,roof+.75-.45*m.vel))+2.4*m.roll
         local frame=C(base+m.off)*A(0,-m.look,0)*A(m.pitch,0,0)
         local at=V(-m.rate*.7*k.look,height,range)+m.kick+sway
         local to=V(m.rate*4.2*k.look,1.3+.75*k.drop*m.vel,-31)+sway
@@ -165,7 +167,7 @@ function Motion.new(c)
         haze+=(want-haze)*(1-exp(-dt*1.8))
         local live=haze>.03 and (G.quality or 2)>=2
         if live then
-            local edge=clamp((M.range or 24)-7.6,7.6,17) lens.FocusDistance=(edge+230)/2 lens.InFocusRadius=(230-edge)/2 -- sharp from the tail of the car to two hundred studs ahead (R119: whatever is nearer than the tail runs out of focus)
+            local edge=clamp((M.range or 24)-(M.dims and abs(M.dims.rear or 6.8) or 6.8)-.8,3,17) lens.FocusDistance=(edge+230)/2 lens.InFocusRadius=(230-edge)/2 -- sharp from the tail of the car to two hundred studs ahead (R119: whatever is nearer than the tail runs out of focus)
             lens.NearIntensity=haze lens.FarIntensity=.10*haze
             if not M.lensOn then M.lensOn=true lens.Enabled=true end
         elseif M.lensOn then M.lensOn=nil c.lensBack() end
@@ -174,7 +176,7 @@ function Motion.new(c)
     local shade,power=0,0
     local function screen(dt,on,vel,inside)
         local k=level()
-        local want=(on or inside) and .16+k.vig*2*clamp((vel-.12)/.7,0,1) or 0
+        local want=(on or inside) and ((G.motion or 1)>0 and .16 or 0)+k.vig*((G.motion or 1)>0 and 2 or 1)*clamp((vel-.12)/.7,0,1) or 0
         shade+=(want-shade)*(1-exp(-dt*2.2)) M.shade=shade
         local go=(on or inside) and k.lines*clamp((vel-.27)/.55,0,1)^1.25*(inside and .5 or 1)*(1+.35*clamp(m and m.push or 0,0,1)) or 0
         power+=(go-power)*(1-exp(-dt*(go>power and 1.6 or 3.2))) M.rush=power
@@ -184,9 +186,9 @@ function Motion.new(c)
         if abs(shade-(M.shown or 0))>.004 then M.shown=shade corners.ImageTransparency=1-min(.62,shade) end
         local tone=G.lightsOn and Color3.fromRGB(255,220,178) or Color3.fromRGB(240,244,248)
         for _,r in ipairs(rush) do
-            r.p+=dt*(.55+2.1*vel) if r.p>=1 then r.p-=1 r.turn=not r.turn r.i.Rotation=r.turn and 180 or 0 end
-            local seen=power>.015 if r.i.Visible~=seen then r.i.Visible=seen end
-            if seen then local s=1.02+.62*r.p*r.p r.i.Size=UDim2.fromScale(s,s) r.i.ImageTransparency=1-(G.lightsOn and .34 or .46)*power*sin(pi*r.p) if r.tone~=tone then r.tone=tone r.i.ImageColor3=tone end end
+            r.p+=dt*(.45+.8*vel) if r.p>=1 then r.p-=1 r.turn=not r.turn r.i.Rotation=r.turn and 180 or 0 end
+            local seen=power>.015 and (G.quality or 2)>1 if r.i.Visible~=seen then r.i.Visible=seen end
+            if seen then local s=1.02+(.4+.5*vel)*r.p*r.p r.i.Size=UDim2.fromScale(s,s) r.i.ImageTransparency=1-(G.lightsOn and .34 or .46)*power*sin(pi*r.p) if r.tone~=tone then r.tone=tone r.i.ImageColor3=tone end end
         end
     end
     -- ---------- in the world behind the car
@@ -283,9 +285,10 @@ function Motion.new(c)
         local fx=on and G.effects inside=inside and G.effects and not (c.photo and c.photo())
         if c.photo and c.photo() then on=false end
         local dims=rig and rig.skin and rig.skin.meta and rig.skin.meta.dims
+        M.dims=dims
         screen(dt,fx and on and not M.sweepAt,vel,inside)
         focus(dt,fx and not M.sweepAt or false,vel)
-        local shine=fx and (G.motion or 1)==2 and G.lightsOn and vel>.28 and (G.quality or 2)>=2 and dims~=nil and cf~=nil or false
+        local shine=fx and (G.motion or 1)>=1 and G.lightsOn and vel>.28 and (G.quality or 2)>=2 and dims~=nil and cf~=nil or false
         if shine or trails then light(shine,cf,dims) end
         leaves(dt,fx and vel>.24 and v.serial==0 and cf~=nil or false,v,cf,dims)
         wheels(rig,fx,v,vel)

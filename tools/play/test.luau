@@ -5312,6 +5312,103 @@ do
     local P2=G.panelsOf(rec.ends,kit) G.panelsFrom(P2,{.3,.1,0,0,0,0}) assert(P2.s.BF and not P2.s.BF.off and P2.s.BF.side==-1) G.panelsFrom(P2,{1,1,0,0,0,0}) assert(P2.s.BF.off and P2.s.HD.off)
     flow.enabled=true index=1 spawn() frames(4) report("PANELS bays left",G.innardsCount()) report("PANELS103 PASS")
   end)
+  guard("trafcrash119",function() -- R119: a street car that is hit is dented where it was hit, as deep as the blow; from behind, from the front, into the side
+    local X=R.origin G.quality=3 flow.quality=3 G.automatic=false G.effects=true
+    for i,m in ipairs(Motors) do if m.name=="SOVEREIGN" then index=i end end spawn()
+    local bad={} local function check(ok,text) if not ok then bad[#bad+1]=text end end
+    local PROPS={"Color","Material","MaterialVariant","Transparency","Reflectance","DoubleSided","Size"}
+    local deep,chosen_={},nil
+    for _,kit in ipairs({"taxi_t3","corolla_t3","ambul_t3","sprinter_t3","gclass_t3","civic_v3"}) do for _,way in ipairs({"rear","front","side"}) do for _,speed in ipairs(kit=="taxi_t3" and {40,100,170} or {100}) do
+      place({x=X-640+4.6,y=0,z=2000,yaw=0}) v.kx=nil v.kz=nil v.twist=0 v.speed=0 v.failed=false v.crashComplete=false keys={} down={} flow.enabled=true flow.protect=flow.time+99 frames(4)
+      local a=chosen_ if a and not a.obj then a=nil end for _=1,80 do if a then break end for _,c in ipairs(flow.cars) do if c.obj and c.extra==0 and c.kind~=9 and not c.cash then a=c break end end frames(6,1/30) task.wait(.05) end if not a then report("TRAFCRASH no street car") bad[#bad+1]="no street car" continue end chosen_=a
+      for _,c in ipairs(flow.cars) do if c~=a then c.hidden=flow.time+60 end end
+      local old=a.obj local obj=G.trafficModel3(kit,0xB3261E,true) if not obj then report("TRAFCRASH no body",kit) continue end
+      G.shelve(old,old.Parent) obj:SetAttribute("TrafficStyle",old:GetAttribute("TrafficStyle")) obj.Parent=old.Parent a.obj=obj a.placed=nil a.driverFrame=nil a.mass=1500 a.wreck=nil a.hits=nil a.struck=nil a.cutF=nil a.cutR=nil a.guns=nil
+      local rec=G.trafficSkins[obj] a.dims=rec.meta.dims
+      local yaw=way=="rear" and 0 or way=="front" and math.pi or math.pi/2 -- the attacker drives to -z; at pi/2 the street car looks to +x and shows its right side
+      a.free={x=v.x,z=v.z-40,yaw=yaw,vx=0,vz=0,w=0,rest=0,t=0} a.x,a.z,a.yaw=v.x,v.z-40,yaw obj:PivotTo(CFrame.new(a.x,.055,a.z)*CFrame.Angles(0,-yaw,0)) task.wait()
+      local looks,what=0,"" local cs={} for _,p in ipairs(obj:GetDescendants()) do if p:IsA("MeshPart") then for _,k in ipairs(PROPS) do cs[#cs+1]=p:GetPropertyChangedSignal(k):Connect(function() looks+=1 what=p.Name.." "..k end) end end end
+      flow.protect=0 v.cool=0 v.speed=speed v.travel=v.yaw local s0=v.serial local worst_=0
+      local after=0 for i=1,75 do if v.serial==s0 then v.speed=speed else after+=1 if after>14 then break end end local t0=os.clock() frames(1,1/60) worst_=math.max(worst_,os.clock()-t0) end
+      task.wait(.1) for _,c in ipairs(cs) do c:Disconnect() end
+      -- how far the joints of the outer skin have gone from their places, by the four faces
+      local g,dims,inv=rec.meta.grid,rec.meta.dims,obj:GetPivot():Inverse() local far={nose=0,tail=0,left=0,right=0} local moved,all=0,0
+      for _,b in ipairs(rec.bones) do local rest=Vector3.new(g.x[b.ix],g.y[b.iy],g.z[b.iz]) local at=inv*b.bone.TransformedWorldCFrame.Position if at.Y>-30 then
+        local d=(at-rest).Magnitude all+=1 if d>.25 then moved+=1 end
+        if rest.Y<dims.height*.7 and d<6 then if rest.Z<dims.front*.75 then far.nose=math.max(far.nose,d) elseif rest.Z>dims.rear*.75 then far.tail=math.max(far.tail,d) elseif rest.X<-1 then far.left=math.max(far.left,-(rest.X-at.X)) elseif rest.X>1 then far.right=math.max(far.right,rest.X-at.X) end end end end
+      local words={} for _,c_ in ipairs({"BF","HD","BR","TK"}) do local P=rec.panels local q=P and P.s[c_] words[#words+1]=c_.."="..(q and (q.off and "off" or string.format("%.2f",q.a)) or "-") end
+      local panes,lamps=0,0 for _,set in ipairs(rec.sets) do if set.kind=="pane" and set.cur=="gone" then panes+=1 elseif set.kind=="lamp" and set.dead then lamps+=1 end end
+      local doors="" for _,sd in ipairs({"L","R"}) do if rec.lost and rec.lost[sd] then doors..=sd.." off " elseif rec.angle and (rec.angle[sd] or 0)>0 then doors..=sd..string.format(" ajar %.2f ",rec.angle[sd]) end end
+      local ask=0 for _,k in pairs(rec.askew or {}) do ask=math.max(ask,k) end
+      report("TRAFCRASH",kit,way,speed,string.format("force %d own %d | skin moved nose %.2f tail %.2f left %.2f right %.2f | joints %d of %d | %s | doors %s| panes %d lamps %d wheel %.2f | looks %d %s | worst frame %.0f ms",v.hit and v.hit.power or 0,a.struck and a.struck.own or 0,far.nose,far.tail,far.left,far.right,moved,all,table.concat(words," "),doors,panes,lamps,ask,looks,what,worst_*1000))
+      check(v.serial>s0,kit.." "..way.." no crash") check(looks==0,kit.." "..way.." a piece changed its look: "..what)
+      local here,there if way=="rear" then here,there=far.tail,far.nose elseif way=="front" then here,there=far.nose,far.tail else here,there=far.right,far.left end
+      local W_,H_=dims.width/2,dims.height deep[kit..way..speed]=rec.field and G.fieldAt(rec.meta,rec.field,way=="rear" and Vector3.new(0,H_*.4,dims.rear) or way=="front" and Vector3.new(0,H_*.4,dims.front) or Vector3.new(W_,H_*.4,0)).Magnitude or 0
+      check(here>there+.3,kit.." "..way.." "..speed.." dented at the wrong end") if speed>=100 then check(here>(way=="side" and 1.1 or 1.3),kit.." "..way.." "..speed.." hardly dented") end
+      G.trafficReset(obj) local off=0 for _,q in ipairs(rec.ends or {}) do local p=q.set and q.set.parts[q.set.cur] or q.part off=math.max(off,(obj:GetPivot():ToObjectSpace(p.CFrame).Position-q.cf.Position).Magnitude) end check(off<.03,kit..string.format(" not whole again %.2f",off))
+      a.obj=old G.fetch(old,old.Parent) obj:Destroy() G.innardsTick() a.free=nil a.wreck=nil a.roll=nil a.hits=nil a.struck=nil a.placed=nil
+    end end end
+    for _,way in ipairs({"rear","front","side"}) do local p,q,r=deep["taxi_t3"..way..40] or 0,deep["taxi_t3"..way..100] or 0,deep["taxi_t3"..way..170] or 0 report("TRAFCRASH the metal gives way",way,string.format("40: %.2f, 100: %.2f, 170: %.2f studs",p,q,r)) check(q>p*1.2 and r>=q,"no difference between speeds: "..way..string.format(" %.2f %.2f %.2f",p,q,r)) end
+    index=1 spawn() for _,t in ipairs(bad) do report("TRAFCRASH !!",t) end assert(#bad==0,#bad.." complaints") report("TRAFCRASH119 PASS")
+  end)
+  guard("hitch119",function() -- R119: the longest single frame of every part of the game while one drives through the city, over the hills, to CORAL BAY and to the airport
+    local X=R.origin G.automatic=false G.quality=4 flow.quality=4 cameraMode=1 setMode() local Hi=module("Hills") for i,m in ipairs(Motors) do if m.name=="VETRA" then index=i end end spawn() wait_(2)
+    local step0=D.step local safe0,pump0=G.safe,G.pump local rows,here={},"" local spikes,hitch_={},{}
+    local function note(name,t) local r=rows[name] if not r then r={0,0,0,0} rows[name]=r end r[1]+=t r[2]=math.max(r[2],t) r[3]+=1 if t>.005 then r[4]+=1 spikes[#spikes+1]={t,name,here} end end
+    G.safe=function(name,fn,...) local t=os.clock() local r=table.pack(safe0(name,fn,...)) note(name,os.clock()-t) return table.unpack(r,1,r.n) end
+    flow:profile(function(name,fn) return function(...) local t=os.clock() local r=table.pack(fn(...)) note(name,os.clock()-t) return table.unpack(r,1,r.n) end end)
+    G.pump=function() local t=os.clock() pump0() note("city blocks",os.clock()-t) end
+    local ok,err=pcall(function()
+      D.step=function() return true end
+      local ways={
+        {"avenue",{{-640+4.6,3300},{-640+4.6,-40}},210},{"park avenue",{{640+4.6,3600},{640+4.6,300}},330},{"crosstown",{{-2300,2600},{2100,2600}},160},
+        {"bridge and airport",{{1500,2600},{5600,2600},{6112,2700},{6112,3200},{4566,3200},{4566,2600},{2300,2600}},260},
+        {"coral bay",{{2300,900},{5450,900},{4470,690},{3640,690},{3640,900},{2300,900}},190},
+        {"back to the city",{{2300,900},{640,900},{640,2400},{-640,2400}},170}}
+      do local way={} local L=Hi.KNOTS if type(L)=="table" then for k=1,#L,math.max(1,math.floor(#L/60)) do local q=L[k] local x,z=q.x or q.X or q[1],q.z or q.Z or (#q>=4 and q[3] or q[2]) if type(x)=="number" and type(z)=="number" then way[#way+1]={x,z} end end end if #way<3 then way={{-200,-2300},{600,-2500},{1100,-2410},{1200,-3000},{400,-3400},{-600,-3100},{-200,-2300}} end ways[#ways+1]={"hills",way,150} end
+      for _,w in ipairs(ways) do
+        local p=w[2] local n,all,worst_,slow=0,0,0,0 rows={} spikes={} place({x=X+p[1][1],y=0,z=p[1][2],yaw=0}) flow.protect=flow.time+999 frames(30,1/60,3) for k in pairs(rows) do rows[k]=nil end spikes={}
+        local begun=os.clock()
+        for k=1,#p-1 do local a,b=p[k],p[k+1] local dx,dz=b[1]-a[1],b[2]-a[2] local len=math.sqrt(dx*dx+dz*dz) local u=0 local yaw=math.atan2(dx,-dz)
+          while u<len and os.clock()-begun<34 do u+=w[3]/60 v.x,v.z=X+a[1]+dx*u/len,a[2]+dz*u/len local g=Hi.ground and Hi.ground(v.x-X,v.z) v.y=type(g)=="number" and g>0 and v.z<-1200 and g or 0 v.yaw,v.travel=yaw,yaw v.speed=w[3] v.failed=false v.crashComplete=false flow.protect=flow.time+99
+            here=string.format("%d,%d",v.x-X,v.z) local t=os.clock() render(1/60) local d=os.clock()-t n+=1 all+=d worst_=math.max(worst_,d) if d>.012 then slow+=1 end if n%2==0 then task.wait() end end end
+        table.sort(spikes,function(a,b) return a[1]>b[1] end) local l={} for k,r in pairs(rows) do l[#l+1]={k,r} end table.sort(l,function(a,b) return a[2][2]>b[2][2] end)
+        report("HITCH",w[1],"frames",n,string.format("average %.2f ms, worst %.1f, over 12 ms: %d",all/math.max(1,n)*1000,worst_*1000,slow))
+        local t={} for i=1,math.min(9,#l) do t[i]=string.format("%s %.2f/%.1f (%d)",l[i][1],l[i][2][1]/n*1000,l[i][2][2]*1000,l[i][2][4]) end report("HITCH",w[1],"average/longest (over 5 ms):",table.concat(t,", "))
+        t={} for i=1,math.min(8,#spikes) do t[i]=string.format("%s %.1f at %s",spikes[i][2],spikes[i][1]*1000,spikes[i][3]) end report("HITCH",w[1],"spikes:",table.concat(t,"; ")) for _,k in ipairs({"house","show car"}) do if G.heavy[k] then report("HITCH",w[1],k,string.format("at most %.1f ms",G.heavy[k][2]*1000)) G.heavy[k]=nil end end
+        -- what stands there and throws a shadow
+        local parts,shade,mesh,small=0,0,0,0 for _,q in ipairs(workspace:GetDescendants()) do if q:IsA("BasePart") and q.Transparency<1 and (q.Position-Vector3.new(v.x,0,v.z)).Magnitude<1400 then parts+=1 if q:IsA("MeshPart") then mesh+=1 end if q.CastShadow then shade+=1 if q.Size.X*q.Size.Y*q.Size.Z<20 then small+=1 end end end end report("HITCH",w[1],"at the end within 1400 studs: parts",parts,"meshes",mesh,"with a shadow",shade,"of them small",small)
+        hitch_[w[1]]={worst_,slow}
+      end
+    end)
+    D.step=step0 G.safe,G.pump=safe0,pump0 index=1 place({x=X-640+4.6,y=0,z=1300,yaw=0}) spawn() assert(ok,err)
+    local bad="" for k,h in pairs(hitch_) do if h[1]>.030 then bad..=string.format("%s %.0f ms  ",k,h[1]*1000) end end report("HITCH119 worst frames",bad=="" and "all below 30 ms" or bad) assert(bad=="","long frames: "..bad) report("HITCH119 PASS")
+  end)
+  guard("bare119",function() -- R119: how much of what one sees ahead at full speed are big boxes without a single window
+    local X=R.origin G.automatic=false G.quality=4 flow.quality=4 flow.enabled=false local world=workspace.ApexWorld local step0=D.step local faces={[1]=Enum.NormalId.Right,[2]=Enum.NormalId.Top,[3]=Enum.NormalId.Back}
+    local function drive(name,ax,az,bx,bz,speed,stills)
+      local dx,dz=bx-ax,bz-az local len=math.sqrt(dx*dx+dz*dz) dx/=len dz/=len local yaw=math.atan2(dx,-dz) place({x=X+ax,y=0,z=az,yaw=yaw}) flow.protect=flow.time+999 frames(20,1/60) local u,n=0,0 local rays,wall,bare,sky=0,0,0,0 local who={}
+      while u<len do u+=speed/60 n+=1 v.x,v.z=X+ax+dx*u,az+dz*u v.y=0 v.yaw,v.travel=yaw,yaw v.speed=speed v.failed=false v.crashComplete=false flow.protect=flow.time+99 render(1/60) if n%2==0 then task.wait() end
+        if n%stills==0 then
+          local eye=Vector3.new(v.x-dx*16,8,v.z-dz*16) local list={}
+          for _,p in ipairs(world:GetDescendants()) do if p:IsA("BasePart") and p.Transparency<.3 then local s=p.Size local big=(s.X>4 and 1 or 0)+(s.Y>4 and 1 or 0)+(s.Z>4 and 1 or 0) if big>=2 and s.Magnitude>16 then local at=p.Position-eye local r=s.Magnitude/2 local ahead=at.X*dx+at.Z*dz if ahead>-r and at.Magnitude-r<1000 and s.Y<4000 then list[#list+1]={p,p.CFrame,s/2} end end end end
+          for a=-34,34,4 do for _,e in ipairs({2,6,12,20,30}) do
+            local h=yaw+math.rad(a) local d=Vector3.new(math.sin(h)*math.cos(math.rad(e)),math.sin(math.rad(e)),-math.cos(h)*math.cos(math.rad(e))) local best,axis,part_=1000,nil,nil
+            for _,q in ipairs(list) do local o=q[2]:PointToObjectSpace(eye) local w=q[2]:VectorToObjectSpace(d) local h_=q[3] local t0,t1,ax_=0,best,0
+              for i=1,3 do local oi=i==1 and o.X or i==2 and o.Y or o.Z local wi=i==1 and w.X or i==2 and w.Y or w.Z local hi=i==1 and h_.X or i==2 and h_.Y or h_.Z if math.abs(wi)<1e-6 then if math.abs(oi)>hi then t0=1e9 break end else local a1,a2=(-hi-oi)/wi,(hi-oi)/wi if a1>a2 then a1,a2=a2,a1 end if a1>t0 then t0=a1 ax_=i*(wi>0 and -1 or 1) end if a2<t1 then t1=a2 end if t0>t1 then break end end end
+              if t0<=t1 and ax_~=0 and t0<best then best,axis,part_=t0,ax_,q[1] end end
+            rays+=1 if part_ and math.abs(axis)~=2 then wall+=1 local s=part_.Size local w_=math.abs(axis)==1 and s.Z or s.X
+              if w_>34 and s.Y>34 and not part_:IsA("MeshPart") and not (part_.Material==Enum.Material.Metal and math.min(s.X,s.Z)<5) then local face=math.abs(axis)==1 and (axis>0 and Enum.NormalId.Right or Enum.NormalId.Left) or (axis>0 and Enum.NormalId.Back or Enum.NormalId.Front) local dressed=false for _,c in ipairs(part_:GetChildren()) do if (c:IsA("Texture") or c:IsA("Decal")) and c.Face==face then dressed=true end end
+                if not dressed then bare+=1 local k=string.format("%s %dx%dx%d at %d,%d %s near %d",part_.Name,s.X,s.Y,s.Z,part_.Position.X-X,part_.Position.Z,part_.Material.Name,best//100*100) who[k]=(who[k] or 0)+1 end end elseif not part_ then sky+=1 end
+          end end
+        end
+      end
+      local l={} for k,c in pairs(who) do l[#l+1]={k,c} end table.sort(l,function(a,b) return a[2]>b[2] end) report("BARE",name,speed,string.format("rays %d, walls %d, bare %d = %.1f%% of the walls",rays,wall,bare,bare/math.max(1,wall)*100),"blocks waiting",G.cityLeft()) for i=1,math.min(16,#l) do report("BARE  ",name,l[i][2],l[i][1]) end return bare/math.max(1,wall)
+    end
+    local most=0 local ok,err=pcall(function() D.step=function() return true end
+      for _,w in ipairs({{"sixth south",-640+4,300,-640+4,4200,446},{"park north",810+4,4200,810+4,300,446},{"crosstown east",-1900,2600+4,1900,2600+4,300},{"sixth slow",-640+4,2700,-640+4,4100,120},{"broadway",-1380,1200,-1380,4100,300}}) do most=math.max(most,drive(w[1],w[2],w[3],w[4],w[5],w[6],w[6]>400 and 60 or w[6]>200 and 90 or 150)) end end)
+    D.step=step0 flow.enabled=true index=1 place({x=X-640+4.6,y=0,z=1300,yaw=0}) spawn() assert(ok,err) report("BARE119 worst share",string.format("%.1f%%",most*100)) assert(most<.12,"bare boxes") report("BARE119 PASS")
+  end)
   guard("crash81",function() -- R81: weight, no nose stand, posts and parked cars give way, no piece of a body changes its look in the street
     local X=R.origin local function pick(name) for i,m in ipairs(Motors) do if m.name==name then return i end end end
     local PROPS={"Color","Material","MaterialVariant","Transparency","Reflectance","DoubleSided","Size","CastShadow","LocalTransparencyModifier"}
@@ -7847,8 +7944,8 @@ do
   guard("luna97",function() -- LUNA SHORE: the way there, the rides, the gallery, the ramps, the strip
     local L=G.luna assert(L,"no island on the device") local Luna=module("Luna") local X=R.origin
     -- a passenger never jumps between two frames, and never sits under the ground
-    for ride,T in pairs({coaster=Luna.TIME.coaster,tower=36,swing=64,wheel=110}) do local last,most,low=nil,0,99 for t=0,T,1/60 do local p=Luna.pose(ride,3,t).Position if last then most=math.max(most,(p-last).Magnitude*60) end last=p low=math.min(low,p.Y) end
-      local a,b=Luna.pose(ride,3,0).Position,Luna.pose(ride,3,T+.01).Position report("LUNA97 ride",ride,string.format("%.1f s, fastest %.0f, lowest %.1f, ends %.1f from where it began",T,most,low,(a-b).Magnitude)) assert(most<190 and low>1.5 and (ride=="wheel" or (a-b).Magnitude<1.5),"the ride jumps") end
+    if Luna.RIDES then for ride,T in pairs({coaster=Luna.TIME.coaster,tower=36,swing=64,wheel=110}) do local last,most,low=nil,0,99 for t=0,T,1/60 do local p=Luna.pose(ride,3,t).Position if last then most=math.max(most,(p-last).Magnitude*60) end last=p low=math.min(low,p.Y) end
+      local a,b=Luna.pose(ride,3,0).Position,Luna.pose(ride,3,T+.01).Position report("LUNA97 ride",ride,string.format("%.1f s, fastest %.0f, lowest %.1f, ends %.1f from where it began",T,most,low,(a-b).Magnitude)) assert(most<190 and low>1.5 and (ride=="wheel" or (a-b).Magnitude<1.5),"the ride jumps") end end
     -- drive over the causeway
     index=1 spawn() local function straight(speed,x,z,yaw) place({x=X+x,y=0,z=z,yaw=yaw}) flow.protect=flow.time+30 v.kx=nil v.kz=nil v.twist=0 v.speed=0 keys={} down={} frames(3) v.speed=speed v.travel=v.yaw v.cool=0 end
     flow.enabled=false straight(90,-2700,1850,-math.pi/2) for i=1,900 do v.speed=90 frames(1,1/60) if i%30==0 then task.wait() end if v.x-X< -3600 then break end end report("LUNA97 causeway",string.format("%.0f %.1f %.0f",v.x-X,v.y,v.z),"hits",v.serial) R.space.each(function(o) if not o.kind and math.abs(o.x-v.x)<60 and math.abs(o.z-1850)<40 then report("LUNA97 in the way",string.format("%.0f %.0f half %.1f %.1f from %.1f to %.1f",o.x-X,o.z,o.a,o.b,o.base,o.top),o.post~=nil) end end) assert(v.x-X< -3590 and math.abs(v.y)<1,"the causeway is closed")
@@ -7860,6 +7957,27 @@ do
     straight(0,Luna.STRIP.x+10.5,Luna.STRIP.start+6,0) task.wait(1) for i=1,60*8 do frames(1,1/60) if L.drag.state=="run" then break end if i%6==0 then task.wait(.05) end end report("LUNA97 lights",L.drag.state,"rival",L.drag.r and L.drag.r.name,L.drag.car~=nil) assert(L.drag.state=="run","no start on the strip")
     local t0=os.clock() for i=1,60*30 do down[Enum.KeyCode.W]=true frames(1,1/60) if L.drag.done or L.drag.state=="off" then break end if i%3==0 then task.wait() end end down={} do local ok,m=pcall(G.trafficModel3,"corolla_t3",0xffffff) report("LUNA97 model",ok,m,G.kit3("civic_t3")~=nil) end report("LUNA97 rival later",L.drag.car~=nil,L.drag.car and math.floor(L.drag.car:GetPivot().Z)) report("LUNA97 run",L.drag.done,L.drag.speed,"z",math.floor(v.z),L.drag.state) assert(L.drag.done,"the finish did not see the car")
     flow.enabled=true report("LUNA97 PASS")
+  end)
+  guard("mapshot120",function() -- R120: the map as it stands on the screen, near and far, and the small one on the island
+    local shot,pics=shooter() index=1 spawn() VIEW=Vector2.new(1376,1032) place({x=R.origin-3690,y=0,z=1700,yaw=0}) frames(20) wait_(1) shot("radar_island") G.life.open() frames(10) wait_(1) shot("map_city")
+    local M_=G.life.mapObject() if M_ and M_.zoomBy then M_.zoomBy(.1) frames(6) shot("map_far") M_.zoomBy(20) frames(3) if M_.glide then M_.glide(R.origin-3960,1500,.9) local t=os.clock() while os.clock()-t<1.6 do frames(1) task.wait() end end shot("map_island") end
+    report("MAPSHOT") _G.DUMP=table.concat(pics,"\n")
+  end)
+  guard("lap120",function() -- R120: the circuit in place of the rides: the way in, a lap, the clock, the money
+    local V=Vector3.new local L,Luna=G.luna,module("Luna") local X=R.origin local S=H.atelier.luna assert(L and S and not Luna.RIDES,"no circuit") local pr=H.profile[me] flow.enabled=false player:SetAttribute("Wanted",0) local P=Luna.LAP
+    local tight=9 for _,p in ipairs(P) do tight=math.max(tight,math.abs(p.bend)) end report("LAP120 track",#P,string.format("%.0f studs long",Luna.LONG))
+    index=1 spawn() player:SetAttribute("OnFoot",false) player:SetAttribute("NoCar",false)
+    for _,p in ipairs(P) do for _,s in ipairs({-15,0,15}) do local x,z=p.x-p.fz*s,p.z+p.fx*s assert(not R.space.inside(V(X+x,3,z)),"something solid on the track at "..math.floor(x).." "..math.floor(z)) end end
+    place({x=X-3985,y=0,z=1846,yaw=0}) for i=1,300 do frames(2,1/30) task.wait(.05) if L.ready and L.zones.park and L.zones.park.done then break end end assert(L.ready and L.zones.park and L.zones.park.done,"not built") report("LAP120 built",#L.zones.park.f:GetDescendants(),"base",#L.base:GetDescendants(),"guests",#L.guests)
+    v.speed=40 for i=1,200 do v.speed=60 v.yaw=0 v.travel=0 frames(1,1/60) if v.z<1740 then break end end report("LAP120 the way in",string.format("%.0f %.0f",v.x-X,v.z),"hits",v.serial) assert(v.z<1742 and v.serial==0)
+    pr.life.luna=nil local cash0=pr.cash local paid
+    local function lap(speed) local p=P[#P-4] place({x=X+p.x,y=0,z=p.z,yaw=math.atan2(p.fx,-p.fz)}) flow.protect=flow.time+60 frames(2) L.lap.t=nil L.lap.i=0 local k=#P-4 local serial=v.serial local over=0
+      for i=1,60*70 do local q=P[k%#P+1] if (v.x-X-q.x)*q.fx+(v.z-q.z)*q.fz>0 then k+=1 q=P[k%#P+1] end local a=P[(k+1)%#P+1] v.yaw=math.atan2(a.x-(v.x-X),-(a.z-v.z)) v.travel=v.yaw v.speed=speed S.carAt[me]=V(v.x,0,v.z) frames(1,1/60) if i%2==0 then task.wait() end
+        if L.lap.last and k>=#P*2-3 then over=1 break end end
+      return over==1,v.serial-serial end
+    L.lap.last=nil local ok,hits=lap(118) report("LAP120 one lap",ok,"hits",hits,"time",L.lap.last and string.format("%.2f",L.lap.last),"gui",L.gui.Enabled,L.head.Text) for i=1,20 do frames(2) task.wait(.05) end
+    report("LAP120 paid",pr.cash-cash0,"best",pr.life.luna and pr.life.luna.lap,"medal",pr.life.luna and pr.life.luna.medal,"record",workspace:GetAttribute("LunaTop"),workspace:GetAttribute("LunaTopName"),L.boards and L.boards[1].Text) assert(ok and hits==0 and pr.cash-cash0>=300 and workspace:GetAttribute("LunaTop"))
+    local c1=pr.cash S.report(me,"lapped",20) assert(pr.cash==c1,"a lap without a start is paid") flow.enabled=true report("LAP120 PASS")
   end)
   guard("lunadump97",function() -- every part of the island as numbers, for a picture outside the engine
     local L=G.luna local X=R.origin place({x=X-3700,y=0,z=1900,yaw=0}) flow.enabled=false for i=1,260 do frames(2,1/30) task.wait(.05) if L.ready and L.zones.park and L.zones.park.done and L.zones.south and L.zones.south.done then break end end wait_(1)
@@ -7881,13 +7999,13 @@ do
     local V=Vector3.new local X=R.origin local S=H.atelier.luna local L=G.luna local Luna=module("Luna") assert(S and L,"no island") local pr=H.profile[me] local function live_(t) local t1=os.clock() repeat frames(1) task.wait() until os.clock()-t1>t end
     flow.enabled=false player:SetAttribute("NoCar",true) player:SetAttribute("OnFoot",true) player:SetAttribute("InApartment",nil) player:SetAttribute("InStore",nil) player:SetAttribute("Wanted",0) local ch=player.Character local root=ch.HumanoidRootPart local h=ch:FindFirstChildOfClass("Humanoid")
     root.Anchored=false ch:PivotTo(CFrame.new(X-3700,5,1840)) for i=1,200 do live_(.1) if L.ready and L.zones.park and L.zones.park.done then break end end assert(L.ready,"no models")
-    for _,ride in ipairs({"coaster","tower","swing","wheel"}) do local b=Luna.BOARD[ride] root.Anchored=false ch:PivotTo(CFrame.new(X+b[1],b[2]+1,b[3])) live_(.3) report("LUNARIDE stands",ride,string.format("%.1f from the place",(root.Position-V(X+b[1],b[2],b[3])).Magnitude))
+    for _,ride in ipairs(Luna.RIDES and {"coaster","tower","swing","wheel"} or {}) do local b=Luna.BOARD[ride] root.Anchored=false ch:PivotTo(CFrame.new(X+b[1],b[2]+1,b[3])) live_(.3) report("LUNARIDE stands",ride,string.format("%.1f from the place",(root.Position-V(X+b[1],b[2],b[3])).Magnitude))
       local ok=false for i=1,120 do ok=S.board(me,ride) if ok then break end live_(.2) end assert(ok,"not taken on: "..ride) assert(player:GetAttribute("Luna"),"no seat") live_(.6)
       local seat=player:GetAttribute("Luna") local n=tonumber(seat:match(":(%d+)")) local t=ride=="wheel" and workspace:GetServerTimeNow() or workspace:GetServerTimeNow()-workspace:GetAttribute("Luna_"..ride) local want=CFrame.new(X,0,0)*Luna.pose(ride,n,t) local off=(root.Position-want.Position).Magnitude report("LUNARIDE",seat,"off by",string.format("%.2f",off),"camera",tostring(camera.CameraType),"button",L.gui.Enabled,L.out.Text,L.head.Text) assert(off<3,"he sits beside the seat") assert(L.gui.Enabled)
       if ride~="wheel" then workspace:SetAttribute("Luna_"..ride,workspace:GetServerTimeNow()-Luna.TIME[ride]*.35) live_(.3) report("LUNARIDE half way",ride,string.format("height %.1f, camera %.1f from the head",root.Position.Y,(camera.CFrame.Position-root.Position).Magnitude)) assert((camera.CFrame.Position-root.Position).Magnitude<6,"the camera stays behind") workspace:SetAttribute("Luna_"..ride,workspace:GetServerTimeNow()-Luna.TIME[ride]-.8) S.tick() else S.leave(me) end
       live_(.8) report("LUNARIDE off",ride,player:GetAttribute("Luna"),"anchored",root.Anchored,string.format("%.1f %.1f %.1f",root.Position.X-X,root.Position.Y,root.Position.Z),"camera",tostring(camera.CameraType),L.gui.Enabled) assert(not player:GetAttribute("Luna") and not root.Anchored and camera.CameraType~=Enum.CameraType.Scriptable and not L.gui.Enabled and root.Position.Y>1.5 and root.Position.Y<13,"he does not get off") end
     -- the gallery
-    ch:PivotTo(CFrame.new(X+Luna.TIR.x,4,Luna.TIR.z+5)) live_(.4) L.startTir() live_(1.5) local n=0 for k=1,40 do for _,d in ipairs(L.ducks) do if n<9 then local cf=d.list[1].p.Position local p,seen=camera:WorldToViewportPoint(cf) if seen and L.shoot(p.X,p.Y) then n+=1 end end end live_(.1) end report("LUNARIDE ducks",n,L.tir and L.tir.n) assert(n>0 and L.tir and L.tir.n==n,"no duck falls") L.stopTir(true) live_(.2) assert(camera.CameraType~=Enum.CameraType.Scriptable)
+    if Luna.RIDES then ch:PivotTo(CFrame.new(X+Luna.TIR.x,4,Luna.TIR.z+5)) live_(.4) L.startTir() live_(1.5) local n=0 for k=1,40 do for _,d in ipairs(L.ducks) do if n<9 then local cf=d.list[1].p.Position local p,seen=camera:WorldToViewportPoint(cf) if seen and L.shoot(p.X,p.Y) then n+=1 end end end live_(.1) end report("LUNARIDE ducks",n,L.tir and L.tir.n) assert(n>0 and L.tir and L.tir.n==n,"no duck falls") L.stopTir(true) live_(.2) assert(camera.CameraType~=Enum.CameraType.Scriptable) end
     -- the money: only what can be true
     local c0=pr.cash S.last[me]={tir=workspace:GetServerTimeNow()-30} S.report(me,"tir",20) report("LUNARIDE tir pays",pr.cash-c0) assert(pr.cash-c0>=160) local c1=pr.cash S.report(me,"tir",90) assert(pr.cash==c1,"paid twice")
     S.carAt[me]=V(X-4430,0,2962) player:SetAttribute("OnFoot",false) S.report(me,"stage") assert(S.runs[me]) S.runs[me]=workspace:GetServerTimeNow()-11 S.carAt[me]=V(X-4430,0,1500) pr.life.luna.step=0 local c2=pr.cash S.report(me,"finish",11.02) report("LUNARIDE strip pays",pr.cash-c2,"step",pr.life.luna.step,"best",pr.life.luna.best) assert(pr.life.luna.step==1 and pr.cash-c2>=1200) S.report(me,"finish",6) assert(pr.life.luna.step==1)

@@ -22,5 +22,6 @@ for l in open('/home/claude/hills/houses.txt'): # the houses and their drives
     rect(x+s_*(g-7), z, x+s_*(g+7), z+s_*50, 0x8C96A0); rect(x-25, z-18, x+25, z+18, RO[k]); rect(x+s_*(g-9.5), z-13+s_*2, x+s_*(g+9.5), z+13+s_*2, RO[k]); rect(x-25, z-1, x+25, z+1, 0xD9CDBE)
 from PIL import Image, ImageDraw, ImageFont; import os
 f = ImageFont.truetype(os.popen("fc-match -f '%{file}' 'Oswald:bold'").read(), int(74*S)); I = Image.fromarray(im); D = ImageDraw.Draw(I); D.text(((205-X0)*S, (-3850-Z0)*S), 'NO RULES', font=f, fill=(240, 240, 236), anchor='mm', stroke_width=3, stroke_fill=(60, 60, 50)); im = np.asarray(I)
+cv2.imwrite('/home/claude/map2/hills_full.png', im if not isinstance(im, Image.Image) else np.array(im)); cv2.imwrite('/home/claude/map2/hills_mask.png', (land*255).astype(np.uint8))
 for i in (0, 1): a = im[:, i*w//2:(i+1)*w//2]; cv2.imwrite(f'/home/claude/hills/r107_map_{i+1}.png', cv2.resize(a, (820, 1021), interpolation=cv2.INTER_AREA))
 cv2.imwrite('/tmp/hmap.png', cv2.resize(im, (1640, 1021), interpolation=cv2.INTER_AREA))

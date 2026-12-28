@@ -11,17 +11,17 @@ Trade.MUL={1,1.35,1.75,2.25,3}
 Trade.COST={.4,.55,.75,1} -- the next level, as a part of the price
 Trade.SUPPLY={share=.3,wait=1200}
 Trade.LIST={
-    {id="stand",title="ЛИМОНАД",kind="Киоск на LUNA SHORE",icon="burger",price=30000,fill=3200,at={-3530,1814},color=0xF2B632},
+    {id="stand",title="ЛИМОНАД",kind="Киоск на APEX ISLAND",icon="burger",price=30000,fill=3200,at={-3530,1814},color=0xF2B632},
     {id="bakery",title="ELM BAKES",kind="Пекарня на Третьей авеню",icon="bakery",price=65000,fill=6500,store=8,color=0xE58FAE},
     {id="coffee",title="MORROW",kind="Кофейня на Пятой",icon="coffee",price=110000,fill=10500,store=2,color=0xD98A52},
     {id="burger",title="STACK HOUSE",kind="Бургерная на Бродвее",icon="burger",price=180000,fill=16500,store=6,color=0xE86050},
     {id="fuel",title="QUAY FUEL",kind="Заправка на Вест-Сайд",icon="fuel",price=290000,fill=25000,store=4,color=0xE0672F},
-    {id="wheel",title="КОЛЕСО ОБОЗРЕНИЯ",kind="LUNA SHORE",icon="star",price=480000,fill=39000,at={-3530,1392},color=0xFF7FB0},
+    {id="wheel",title="АВТОДРОМ",kind="APEX ISLAND",icon="star",price=480000,fill=39000,at={-3530,1392},color=0xFF7FB0},
     {id="aurora",title="AURORA",kind="Ресторан в башне",icon="coffee",price=850000,fill=66000,aurora=true,color=0xFFD479},
     {id="heli",title="SKYLINE HELI",kind="Вертолёты в аэропорту",icon="heli",price=1700000,fill=125000,at={6380,3080},color=0x7FDDEC},
 }
 Trade.byId={} for i,b in ipairs(Trade.LIST) do b.index=i Trade.byId[b.id]=b end
-Trade.WARE={{3010,1990,"ПИРС 36"},{5600,2588,"ГРУЗОВОЙ ТЕРМИНАЛ"},{-3530,1950,"СКЛАД LUNA SHORE"},{-1980,3890,"РЫНОК У ТЕНИ"}}
+Trade.WARE={{3010,1990,"ПИРС 36"},{5600,2588,"ГРУЗОВОЙ ТЕРМИНАЛ"},{-3530,1950,"СКЛАД APEX ISLAND"},{-1980,3890,"РЫНОК У ТЕНИ"}}
 function Trade.rate(b,l) return b.fill*Trade.MUL[l]/Trade.FULL end
 function Trade.cap(b,l) return b.fill*Trade.MUL[l]*(l>=5 and 2 or 1) end
 function Trade.till(b,q,now) return min(Trade.cap(b,q.l),(q.s or 0)+max(0,now-(q.t or now))*Trade.rate(b,q.l)) end
@@ -38,7 +38,7 @@ Trade.EVENTS={
     {id="case",title="ЗОЛОТОЙ КЕЙС",text="Где-то в городе лежит кейс. Деньги получит первый",sum=12000},
     {id="race",title="НОЧЬ ГОНОК",text="Гонки, дрифт, радары и прыжки платят вдвое",k=2,why={race=true,drift=true,radar=true,jump=true}},
     {id="hot",title="СПРОС НА ТАЧКИ",text="Скупка платит за угнанные машины в полтора раза больше",k=1.5,why={fence=true}},
-    {id="luna",title="ЧАС ПАРКА",text="На LUNA SHORE призы вдвое: тир, стант-арена, драг",k=2,why={luna=true}},
+    {id="luna",title="ЧАС ГОНОК",text="На APEX ISLAND призы вдвое: круг на время, стант-арена, драг",k=2,why={luna=true}},
     {id="cargo",title="ВОЗДУШНЫЙ МОСТ",text="Воздушный груз платит вдвое",k=2,why={cargo=true}},
     {id="case",title="ЗОЛОТОЙ КЕЙС",text="Где-то в городе лежит кейс. Деньги получит первый",sum=12000},
 }
@@ -51,7 +51,7 @@ Trade.SKY={base=600,k=.45,step=.05,most=1.5,reach=30}
 function Trade.pads(R,Copter)
     local t={{id="port",name="АЭРОПОРТ",x=Copter.pads[2].X,y=Copter.pads[2].Y,z=Copter.pads[2].Z}} local name={} for _,f in ipairs(R.flats) do name[f.id]=f.title end
     local ids={} for id in pairs(Copter.decks) do ids[#ids+1]=id end table.sort(ids)
-    for _,id in ipairs(ids) do local d=Copter.decks[id] if not d.garden or id=="terminal" then t[#t+1]={id=id,name=id=="terminal" and "LUNA SHORE" or name[id] or id,x=d[1],y=d[2],z=d[3]} end end
+    for _,id in ipairs(ids) do local d=Copter.decks[id] if not d.garden or id=="terminal" then t[#t+1]={id=id,name=id=="terminal" and "APEX ISLAND" or name[id] or id,x=d[1],y=d[2],z=d[3]} end end
     return t
 end
 function Trade.fare(a,b,chain) return floor((Trade.SKY.base+Trade.SKY.k*math.sqrt((a.x-b.x)^2+(a.y-b.y)^2+(a.z-b.z)^2))*min(Trade.SKY.most,1+Trade.SKY.step*chain)/25+.5)*25 end

@@ -1168,7 +1168,7 @@ local function view(dt,cf,body)
         G.viewFree+=(free-G.viewFree)*(1-math.exp(-dt*(free<G.viewFree and 9 or 2.2)))
         if G.viewFree<.985 then pos=from:Lerp(pos,G.viewFree) end
     end
-    if not garage and (cameraMode==3 or cameraMode==5) and (G.motion or 1)>0 then fov=min(96,fov+9*min(1,abs(v.speed)/245)^1.4) end -- R119: speed widens the view of the driver too
+    if not garage and (cameraMode==3 or cameraMode==5) and (G.motion or 1)>0 then fov=min(96,fov+9*min(1,abs(v.speed)/245)^1.4) if ui.w>ui.h then fov=math.max(60,math.min(fov,math.deg(2*math.atan(math.tan(math.rad(57))*ui.h/ui.w)))) end end -- R119: speed widens the view of the driver too
     camera.CFrame=CFrame.lookAt(pos,target,up or V(0,1,0))
     camera.Focus=C(target)
     camera.FieldOfView=camera.FieldOfView+(fov-camera.FieldOfView)*min(1,dt*13)

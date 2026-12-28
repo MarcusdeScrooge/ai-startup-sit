@@ -212,7 +212,7 @@ function Life.spots(R)
         add("shop"..i,"shop",w[4],"Мастерская: новые номера за $"..Life.PLATES.." на угнанную машину. Заезжайте на машине",(f*C(0,0,-6)).Position,{front=f})
     end
     add("black","black","ЧЁРНЫЙ РЫНОК","Тень и его фургон. Снаряжение и дело: TIDE BANK вдвоём",V(X-1980,0,3890))
-    add("luna","park","LUNA SHORE","Остров-парк: колесо обозрения, горки, башня, тир. По 42-й улице на запад",V(X-3470,0,1850))
+    add("luna","park","APEX ISLAND","Автодром: круг на время, драг 402 метра, стант-арена. По 42-й улице на запад",V(X-3470,0,1850))
     add("coral","park","CORAL BAY","Пляжный район: отели, бар, клады в песке. Через Ист-Ривер по OCEAN DRIVE",V(X+3560,0,893))
     add("arena","park","СТАНТ-АРЕНА","Трамплины и горящее кольцо: $250 за пролёт",V(X-3960,0,2090))
     add("strip","park","ДРАГ 402 МЕТРА","Пять соперников по очереди: от $1,200 до $14,000. Встаньте на линию старта",V(X-4440,0,2975))
@@ -2371,7 +2371,7 @@ local function buildSuite(f,tier)
     local function at(key,dx) local cf=Rooms.mark(f.room,base,key) assert(cf,"no place "..key) return cf*C(dx or 0,0,0) end
     local function spot(key,dx) return T.part(at(key,dx),1,1,1,0,nil,{alpha=1,ghost=true,soft=true}) end
     local lift,door=spot("lift"),spot("out")
-    local down=T.prompt(lift,f.isle and "Аэротакси к машинам" or "Спуститься в паркинг",f.isle and "Терминал на LUNA SHORE" or "Ваши машины",{key=Enum.KeyCode.E,dist=9})
+    local down=T.prompt(lift,f.isle and "Аэротакси к машинам" or "Спуститься в паркинг",f.isle and "Терминал на APEX ISLAND" or "Ваши машины",{key=Enum.KeyCode.E,dist=9})
     local decks=require(script.Parent:WaitForChild("Copter")).decks
     local roof=decks[f.id] and T.prompt(spot("lift",.6),(f.isle or f.bay) and "Выйти к вертолёту" or "Подняться на крышу",(f.isle or f.bay) and "Площадка у дома" or "Вертолётная площадка",{key=Enum.KeyCode.R,dist=9,offset=Vector2.new(0,76)}) or nil
     local leave=T.prompt(door,"Выйти на улицу",f.title,{key=Enum.KeyCode.E,dist=8})
@@ -6244,7 +6244,7 @@ function A.tick(dt,outside)
     do -- first person without a weapon is the camera of Roblox at its shortest distance
         local near=set.fp==1 and not held and not street.scripted and cam.CameraType==Enum.CameraType.Custom
         local loose=near and A.mode~="touch" and (street.menu or A.strip~=nil or player:GetAttribute("InStore")~=nil and player:GetAttribute("InStore")~=false or input:IsKeyDown(Enum.KeyCode.LeftAlt)) or false if loose~=A.modal.Visible then A.modal.Visible=loose end -- the mouse is free in menus, in shops and with Alt
-        if near~=(S.near or false) then S.near=near if near then player.CameraMinZoomDistance=.5 player.CameraMaxZoomDistance=.5 else player.CameraMaxZoomDistance=26 player.CameraMinZoomDistance=6 hum.CameraOffset=V3() end end
+        if near~=(S.near or false) or near and player.CameraMaxZoomDistance>1 then --[[R120: a new start sets the zoom back, the view of the eyes was lost until the next change]] S.near=near if near then player.CameraMinZoomDistance=.5 player.CameraMaxZoomDistance=.5 else player.CameraMaxZoomDistance=26 player.CameraMinZoomDistance=6 hum.CameraOffset=V3() end end
         if near then hum.CameraOffset=V3(0,A.step_(dt),0) end
     end
     if held then if A.modal.Visible then A.modal.Visible=false end
@@ -9826,6 +9826,7 @@ function Chase.client(c)
         show=function(k,quiet)
             k.model.Parent=c.scene k.lit=nil k.doorsOpen=nil k.px=nil k.heads=nil
             if k.guns and not k.dead then k.guns=nil if G.mendTraffic then G.mendTraffic(k.model) end end -- a fresh car, not the shot one
+            if not k.dead and G.trafficReset and G.trafficSkins and G.trafficSkins[k.model] and G.trafficSkins[k.model].bent then G.trafficReset(k.model) end
             if G.trafficDoor then G.trafficDoor(k.model,"L",0) G.trafficDoor(k.model,"R",0) end
             if not quiet and not k.siren then k.siren=c.sound(1,8,.9,k.model.PrimaryPart or k.model:FindFirstChildWhichIsA("BasePart"),true) end
         end,
@@ -9862,6 +9863,7 @@ function Chase.client(c)
                     local d={v.front or 0,v.front or 0,v.damage[3] or 0,v.damage[4] or 0,v.rear or 0,v.rear or 0}
                     local fwd=V(sin(v.yaw),0,-cos(v.yaw))
                     pcall(G.wreckTraffic,k.model,d,fwd*v.speed*.4,clamp((v.hit and v.hit.force or .5),.2,1),V(v.x,v.y+2,v.z)+fwd*(v.hit and v.hit.f or 1)*7)
+                    if v.hit and G.trafficCrush and not k.dead then pcall(G.trafficCrush,k.model,d,{power=v.hit.power,x=v.hit.x,f=v.hit.f,side=v.hit.side,kind=v.hit.kind,vel=fwd*v.speed}) end -- R119: patrol cars crumple like the rest of the street
                 end
                 if k.guns and k.guns.flatAt~=k.flatSeen then k.flatSeen=k.guns.flatAt k.px=nil end
                 if v.tumble and not v.tumble.dead then k.px=nil end -- R80: it rolls (Dynamics.rolling)
@@ -10034,6 +10036,7 @@ local LEVEL={
 Motion.LEVEL=LEVEL
 Motion.RUSH={"93244922493374","124023445206391"} Motion.VIGNETTE="83063623066032" -- R119: tools/mat/rush.py
 Motion.NAMES={[0]="СПОКОЙНО",[1]="ОБЫЧНО",[2]="ЯРКО"}
+function Motion.wide(fov,aspect,limit) if aspect<=1 then return fov end return min(fov,math.deg(2*math.atan(math.tan(math.rad(limit/2))/aspect))) end -- R121 (igor): the angle of Roblox is the one from top to bottom; on a long phone 76 of it are 119 across, that pulls the edges and makes sick
 function Motion.new(c)
     local G,R,D,player,ui=c.G,c.R,c.D,c.player,c.ui
     local M={names=Motion.NAMES}
@@ -10121,11 +10124,12 @@ function Motion.new(c)
         local aspect=clamp(ui.w/ui.h,.42,2.8)
         local fov=far and 62 or clamp(61+max(0,1.14-aspect)*40,60,86)
         fov=min(94,fov+(far and .5 or 1)*k.fov*m.vel^1.5+k.pulse*m.pulse)
+        if not far then fov=Motion.wide(fov,aspect,G.motion==2 and 112 or 106) end
         local width=({.31,.262,.226})[G.distance]
         local range=far and 33.2-2*k.drop*m.vel or 7.72+7.34/(2*aspect*math.tan(math.rad(fov*.5))*width)
         range=max(13.6,range+k.push*m.push)+7*m.roll M.range=range
-        local extra=((spec.name=="GELANDE" or spec.name=="VAN" or spec.name=="BOX") and 1.65 or 0)+(spec.name=="NORD" and .47 or 0)
-        local height=(far and 12.7 or 5.05-.95*k.drop*m.vel)+extra+2.4*m.roll
+        local roof=M.dims and M.dims.height or 5 -- R121 (igor): the eye stays above the roof of this car, or the road behind it is hidden; vans, jeeps and trucks are up to 8 studs high
+        local height=(far and 12.7+max(0,roof-6) or max(5.05-.95*k.drop*m.vel,roof+.75-.45*m.vel))+2.4*m.roll
         local frame=C(base+m.off)*A(0,-m.look,0)*A(m.pitch,0,0)
         local at=V(-m.rate*.7*k.look,height,range)+m.kick+sway
         local to=V(m.rate*4.2*k.look,1.3+.75*k.drop*m.vel,-31)+sway
@@ -10184,7 +10188,7 @@ function Motion.new(c)
         haze+=(want-haze)*(1-exp(-dt*1.8))
         local live=haze>.03 and (G.quality or 2)>=2
         if live then
-            local edge=clamp((M.range or 24)-7.6,7.6,17) lens.FocusDistance=(edge+230)/2 lens.InFocusRadius=(230-edge)/2 -- sharp from the tail of the car to two hundred studs ahead (R119: whatever is nearer than the tail runs out of focus)
+            local edge=clamp((M.range or 24)-(M.dims and abs(M.dims.rear or 6.8) or 6.8)-.8,3,17) lens.FocusDistance=(edge+230)/2 lens.InFocusRadius=(230-edge)/2 -- sharp from the tail of the car to two hundred studs ahead (R119: whatever is nearer than the tail runs out of focus)
             lens.NearIntensity=haze lens.FarIntensity=.10*haze
             if not M.lensOn then M.lensOn=true lens.Enabled=true end
         elseif M.lensOn then M.lensOn=nil c.lensBack() end
@@ -10193,7 +10197,7 @@ function Motion.new(c)
     local shade,power=0,0
     local function screen(dt,on,vel,inside)
         local k=level()
-        local want=(on or inside) and .16+k.vig*2*clamp((vel-.12)/.7,0,1) or 0
+        local want=(on or inside) and ((G.motion or 1)>0 and .16 or 0)+k.vig*((G.motion or 1)>0 and 2 or 1)*clamp((vel-.12)/.7,0,1) or 0
         shade+=(want-shade)*(1-exp(-dt*2.2)) M.shade=shade
         local go=(on or inside) and k.lines*clamp((vel-.27)/.55,0,1)^1.25*(inside and .5 or 1)*(1+.35*clamp(m and m.push or 0,0,1)) or 0
         power+=(go-power)*(1-exp(-dt*(go>power and 1.6 or 3.2))) M.rush=power
@@ -10203,9 +10207,9 @@ function Motion.new(c)
         if abs(shade-(M.shown or 0))>.004 then M.shown=shade corners.ImageTransparency=1-min(.62,shade) end
         local tone=G.lightsOn and Color3.fromRGB(255,220,178) or Color3.fromRGB(240,244,248)
         for _,r in ipairs(rush) do
-            r.p+=dt*(.55+2.1*vel) if r.p>=1 then r.p-=1 r.turn=not r.turn r.i.Rotation=r.turn and 180 or 0 end
-            local seen=power>.015 if r.i.Visible~=seen then r.i.Visible=seen end
-            if seen then local s=1.02+.62*r.p*r.p r.i.Size=UDim2.fromScale(s,s) r.i.ImageTransparency=1-(G.lightsOn and .34 or .46)*power*sin(pi*r.p) if r.tone~=tone then r.tone=tone r.i.ImageColor3=tone end end
+            r.p+=dt*(.45+.8*vel) if r.p>=1 then r.p-=1 r.turn=not r.turn r.i.Rotation=r.turn and 180 or 0 end
+            local seen=power>.015 and (G.quality or 2)>1 if r.i.Visible~=seen then r.i.Visible=seen end
+            if seen then local s=1.02+(.4+.5*vel)*r.p*r.p r.i.Size=UDim2.fromScale(s,s) r.i.ImageTransparency=1-(G.lightsOn and .34 or .46)*power*sin(pi*r.p) if r.tone~=tone then r.tone=tone r.i.ImageColor3=tone end end
         end
     end
     -- ---------- in the world behind the car
@@ -10302,9 +10306,10 @@ function Motion.new(c)
         local fx=on and G.effects inside=inside and G.effects and not (c.photo and c.photo())
         if c.photo and c.photo() then on=false end
         local dims=rig and rig.skin and rig.skin.meta and rig.skin.meta.dims
+        M.dims=dims
         screen(dt,fx and on and not M.sweepAt,vel,inside)
         focus(dt,fx and not M.sweepAt or false,vel)
-        local shine=fx and (G.motion or 1)==2 and G.lightsOn and vel>.28 and (G.quality or 2)>=2 and dims~=nil and cf~=nil or false
+        local shine=fx and (G.motion or 1)>=1 and G.lightsOn and vel>.28 and (G.quality or 2)>=2 and dims~=nil and cf~=nil or false
         if shine or trails then light(shine,cf,dims) end
         leaves(dt,fx and vel>.24 and v.serial==0 and cf~=nil or false,v,cf,dims)
         wheels(rig,fx,v,vel)
@@ -11560,7 +11565,7 @@ function Photo.new(c)
             local h=max(44,e.Size.Y.Offset)
             open.AnchorPoint=Vector2.new(1,0) open.Size=UDim2.fromOffset(small and 84 or 110,h)
             local f=min(ui.w/1240,ui.h/736)
-            open.Position=UDim2.fromOffset(ui.hopOn and not ui.portrait and ui.w-402*f or ex-e.Size.X.Offset-8,ey) -- left of the whole row when the suspension has its button there
+            local x=ex-e.Size.X.Offset-8 if x-open.Size.X.Offset<8 then open.Position=UDim2.fromOffset(ex,ey+e.Size.Y.Offset+8) else open.Position=UDim2.fromOffset(x,ey) end -- R122: no room on the left: below it
         end
         open.TextSize=small and 14 or 16
     end
@@ -12189,7 +12194,7 @@ function Radar.new(G,R,map,pins)
     local function px(x,z) return (x-origin-X0)*K,(z-Z0)*K end
     local function rect(parent,x0,z0,x1,z1,color,z) return frame(parent,(x0-X0)*K,(z0-Z0)*K,(x1-x0)*K,(z1-z0)*K,color,0,z) end
     -- R76: the picture of the city. Until it has arrived (or if it never does) the plain plan of frames takes its place.
-    local pic=Atlas.picture(sheet,K,X0,Z0,1) Atlas.shore(sheet,K,X0,Z0,1)
+    local pic=Atlas.picture(sheet,K,X0,Z0,1)
     local plan,tiles,count=nil,{},0
     local born=os.clock()
     local function plain()
@@ -12505,8 +12510,8 @@ local function grey(c,k,cool) -- the same light without its colour
     local l=(c.R*.2126+c.G*.7152+c.B*.0722)*k
     return Color3.new(clamp(l*(1-cool),0,1),clamp(l,0,1),clamp(l*(1+cool),0,1))
 end
-Skies.NOON={exp=.43,sat=.05,con=.075,eds=.28,den=.10,haze=.42,lift=.012,spec=.82}
-function Skies.noon(h) return smooth(6.6,8.4,h)*(1-smooth(15.4,16.9,h)) end
+Skies.NOON={exp=.4,sat=.05,con=.075,eds=.28,den=.10,haze=.42,lift=.012,spec=.82}
+function Skies.noon(h) return smooth(6.6,8.4,h)*(1-smooth(15.3,17.3,h)) end
 function Skies.new(G,player)
     local lighting=game:GetService("Lighting")
     for _,t in ipairs(Skies.LOOKS) do for _,k in ipairs(COL) do if type(t[k])=="number" then t[k]=G.color(t[k]) end end end
@@ -12616,7 +12621,7 @@ function Skies.new(G,player)
         -- R119: the day the owner called cloying: two and a half times too much light burnt the grass to lime and the sand to white, the blue
         -- sky painted every shade. Measured on his video against his own examples: the day has now the exposure of the evening he likes,
         -- hardly any added colour, more contrast, shade without blue and a thin haze at the horizon. Evening and night stay as they were.
-        do local k=Skies.noon(h) if k>0 then local N=Skies.NOON
+        do local k=Skies.noon(h)*(1-.75*over) if k>0 then local N=Skies.NOON
             t.exp-=N.exp*k t.sat+=(N.sat-t.sat)*k t.con+=N.con*k t.eds*=1-N.eds*k t.den*=1+N.den*k t.haze*=1+N.haze*k t.lift=N.lift*k
             t.out=t.out:Lerp(grey(t.out,1.1,.012),k*.8) t.amb=t.amb:Lerp(grey(t.amb,1,.01),k*.7) t.sun=t.sun:Lerp(Color3.new(1,.955,.89),k*.6)
             t.air=t.air:Lerp(grey(t.air,1,.025),k*.6) t.dec=t.dec:Lerp(grey(t.dec,1,.06),k*.6) t.tint=t.tint:Lerp(Color3.new(1,.992,.975),k*.7) end end
@@ -17141,7 +17146,7 @@ Copter.decks={
 }
 Copter.DECK=66
 -- R99: the air taxi. SOLITUDE is reached only through the air: who has no machine of his own is flown there and back
-Copter.TAXI={there={to="isle",from="terminal",cost=1500,title="SOLITUDE"},back={to="terminal",from="isle",cost=0,title="LUNA SHORE"}}
+Copter.TAXI={there={to="isle",from="terminal",cost=1500,title="SOLITUDE"},back={to="terminal",from="isle",cost=0,title="APEX ISLAND"}}
 Copter.FLIGHT=15
 Copter.REPAIR=5000
 Copter.center=V(6415,0,2905)
@@ -19074,12 +19079,12 @@ local Atlas={}
 local U,V2=UDim2.fromOffset,Vector2.new
 local floor,ceil,min,max,clamp,sqrt=math.floor,math.ceil,math.min,math.max,math.clamp,math.sqrt
 local function id(n) return "rbxassetid://"..string.format("%.0f",n) end
-Atlas.X0,Atlas.Z0,Atlas.W,Atlas.H=-3100,-1650,10300,6300 -- what the picture shows, in studs from the city's zero point
+Atlas.X0,Atlas.Z0,Atlas.W,Atlas.H=-4800,-4600,12000,9250 -- what the picture shows, in studs from the city's zero point
 Atlas.WATER=0x173A52
 Atlas.ICONS=95412304926220
-Atlas.ALL=107659307256922
-Atlas.TILES={["11"]=127429679792188,["12"]=94856073368332,["13"]=118084101761057,["21"]=139797979117811,["22"]=101490151606517,["23"]=85846748531438,["31"]=116407725075251,["32"]=88572908060387,["33"]=99173603486449,["41"]=137938548586022,["42"]=116848008253679,["43"]=76694492369525,["52"]=93349382480465,["53"]=105922452093097}
-Atlas.COLS,Atlas.ROWS=5,3
+Atlas.ALL=95192895332568
+Atlas.TILES={["12"]=105287000995272,["13"]=120807424632939,["14"]=132258585396192,["15"]=87016252355652,["21"]=82817348634747,["22"]=76123432100365,["23"]=106543571629456,["24"]=85845755620943,["25"]=100807071658135,["31"]=93363599129498,["32"]=115179974491091,["33"]=111297669701147,["34"]=113521713234900,["35"]=88817691687920,["41"]=100433632736266,["42"]=125458457037094,["43"]=87593225953135,["44"]=124239508489763,["45"]=104814953283930,["53"]=113699320144457,["54"]=78729557340559,["55"]=92559155978424,["63"]=92623948916487,["64"]=85755286324911,["65"]=116485466033232}
+Atlas.COLS,Atlas.ROWS=6,5
 local names="home dealer arms style bank market coffee burger gems pharmacy fuel bakery shop fence race radar drift jump fish taxi parcel airport heli frame patrol guest cash hide heist market2 mark mycar friend star police eye eyeoff plus minus locate close gear route skull laptop drill bag users lock unlock bomb mask van phone bolt clock check cart chevron down list yacht camera info"
 Atlas.CELL={} do local i=0 for n in names:gmatch("%S+") do Atlas.CELL[n]=i i+=1 end end
 local function rgb(h) return Color3.fromRGB(floor(h/65536)%256,floor(h/256)%256,h%256) end
@@ -19088,7 +19093,7 @@ Atlas.KINDS={
     {"home","Дома","home",0x62DC92,"ДОМА"},
     {"heist","Дела","heist",0xFF5E7A,"УГОН"},{"black","Чёрный рынок","market2",0xC9A2FF,"УГОН"},{"burgle","Дома для ограбления","mask",0xFFA24A,"УГОН",true},
     {"bank","Банки","bank",0xF7CB52,"ГОРОД"},{"arms","Оружие","arms",0xFF7A5C,"ГОРОД"},{"dealer","Автосалоны","dealer",0xFFB03A,"ГОРОД"},{"heli","Вертолёты","heli",0x7FDDEC,"ГОРОД"},
-    {"airport","Аэропорт","airport",0x7FDDEC,"ГОРОД"},{"park","LUNA SHORE","star",0xFF7FB0,"ГОРОД"},{"food","Рестораны","coffee",0xFFD479,"ГОРОД"},{"style","Одежда и часы","style",0xBE97FF,"ГОРОД"},{"store","Магазины","market",0x57D0A8,"МАГАЗИНЫ"},
+    {"airport","Аэропорт","airport",0x7FDDEC,"ГОРОД"},{"park","Автодром","race",0xFF7FB0,"ГОРОД"},{"food","Рестораны","coffee",0xFFD479,"ГОРОД"},{"style","Одежда и часы","style",0xBE97FF,"ГОРОД"},{"store","Магазины","market",0x57D0A8,"МАГАЗИНЫ"},
     {"shop","Мастерские","shop",0x66B8FF,"УГОН"},{"fence","Скупка машин","fence",0xFF8E62,"УГОН"},
     {"taxi","Такси","taxi",0xFFD04A,"ПОДРАБОТКИ",true},{"parcel","Посылки","parcel",0x5FD3C6,"ПОДРАБОТКИ",true},
     {"race","Гонки","race",0xF2F6FA,"АКТИВНОСТИ"},{"jump","Прыжки с парашютом","jump",0x74DAFF,"АКТИВНОСТИ"},{"drift","Дрифт","drift",0xD998FF,"АКТИВНОСТИ",true},{"radar","Радары","radar",0xFFE06A,"АКТИВНОСТИ",true},{"fish","Рыбалка","fish",0x8CC4FF,"АКТИВНОСТИ",true},
@@ -19139,33 +19144,9 @@ function Atlas.picture(sheet,K,x0,z0,z)
     end
     return P
 end
--- R97: LUNA SHORE lies west of the picture: drawn with frames in the colours of the map
-Atlas.WEST=1650
-Atlas.NORTH=2830 Atlas.HILLS={75601527009654,86803495322357} -- R107: the land north of the park: two pictures (tools/map/hills.py), x -2320..0..2320, z -4460..-1570
-function Atlas.shore(sheet,K,x0,z0,z)
-    local layer=Instance.new("Frame") layer.Name="LunaShore" layer.BackgroundTransparency=1 layer.Size=UDim2.fromScale(1,1) layer.ZIndex=z layer.Parent=sheet
-    local function f(ax,az,bx,bz,color,round,order,turn)
-        local i=Instance.new("Frame") i.BorderSizePixel=0 i.AnchorPoint=V2(.5,.5) i.Position=U(((ax+bx)/2-x0)*K,((az+bz)/2-z0)*K) i.Size=U((bx-ax)*K,(bz-az)*K) i.BackgroundColor3=rgb(color) i.ZIndex=z+(order or 0) i.Rotation=turn or 0
-        if round then local u=Instance.new("UICorner") u.CornerRadius=UDim.new(0,round*K) u.Parent=i end i.Parent=layer return i
-    end
-    f(-4545,835,-3375,3145,0xD9C9A0,90) f(-4520,860,-3400,3120,0x86B878,70) f(-3650,2030,-3412,3090,0xE6D3A0,40,1)
-    f(-3410,1826,-2930,1874,0xF7F8F9,nil,1) f(-4400,1827,-3400,1873,0xF7F8F9,10,1) f(-4320,2060,-3700,2960,0xC9CDD4,30,1) f(-4463,880,-4417,2980,0x9AA3AF,8,1) f(-4400,900,-4372,3010,0xE4E7EA,8,1)
-    local w=f(-3632,1258,-3488,1402,0xF4B6D0,80,2) f(-3622,1268,-3498,1392,0x86B878,70,3) f(-3568,1258,-3552,1402,0xE8486B,nil,4) f(-3632,1322,-3488,1338,0xE8486B,nil,4)
-    for i=0,3 do f(-4030,2240+i*120,-3990,2300+i*120,0xFFC24A,6,2) end
-    -- R99: the tower, the beach house, the terminal, and SOLITUDE in the sea
-    f(-3548,1592,-3452,1688,0xE9ECF0,14,3) f(-3576,2040,-3484,2088,0xE99A86,4,3) f(-3491,916,-3445,944,0xE9ECF0,4,3) f(-3564,931,-3506,989,0x8E98A5,29,2)
-    f(-4060-150,4270-156,-4060+150,4270+178,0xE6D3A0,140) f(-4060-112,4270-118,-4060+112,4270+142,0x86B878,105,1) f(-4102,4246,-4018,4294,0xF4F0E6,4,2) f(-4097,4206,-4035,4221,0x4FC3D9,4,2) f(-4087,4337,-4028,4396,0x8E98A5,30,2)
-    -- R106: CORAL BAY: the causeway, the beach, the streets, the houses, the villa, the slalom
-    f(2935,880,3500,920,0xF7F8F9,nil,1) f(3465,525,5575,1180,0xE6D3A0,60) f(3480,540,5560,956,0xE9DCC6,30,1) f(3480,880,5520,920,0xF7F8F9,10,3) f(3620,672,5320,708,0xF7F8F9,10,3) for _,x in ipairs({3640,4470,5300}) do f(x-17,690,x+17,900,0xF7F8F9,nil,2) end
-    f(3540,556,5520,664,0xA9CE8E,20,2) f(3664,716,4444,800,0xA9CE8E,10,2) f(4870,716,5278,864,0xA9CE8E,16,2) for i,x in ipairs({3724,3856,3990,4122,4254,4386}) do f(x-31,814,x+31,858,({0xF2C48E,0xF2DE9E,0x9FD8C4,0xF2A9AE,0xA9CBE8,0xBFA9E2})[i],8,3) end
-    f(4510,720,4850,860,0x5B616A,10,3) f(5322,935,5450,1064,0xA9CE8E,16,2) f(5346,987,5422,1033,0xF4F0E6,12,3) f(5366,1040,5414,1058,0x4FC3D9,8,3) f(5483,976,5541,1034,0x8E98A5,29,3) f(4462,955,4478,1307,0xB98D5E,nil,2) f(4438,1263,4502,1307,0xB98D5E,4,2) for _,x in ipairs({3800,3960,4120}) do f(x-4,442,x+4,545,0xB98D5E,nil,2) f(x+7,470,x+19,516,0xF4F6F8,6,2) end
-    -- R104: the bridge and the walls of BLACKROCK
-    f(-4399,460,-4373,900,0xF7F8F9,nil,1) f(-4480,40,-3980,470,0xA9AE9C,60) f(-4399,94,-4061,386,0xF7F8F9,16,1) f(-4373,120,-4087,360,0xA9AE9C,8,2) f(-4354,136,-4106,344,0x5B616A,4,3) f(-4346,144,-4114,336,0xB9BDBE,2,4) f(-4272,148,-4188,184,0x6E757E,2,5)
-    -- R107: the hills
-    for i,a in ipairs(Atlas.HILLS) do if a>0 then local p=Instance.new("ImageLabel") p.Name="Hills"..i p.BackgroundTransparency=1 p.BorderSizePixel=0 p.Image=id(a) p.ScaleType=Enum.ScaleType.Stretch p.Position=U((-4640+i*2320-x0)*K,(-4460-z0)*K) p.Size=U(2320*K+.4,2890*K+.4) p.ZIndex=z p.Parent=layer end end
-    f(-657,-1574,-623,-1284,0x93A0AD,nil,1) f(883,-1574,917,-1384,0x93A0AD,nil,1)
-    return layer
-end
+-- R120: one picture of the whole land (tools/map/whole.py): the city, the hills, the islands. It used to end at the river, what came later was
+-- laid over it as coloured frames.
+Atlas.WEST,Atlas.NORTH=0,0
 -- a round sign with a drawing
 function Atlas.sign(parent,name,color,size,class)
     local b=Instance.new(class or "Frame") b.BorderSizePixel=0 b.AnchorPoint=V2(.5,.5) b.Size=U(size,size) b.BackgroundColor3=rgb(color)
@@ -19201,10 +19182,10 @@ function Atlas.open(c)
     local view=box(root,0,0,W,viewH,Atlas.WATER,0) view.Name="MapView" view.ClipsDescendants=true view.Active=true
     local sheet=box(view,0,0,Atlas.W*K,Atlas.H*K,Atlas.WATER,1) sheet.Name="MapSheet"
     local zoomer=Instance.new("UIScale") zoomer.Parent=sheet
-    local pic=Atlas.picture(sheet,K,Atlas.X0,Atlas.Z0,1) pic.soft=G.quality<=2 Atlas.shore(sheet,K,Atlas.X0,Atlas.Z0,1)
+    local pic=Atlas.picture(sheet,K,Atlas.X0,Atlas.Z0,1) pic.soft=G.quality<=2
     -- names of the quarters, the same size at every zoom
     local quarters={}
-    for _,n in ipairs({{"ЦЕНТРАЛЬНЫЙ ПАРК",-500,-700},{"МИДТАУН",-240,1480},{"ВЕСТ-САЙД",-2380,1480},{"LUNA SHORE",-3960,1500},{"MAPLE HILLS",380,-1980},{"SKYLINE DRIVE",-1000,-3080},{"BLACKROCK",-4230,560},{"CORAL BAY",4490,800},{"ИСТ-САЙД",2280,2230},{"ТАЙМС-СКВЕР",-1010,2230},{"ПЛЯЖ",3230,1090},{"LIBERTY FIELD",5600,3480},{"ИСТ-РИВЕР",3620,2350}}) do
+    for _,n in ipairs({{"ЦЕНТРАЛЬНЫЙ ПАРК",-500,-700},{"МИДТАУН",-240,1480},{"ВЕСТ-САЙД",-2380,1480},{"APEX ISLAND",-3960,1960},{"MAPLE HILLS",380,-1980},{"SKYLINE DRIVE",-1000,-3080},{"CORAL BAY",4490,800},{"ИСТ-САЙД",2280,2230},{"ТАЙМС-СКВЕР",-1010,2230},{"ПЛЯЖ",3230,1090},{"LIBERTY FIELD",5600,3480},{"ИСТ-РИВЕР",3620,2350}}) do
         local a,b=(n[2]-Atlas.X0)*K,(n[3]-Atlas.Z0)*K
         local t=text(sheet,a,b,260,24,n[1],max(13,ceil(12/q)),0xEAF2F8,mid,black) t.AnchorPoint=V2(.5,.5) t.ZIndex=3 t.TextTransparency=.12 t.TextTruncate=Enum.TextTruncate.None
         local s=Instance.new("UIStroke") s.Color=rgb(0x16202B) s.Thickness=2 s.Transparency=.35 s.Parent=t
@@ -19510,10 +19491,10 @@ function Atlas.open(c)
             local o=M.others[p.key]
             if not o then
                 local s=Atlas.sign(sheet,p.icon,p.color,ceil(signSize*.86)) s.ZIndex=9 local k=Instance.new("UIScale") k.Scale=1/zoom k.Parent=s
-                if p.name then local t=text(s,-60,signSize*.9,signSize+100,small+4,p.name,small,paper,mid) t.TextStrokeTransparency=.3 t.TextTruncate=Enum.TextTruncate.None end
-                o={b=s,scale=k} M.others[p.key]=o
+                local words if p.name then local t=text(s,-60,signSize*.9,signSize+100,small+4,p.name,small,paper,mid) t.TextStrokeTransparency=.3 t.TextTruncate=Enum.TextTruncate.None words=t end
+                o={b=s,scale=k,words=words} M.others[p.key]=o
             end
-            local u,v=px(p.x,p.z) o.b.Position=U(u,v) o.seen=now
+            local u,v=px(p.x,p.z) o.b.Position=U(u,v) o.seen=now local tell=not flat or p.icon=="friend" or p.icon=="guest" if o.words and o.words.Visible~=tell then o.words.Visible=tell end -- R120: from far away only the quarters have names
         end
         for key,o in pairs(M.others) do if o.seen~=now then o.b:Destroy() M.others[key]=nil end end
     end
@@ -21304,6 +21285,18 @@ function Dents.install(G)
         t.p=V(t.x*W,H*.38,nose and front or rear) t.n=V(0,0,nose and 1 or -1)
         return t
     end
+    -- R119: a street car that is hit. Into its side the metal of the cell gave way by one stud at most, whatever the speed, and the
+    -- door is a stiff piece: 40 and 170 km/h looked the same. Now the cell gives way with the blow (cell), and the whole car folds
+    -- round what has hit it (wrap): that is what one sees from the driver's seat.
+    function G.streetMore(power,nose) return 1+(nose and .12 or .34)*clamp((power-60)/100,0,1) end -- a hard blow folds an end further than the driven car allows
+    function G.streetDent(meta,h)
+        local t=G.dentFromHit(meta,h)
+        if t.kind=="side" then
+            local power=h.power or 40 local k=clamp((power-20)/110,0,1)
+            t.depth=2.9*(1-exp(-max(0,power-6)/52)) t.cell=1.05+k t.wrap=1.15*k
+        elseif not t.pole then t.depth*=G.streetMore(h.power or 40,t.kind=="nose") end
+        return t
+    end
     -- the six figures another player's device sends (0..1 for the corners of the nose, the sides, the corners of the tail) as dents
     function G.dentsOf(meta,d)
         local out={}
@@ -21321,7 +21314,8 @@ function Dents.install(G)
     function G.addDent(list,t)
         for _,o in ipairs(list) do
             if o.kind==t.kind and o.pole==t.pole and (t.kind=="side" and o.x==t.x and abs(o.z-t.z)<1.7 or t.kind~="side" and abs(o.x-t.x)<.3) then
-                o.depth=min(join(o.depth,t.depth),t.kind=="side" and 2.3 or 3.1) o.half=t.half and max(o.half or 0,t.half)
+                o.depth=min(join(o.depth,t.depth),t.kind=="side" and (t.cell and 2.9 or 2.3) or 3.1) o.half=t.half and max(o.half or 0,t.half)
+                if t.cell then o.cell,o.wrap=max(o.cell or 1.05,t.cell),min(1.4,join(o.wrap or 0,t.wrap)) end
                 return o
             end
         end
@@ -21364,13 +21358,16 @@ function Dents.install(G)
         end end
         tiltN,tiltT=clamp(tiltN,-.6,.6),clamp(tiltT,-.6,.6)
         local left,right={},{}
+        local cell,wraps=1.05,nil
+        for _,t in ipairs(dents) do if t.cell then cell=max(cell,t.cell) if t.wrap>.02 then wraps=wraps or {} wraps[#wraps+1]=t end end end
+        local rough,most=cell-1.05,cell>1.05 and 2.9 or 2.4
         for k=1,nz do
             local a,b=0,0
             for _,t in ipairs(dents) do if t.kind=="side" then
                 local e=t.depth*exp(-((gz[k]-t.z)/(deep and 4 or 2.5))^2)
                 if t.x<0 then a=join(a,e) else b=join(b,e) end
             end end
-            left[k],right[k]=min(a,2.4),min(b,2.4)
+            left[k],right[k]=min(a,most),min(b,most)
         end
         local n=0
         for i=1,nx do local x=gx[i] local out=smooth((abs(x)/W-.5)/.4) local s=x<0 and -1 or x>0 and 1 or 0
@@ -21400,16 +21397,21 @@ function Dents.install(G)
                             local into=clamp((sd*x/W+.35)/1.35,0,1)^1.3
                             local m=a*into*wy
                             dx-=sd*(m+more*clamp(a,0,1)*into) dy+=.16*m*smooth((y-.5*H)/(.4*H))
-                            dx+=j1*.05*m dy+=j2*.09*m dz+=j3*.12*m
+                            dx+=j1*(.05+.09*rough)*m dy+=j2*(.09+.09*rough)*m dz+=j3*(.12+.07*rough)*m
                         end
                     end
+                    if wraps then for _,t in ipairs(wraps) do
+                        local far=abs(z-t.z)
+                        dx+=(t.x<0 and -1 or 1)*t.wrap*(clamp(far/9,0,1.6)^1.5-.18)*(.7+.3*clamp(y/H,0,1))
+                        dy+=t.wrap*.22*exp(-(far/3)^2)*smooth((y-.6*H)/(.3*H))
+                    end end
                     if roof>0 then
                         local t=clamp((y-H*.60)/(H*.40),0,1)
                         dy-=roof*1.55*t*(1-.22*abs(x)/W)+more*t*min(1,roof*3)
                         dx+=j1*.25*roof*t dy+=j2*.22*roof*t
                     end
                     local m=sqrt(dx*dx+dy*dy+dz*dz)
-                    local limit=((abs(z)<2.6 and y<H*.7) and 1.05 or 3.3)+more
+                    local limit=((abs(z)<2.6 and y<H*.7) and cell or 3.3)+more
                     if m>limit then local c=limit/m dx*=c dy*=c dz*=c end
                     if y+dy<.10 then dy=.10-y end
                     n+=1 Dx[n],Dy[n],Dz[n]=dx,dy,dz
@@ -21742,8 +21744,9 @@ function Dents.install(G)
         if not rec then return false end
         local meta=rec.meta
         if hit then
-            local fresh=G.dentFromHit(meta,hit)
+            local fresh=G.streetDent(meta,hit)
             G.addDent(rec.dents,fresh)
+            if fresh.kind=="side" and rec.panels and (hit.power or 0)>34 then rec.panels.back=rec.panels.back or {} rec.panels.back[fresh.x<0 and "L" or "R"]=true end
             local near=G.lodEye and (G.lodEye.x-obj:GetPivot().X)^2+(G.lodEye.z-obj:GetPivot().Z)^2<150^2
             if near then
                 local pivot=obj:GetPivot() local vel=hit.vel or V()
@@ -21773,16 +21776,18 @@ function Dents.install(G)
             rec.fit={L=hangDoor(meta,F,"L",roof),R=hangDoor(meta,F,"R",roof)}
             for _,side in ipairs({"L","R"}) do if rec.fit[side] then G.trafficDoor(obj,side,rec.angle and rec.angle[side] or 0) end end
         end
-        if rec.panels then G.panelsPlace(rec.panels,obj,frame,meta,F,rec.dents) end
+        if rec.panels then rec.panels.lost=rec.lost G.panelsPlace(rec.panels,obj,frame,meta,F,rec.dents) end
         -- R103: the wheel of a struck corner stands askew; a very hard blow into a corner takes it away
         if hit and rec.dents[1] then
             local t=G.dentFromHit(meta,hit)
-            if t.kind~="side" and abs(t.x)>.12 and not Panels.HEAVY[(obj:GetAttribute("Kit") or ""):match("^(%w-)_") or ""] then
-                local key=(t.kind=="nose" and "F" or "R")..(t.x<0 and "L" or "R")
+            local axle=t.kind=="side" and (abs(abs(t.z)-(meta.dims.axle or 4.8))<2.3 and 1 or 0) or nil -- R119: a blow into the side beside a wheel bends it as well
+            if (axle==1 or not axle and abs(t.x)>.12) and not Panels.HEAVY[(obj:GetAttribute("Kit") or ""):match("^(%w-)_") or ""] then
+                local ahead=t.kind=="nose" or axle and t.z<0
+                local key=(ahead and "F" or "R")..(t.x<0 and "L" or "R")
                 rec.askew=rec.askew or {} rec.askew[key]=max(rec.askew[key] or 0,clamp(((hit.power or 40)-46)/90,0,1))
                 if (hit.power or 0)>124 and G.wheelFlies and rec.askew[key]~=2 then
                     local near=G.lodEye and (G.lodEye.x-frame.X)^2+(G.lodEye.z-frame.Z)^2<150^2
-                    if near then G.wheelFlies(obj,key,(hit.vel or V())*.6+frame:VectorToWorldSpace(V((t.x<0 and -1 or 1)*13,11,t.kind=="nose" and -9 or 9))) end
+                    if near then G.wheelFlies(obj,key,(hit.vel or V())*.6+frame:VectorToWorldSpace(V((t.x<0 and -1 or 1)*13,11,ahead and -9 or 9))) end
                     rec.askew[key]=2
                 end
             end
@@ -24631,8 +24636,29 @@ Luna.RAMPS={ -- x, z of the foot, turn, width, length, angle: the big jump, its 
     {x=-3830,z=2640,turn=0,w=30,l=46,a=.2},{x=-3830,z=2469.8,turn=2,w=30,l=46,a=.2},
 }
 Luna.TABLE={x=-3830,z=2554.9,w=30,l=80.2,y=9.14} -- the flat top between the last two
+-- R120: the owner asked what the amusement park was for. Its rides are gone (RIDES brings them back): in their place lies a circuit against
+-- the clock. Luna.LAP: the middle of the track every 24 studs, starts at the line, clockwise round the island from the straight at the tower.
+Luna.RIDES=false
+Luna.TRACKW=38
+do
+    local P={{-3690,1660},{-3690,1420},{-3690,1180},{-3740,1010},{-3890,955},{-4020,1030},{-4010,1170},{-3890,1255},{-3850,1370},{-3930,1470},{-4070,1440},{-4120,1290},{-4120,1110},{-4190,975},{-4290,1010},{-4312,1150},{-4312,1420},{-4300,1610},{-4215,1720},{-4070,1735},{-3900,1735},{-3770,1745}}
+    local n=#P local raw,len={},0 local function at(i) return P[(i-1)%n+1] end
+    for i=1,n do local a,b,c_,d=at(i-1),at(i),at(i+1),at(i+2) for k=0,31 do local t=k/32 local o={} for q=1,2 do o[q]=.5*(2*b[q]+(c_[q]-a[q])*t+(2*a[q]-5*b[q]+4*c_[q]-d[q])*t*t+(3*b[q]-a[q]-3*c_[q]+d[q])*t^3) end raw[#raw+1]=o end end
+    raw[#raw+1]=raw[1] local far={0} for i=2,#raw do len+=math.sqrt((raw[i][1]-raw[i-1][1])^2+(raw[i][2]-raw[i-1][2])^2) far[i]=len end
+    local m=floor(len/24+.5) local L,j={},1 for i=0,m-1 do local w=i*len/m while far[j+1]<w do j+=1 end local u=(w-far[j])/max(1e-4,far[j+1]-far[j]) L[#L+1]={x=raw[j][1]+(raw[j+1][1]-raw[j][1])*u,z=raw[j][2]+(raw[j+1][2]-raw[j][2])*u} end
+    for i,p in ipairs(L) do local a,b=L[(i-2)%m+1],L[i%m+1] local dx,dz=b.x-a.x,b.z-a.z local l=math.sqrt(dx*dx+dz*dz) p.fx,p.fz=dx/l,dz/l end
+    for i,p in ipairs(L) do local b=L[i%m+1] p.bend=math.atan2(p.fx*b.fz-p.fz*b.fx,p.fx*b.fx+p.fz*b.fz) end
+    Luna.LAP,Luna.LONG=L,len
+end
+Luna.GATES={} for i=0,9 do Luna.GATES[i+1]=1+floor(i*#Luna.LAP/10) end -- the first one is the line
+Luna.MEDALS={{"ЗОЛОТО",27,4000},{"СЕРЕБРО",32,2500},{"БРОНЗА",40,1200}} Luna.LAPPAY=300
+function Luna.through(i,ax,az,bx,bz) -- does the way from a to b go through gate i
+    local p=Luna.LAP[Luna.GATES[i]] local sa,sb=(ax-p.x)*p.fx+(az-p.z)*p.fz,(bx-p.x)*p.fx+(bz-p.z)*p.fz if sa>0 or sb<=0 or sb-sa>60 then return false end
+    local t=sa/(sa-sb) local x,z=ax+(bx-ax)*t-p.x,az+(bz-az)*t-p.z return abs(x*-p.fz+z*p.fx)<Luna.TRACKW/2+7
+end
 Luna.HOOP={x=-4010,z=2482,y=28}
 Luna.ASSETS={{"r97_wheel",71907364598521},{"r97_track1",114069024798604},{"r97_track2",95874192705873},{"r97_track3",121410036871702},{"r97_track4",70552450233050},{"r97_train",126277944727571},{"r97_tower",114609283091158},{"r97_swing",106665519075158},{"r97_gate",91413372717432},{"r97_kiosk",107098579769693},{"r97_lamp",77895589063631},{"r97_garland",78405072288855},{"r97_duck",80794566310411},{"r97_ring",101655665895800},{"r99_tide",109444661716366},{"r99_isle",98868611021767},{"r99_palm",107446987899524},{"r99_terminal",125117012352463}}
+if not Luna.RIDES then local rides={r97_wheel=1,r97_track1=1,r97_track2=1,r97_track3=1,r97_track4=1,r97_train=1,r97_tower=1,r97_swing=1,r97_gate=1,r97_garland=1,r97_duck=1} for i=#Luna.ASSETS,1,-1 do if rides[Luna.ASSETS[i][1]] then table.remove(Luna.ASSETS,i) end end end -- R120: eleven models less to load
 Luna.NAMES={coaster="LUNA EXPRESS",tower="СВОБОДНОЕ ПАДЕНИЕ",swing="ЦЕПОЧНАЯ КАРУСЕЛЬ",wheel="КОЛЕСО ОБОЗРЕНИЯ"}
 -- the ladder of the strip: beat one rival to meet the next. et: his time over 402 metres
 Luna.RIVALS={{name="ТИМ",car="corolla_t3",paint=0xD8DBDD,et=16.2,prize=1200},{name="МЭЙ",car="funfer_t3",paint=0x274566,et=13.9,prize=2500},{name="РЭЙ",car="evo30_t3",paint=0xB3261E,et=12.2,prize=4500},{name="НИКО",car="sek_t3",paint=0x1C1F23,et=10.9,prize=8000},{name="ВЕРА",car="bolide_t3",paint=0xE2B65A,et=9.8,prize=14000}}
@@ -24660,6 +24686,10 @@ function Luna.deck(emit) -- kinds: Ground, Road (asphalt), Sand, Rail (a wall)
     emit("Road",C(-4010,-.95,2510),V(620,2,900)) emit("Road",C(-3960,-.955,1965),V(70,2,200)) -- the arena and its gate
     emit("Road",C(-3530,-.95,1950),V(150,2,120)) -- the car park
     emit("Sand",C(-3530,-.6,2560),V(240,1.4,1060))
+    if not Luna.RIDES then -- R120: the circuit and the way to it from the avenue
+        local L=Luna.LAP for i,p in ipairs(L) do local q=L[i%#L+1] local a,b=V(p.x,0,p.z),V(q.x,0,q.z) emit("Track",CFrame.lookAt((a+b)/2,b)*C(0,-.93+i%2*.004,0),V(Luna.TRACKW,2,(b-a).Magnitude+math.abs(p.bend)*Luna.TRACKW*.5+.6)) end
+        emit("Road",C(-3985,-.945,1790),V(60,2,84))
+    end
     emit("Rail",C(-4460.3,1.5,L[2]+1),V(119.4,4,2)) emit("Rail",C(-3885.7,1.5,L[2]+1),V(971.4,4,2)) --[[R104: the way to BLACKROCK]] emit("Rail",C(-3960,1.5,L[4]-1),V(1120,4,2)) emit("Rail",C(L[1]+1,1.5,1990),V(2,4,2258))
     emit("Rail",C(L[3]-1,1.5,1340),V(2,4,956)) emit("Rail",C(L[3]-1,1.5,1985),V(2,4,206))
     emit("Rail",C(Luna.STRIP.wall,1.4,1958),V(1.4,3,1930))
@@ -24672,13 +24702,15 @@ function Luna.deck(emit) -- kinds: Ground, Road (asphalt), Sand, Rail (a wall)
     end
     emit("Rail",C(-4010,3.6,2478.5),V(34,7.2,96)) -- the row of containers one jumps over
     local t=Luna.TABLE emit("Road",C(t.x,t.y-1.02,t.z),V(t.w,2,t.l))
+    if Luna.RIDES then
     -- people walk round the rides, not through them
     local w=Luna.WHEEL for _,s in ipairs({-1,1}) do for _,q in ipairs({-1,1}) do emit("Rail",C(w.x+s*15,3,w.z+q*36),V(8,6,8)) end end
     emit("Rail",C(Luna.TOWER.x,5,Luna.TOWER.z),V(8,10,8)) emit("Rail",C(Luna.SWING.x,8,Luna.SWING.z),V(8,16,8))
-    for _,s in ipairs({-1,1}) do emit("Rail",C(-3424,15,Luna.GATE+s*38),V(12,30,12)) end
-    for i=1,#Data.POSTS,2 do emit("Rail",C(Luna.COASTER.x+Data.POSTS[i],3.5,Luna.COASTER.z+Data.POSTS[i+1]),V(3.1,7,3.1)) end
+    end
+    for _,s in ipairs({-1,1}) do emit("Rail",C(-3424,15,Luna.GATE+s*(Luna.RIDES and 38 or 27.5)),Luna.RIDES and V(12,30,12) or V(3,30,3)) end
+    if Luna.RIDES then for i=1,#Data.POSTS,2 do emit("Rail",C(Luna.COASTER.x+Data.POSTS[i],3.5,Luna.COASTER.z+Data.POSTS[i+1]),V(3.1,7,3.1)) end end
     for i,k in ipairs(Luna.KIOSKS) do emit("Rail",C(k.x,6,k.z),V(16,12,10)) end
-    emit("Rail",C(Luna.TIR.x,7,Luna.TIR.z-9),V(38,14,16))
+    if Luna.RIDES then emit("Rail",C(Luna.TIR.x,7,Luna.TIR.z-9),V(38,14,16)) end
     -- R99: the tower: solid round its two open storeys (flats of R.flats), the ways to the gates of the car parks, the terminal
     local t=C(Luna.TIDE.x,0,Luna.TIDE.z) local function core(x0,x1,y0,y1,z0,z1) emit("Core",t*C((x0+x1)/2,(y0+y1)/2,(z0+z1)/2),V(x1-x0,y1-y0,z1-z0)) end
     core(-48,48,0,130.4,-48,48) core(-48,48,130.4,148.5,-4.4,48) core(-48,-34.6,130.4,148.5,-48,-4.4) core(34.6,48,130.4,148.5,-48,-4.4)
@@ -24692,7 +24724,7 @@ function Luna.deck(emit) -- kinds: Ground, Road (asphalt), Sand, Rail (a wall)
         emit("Shore",f*C(r,.2,0)*A(0,0,-.183)*C(15.4,-2,0),V(31,4,w)) emit("Shore",f*C(r+30,-5.5,0)*A(0,0,-.245)*C(11.5,-2,0),V(23,4,w))
     end
     -- platforms where one gets on: walked on by people, too high for a car
-    local s=Luna.COASTER emit("Step",C(s.x-14,3.6,s.z+309),V(64,7.2,12)) for i=1,6 do emit("Step",C(s.x+18+i*1.8,3.6-i*.55,s.z+309),V(1.8,max(.6,7.2-i*1.1),12)) end
+    if not Luna.RIDES then return end local w=Luna.WHEEL local s=Luna.COASTER emit("Step",C(s.x-14,3.6,s.z+309),V(64,7.2,12)) for i=1,6 do emit("Step",C(s.x+18+i*1.8,3.6-i*.55,s.z+309),V(1.8,max(.6,7.2-i*1.1),12)) end
     emit("Step",C(w.x,1.6,w.z),V(12,3.2,24)) for i=1,3 do emit("Step",C(w.x+6+i*1.4,1.6-i*.45,w.z),V(1.4,3.2-i*.9,14)) end
 end
 Luna.KIOSKS={
@@ -24701,6 +24733,7 @@ Luna.KIOSKS={
     {x=-3650,z=1800,name="ПОПКОРН",tint=0xE8486B,item="Попкорн",cost=9},{x=-3780,z=1800,name="ПИЦЦА",tint=0x3E9B5F,item="Кусок пиццы",cost=14},{x=-3810,z=1800,name="ВАФЛИ",tint=0xF2B632,item="Вафля",cost=11},
 }
 Luna.TIR={x=-3880,z=1802}
+if not Luna.RIDES then for i=#Luna.KIOSKS,3,-1 do Luna.KIOSKS[i]=nil end end
 -- ------------------------------------------------------------------------------------------------ where the seats are
 local NP=#Data.P/3
 local STEP=2607/NP
@@ -24770,7 +24803,7 @@ Luna.BOARD={coaster={-4060,8.2,1597,12},tower={-3690,2.5,1093,9},swing={-3700,2.
 -- ------------------------------------------------------------------------------------------------ the server
 -- c: R,store,players(),rootOf(p),profile,touch(p),earn(p,sum,reason),spend(p,sum),note(p,text),carAt,now()
 function Luna.server(c)
-    local X=c.R.origin local S={seat={},runs={},last={},carAt=c.carAt}
+    local X=c.R.origin local S={seat={},runs={},laps=setmetatable({},{__mode="k"}),last={},carAt=c.carAt}
     local clock=c.now or function() return workspace:GetServerTimeNow() end
     local ground=Instance.new("Folder") ground.Name="NYDLunaGround"
     Luna.deck(function(kind,cf,size)
@@ -24822,7 +24855,7 @@ function Luna.server(c)
         end
         for _,ride in ipairs({"coaster","tower","swing"}) do local t=dep(ride) if t and now-t>Luna.TIME[ride]+1 then workspace:SetAttribute("Luna_"..ride,nil) end end
     end
-    for ride,b in pairs(Luna.BOARD) do spot(b[1],b[2],b[3],"LunaRide_"..ride,"Прокатиться",Luna.NAMES[ride],b[4]).Triggered:Connect(function(p) S.board(p,ride) end) end
+    if Luna.RIDES then for ride,b in pairs(Luna.BOARD) do spot(b[1],b[2],b[3],"LunaRide_"..ride,"Прокатиться",Luna.NAMES[ride],b[4]).Triggered:Connect(function(p) S.board(p,ride) end) end end
     -- ===== the stalls
     for i,k in ipairs(Luna.KIOSKS) do
         spot(k.x,3.4,k.z+7.6,"LunaFood_"..i,k.item.."  •  $"..k.cost,k.name,8).Triggered:Connect(function(p)
@@ -24832,7 +24865,7 @@ function Luna.server(c)
             h.Health=min(h.MaxHealth,h.Health+45) c.note(p,k.item:upper().."  •  ЗДОРОВЬЕ +45")
         end)
     end
-    spot(Luna.TIR.x,3.4,Luna.TIR.z+4,"LunaTir","Стрелять по уткам","ТИР  •  30 секунд, бесплатно",9).Triggered:Connect(function(p) if near(p,Luna.TIR.x,Luna.TIR.z+4,18) and not S.seat[p] then S.last[p]=S.last[p] or {} S.last[p].tir=clock() net:FireClient(p,"tir") end end)
+    if Luna.RIDES then spot(Luna.TIR.x,3.4,Luna.TIR.z+4,"LunaTir","Стрелять по уткам","ТИР  •  30 секунд, бесплатно",9).Triggered:Connect(function(p) if near(p,Luna.TIR.x,Luna.TIR.z+4,18) and not S.seat[p] then S.last[p]=S.last[p] or {} S.last[p].tir=clock() net:FireClient(p,"tir") end end) end
     -- ===== what the devices report: a score of the gallery, a flight through the hoop, a run on the strip
     local function pay(p,sum,text) c.earn(p,sum,"luna") net:FireClient(p,"won",sum,text) end
     function S.report(p,what,a)
@@ -24846,6 +24879,17 @@ function Luna.server(c)
         elseif what=="hoop" then
             local at=c.carAt[p] local h=Luna.HOOP if not at or p:GetAttribute("OnFoot") or (at.X-X-h.x)^2+(at.Z-h.z)^2>170^2 or now-(l.hoop or 0)<30 then return end
             l.hoop=now st.hoops=(st.hoops or 0)+1 pay(p,250,"СКВОЗЬ КОЛЬЦО") c.touch(p)
+        elseif what=="lap" then -- R120: he crossed the line; "half": he passed the far side
+            local at=c.carAt[p] local g=Luna.LAP[1] if at and not p:GetAttribute("OnFoot") and (at.X-X-g.x)^2+(at.Z-g.z)^2<190^2 then S.laps[p]={t=now} else S.laps[p]=nil end
+        elseif what=="half" then
+            local q=S.laps[p] local at=c.carAt[p] local g=Luna.LAP[Luna.GATES[6]] if q and at and (at.X-X-g.x)^2+(at.Z-g.z)^2<190^2 then q.half=now end
+        elseif what=="lapped" then
+            local q=S.laps[p] S.laps[p]=nil local at=c.carAt[p] local g=Luna.LAP[1]
+            if not q or not q.half or not at or type(a)~="number" or a~=a or a<Luna.LONG/240 or a>240 or abs(now-q.t-a)>1.5 or q.half-q.t<a*.2 or (at.X-X-g.x)^2+(at.Z-g.z)^2>190^2 or p:GetAttribute("OnFoot") then return end
+            a=floor(a*1000+.5)/1000 local old=st.lap local best=a<(old or 999) if best then st.lap=a end
+            local sum,words=Luna.LAPPAY,string.format("КРУГ %.2f С",a) for i,m in ipairs(Luna.MEDALS) do if a<=m[2] and (st.medal or 9)>i then st.medal=i sum+=m[3] words=m[1].."  •  "..words break end end
+            local top=workspace:GetAttribute("LunaTop") if a<(top or 999) then workspace:SetAttribute("LunaTop",a) workspace:SetAttribute("LunaTopName",p.DisplayName) if top then words..="  •  РЕКОРД СЕРВЕРА" end end
+            pay(p,sum,words..(best and old and "  •  ВАШ РЕКОРД" or "")) c.touch(p) S.tell(p)
         elseif what=="stage" then -- the lights are green for him
             local at=c.carAt[p] local s=Luna.STRIP if at and not p:GetAttribute("OnFoot") and abs(at.X-X-s.x)<26 and abs(at.Z-s.start)<40 then S.runs[p]=now else S.runs[p]=nil end
         elseif what=="finish" then
@@ -24859,7 +24903,7 @@ function Luna.server(c)
             c.touch(p) S.tell(p)
         end
     end
-    function S.tell(p) local st=state(p) if st then p:SetAttribute("LunaStep",st.step or 0) p:SetAttribute("LunaBest",st.best) end end
+    function S.tell(p) local st=state(p) if st then p:SetAttribute("LunaStep",st.step or 0) p:SetAttribute("LunaBest",st.best) p:SetAttribute("LunaLap",st.lap) end end
     net.OnServerEvent:Connect(function(p,what,a) if what=="hello" then S.tell(p) return end S.report(p,what,a) end)
     if not c.still then task.spawn(function() while true do task.wait(.4) local ok,err=pcall(S.tick) if not ok then warn("[NYD] luna: "..tostring(err)) task.wait(5) end end end) end
     return S
@@ -24950,11 +24994,11 @@ function Park.client(c)
     local clock=c.now or function() return workspace:GetServerTimeNow() end
     local function rich() return (G.quality or 2)>=3 end
     -- ===== the ground: solid for cars at once, its look too
-    local LOOK={Ground={0x6B7650,M.Grass},Road={0x3A3E44,M.Asphalt},Sand={0xD9C49A,M.Sand},Rail={0xB9B6AC,M.Concrete},Step={0xB98A5A,M.WoodPlanks},Core={0x34505E,M.Glass}}
+    local LOOK={Ground={0x6B7650,M.Grass},Road={0x3A3E44,M.Asphalt},Track={0x2F3135,M.Asphalt},Sand={0xD9C49A,M.Sand},Rail={0xB9B6AC,M.Concrete},Step={0xB98A5A,M.WoodPlanks},Core={0x34505E,M.Glass}}
     local base=Instance.new("Folder") base.Name="NYDLunaBase" base.Parent=top K.base=base
     Luna.deck(function(kind,cf,size)
         if kind=="Isle" or kind=="Shore" then R.space.add(O*cf,size,kind=="Isle" and M.Grass or M.Sand,nil,nil,false) return end -- R99: SOLITUDE is drawn by its model
-        local floor_=kind=="Ground" or kind=="Road" or kind=="Sand"
+        local floor_=kind=="Ground" or kind=="Road" or kind=="Sand" or kind=="Track"
         local w=O*cf local q=LOOK[kind]
         if kind~="Step" then R.space.add(w,size,floor_ and q[2] or M.Concrete,nil,nil,not floor_) end
         local low=kind=="Rail" and (size.Y>5.9 or size.X==size.Z or size.Y<5 and size.X<34 and size.X>20 and size.Z<9) -- the hearts of posts, stalls and ramps are only felt
@@ -24973,6 +25017,7 @@ function Park.client(c)
     -- ===== far silhouettes: as soon as the models have come
     local wheel,cars,ring_,canopy,chairs
     local function silhouettes()
+        if Luna.RIDES then
         local w=Luna.WHEEL local at=O*C(w.x,0,w.z)
         raise("r97_wheel",at,base,{only=set("legs"),shadow=true})
         wheel={rim=raise("r97_wheel",at*C(0,w.y,0),base,{only=set("rim led ledb")}),tubs={}}
@@ -24983,7 +25028,9 @@ function Park.client(c)
         local s=O*C(Luna.SWING.x,0,Luna.SWING.z) raise("r97_swing",s,base,{only=set("mast gold"),shadow=true}) canopy=raise("r97_swing",s,base,{only=set("canA canB bulb"),shadow=true})
         chairs={} for i=1,16 do chairs[i]=raise("r97_swing",s,base,{only=set("chair chain"),tint={chair=({0x3FA7D6,0xE8486B,0xFFC24A,0x7A5CFF})[(i-1)%4+1]}}) end
         raise("r97_gate",O*C(-3424,0,Luna.GATE)*A(0,pi/2,0),base,{shadow=true})
-        for _,k in ipairs({-1,1}) do local b=part(base,O*C(-3424+k*2.3,36,Luna.GATE),V(.6,8,46),0x1B1E33) text(b,k>0 and N.Right or N.Left,"LUNA SHORE",0xFFE08A,Enum.Font.FredokaOne,{ppu=20,far=1500}) part(base,O*C(-3424+k*2.4,31.6,Luna.GATE),V(.5,.5,46),0xFF4FA3,M.Neon) end
+        end
+        if not Luna.RIDES then for _,s in ipairs({-1,1}) do part(base,O*C(-3424,17,Luna.GATE+s*27.5),V(2.2,34,2.2),0x23262B,M.Metal,{shadow=true}) end end
+        for _,k in ipairs({-1,1}) do local b=part(base,O*C(-3424+k*2.3,36,Luna.GATE),V(.6,8,46),0x1B1E33) text(b,k>0 and N.Right or N.Left,"APEX ISLAND",0xF4F6F8,Enum.Font.GothamBlack,{ppu=20,far=1500}) part(base,O*C(-3424+k*2.4,31.6,Luna.GATE),V(.5,.5,46),0xFF4FA3,M.Neon) end
         -- R99: TIDE TOWER, the terminal of SOLITUDE and the island itself
         raise("r99_tide",O*C(Luna.TIDE.x,0,Luna.TIDE.z),base,{skip=set("rail lit"),shadow=true}) K.lit=raise("r99_tide",O*C(Luna.TIDE.x,0,Luna.TIDE.z),base,{only=set("lit")}) for _,q in ipairs(K.lit) do q.p.Transparency=1 end
         raise("r99_terminal",O*C(Luna.TERMINAL.x,0,Luna.TERMINAL.z),base,{shadow=true})
@@ -25028,6 +25075,7 @@ function Park.client(c)
         for k=0,7 do local a2=.7+k*.62 local p=o*A(0,-a2,0)*C(Luna.shore(a2)-3,0,0) part(f,p*C(0,1.9,0),V(.35,3.8,.35),0x2B2F36,M.Metal) part(f,p*C(0,4,0),V(.7,.7,.7),0xFFC46A,M.Neon,{light=k%2==0 and 24 or nil,power=1}) end
     end
     function BUILD.park(f)
+        if not Luna.RIDES then return BUILD.circuit(f) end
         local paving=G.winter and 0xC9CDD2 or 0xC9BFAE
         part(f,O*C(-3780,.05,1802),V(740,.14,50),paving,M.Pavement) part(f,O*C(-3560,.06,1480),V(110,.12,600),paving,M.Pavement) part(f,O*C(-3700,.07,1420),V(190,.12,440),paving,M.Pavement)
         part(f,O*C(-4060,.05,1690),V(330,.14,190),paving,M.Pavement) part(f,O*C(-3780,.05,1897),V(740,.14,46),paving,M.Pavement)
@@ -25073,6 +25121,43 @@ function Park.client(c)
         local m=part(f,O*C(-3700,16,1850),V(1,1,1),0,nil,{alpha=1}) local snd=Instance.new("Sound") snd.Name="LunaMusic" local list={122920514853213,125586394550795,140486290054589,133998356068434} snd.SoundId="rbxassetid://"..string.format("%d",list[floor(os.time()/300)%#list+1])
         snd.Volume=G.muted and 0 or .3 snd.RollOffMode=Enum.RollOffMode.InverseTapered snd.RollOffMinDistance=90 snd.RollOffMaxDistance=520 snd.Looped=true snd.Parent=m pcall(function() snd:Play() end) K.music=snd
     end
+    -- R120: the circuit: edges, kerbs in the bends, the line with its bridge and the board, tyres, lamps, a stand, a few people
+    function BUILD.circuit(f)
+        local L=Luna.LAP local n=#L local W=Luna.TRACKW/2 local q=G.quality or 2
+        local function mid(i,side,y) local a,b=L[i],L[i%n+1] local p,r=V(a.x-a.fz*side,y,a.z+a.fx*side),V(b.x-b.fz*side,y,b.z+b.fx*side) return CFrame.lookAt(O*((p+r)/2),O*r),(r-p).Magnitude end
+        for i=1,n do
+            local bend=L[i].bend+L[(i-2)%n+1].bend
+            for _,s in ipairs({-1,1}) do
+                local cf,l=mid(i,s*(W-1.1),.1) part(f,cf,V(.55,.05,l+.25),0xE9ECEE)
+                if abs(bend)>.13 then -- kerbs, four blocks a piece
+                    local k,len=mid(i,s*(W+1),.09) for j=0,3 do part(f,k*C(0,0,len*((j+.5)/4-.5)),V(2.2,.16,len/4+.03),j%2==0 and 0xC4322B or 0xEDEDEA) end
+                    if s*bend<0 and i%2==0 then local t,_=mid(i,s*(W+11),0) for k2=0,1 do for j=-1,1 do part(f,t*C(0,1+k2*1.3,j*7.6)*A(0,0,pi/2),V(1.3,3.4,3.4),j==0 and k2==1 and 0xE9ECEE or 0x1C1D20,nil,{shape=Enum.PartType.Cylinder}) end end end -- tyres on the outside
+                end
+            end
+            if i%25==0 then pause() end
+        end
+        -- the line: a chequered band, a bridge with the board
+        local a=L[1] local g=CFrame.lookAt(O*V(a.x,0,a.z),O*V(a.x+a.fx,0,a.z+a.fz))
+        for i=0,18 do for k=0,1 do part(f,g*C(-W+1+i*2,.12,k*2-1),V(2,.05,2),(i+k)%2==0 and 0xF1F3F4 or 0x17181A) end end
+        for _,s in ipairs({-1,1}) do part(f,g*C(s*(W+3),11,0),V(1.8,22,1.8),0x23262B,M.Metal,{shadow=true}) end part(f,g*C(0,20.5,0),V(W*2+8,5.4,1.6),0x14171C,nil,{shadow=true}) part(f,g*C(0,17.5,0),V(W*2+8,.35,1.8),0xFFB03A,M.Neon)
+        K.boards={} for _,s in ipairs({0,pi}) do local p=part(f,g*A(0,s,0)*C(0,20.5,.95),V(W*2+6,4.8,.2),0x14171C) K.boards[#K.boards+1]=text(p,N.Back,"APEX ISLAND  •  КРУГ НА ВРЕМЯ",0xF4F6F8,Enum.Font.GothamBold,{far=700}) end K.boardAt=nil
+        -- where to turn in from the avenue
+        for _,s in ipairs({-1,1}) do part(f,O*C(-3985+s*33,5,1822),V(.6,10,.6),0x23262B,M.Metal) end local h=part(f,O*C(-3985,11,1822),V(66,4,.5),0x14171C) text(h,N.Back,"ТРЕК  •  КРУГ НА ВРЕМЯ",0xFFB03A,Enum.Font.GothamBold) text(h,N.Front,"ТРЕК  •  КРУГ НА ВРЕМЯ",0xFFB03A,Enum.Font.GothamBold)
+        for x=-3440,-4370,-40 do part(f,O*C(x,.09,Luna.GATE),V(20,.05,.5),0xF5C265) end pause()
+        raise("r99_tide",O*C(Luna.TIDE.x,0,Luna.TIDE.z),f,{only=set("rail")}) part(f,O*C(-3490,.08,1722),V(96,.14,68),G.winter and 0xC9CDD2 or 0xB4AEA2,M.Pavement)
+        for i,k in ipairs(Luna.KIOSKS) do
+            raise("r97_kiosk",O*C(k.x,0,k.z),f,{tint={aw1=k.tint},shadow=true})
+            local b=part(f,O*C(k.x,15,k.z+3.4),V(15,3.6,.5),0x14171C) text(b,N.Back,k.name,0xF4F6F8,Enum.Font.GothamBold) part(f,O*C(k.x,10.6,k.z),V(.4,.4,.4),0xFFE3A8,nil,{alpha=1,light=22,power=1.2})
+        end
+        -- a stand along the straight, white light of the masts over the track
+        for j=0,3 do part(f,O*C(-3650+j*3.4,1.2+j*2,1540),V(3.4,.5,150),0x5B616A,M.Metal,{shadow=j==3}) part(f,O*C(-3650+j*3.4,.6+j,1540),V(.6,1.2+j*2,148),0x3A3F46,M.Metal) end
+        for i=1,n,q>=3 and 10 or 15 do local p=L[i] local s=p.bend>=0 and -1 or 1 local at=O*C(p.x-p.fz*s*(W+15),0,p.z+p.fx*s*(W+15)) part(f,at*C(0,13,0),V(.8,26,.8),0x23262B,M.Metal) part(f,at*C(0,26,0),V(3.4,.5,3.4),0xF2F6FF,M.Neon,{light=46,power=1.5,tone=0xF2F6FF}) end
+        for i=0,6 do lampPost(f,-3500-i*130,1822,i%2==0) lampPost(f,-3500-i*130,1878,i%2==1) end pause()
+        if G.tree then local r=Random.new(12) local set_=0 for i=1,90 do local x,z=r:NextNumber(-4300,-3630),r:NextNumber(900,1790) local near=1e9 for _,p in ipairs(L) do near=min(near,(p.x-x)^2+(p.z-z)^2) end
+            if near>(W+20)^2 and not (x>-4030 and x<-3940 and z>1700) and not (x>-3660 and z>1440) then set_+=1 G.tree(f,O*C(x,0,z),(i%4==0 and 9 or 20)+r:NextNumber()*9,i*13+3) if set_%5==0 then pause() end if set_>=({10,18,28,36})[q] then break end end end end
+        K.guests={} for i,p in ipairs({{-3500,1812,pi,"idle"},{-3533,1813,pi+.2,"phone"},{-3647,1500,pi/2,"idle"},{-3647,1512,pi/2,"talk"},{-3643,1570,pi/2,"idle"},{-3640,1590,pi/2,"phone"}}) do
+            if i<=(({2,3,5,6})[q]) then local ok,m=pcall(c.Peds.actor,f,90+i,O*C(p[1],i>2 and 1.6 or .1,p[2])*A(0,p[3]+pi,0),p[4]) if ok and m then K.guests[#K.guests+1]=m end pause() end end
+    end
     function BUILD.south(f) -- the arena, the strip, the beach
         local function line(x,z,w,d,color) part(f,O*C(x,.11,z),V(w,.05,d),color or 0xF4F6F8) end
         -- arena: edges, arrows before the ramps, stripes on them, burnt cars between them, tyres round the edge
@@ -25113,7 +25198,7 @@ function Park.client(c)
             local f=Instance.new("Folder") f.Name="NYDLuna_"..name K.zones[name]={f=f} f.Parent=top
             task.spawn(function() local ok,err=pcall(BUILD[name],f) if not ok and f.Parent then warn("[NYD] luna "..name..": "..tostring(err)) end if K.zones[name] and K.zones[name].f==f then K.zones[name].done=true end end)
         elseif not on and z and z.done then
-            z.f:Destroy() K.zones[name]=nil if name=="park" then K.ducks=nil K.guests=nil K.music=nil elseif name=="south" then K.lamps=nil K.board=nil K.flame=nil end
+            z.f:Destroy() K.zones[name]=nil if name=="park" then K.boards=nil K.ducks=nil K.guests=nil K.music=nil elseif name=="south" then K.lamps=nil K.board=nil K.flame=nil end
         end
     end
     -- ===== moving parts
@@ -25123,11 +25208,12 @@ function Park.client(c)
     local slow,hue=0,0
     local function rides(now,far2,frame)
         table.clear(parts) table.clear(frames)
+        if not Luna.RIDES then return end
         if wheel and (far2<900^2 or frame%3==0) then
             local w=Luna.WHEEL local _,a=Luna.gondola(1,now)
             push(wheel.rim,O*C(w.x,w.y,w.z)*A(-a,0,0)) for i,t in ipairs(wheel.tubs) do push(t,O*(Luna.gondola(i,now))) end
         end
-        if far2<1500^2 then
+        if Luna.RIDES and far2<1500^2 then
             local t=since("coaster",now) if t~=K.wasC or t>0 then K.wasC=t for i=1,4 do push(cars[i],O*Luna.car(i,t)) end end
             t=since("tower",now) local y=Luna.towerY(t) if y~=K.wasT then K.wasT=y push(ring_,O*C(Luna.TOWER.x,y,Luna.TOWER.z)) end
             t=since("swing",now) if t~=K.wasS then K.wasS=t local q=Luna.spin(t) push(canopy,O*C(Luna.SWING.x,Luna.lift(t)+.6,Luna.SWING.z)*A(0,-q,0)) for i=1,16 do push(chairs[i],O*Luna.chair(i,t)) end end
@@ -25239,6 +25325,23 @@ function Park.client(c)
             if t>40 or (drag.done and t>drag.done+3.5 and (not drag.r or t>drag.r.et+2.5)) or street.on or not inside and not drag.done then drag.state="off" drag.last=now drag.done=nil drag.still=nil lights(0) rival(false) end
         end
     end
+    -- ===== R120: a lap against the clock: over the line it begins, ten gates, over the line it ends and begins again
+    local lap={i=0} K.lap=lap
+    local function clockText(t) return string.format("%d:%05.2f",floor(t/60),t%60) end
+    local function circuit(now)
+        local v=c.car() if not v or street.on then lap.x=nil lap.i=0 lap.t=nil return end
+        local x,z=v.x-X,v.z local ax,az=lap.x,lap.z lap.x,lap.z=x,z if not ax or abs(x-ax)+abs(z-az)>70 then lap.i=0 lap.t=nil return end
+        if Luna.through(1,ax,az,x,z) then
+            if lap.t and lap.i==#Luna.GATES then
+                local t=now-lap.t local best=player:GetAttribute("LunaLap") c.net:FireServer("lapped",t) c.chime() lap.last=t lap.show=now+5 lap.delta=best and t-best or nil
+                task.delay(.35,function() if lap.t then c.net:FireServer("lap",now) end end) -- the next one starts at once, after the server has counted this one
+            else c.net:FireServer("lap") if not lap.t then lap.show=nil end end
+            lap.t,lap.i=now,1 return
+        end
+        if not lap.t then return end
+        local g=Luna.GATES[lap.i+1] if g and Luna.through(lap.i+1,ax,az,x,z) then lap.i+=1 if lap.i==6 then c.net:FireServer("half") end end
+        local p=Luna.LAP[g or 1] if (p.x-x)^2+(p.z-z)^2>620^2 or now-lap.t>180 then lap.t=nil lap.i=0 end
+    end
     -- through the burning hoop: the way of the car since the last frame crosses its plane
     local lastZ,hoopAt=nil,-99
     local function hoop(now)
@@ -25263,7 +25366,7 @@ function Park.client(c)
             K.active=far2<700^2
             local ix,iz=x-Luna.ISLE.x,z-Luna.ISLE.z local isle2=ix*ix+iz*iz zone("isle",isle2<(K.zones.isle and 1000 or 860)^2)
             local hh=G.light and G.light.hour and G.light.hour() or 12 local dark=hh>=17.6 or hh<6.2 if dark~=K.dark then K.dark=dark for _,q in ipairs(K.lit or {}) do q.p.Transparency=dark and 0 or 1 end for _,r in ipairs(K.rays or {}) do r.Enabled=dark end end
-            hue=(hue+.02)%1 if far2<2600^2 and frame%30==0 then for _,q in ipairs(wheel.rim) do if q.name=="led" then q.p.Color=Color3.fromHSV(hue,.62,1) elseif q.name=="ledb" then q.p.Color=Color3.fromHSV((hue+.45)%1,.55,1) end end end
+            hue=(hue+.02)%1 if far2<2600^2 and frame%30==0 and wheel then for _,q in ipairs(wheel.rim) do if q.name=="led" then q.p.Color=Color3.fromHSV(hue,.62,1) elseif q.name=="ledb" then q.p.Color=Color3.fromHSV((hue+.45)%1,.55,1) end end end
             if K.music then local v=G.muted and 0 or .3 if K.music.Volume~=v then K.music.Volume=v end end
             local h=G.light and G.light.hour and G.light.hour() -- a salute over the water every evening
             if h and h>=21 and h<21.35 and far2<2600^2 then if not salute and G.rise and G.rise.salute then salute=true G.rise.salute({mid=O*C(-3350,0,1500),y=40}) task.delay(3,function() G.rise.salute({mid=O*C(-3340,0,2100),y=60}) end) end elseif h and h>22 then salute=nil end
@@ -25279,9 +25382,14 @@ function Park.client(c)
         elseif ride then
             local t=ride~="wheel" and since(ride,now) or 1 head.Text=t<0 and "ПОЕХАЛИ ЧЕРЕЗ "..math.ceil(-t) or ""
         end
-        local show=(ride or K.tir)~=nil if gui.Enabled~=show then gui.Enabled=show end
-        if show then local s=workspace.CurrentCamera.ViewportSize scale.Scale=math.clamp(min(s.X/900,s.Y/520),.6,1.25) view.Visible=ride~=nil and ride~="wheel" out.Text=K.tir and "ЗАКОНЧИТЬ" or "СОЙТИ" out.Position=UDim2.new(.5,view.Visible and 94 or 0,1,-34) head.Visible=head.Text~="" end
-        if far2<1 then strip(now) hoop(now) elseif drag.state~="off" then drag.state="off" rival(false) end
+        if far2<1 and lap.t and not K.tir and not ride then
+            local best=player:GetAttribute("LunaLap") head.Text=lap.show and now<lap.show and "КРУГ  "..clockText(lap.last)..(lap.delta and string.format("   %+.2f",lap.delta) or "") or clockText(now-lap.t)..(best and "   ЛУЧШИЙ  "..clockText(best) or "   ДО ЛИНИИ")
+        end
+        if K.boards and frame%30==0 then local t=workspace:GetAttribute("LunaTop") local words=t and "РЕКОРД  "..clockText(t).."  "..tostring(workspace:GetAttribute("LunaTopName") or "") or "APEX ISLAND  •  КРУГ НА ВРЕМЯ" if words~=K.boardAt then K.boardAt=words for _,b in ipairs(K.boards) do b.Text=words end end end
+        local laps=far2<1 and lap.t~=nil and ride==nil and K.tir==nil if K.lapY~=laps then K.lapY=laps head.Position=UDim2.new(.5,0,0,laps and 150 or 70) end
+        local show=(ride or K.tir)~=nil or laps if gui.Enabled~=show then gui.Enabled=show end
+        if show then local s=workspace.CurrentCamera.ViewportSize scale.Scale=math.clamp(min(s.X/900,s.Y/520),.6,1.25) out.Visible=not laps or ride~=nil or K.tir~=nil view.Visible=ride~=nil and ride~="wheel" out.Text=K.tir and "ЗАКОНЧИТЬ" or "СОЙТИ" out.Position=UDim2.new(.5,view.Visible and 94 or 0,1,-34) head.Visible=head.Text~="" end
+        if far2<1 then strip(now) hoop(now) if not Luna.RIDES then circuit(now) end elseif drag.state~="off" then drag.state="off" rival(false) end
     end
     return K
 end
@@ -25411,17 +25519,17 @@ Trade.MUL={1,1.35,1.75,2.25,3}
 Trade.COST={.4,.55,.75,1} -- the next level, as a part of the price
 Trade.SUPPLY={share=.3,wait=1200}
 Trade.LIST={
-    {id="stand",title="ЛИМОНАД",kind="Киоск на LUNA SHORE",icon="burger",price=30000,fill=3200,at={-3530,1814},color=0xF2B632},
+    {id="stand",title="ЛИМОНАД",kind="Киоск на APEX ISLAND",icon="burger",price=30000,fill=3200,at={-3530,1814},color=0xF2B632},
     {id="bakery",title="ELM BAKES",kind="Пекарня на Третьей авеню",icon="bakery",price=65000,fill=6500,store=8,color=0xE58FAE},
     {id="coffee",title="MORROW",kind="Кофейня на Пятой",icon="coffee",price=110000,fill=10500,store=2,color=0xD98A52},
     {id="burger",title="STACK HOUSE",kind="Бургерная на Бродвее",icon="burger",price=180000,fill=16500,store=6,color=0xE86050},
     {id="fuel",title="QUAY FUEL",kind="Заправка на Вест-Сайд",icon="fuel",price=290000,fill=25000,store=4,color=0xE0672F},
-    {id="wheel",title="КОЛЕСО ОБОЗРЕНИЯ",kind="LUNA SHORE",icon="star",price=480000,fill=39000,at={-3530,1392},color=0xFF7FB0},
+    {id="wheel",title="АВТОДРОМ",kind="APEX ISLAND",icon="star",price=480000,fill=39000,at={-3530,1392},color=0xFF7FB0},
     {id="aurora",title="AURORA",kind="Ресторан в башне",icon="coffee",price=850000,fill=66000,aurora=true,color=0xFFD479},
     {id="heli",title="SKYLINE HELI",kind="Вертолёты в аэропорту",icon="heli",price=1700000,fill=125000,at={6380,3080},color=0x7FDDEC},
 }
 Trade.byId={} for i,b in ipairs(Trade.LIST) do b.index=i Trade.byId[b.id]=b end
-Trade.WARE={{3010,1990,"ПИРС 36"},{5600,2588,"ГРУЗОВОЙ ТЕРМИНАЛ"},{-3530,1950,"СКЛАД LUNA SHORE"},{-1980,3890,"РЫНОК У ТЕНИ"}}
+Trade.WARE={{3010,1990,"ПИРС 36"},{5600,2588,"ГРУЗОВОЙ ТЕРМИНАЛ"},{-3530,1950,"СКЛАД APEX ISLAND"},{-1980,3890,"РЫНОК У ТЕНИ"}}
 function Trade.rate(b,l) return b.fill*Trade.MUL[l]/Trade.FULL end
 function Trade.cap(b,l) return b.fill*Trade.MUL[l]*(l>=5 and 2 or 1) end
 function Trade.till(b,q,now) return min(Trade.cap(b,q.l),(q.s or 0)+max(0,now-(q.t or now))*Trade.rate(b,q.l)) end
@@ -25438,7 +25546,7 @@ Trade.EVENTS={
     {id="case",title="ЗОЛОТОЙ КЕЙС",text="Где-то в городе лежит кейс. Деньги получит первый",sum=12000},
     {id="race",title="НОЧЬ ГОНОК",text="Гонки, дрифт, радары и прыжки платят вдвое",k=2,why={race=true,drift=true,radar=true,jump=true}},
     {id="hot",title="СПРОС НА ТАЧКИ",text="Скупка платит за угнанные машины в полтора раза больше",k=1.5,why={fence=true}},
-    {id="luna",title="ЧАС ПАРКА",text="На LUNA SHORE призы вдвое: тир, стант-арена, драг",k=2,why={luna=true}},
+    {id="luna",title="ЧАС ГОНОК",text="На APEX ISLAND призы вдвое: круг на время, стант-арена, драг",k=2,why={luna=true}},
     {id="cargo",title="ВОЗДУШНЫЙ МОСТ",text="Воздушный груз платит вдвое",k=2,why={cargo=true}},
     {id="case",title="ЗОЛОТОЙ КЕЙС",text="Где-то в городе лежит кейс. Деньги получит первый",sum=12000},
 }
@@ -25451,7 +25559,7 @@ Trade.SKY={base=600,k=.45,step=.05,most=1.5,reach=30}
 function Trade.pads(R,Copter)
     local t={{id="port",name="АЭРОПОРТ",x=Copter.pads[2].X,y=Copter.pads[2].Y,z=Copter.pads[2].Z}} local name={} for _,f in ipairs(R.flats) do name[f.id]=f.title end
     local ids={} for id in pairs(Copter.decks) do ids[#ids+1]=id end table.sort(ids)
-    for _,id in ipairs(ids) do local d=Copter.decks[id] if not d.garden or id=="terminal" then t[#t+1]={id=id,name=id=="terminal" and "LUNA SHORE" or name[id] or id,x=d[1],y=d[2],z=d[3]} end end
+    for _,id in ipairs(ids) do local d=Copter.decks[id] if not d.garden or id=="terminal" then t[#t+1]={id=id,name=id=="terminal" and "APEX ISLAND" or name[id] or id,x=d[1],y=d[2],z=d[3]} end end
     return t
 end
 function Trade.fare(a,b,chain) return floor((Trade.SKY.base+Trade.SKY.k*math.sqrt((a.x-b.x)^2+(a.y-b.y)^2+(a.z-b.z)^2))*min(Trade.SKY.most,1+Trade.SKY.step*chain)/25+.5)*25 end
@@ -25916,7 +26024,7 @@ function Panels.install(G)
                 if p and p.Parent==host then p.CFrame=frame*turn*k.cf end
             end
         end
-        if next(P.s) then G.innards(P,host,frame,meta,field,nose,tail) end
+        if next(P.s) or P.back then G.innards(P,host,frame,meta,field,nose,tail) end
     end
     -- what one sees where a bumper or a bonnet is gone: beam, crush boxes, radiators with their ribs, a hose and a wire that hang,
     -- and the walls of the bay: the sheets of many bodies have no back, without these one looked through the wing at the street
@@ -25978,6 +26086,15 @@ function Panels.install(G)
             for sd=-1,1,2 do wall(at(sd*W*.74,ty*.55,cabin),at(sd*W*.70,ty*.55,z1),.1,ty*.70) end
             wall(at(0,H*.30,cabin),at(0,H*.28,z1),W*1.44,.1)
         end
+        -- R119: a side pressed in opens a gap beside the door, and through a van one saw the street: a dark sheet stands behind it
+        if P.back and meta.doors then for side in pairs(P.back) do
+            local h=meta.doors[side] local van=Panels.LIDLESS[((host:GetAttribute("Kit") or ""):match("^(%w-)_")) or ""]
+            if h and h.z1 and h.y1 and (van or not (P.lost and P.lost[side])) then
+                local z0,z9=min(h.z,h.z1),max(h.z,h.z1) local high=(h.y1-h.y0)*(van and .94 or .56) local y=h.y0+high/2+.1
+                if van then z0+=(z9-z0)*.5 z9+=1.1 end
+                local mid=at(h.x*.80,y,(z0+z9)/2) wall(at(h.x*.80,y,z0),mid,.08,high) wall(mid,at(h.x*.80,y,z9),.08,high)
+            end
+        end end
         kits[host]={parts=parts,rel=rel,at=frame,t=os.clock()}
         -- not more than eight wrecks with their insides at a time: the oldest one loses its own
         local n,old,when=0,nil,1e9
@@ -26040,7 +26157,7 @@ function Panels.install(G)
             local p=k.set and k.set.parts[k.set.cur] or k.part
             if p and p.Parent==host then p.CFrame=frame*k.cf end
         end end
-        P.s={}
+        P.s={} P.back=nil P.lost=nil
     end
     -- the driven car: the wind lifts an open bonnet and tears it off; a hanging bumper drags with sparks and is lost after a while
     local drag
@@ -27895,7 +28012,7 @@ function View.client(c)
     -- ===== the telescopes: one looks through them at the city
     local marks=c.Rooms.DATA.hill_view and c.Rooms.DATA.hill_view.marks or {} K.scopes={}
     for i=1,3 do local m=marks["scope"..i] if m then local p=part(top,O*Hills.TERRACE*C(m[1],m[2],m[3]),V(1,1,1),0,nil,{alpha=1}) local q=Instance.new("ProximityPrompt") q.Name="HillsScope" q.ActionText="Смотреть на город" q.ObjectText="Подзорная труба" q.MaxActivationDistance=7 q.HoldDuration=.15 q.RequiresLineOfSight=false q.Style=Enum.ProximityPromptStyle.Custom q.Parent=p K.scopes[i]=p q.Triggered:Connect(function() K.gaze(p) end) end end
-    local SIGHTS={{-985,560,253,"БАШНЯ НА ПАРК-АВЕНЮ"},{0,30,-600,"ЦЕНТРАЛЬНЫЙ ПАРК"},{-1370,160,2250,"ТАЙМС-СКВЕР"},{-3560,120,1330,"LUNA SHORE"},{4500,40,860,"CORAL BAY"}}
+    local SIGHTS={{-985,560,253,"БАШНЯ НА ПАРК-АВЕНЮ"},{0,30,-600,"ЦЕНТРАЛЬНЫЙ ПАРК"},{-1370,160,2250,"ТАЙМС-СКВЕР"},{-3560,120,1330,"APEX ISLAND"},{4500,40,860,"CORAL BAY"}}
     function K.gaze(p) -- a slow look over the city, a step ends it
         if K.gazing then K.gazing.over=true return end local ch=player.Character local root=ch and ch:FindFirstChild("HumanoidRootPart") if not root then return end
         local from=p.Position+V(0,2.6,3) K.gazing={from=from,t=0,shown=0,root=root,stood=root.Position,at=CFrame.lookAt(from,V(X+SIGHTS[1][1],SIGHTS[1][2],SIGHTS[1][3]))}
@@ -28228,7 +28345,7 @@ function Walk.build(K,f)
     for i=1,16 do for _,k in ipairs({"bench","stool"}) do local cf=Walk.mark(f,k..i,k=="stool") if cf then K.seat(k=="stool" and T or O,cf) end end end if not f.garage then K.carGate(O,f.gate,4) end
     local show local fm=Walk.mark(f,"fire") if fm then local p=O.part(fm,1,1,1,0,nil,{alpha=1,ghost=true,soft=true}) show=f.isle and O.prompt(p,"Салют над островом","Для всего города",{key=Enum.KeyCode.G,dist=13}) or nil local flame=Instance.new("Fire") flame.Size=5 flame.Heat=7 flame.Parent=p end
     local lm=Walk.mark(f,"lift",true) or base*C(-42.6,3.4,2) local lift=T.part(lm,1,1,1,0,nil,{alpha=1,ghost=true,soft=true})
-    local down=T.prompt(lift,f.isle and "Аэротакси к машинам" or f.garage and "Все ваши машины" or "Спуститься в паркинг",f.isle and "Терминал на LUNA SHORE" or f.garage and "Нижний гараж" or "Ваши машины",{key=Enum.KeyCode.E,dist=9}) local leave=T.prompt(lift,"Выйти","",{key=Enum.KeyCode.G,dist=1}) leave.Enabled=false
+    local down=T.prompt(lift,f.isle and "Аэротакси к машинам" or f.garage and "Все ваши машины" or "Спуститься в паркинг",f.isle and "Терминал на APEX ISLAND" or f.garage and "Нижний гараж" or "Ваши машины",{key=Enum.KeyCode.E,dist=9}) local leave=T.prompt(lift,"Выйти","",{key=Enum.KeyCode.G,dist=1}) leave.Enabled=false
     local decks=require(script.Parent:WaitForChild("Copter")).decks local roof=decks[f.id] and T.prompt(T.part(lm*C(.6,0,0),1,1,1,0,nil,{alpha=1,ghost=true,soft=true}),"Выйти к вертолёту","Площадка у дома",{key=Enum.KeyCode.R,dist=9,offset=Vector2.new(0,76)}) or nil
     local function eye(key) local cf=Walk.mark(f,key,true) return cf and C(cf.Position)*(base-base.Position) end
     return {vault=vault,show=show,roof=roof,model=model,door=door,leave=leave,down=down,inside=eye("in"),byLift=eye("bylift") or C(lm.Position)*(base-base.Position)*C(3,0,0),porch=C(dm.Position)*(base-base.Position)*C(0,0,2),furnish=function() end}
@@ -29138,7 +29255,7 @@ do
     for i=city+1,#R.links do R.links[i].airport=true end
 end
 do -- R97: 42nd Street runs on west over the causeway to LUNA SHORE (module Luna draws it)
-    road(-2760,1850,-4400,1850,"LUNA SHORE",22) local e=R.links[#R.links] e.airport=true e.luna=true
+    road(-2760,1850,-4400,1850,"APEX ISLAND",22) local e=R.links[#R.links] e.airport=true e.luna=true
     road(-4386,1866,-4386,104,"BLACKROCK ROAD",13) e=R.links[#R.links] e.airport=true e.jail=true -- R104: from there north to the prison (module Jail)
 end
 do -- R106: CORAL BAY in the East River (module Coral draws it): the boulevard on the beach, the street at the lagoon and three ways between them
@@ -29296,7 +29413,7 @@ end
 boutique(47,198,814,1,"relic","STERLING SAINTS",104,{44,17.5,30})
 boutique(48,198,950,1,"time","CORONEX",76,{42,13.5,28})
 pinNY("Coral Bay","ИСТ-РИВЕР","Пляж, отели, гидроциклы и автосходка",3560,890,90)
-pinNY("Luna Shore","ГУДЗОН","Остров-парк: колесо, горки, стант-арена и драг-полоса",-3470,1850,270)
+pinNY("Apex Island","ГУДЗОН","Автодром: круг на время, стант-арена и драг-полоса",-3470,1850,270)
 R.salons[3]={lot=145,boutique="palisade",name="PALISADE",front=CFrame.new(-10256,0,1127.4)*TURN,room=CFrame.new(-10287,63,1172)*TURN,inner={38,13,27}}
 
 -- R49 apartments. Every flat is a real storey of a real building: Midtown leaves that storey of the tower open and the
@@ -29342,13 +29459,13 @@ walkable(31,"cedar","CEDAR HOUSE",520000,{gx=31,dx=1,dz=18.6,garage={18.5,-11.5,
 walkable(30,"manor","WHITE MANOR",1150000,{gx=35.6,dx=0,dz=17.4,garage={26.5,-7.5,44.5,15},tall=28,look="white",leaf=0x27433C,shutter=0xD8D2C4,desc="Белый загородный дом: зал с лестницей и галереей, гостиная с камином, кабинет, столовая, кухня, три спальни, балкон над крыльцом, фонтан в саду и гараж на две машины"})
 -- R99: homes of LUNA SHORE (module Luna, tools/rooms/shore.py, board.py): the better the place, the view and the rooms, the higher the price.
 -- porch: the entrance of a smaller class; under: the car park beside the axis of the house (two flats in one tower); outer: the house comes as a baked model
-flat("salt","salt","SALT STUDIO",48000,-3530,2064,2,92,48,26,at(-3530,2039.1,0),{room="room_salt",tall=12,wide=38,look="white",gate=at(-3557,2039.4,0),outer="house_salt",desc="LUNA SHORE, прямо на пляже: белая студия с досками для сёрфинга, море под балконом"})
-flat("carousel","carousel","CAROUSEL",340000,-3500,1640,0,96,96,132,at(-3510,1688.4,2),{room="room_carousel",look="oak",gate=at(-3466,1688.4,2),porch=4,desc="LUNA SHORE, башня TIDE, 10 этаж: лошадь с карусели посреди гостиной, за окном огни парка"})
-flat("horizon","horizon","HORIZON PENTHOUSE",1800000,-3500,1640,3,96,96,300,at(-3451.6,1624,3),{room="room_horizon",tall=31,look="white",gate=at(-3451.6,1658,3),porch=4,start={-3428,1658,math.pi},under=CFrame.new(0,0,200),desc="LUNA SHORE, верх башни TIDE: два этажа, бассейн у стекла, стена-аквариум, весь Манхэттен в окне и своя площадка на крыше"})
+flat("salt","salt","SALT STUDIO",48000,-3530,2064,2,92,48,26,at(-3530,2039.1,0),{room="room_salt",tall=12,wide=38,look="white",gate=at(-3557,2039.4,0),outer="house_salt",desc="APEX ISLAND, прямо на пляже: белая студия с досками для сёрфинга, море под балконом"})
+flat("carousel","carousel","CAROUSEL",340000,-3500,1640,0,96,96,132,at(-3510,1688.4,2),{room="room_carousel",look="oak",gate=at(-3466,1688.4,2),porch=4,desc="APEX ISLAND, башня TIDE, 10 этаж: лошадь с карусели посреди гостиной, за окном огни парка"})
+flat("horizon","horizon","HORIZON PENTHOUSE",1800000,-3500,1640,3,96,96,300,at(-3451.6,1624,3),{room="room_horizon",tall=31,look="white",gate=at(-3451.6,1658,3),porch=4,start={-3428,1658,math.pi},under=CFrame.new(0,0,200),desc="APEX ISLAND, верх башни TIDE: два этажа, бассейн у стекла, стена-аквариум, весь Манхэттен в окне и своя площадка на крыше"})
 do -- SOLITUDE: base = the middle of the hall, its glass looks north at the lights of LUNA SHORE and Manhattan; gate = the private terminal on LUNA SHORE
     local base=at(-4060,4270,0)*CFrame.new(0,1,0)
     R.flats[#R.flats+1]={key="isle",id="isle",title="SOLITUDE",price=4500000,house=true,walk=true,isle=true,leaf=0x3A2416,base=base,mid=base,bw=84,bd=48,y=1,wide=82,deep=44,tall=24,room="room_isle2",outer="house_isle2",look="white",
-        desc="Частный остров в открытом море. Дом с маяком, бассейн, пляж. Попасть можно только на вертолёте: площадка у терминала на LUNA SHORE",
+        desc="Частный остров в открытом море. Дом с маяком, бассейн, пляж. Попасть можно только на вертолёте: площадка у терминала на APEX ISLAND",
         door=base*CFrame.new(2.4,-.9,23.6)*CFrame.Angles(0,math.pi,0),gate=at(-3447.4,931.6,3),start={-3428,940,math.pi}} R.flatBy.isle=R.flats[#R.flats]
 end
 -- R106: homes of CORAL BAY (tools/rooms/azur.py, coral.py). PELICAN SUITE: the top floor of the hotel, its glass looks at the sea; face: the front of the house model looks the same way.
@@ -37581,7 +37698,7 @@ function Venues.connect(G,R,player,folder,store,ui)
         Instance.new("UICorner",b).CornerRadius=UDim.new(0,9)
         return b
     end
-    local info=caption("TextLabel",83,272,32)
+    local info=caption("TextLabel",83,272,32) G.shopLine=info -- R122: Display puts its own line below this one
     local gauge=Instance.new("Frame")
     gauge.AnchorPoint=Vector2.new(0,1) gauge.Position=UDim2.fromScale(0,1)
     gauge.BorderSizePixel=0 gauge.BackgroundColor3=G.color(0xFFB05D) gauge.Parent=info
@@ -42100,18 +42217,31 @@ a.driverState="alive"a.spilled=nil a.driverEpoch=(a.driverEpoch or 0)+1 a.driver
         end
         local u,w=math.sin(a.yaw),math.cos(a.yaw)
         local ox,oz=v.x-a.x,v.z-a.z
-        local x,z=ox*w+oz*u,ox*u-oz*w
-        local amount=math.clamp((a.struck.power or .5)*1.25,.15,1)
+        local x,z=ox*w+oz*u,ox*u-oz*w -- to the right of the car, ahead of it
+        local side=math.abs(z)<=math.abs(x)*1.7
+        local touch=a.struck.at
+        if touch then -- R119: the place where the two bodies met, and which face it was
+            ox,oz=touch.cx-a.x,touch.cz-a.z
+            local right,ahead=-(touch.nx*w+touch.nz*u),-(touch.nx*u-touch.nz*w)
+            side=math.abs(right)>math.abs(ahead)
+            x,z=ox*w+oz*u,ox*u-oz*w
+            if side then x=(right<0 and -1 or 1)*math.max(1,math.abs(x)) else z=(ahead<0 and -1 or 1)*math.max(1,math.abs(z)) end
+        end
+        -- R119: the blow this car has got, by its own weight; before, it had the figure of the driven car, and a heavy car hardly
+        -- marked what it ran into
+        local power=a.struck.own or math.clamp(a.struck.power or .5,0,1.4)*120
+        local amount=math.clamp(power/84,.15,1)
         local d=rec.dmg
-        if math.abs(z)>math.abs(x)*1.7 then local k=z>0 and "cutF" or "cutR" a[k]=math.max(a[k] or 0,D.depth(math.clamp(a.struck.power or .5,0,1.4)*120,z>0 and 2.75 or 2.1)*(1-.45*math.min(1,math.abs(x)/3.4))) end
+        if not side then local k=z>0 and "cutF" or "cutR" a[k]=math.max(a[k] or 0,D.depth(power,z>0 and 2.75 or 2.1)*(G.streetMore and G.streetMore(power,z>0) or 1)*(1-.45*math.min(1,math.abs(x)/3.4))) end
         local function add(i,k) d[i]=math.min(1,math.max(d[i],amount*k)) end
-        if math.abs(z)>math.abs(x)*1.7 then
+        if not side then
             local i=z>0 and 1 or 5
             local bias=math.clamp(.5+x/6,0,1)
             add(i,1-bias*.6) add(i+1,.4+bias*.6)
         else add(x<0 and 3 or 4,1) end
-        if G.trafficCrush and G.trafficCrush(obj,d,{power=math.clamp((a.struck.power or .5),0,1.4)*120,x=math.clamp(x/3.4,-1,1),
-            f=math.abs(z)>math.abs(x)*1.7 and (z>0 and -1 or 1) or math.clamp(-z/8,-.56,.56),side=math.abs(z)<=math.abs(x)*1.7,kind="traffic",vel=Vector3.new(math.sin(a.yaw),0,-math.cos(a.yaw))*(a.velocity or 0)}) then
+        -- R119: f>0 is the nose (Dynamics). The sign was turned round here: a car hit from behind lost its bonnet, its boot stayed whole
+        if G.trafficCrush and G.trafficCrush(obj,d,{power=power,x=math.clamp(x/3.4,-1,1),
+            f=not side and (z>0 and 1 or -1) or math.clamp(z/8,-.56,.56),side=side,kind="traffic",vel=Vector3.new(math.sin(a.yaw),0,-math.cos(a.yaw))*(a.velocity or 0)}) then
             rec.dented=true
             G.wreckTraffic(obj,d,Vector3.new(math.sin(a.yaw),0,-math.cos(a.yaw))*a.velocity*.5,amount,Vector3.new((v.x+a.x)/2,a.y+2.2,(v.z+a.z)/2))
             return
@@ -43523,7 +43653,8 @@ if look==false then on=true elseif look and not unavailable(a)then move(self,a,v
                         a.cool=self.time+1.48
                         a.spin=v.hit.x<0 and -1 or 1
                         a.hits=(a.hits or 0)+1
-                        a.struck={x=v.hit.x,f=v.hit.f or 1,power=v.hit.force or .5,side=v.hit.side}
+                        local mine,his=v.mass or 1550,a.mass or 1550
+                        a.struck={x=v.hit.x,f=v.hit.f or 1,power=v.hit.force or .5,side=v.hit.side,at=a.out,own=math.clamp(closing*math.max(.75,1.78*mine/(mine+his)),0,168)}
                         crumple(a,v,D)
                         local power=math.clamp(v.hit.force or .5,0,1.4)
                         if a.kind==9 then if a.onHit then a.onHit() end if power>.85 then a.wreck=true a.wreckUntil=self.time+20 end
@@ -43675,6 +43806,7 @@ return Flow
 local Mixer={}
 local ENGINE=71830233465767 -- engine_bank_synth: fully synthetic V8 loops (banks built from recordings never loaded in game)
 local FX=93932483925239
+local AIR=81096570520600 -- R122: tools/sound/air.py: wind 0-6, tyres 6.5-12.5, four cars passing from 13 every 1.6 s
 local BANDS={ -- start, length, firing frequency (Hz) of each seamless loop inside the engine bank
     {name="idle",at=0,len=1.5,f=48},
     {name="low",at=1.8,len=1.2,f=95},
@@ -43825,6 +43957,22 @@ function Mixer.create(parent)
     local scrape=source("Scrape","rbxassetid://90697422186291",true,{34.655,2.4},0,0,0) -- R80: the last piece of the crash bank
     local wind=source("Velocity",ENGINE,true,{7.8,4},-8,-2,-4)
     local road=source("Asphalt","rbxasset://sounds/action_falling.ogg",true,nil,2,-6,-12)
+    -- R122: speed is heard: wind that grows and rises, the roar of the tyres on asphalt. Until the bank is there the two old loops play.
+    local gale=source("Wind",AIR,true,{0,6},0,0,0,true)
+    local tread=source("Tread",AIR,true,{6.5,6},0,0,0,true)
+    warm({gale,tread})
+    -- cars that go by: a few sounds with a place in the world, taken in turn
+    local passers,passAt,passN,lane={},0,0,setmetatable({},{__mode="k"})
+    local function passer()
+        passN+=1 local i=(passN-1)%4+1 local p=passers[i]
+        if not p then
+            local h=Instance.new("Part") h.Name="PassingCar" h.Anchored=true h.CanCollide=false h.CanQuery=false h.CanTouch=false h.CastShadow=false h.Transparency=1 h.Size=Vector3.new(.2,.2,.2) h.Parent=workspace
+            local s=Instance.new("Sound") s.Name="Passing" s.SoundId="rbxassetid://"..string.format("%.0f",AIR) s.RollOffMode=Enum.RollOffMode.InverseTapered s.RollOffMinDistance=16 s.RollOffMaxDistance=130
+            s.PlaybackRegionsEnabled=true s.PlaybackRegion=NumberRange.new(13+1.6*(i-1),14.4+1.6*(i-1)) s.Parent=h
+            p={h=h,s=s} passers[i]=p
+        end
+        return p
+    end
     local pool={}
     local function shot(clip,count,low,mid,high)
         pool[clip]={}
@@ -44092,6 +44240,31 @@ function Mixer.create(parent)
         end
     end
     mix.bang=bang mix.setOf=setOf
+    -- R122: a car of the street that has just gone past: heard where it is, louder the faster the two passed one another
+    function mix:traffic(cars,v,dt)
+        passAt=math.max(0,passAt-dt)
+        if self.muted or not cars or not loaded(gale) then return end
+        local fx,fz=math.sin(v.yaw),-math.cos(v.yaw)
+        for _,a in ipairs(cars) do
+            local dx,dz=a.x-v.x,a.z-v.z
+            local ahead=dx*fx+dz*fz
+            local was=lane[a]
+            if ahead>-60 and ahead<60 and math.abs((a.y or 0)-(v.y or 0))<9 then
+                lane[a]=ahead
+                if was and passAt==0 and (was>0)~=(ahead>0) and math.abs(was-ahead)<40 then
+                    local side=math.abs(-dx*fz+dz*fx)
+                    local rel=math.abs(v.speed-(a.velocity or 0)*(math.sin(a.yaw or 0)*fx-math.cos(a.yaw or 0)*fz))
+                    if side<30 and rel>45 and a.obj then
+                        local p=passer() passAt=.16
+                        p.h.CFrame=CFrame.new(a.x,(a.y or 0)+2,a.z)
+                        p.s.Volume=math.clamp((rel-30)/170,.12,1)*(self.inside and .6 or 1.15)*math.min(1,self.master/.7)
+                        p.s.PlaybackSpeed=.82+math.min(.42,rel/600)+math.random()*.1
+                        p.s.TimePosition=p.s.PlaybackRegion.Min p.s:Play() self.passed=(self.passed or 0)+1
+                    end
+                end
+            elseif was then lane[a]=nil end
+        end
+    end
     function mix:kind(s) return Mixer.voice(s)[7] end
     function mix:tick(s,v,dt,inside,garage)
         local rpm,drive=v.rpm,v.throttle
@@ -44171,10 +44344,20 @@ function Mixer.create(parent)
         local rubbing=math.max(v.scrape or 0,pulse,v.dragging or 0)
         scrape.src.Volume=self.master*math.clamp(rubbing*.6,0,.45)
         scrape.src.PlaybackSpeed=.8+air*.4
-        road.src.Volume=self.master*(v.surface=="grass" and .22 or v.surface=="dirt" and .26 or .1)*air
+        local loose=v.surface=="grass" or v.surface=="dirt"
+        local new=loaded(gale) and loaded(tread) and not garage
+        road.src.Volume=self.master*(v.surface=="grass" and .22 or v.surface=="dirt" and .26 or new and 0 or .1)*air
         road.src.PlaybackSpeed=.55+air*.95
-        wind.src.Volume=self.master*.27*air*air
+        wind.src.Volume=new and 0 or self.master*.27*air*air
         wind.src.PlaybackSpeed=.64+air*.48
+        do -- R122
+            local a=math.min(1.15,air) local open=inside and voice.openRoof
+            local g=new and .68*math.clamp((a-.14)/.86,0,1.15)^1.5*(open and .95 or inside and .5 or 1) or 0
+            local t=new and not v.airborne and .46*math.min(1,a*1.25)^1.1*(inside and .8 or 1)*(loose and .2 or 1) or 0
+            loopVolume(gale,self.master*g) loopVolume(tread,self.master*t)
+            if g>0 then gale.src.PlaybackSpeed=.78+.5*a gale.eq.HighGain=clampEQ(-9*(1-math.min(1,a))-(inside and not open and 14 or 0)) end
+            if t>0 then tread.src.PlaybackSpeed=.62+.55*a tread.eq.HighGain=clampEQ(-7*(1-math.min(1,a))-(inside and not open and 11 or 0)+(self.wet and 5 or 0)) tread.eq.LowGain=inside and 3 or 0 end
+        end
         -- Dynamics smooths throttle across fixed physics steps. A single-frame >.6
         -- to <.2 test never triggers under normal input. Arm on real load; consume
         -- once on release within half a second, not on small repeated pedal changes.
@@ -44373,14 +44556,16 @@ function UI.create(G,player,input,R,palette,action)
     best.TextStrokeTransparency=.53
     local hud=frame(root,0,0,1280,720,dark,1)
     hud.Visible=false
+    -- R122: the road first. Thin glass with a white rim; while the car rolls only КАРТА, КАМЕРА and "•••" stay, the other four
+    -- come when it stands or for some seconds after "•••". КАМЕРА keeps its place, nothing appears under a finger that drives.
+    local function rim(o,t) local k=Instance.new("UIStroke") k.ApplyStrokeMode=Enum.ApplyStrokeMode.Border k.Color=Color3.new(1,1,1) k.Transparency=t or .62 k.Thickness=1.2 k.Parent=o return k end
     local controls=frame(hud,0,0,370,45,dark,1)
-    btn(controls,0,0,113,45,"КАМЕРА","view",15)
-    btn(controls,121,0,118,45,"РЕМОНТ","reset",15)
-    btn(controls,247,0,122,45,"ДОМОЙ","garage",15)
-    btn(controls,246,53,123,39,"♪  МУЗЫКА","music",14,ice,dark)
-    local lampBtn=btn(controls,121,53,118,39,"ФАРЫ","lamps",14,glass)
-    btn(controls,0,53,113,39,"КАРТА","map",14,ice,dark)
-    local hopBtn=btn(controls,0,99,239,39,"ПОДВЕСКА","hop",14,glass) hopBtn.Visible=false -- R57: only in a car that can do it
+    local function thin(text,key) local b=btn(controls,0,0,90,38,text,key,13,dark) b.BackgroundTransparency=.58 rim(b) return b end
+    local viewBtn,mapBtn=thin("КАМЕРА","view"),thin("КАРТА","map")
+    local moreBtn=thin("•••","more")
+    local fixBtn,homeBtn,lampBtn,musicBtn=thin("РЕМОНТ","reset"),thin("ДОМОЙ","garage"),thin("ФАРЫ","lamps"),thin("МУЗЫКА","music")
+    local hopBtn=thin("ПОДВЕСКА","hop") hopBtn.Visible=false -- R57: only in a car that can do it
+    local rowOne,rowTwo={viewBtn,mapBtn,moreBtn,hopBtn},{musicBtn,lampBtn,homeBtn,fixBtn}
     local duty={} for i=1,3 do duty[i]=btn(hud,0,0,156,56,"","duty"..i,15,glass) duty[i].Visible=false duty[i].Name="Duty"..i end -- R104: spikes, pulse, orders of the squad
     local map=frame(hud,0,0,200,200,dark,.37,25)
     local mapScale=Instance.new("UIScale") mapScale.Scale=.86 mapScale.Parent=map
@@ -44388,28 +44573,25 @@ function UI.create(G,player,input,R,palette,action)
     local mapClock=label(map,0,160,200,17,"",13,ice,center)
     mapClock.ZIndex=5
     local radarMap
-    local counter=frame(hud,0,0,206,206,dark,.32,106)
+    local counter=frame(hud,0,0,206,206,dark,.66,106) rim(counter,.7)
+    local counterScale=Instance.new("UIScale") counterScale.Parent=counter
     local revs={}
     for i=0,64 do
         local deg= -124+248*i/64
         local a=math.rad(deg)
         local tick=i%8==0
-        local len=tick and 16 or 9
-        local b=frame(counter,103+math.sin(a)*91,103-math.cos(a)*91,tick and 3.2 or 2,len,i>=55 and 0xFF5639 or fg,0,1)
+        local len=tick and 13 or 7
+        local b=frame(counter,103+math.sin(a)*91,103-math.cos(a)*91,tick and 2.4 or 1.5,len,i>=55 and 0xFF5639 or fg,0,1)
         b.AnchorPoint=xy(.5,.5)
         b.Rotation=deg
         revs[i+1]=b
-        if tick then
-            label(counter,92+math.sin(a)*72,93-math.cos(a)*72,22,20,tostring(i/8),13,i>=55 and amber or sub,center)
-        end
     end
     local needle=frame(counter,103,103,4,22,0xFF813A,0,2)
     needle.AnchorPoint=xy(.5,.5)
-    local speed=label(counter,28,66,150,62,"000",52,fg,center,heavy)
-    label(counter,48,124,110,16,"К М / Ч",12,sub,center)
-    local gear=label(counter,87,145,32,31,"N",26,ice,center,heavy)
-    local tach=label(counter,29,177,148,18,"",12,sub,center)
-    local car=frame(counter,-67,50,53,102,dark,.32,21)
+    local speed=label(counter,18,52,170,70,"0",64,fg,center,heavy)
+    label(counter,48,118,110,18,"КМ/Ч",15,sub,center)
+    local gear=label(counter,83,142,40,36,"N",31,ice,center,heavy)
+    local car=frame(counter,-67,50,53,102,dark,.6,21) car.Visible=false
     local panels,wheels={},{}
     for i=1,6 do
         panels[i]=frame(car,11+(i-1)%2*16,9+math.floor((i-1)/2)*29,14,26,sub,0,5)
@@ -44417,11 +44599,11 @@ function UI.create(G,player,input,R,palette,action)
     for i=1,4 do wheels[i]=frame(car,i<3 and 3 or 44,i%2==1 and 18 or 64,6,19,fg,0,3) end
     frame(car,14,32,25,11,navy,.1,3)
     frame(car,14,60,25,9,navy,.1,3)
-    local damage=label(counter,-88,154,96,23,"",13,fg,center)
+    local damage=label(counter,-92,154,100,23,"",16,fg,center)
     damage.TextStrokeTransparency=.43
     local assist=label(counter,-82,28,85,19,"",13,ice,center)
     assist.TextStrokeTransparency=.48
-    local head=frame(hud,0,0,324,61,dark,.46,13)
+    local head=frame(hud,0,0,324,61,dark,.62,13)
     local event=label(head,4,2,316,28,"",18,ice,center)
     local goal=label(head,4,29,316,25,"",15,fg,center)
     local fuse=frame(head,12,57,300,3,ice,0,2) fuse.Visible=false -- R55: time left before the chain is counted
@@ -44438,44 +44620,46 @@ function UI.create(G,player,input,R,palette,action)
     performance.Visible=false
     local hint=label(hud,0,0,700,25,"",15,fg,center)
     hint.TextStrokeTransparency=.43
-    local left=frame(hud,0,0,237,112,dark,1)
-    local pedals=frame(hud,0,0,265,215,dark,1)
+    local left=frame(hud,0,0,230,108,dark,1)
+    local pedals=frame(hud,0,0,265,224,dark,1)
+    local leftScale,pedalScale=Instance.new("UIScale"),Instance.new("UIScale") leftScale.Parent=left pedalScale.Parent=pedals
     local touch=input.TouchEnabled
     left.Visible=touch
     pedals.Visible=touch
     local active={}
-    local function hold(p,x,y,w,h,key,txt,c,ink,size)
-        local b=set(base("TextButton",p,x,y,w,h,c,.24,29),txt,size,ink,center)
+    local REST,PRESS=.68,.45
+    local function free(b,size) b.BackgroundColor3=color(dark) b.BackgroundTransparency=REST b.TextSize=size end
+    local function hold(p,x,y,d,key,txt,size)
+        local b=set(base("TextButton",p,x,y,d,d,dark,REST,d/2),txt,size,fg,center)
         b.Name=key
         b.AutoButtonColor=false
         b.Selectable=false
+        rim(b,.45).Thickness=1.6
         b.InputBegan:Connect(function(io)
             local typ=io.UserInputType
             if typ==Enum.UserInputType.Touch or typ==Enum.UserInputType.MouseButton1 then
                 active[io]={key,b,size}
-                b.BackgroundTransparency=.01
+                b.BackgroundColor3=Color3.new(1,1,1) b.BackgroundTransparency=PRESS
                 b.TextSize=size+2
             end
         end)
         b.InputEnded:Connect(function(io)
-            if active[io] then b.BackgroundTransparency=.24 b.TextSize=size active[io]=nil end
+            if active[io] then free(b,size) active[io]=nil end
         end)
     end
-    hold(left,0,0,108,109,"left","‹",glass,fg,55)
-    hold(left,117,0,108,109,"right","›",glass,fg,55)
-    hold(pedals,20,112,107,100,"brake","ТОРМОЗ",0x6B3844,fg,17)
-    hold(pedals,136,68,124,144,"gas","ГАЗ",ice,dark,24)
-    hold(pedals,0,29,127,73,"lock","РУЧНИК",glass,fg,17)
+    hold(left,0,0,108,"left","‹",55)
+    hold(left,122,0,108,"right","›",55)
+    hold(pedals,20,124,100,"brake","ТОРМОЗ",16)
+    hold(pedals,137,96,128,"gas","ГАЗ",24)
+    hold(pedals,34,28,80,"lock","РУЧНИК",14)
     local function clear(io)
         if active[io] then
-            local b=active[io][2]
-            b.BackgroundTransparency=.24
-            b.TextSize=active[io][3]
+            free(active[io][2],active[io][3])
             active[io]=nil
         end
     end
     input.InputEnded:Connect(clear)
-    input.WindowFocusReleased:Connect(function()table.clear(active)end)
+    input.WindowFocusReleased:Connect(function() for _,a in pairs(active) do free(a[2],a[3]) end table.clear(active)end)
     local overlay=frame(root,0,0,1280,720,dark,0)
     local logo=frame(overlay,0,0,302,100,dark,1)
     brand(logo,26,4)
@@ -44483,7 +44667,14 @@ function UI.create(G,player,input,R,palette,action)
     local loadbar=frame(logo,0,63,1,4,ice)
     local status=label(logo,0,83,302,22,"ПОДГОТОВКА ТРАССЫ",14,sub,center)
     local ui={toastUntil=0,scale=1,touch=touch,gui=gui,portrait=false,width=1280,height=720,w=1280,h=720}
-    function ui:hopButton(on,mode,text) if hopBtn.Visible~=on then hopBtn.Visible=on ui.hopOn=on if ui.onHop then ui.onHop() end end local t=text or mode==1 and "ПОДВЕСКА: ПРЫГАЕТ" or mode==2 and "ПОДВЕСКА: ТАНЦУЕТ" or "ПОДВЕСКА" if hopBtn.Text~=t then hopBtn.Text=t end end
+    function ui:hopButton(on,mode,text) if hopBtn.Visible~=on then hopBtn.Visible=on ui.hopOn=on ui.rowLeft=(on and hopBtn or moreBtn).Position.X.Offset if ui.onHop then ui.onHop() end end local t=text or mode==1 and "ПРЫГАЕТ" or mode==2 and "ТАНЦУЕТ" or "ПОДВЕСКА" if hopBtn.Text~=t then hopBtn.Text=t end end
+    local moreLeft,still_,spread=0,0,nil
+    local function fold(open,still)
+        if moreBtn.Visible==still then moreBtn.Visible=not still end
+        if spread~=open then spread=open ui.spread=open for _,b in ipairs(rowTwo) do b.Visible=open end end
+    end
+    moreBtn.Activated:Connect(function() moreLeft=spread and 0 or 6 end)
+    for _,b in ipairs(rowTwo) do b.Activated:Connect(function() if moreLeft>0 then moreLeft=3 end end) end
     function ui:lean(on) controls.Visible=not on ui.leanOn=on end -- R105: somebody new sees the wheel, the pedals and the way, nothing else
     function ui:plate(on) if head.Visible~=on then head.Visible=on end end -- the score steps aside for a line of the chase
     function ui:dutyRow(on,words) if ui.dutyOn~=on then ui.dutyOn=on for _,b in ipairs(duty) do b.Visible=on end end if on then for i,b in ipairs(duty) do if b.Text~=words[i] then b.Text=words[i] end end end end
@@ -44527,7 +44718,7 @@ function UI.create(G,player,input,R,palette,action)
         body.Font=Enum.Font.Gotham
     end
     function ui:lamps(on)
-        lampBtn.Text=on and "ФАРЫ  ●" or "ФАРЫ  ○"
+        lampBtn.Text=on and "ФАРЫ ●" or "ФАРЫ ○"
         lampBtn.TextColor3=on and color(0xFFE9B0) or color(0xF1F5FB)
     end
     function ui:inspectionLayout()
@@ -44579,18 +44770,40 @@ function UI.create(G,player,input,R,palette,action)
         note.Position=U(W-699,H-46)
         note.Visible=not vert and not G.inspectPanels
         best.Position=U(W-602,vert and 219 or H-90)
-        controls.Position=U(W-394,math.max(61/factor,vert and 109 or 77))
-        hopBtn.Position=vert and U(-251,53) or U(0,99) -- upright phones: beside the buttons, the score stands below them
-        for i,b in ipairs(duty) do b.Position=vert and U(W-394+(i-1)*126,H-562) or U(W/2-246+(i-1)*166,H-(touch and 82 or 112)) b.Size=vert and U(120,50) or U(156,56) end -- under the thumbs, between steering and pedals
-        head.Position=U((W-324)*.5,vert and 217 or 71)
+        -- R122: a finger needs 36 pixels whatever the screen is; the words never fall below 11 pixels
+        local bh,ts=math.max(38,(w<640 and 31 or 36)/factor),math.clamp((w<640 and 10 or 11.5)/factor,13,27)
+        local top=math.max(61/factor,vert and 109 or 77)
+        controls.Position,controls.Size=U(0,top),U(W,bh*2+8)
+        for row,list in ipairs({rowOne,rowTwo}) do
+            local x=W-30
+            for _,b in ipairs(list) do
+                local w=b==moreBtn and bh*1.15 or b==hopBtn and ts*7 or b==lampBtn and ts*5.2 or ts*5.5
+                w=math.max(bh*1.15,math.floor(w)) x-=w
+                b.Size=U(w,bh) b.Position=U(x,(row-1)*(bh+8)) b.TextSize=ts x-=8
+            end
+            if row==1 then self.rowLeft=(hopBtn.Visible and hopBtn or moreBtn).Position.X.Offset end
+        end
+        self.below=top+bh*2+16 self.rowTop=top self.rowTall=bh
+        local px=math.clamp(128*factor,76,106)
+        local k=math.min(1.22,px/(128*factor))
+        self.pedal=k leftScale.Scale=k pedalScale.Scale=k
+        left.Position=U(33,H-30-108*k)
+        pedals.Position=U(W-30-265*k,H-26-224*k)
+        local dial=math.clamp(160*factor,92,touch and 150 or 176)/(206*factor)
+        counterScale.Scale=dial
+        local cx,cy
+        if not touch then cx,cy=W-30-206*dial,H-26-206*dial
+        elseif vert then cx,cy=W-30-206*dial,H-26-224*k-14-206*dial
+        else cx,cy=W-30-265*k-2-206*dial,H-26-206*dial end
+        counter.Position=U(cx,cy)
+        self.schematic=h>=600 -- the drawing of the damage (Client, damageUi) stands on these screens; the small one here is for low phones
+        for i,b in ipairs(duty) do b.Position=vert and U(W-394+(i-1)*126,H-562) or U(math.min(W/2-246,cx-502)+(i-1)*166,H-(touch and 82 or 112)) b.Size=vert and U(120,50) or U(156,56) end -- under the thumbs, between steering and pedals
+        head.Position=U((W-324)*.5,vert and self.below+4 or 71)
         if self.fitMessage then self:fitMessage() end
         map.Position=U(27,touch and (vert and H-437 or math.max(93,61/factor)) or H-200)
-        counter.Position=U(W-243,touch and H-451 or H-238)
         performance.Position=U((W-420)*.5,vert and 193 or 44)
         hint.Position=U((W-700)*.5,H-43)
         hint.Visible=not touch and not vert
-        left.Position=U(33,H-155)
-        pedals.Position=U(W-302,H-254)
         if self.onLayout then self.onLayout() end
     end
     function ui:cameraAvailable()
@@ -44600,13 +44813,15 @@ function UI.create(G,player,input,R,palette,action)
         if not self:cameraAvailable() then return false end
         -- Scaled HUD hit boxes also protect controls during the first layout and in the test player.
         local x,y=pos.X/self.scale,pos.Y/self.scale
-        local function inside(f,parent,h)
+        local function inside(f,parent,h,k)
+            k=k or 1
             if not f.Visible or parent and not parent.Visible then return false end
             local px=f.Position.X.Offset+(parent and parent.Position.X.Offset or 0)
             local py=f.Position.Y.Offset+(parent and parent.Position.Y.Offset or 0)
-            return x>=px and x<px+f.Size.X.Offset and y>=py and y<py+(h or f.Size.Y.Offset)
+            return x>=px and x<px+f.Size.X.Offset*k and y>=py and y<py+(h or f.Size.Y.Offset)*k
         end
-        if inside(left) or inside(pedals) or inside(controls,nil,92) or inside(hopBtn,controls) or inside(duty[1]) or inside(duty[2]) or inside(duty[3]) or inside(map) or inside(bench,head) then return false end
+        for _,list in ipairs({rowOne,rowTwo}) do for _,b in ipairs(list) do if inside(b,controls) then return false end end end
+        if inside(left,nil,nil,self.pedal) or inside(pedals,nil,nil,self.pedal) or inside(duty[1]) or inside(duty[2]) or inside(duty[3]) or inside(map) or inside(bench,head) then return false end
         -- Includes buttons belonging to the other HUD modules (phone, exit, prompts, etc.).
         local ok,hits=pcall(function() return gui.Parent:GetGuiObjectsAtPosition(pos.X,pos.Y) end)
         if ok and type(hits)=="table" then
@@ -44702,7 +44917,8 @@ function UI.create(G,player,input,R,palette,action)
         local size=words:GetTextSize(toast.Text,18,toast.Font,Vector2.new(room-40,400))
         local w,h=math.clamp(math.ceil(size.X)+44,220,room),math.max(50,math.ceil(size.Y)+26)
         banner.Size=U(w,h) toast.Size=U(w-36,h) toast.Position=U(18,0)
-        banner.Position=U((W-w)/2,self.portrait and 290 or 147)
+        self.toastY=self.portrait and (self.below or 223)+71 or 147
+        banner.Position=U((W-w)/2,math.max(self.toastY,self.toastLow or 0))
     end
     toast.TextWrapped=true
     function ui:message(text,seconds,now)
@@ -44767,16 +44983,19 @@ function UI.create(G,player,input,R,palette,action)
     end
     function ui:update(v,s,trial,score,now,dt)
         local vel=math.floor(math.abs(v.speed)+.5)
-        speed.Text=string.format("%03d",vel)
+        speed.Text=tostring(vel)
         gear.Text=v.speed<-.6 and "R" or vel<1 and "N" or tostring(v.gear)
-        tach.Text=string.format("%d RPM",math.floor(v.rpm*s.red/50)*50)
         local function tint(x) return color(x>.75 and 0xFF482D or x>.32 and 0xFFA42B or x>.012 and 0xFFDA89 or 0xABD4CB) end
         for i,b in ipairs(panels) do b.BackgroundColor3=tint(v.damage[i]) end
         for i,b in ipairs(wheels) do
             b.BackgroundColor3=tint(v.corners[i])
             b.BackgroundTransparency=v.corners[i]>.919 and .8 or 0
         end
-        damage.Text=v.failed and "ОТКАЗ" or string.format("ДВС  %d%%",math.floor(100*(1-(v.engine or 0))))
+        local hurt=v.failed or (v.engine or 0)>.02
+        damage.Text=v.failed and "ОТКАЗ" or hurt and string.format("ДВС  %d%%",math.floor(100*(1-(v.engine or 0)))) or ""
+        if not self.schematic then for i=1,6 do if v.damage[i]>.012 then hurt=true end end for i=1,4 do if v.corners[i]>.012 then hurt=true end end end
+        local sketch=hurt and not self.schematic if car.Visible~=sketch then car.Visible=sketch end
+        still_=vel<2 and still_+(dt or .03) or 0 moreLeft=math.max(0,moreLeft-(dt or .03)) fold(still_>.4 or moreLeft>0,still_>.4)
         damage.TextColor3=tint(v.failed and 1 or v.engine or 0)
         assist.Text=v.abs and "ABS" or v.tc and "TC" or ""
         local rpm=math.clamp(v.rpm*s.red/8500,0,1)
@@ -44785,9 +45004,17 @@ function UI.create(G,player,input,R,palette,action)
         needle.Position=U(103+math.sin(math.rad(deg))*90,103-math.cos(math.rad(deg))*90)
         for i,b in ipairs(revs) do b.BackgroundTransparency=i<=rpm*64+1 and 0 or i>55 and .31 or .63 end
         if now>self.toastUntil then banner.Visible=false end
+        if banner.Visible then -- R122: three modules write in the middle of the screen: the lines stand under one another
+            local low,goalLine,shopLine=0,G.arms and G.arms.goal and G.arms.goal.frame,G.shopLine
+            local news=G.arms and G.arms.goal and G.arms.goal.banner and G.arms.goal.banner.Parent
+            for _,line in ipairs({goalLine or false,news or false}) do if line and line.Visible then low=math.max(low,line.Position.Y.Offset+line.Size.Y.Offset+6) end end
+            if shopLine and shopLine.Visible then local inset=game:GetService("GuiService"):GetGuiInset().Y low=math.max(low,(type(inset)=="number" and inset or 58)+shopLine.Position.Y.Offset+shopLine.Size.Y.Offset+6) end
+            low=low/self.scale
+            if self.toastLow~=low then self.toastLow=low banner.Position=U(banner.Position.X.Offset,math.max(self.toastY or 147,low)) end
+        end
         local gate=trial.active and trial.gates[trial.next] or nil
         local dist=gate and math.sqrt((gate.x-v.x)^2+(gate.z-v.z)^2) or 0
-        local shown
+        local shown,bigLine
         bench.Visible=trial.bench==true and math.abs(v.speed)<=.5
         event.Visible=not bench.Visible
         goal.Visible=not bench.Visible
@@ -44805,11 +45032,16 @@ function UI.create(G,player,input,R,palette,action)
             local arrow=math.abs(angle)>2.24 and "РАЗВОРОТ" or angle<-.38 and "←  ВЛЕВО" or angle>.38 and "ВПРАВО  →" or "↑  ПРЯМО"
             goal.Text=arrow.."     "..math.floor(dist*.28).." М"
         else
-            local big,small,tint,left_ if G.career then big,small,tint,left_=G.career.line() end
+            local big,small,tint,left_ if G.career then big,small,tint,left_=G.career.line() end bigLine=big
             event.Text=big or string.format("%06d   ОЧКОВ",math.floor(score)) event.TextColor3=color(tint or ice)
             goal.Text=small or string.format("%.2f КМ     /     %s",v.distance*.00028,s.series)
             shown=left_
         end
+        -- R122: points and kilometres are no news on a quiet road: the plate comes with a job, a race, or points being made
+        if score~=self.scoreWas then self.scoreWas,self.scoreAt=score,now end
+        local news=trial.bench or gate or bigLine or now-(self.scoreAt or -9)<4
+        if self.news~=(news and true or false) then self.news=news and true or false head.BackgroundTransparency=news and .62 or 1 end
+        if not news then event.Visible=false goal.Visible=false end
         fuse.Visible=shown~=nil if shown then fuse.Size=U(300*shown,3) end
         hint.Text=input.GamepadEnabled and "RT  ГАЗ    LT  ТОРМОЗ    X  РУЧНИК    Y  КАМЕРА    B  ДОМОЙ" or "WASD    /    ПРОБЕЛ   РУЧНИК     C   КАМЕРА     V   ОСМОТР     R   РЕМОНТ     G   ДОМОЙ     J   МУЗЫКА"
         if v.edge then zoneName.Text=R.zone(v.edge,v.at) else zoneName.Text=v.surface=="grass" and "ГАЗОН" or v.surface=="dirt" and "ГРУНТ" or "СВОБОДНАЯ ЕЗДА" end
@@ -48671,6 +48903,11 @@ do
     local nextAt,maxRows,small,lastSig,shownAt=0,8,false,"",0
     -- Fits the space between the wallet and the minimap (which scales with the 1280x720 HUD); on short phone screens
     -- it moves to the top centre, list only, and folds away a few seconds after the last change.
+    local function damageTop(s) -- R122: below the line of the radio, it used to lie on it
+        local y=G.hotLow and 330+math.floor(140*s) or 314
+        if input.TouchEnabled and not G.hotLow and G.radio and G.radio.state().on and not ui.portrait then y=math.max(y,math.floor(((G.chipY or 0)+50)*(ui.scale or 1))-(gui.IgnoreGuiInset and 0 or 58)) end
+        return y
+    end
     local function layout()
         local cam=workspace.CurrentCamera
         local vp=cam and cam.ViewportSize or Vector2.new(1280,720)
@@ -48680,9 +48917,9 @@ do
             holder.AnchorPoint=Vector2.new(.5,0) holder.Position=UDim2.new(.5,0,0,54)
             uiScale.Scale=math.clamp(vp.Y/560,.6,1) car.Visible=false list.Position=UDim2.fromOffset(2,0) maxRows=4
         else
-            holder.AnchorPoint=Vector2.new(0,0) holder.Position=UDim2.new(0,24,0,G.hotLow and 330+math.floor(140*s) or 314)
+            holder.AnchorPoint=Vector2.new(0,0) holder.Position=UDim2.new(0,24,0,damageTop(s))
             uiScale.Scale=math.clamp(vp.Y/720,.7,1.25) car.Visible=true list.Position=UDim2.fromOffset(66,0)
-            maxRows=math.clamp(math.floor((524*s-(G.hotLow and 330+140*s or 314)-8)/(21*uiScale.Scale)),0,8)
+            maxRows=math.clamp(math.floor((524*s-damageTop(s)-8)/(21*uiScale.Scale)),0,8)
         end
     end
     damageUi=function(v,skin,now)
@@ -49407,7 +49644,7 @@ local function view(dt,cf,body)
         G.viewFree+=(free-G.viewFree)*(1-math.exp(-dt*(free<G.viewFree and 9 or 2.2)))
         if G.viewFree<.985 then pos=from:Lerp(pos,G.viewFree) end
     end
-    if not garage and (cameraMode==3 or cameraMode==5) and (G.motion or 1)>0 then fov=min(96,fov+9*min(1,abs(v.speed)/245)^1.4) end -- R119: speed widens the view of the driver too
+    if not garage and (cameraMode==3 or cameraMode==5) and (G.motion or 1)>0 then fov=min(96,fov+9*min(1,abs(v.speed)/245)^1.4) if ui.w>ui.h then fov=math.max(60,math.min(fov,math.deg(2*math.atan(math.tan(math.rad(57))*ui.h/ui.w)))) end end -- R119: speed widens the view of the driver too
     camera.CFrame=CFrame.lookAt(pos,target,up or V(0,1,0))
     camera.Focus=C(target)
     camera.FieldOfView=camera.FieldOfView+(fov-camera.FieldOfView)*min(1,dt*13)
@@ -49453,8 +49690,8 @@ local soundLabel=Instance.new("TextLabel")
 soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,20) soundLabel.BackgroundTransparency=1
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
-local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-24) versionTag.TextSize=11 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R119" versionTag.Parent=hud
+local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-18) versionTag.TextSize=9 versionTag.TextColor3=Color3.fromRGB(160,170,180)
+versionTag.Text="NYD R122" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -49506,19 +49743,10 @@ function G.placeExit()
     exitButton.Size=small and UDim2.fromOffset(math.floor(122*math.max(f/.6,.8)),36) or UDim2.fromOffset(150,46)
     exitButton.TextSize=small and 13 or 16
     exitButton.AnchorPoint=Vector2.new(1,0)
-    local y=(vert and 288 or math.max(61/f,77)+97)*f-inset
-    if ui.hopOn and not vert then -- R58: right of the button of the suspension, in the same row
-        exitButton.Size=UDim2.fromOffset(math.floor(math.min(150,124*f)),math.floor(math.max(30,39*f))) y+=2*f
-    end
-    -- R68: low screens leave no room between the buttons and the speedometer: a lower button, and beside the dial if that is not enough
-    local right=22*f
-    if not on and not vert and input.TouchEnabled then
-        local room=vp.Y-451*f-(y+inset)-3
-        if room<exitButton.Size.Y.Offset then
-            if room>=30 then exitButton.Size=UDim2.fromOffset(exitButton.Size.X.Offset,math.floor(room))
-            else right=345*f end
-        end
-    end
+    -- R122: under the two rows of buttons; on an upright phone in the line of the first row, left of it
+    local y=(vert and (ui.rowTop or 109) or ui.below or 174)*f-inset
+    local right=30*f
+    if vert then local edge=((ui.rowLeft or 320)-8)*f exitButton.Size=UDim2.fromOffset(math.floor(math.min(exitButton.Size.X.Offset,edge-12)),math.floor((ui.rowTall or 60)*f)) right=vp.X-edge end
     exitButton.Position=on and UDim2.new(1,-12,0,52-inset) or -- on foot: under the stars, the right side is free there
          UDim2.new(1,-math.floor(right),0,math.floor(y))
 end
@@ -50511,7 +50739,9 @@ local function render(delta)
             G.leak(rig.body.PrimaryPart.CFrame,rig.skin.front,(v.front or 0)>.7 and "oil" or "coolant")
         end
     end
+    mix.wet=G.wet
     local mixed,why=pcall(mix.tick,mix,spec,v,dt,cameraMode==3,garage)
+    if mixed and not garage then mixed,why=pcall(mix.traffic,mix,flow.cars,v,dt) end -- R122
     if not mixed and not G.mixWarned then G.mixWarned=true warn("[NYD] audio tick failed:",why) end
     if rig and rig.flames then
         if mix.pops~=rig.seenPops then
@@ -50903,6 +51133,10 @@ print("[NYD] Ready",#R.edges,"road segments",#Motors,"cars")
       </Item>
     </Item>
   </Item>
+
+
+
+
 
 
 
