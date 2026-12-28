@@ -56,19 +56,34 @@ class Car(f3.Car):
         V=(V@(np.eye(3) if R is None else R).T)+np.array(c); T=V[np.array(F)]; e=np.cross(T[:,1]-T[:,0],T[:,2]-T[:,0]); N=np.repeat((e/np.linalg.norm(e,axis=1,keepdims=True))[:,None],3,1)
         return dict(name='KIT',cat='K',T=T,N=N,U=np.zeros((len(T),3,2)),c=[int(col[i:i+2],16)/255 for i in(0,2,4)]+[1],tex=-1)
     def nosekit(s,at,dn):
-        W,H,F=s.dims['width']/2,s.dims['height'],s.dims['front']; o=[]
+        W,H,F=s.dims['width']/2,s.dims['height'],s.dims['front']; o=[]; b=s.box('HD'); hy=min(b[1][1],H*.72) if b else H*.55; zr=(b[1][2] if b else F+4.6)
         def g(x,y,z): p=np.array([x,y,z],float); return p+at(p[None])[0]
+        top=min(hy*.92,3.4) # radiators keep to the height of a car, however tall the van
         for sd in(-1,1):
-            a,b=g(sd*W*.70,H*.24,F+1.05),g(0,H*.24,F+.85); m=(a+b)/2; d=a-b; l=np.linalg.norm(d); R=rot('y',-np.arctan2(d[2],d[0])); o.append(s.slab(m,(l+.1,.36,.26),'9AA0A6',R)); o.append(s.slab(g(sd*W*.52,H*.24,F+1.5),(.34,.34,1.0),'6B7076'))
+            a,b_=g(sd*W*.70,top*.38,F+1.05),g(0,top*.38,F+.85); m=(a+b_)/2; d=a-b_; l=np.linalg.norm(d); R=rot('y',-np.arctan2(d[2],d[0])); o.append(s.slab(m,(l+.1,.36,.26),'9AA0A6',R)); o.append(s.slab(g(sd*W*.52,top*.38,F+1.5),(.34,.34,1.0),'6B7076'))
         for k in range(2):
-            sd=-1 if k==0 else 1; c=g(sd*W*.27,H*.40,F+1.35); R=rot('y',sd*.12*min(1,dn))@rot('x',-.18*min(1,dn)); o.append(s.slab(c,(W*.53,H*.27,.14),'1E2226',R))
-            for i in range(5): o.append(s.slab(c+R@np.array([0,(i-2)*H*.052,-.09]),(W*.50,.05,.05),'8D949B',R))
-        o.append(s.slab(g(0,H*.55,F+1.25),(W*1.3,.16,.3),'3A3F45')); return o
+            sd=-1 if k==0 else 1; c=g(sd*W*.27,top*.62,F+1.35); R=rot('y',sd*.12*min(1,dn))@rot('x',-.18*min(1,dn)); o.append(s.slab(c,(W*.53,top*.42,.14),'1E2226',R))
+            for i in range(5): o.append(s.slab(c+R@np.array([0,(i-2)*top*.082,-.09]),(W*.50,.05,.05),'8D949B',R))
+        o.append(s.slab(g(0,top*.86,F+1.25),(W*1.24,.14,.26),'34383E'))
+        # the bay: a wall behind the radiators, one before the cabin, two sides, a floor
+        K='16181B'; z0=F+1.62
+        c0=g(0,top*.56,z0); o.append(s.slab(c0,(W*1.52,top*.62,.1),K))
+        c1=g(0,hy*.5,zr-.35); o.append(s.slab(c1,(W*1.62,hy*.86,.1),K))
+        for sd in(-1,1):
+            for u in range(2):
+                za,zb=z0+(zr-.35-z0)*u/2,z0+(zr-.35-z0)*(u+1)/2; a,b_=g(sd*W*.70,hy*.47,za),g(sd*W*.74,hy*.47,zb); d=b_-a; l=np.linalg.norm(d); o.append(s.slab((a+b_)/2,(.1,hy*.80,l+.14),K,rot('y',np.arctan2(d[0],d[2]))))
+        a,b_=g(0,hy*.13,z0),g(0,hy*.13,zr-.35); d=b_-a; o.append(s.slab((a+b_)/2,(W*1.46,.1,np.linalg.norm(d)),K,rot('x',-np.arctan2(d[1],d[2]))))
+        return o
     def tailkit(s,at,dt):
-        W,H,B=s.dims['width']/2,s.dims['height'],s.dims['rear']; o=[]
+        W,H,B=s.dims['width']/2,s.dims['height'],s.dims['rear']; o=[]; b=s.box('TK'); r=s.box('BR'); ty=min((b[1][1] if b is not None else H*.6),H*.66); zf=max(b[0][2] if b is not None else B-3.6,B-5)
         def g(x,y,z): p=np.array([x,y,z],float); return p+at(p[None])[0]
         for sd in(-1,1):
-            a,b=g(sd*W*.70,H*.26,B-1.0),g(0,H*.26,B-.85); m=(a+b)/2; d=a-b; l=np.linalg.norm(d); o.append(s.slab(m,(l+.1,.36,.26),'9AA0A6',rot('y',-np.arctan2(d[2],d[0])))); o.append(s.slab(g(sd*W*.52,H*.26,B-1.5),(.34,.34,.9),'6B7076'))
+            a,b_=g(sd*W*.70,H*.26,B-1.0),g(0,H*.26,B-.85); m=(a+b_)/2; d=a-b_; l=np.linalg.norm(d); o.append(s.slab(m,(l+.1,.36,.26),'9AA0A6',rot('y',-np.arctan2(d[2],d[0])))); o.append(s.slab(g(sd*W*.52,H*.26,B-1.5),(.34,.34,.9),'6B7076'))
+        K='1A1B1E'; z1=B-1.32
+        o.append(s.slab(g(0,H*.32,z1),(W*1.62,H*.40,.1),K)); o.append(s.slab(g(0,ty*.56,zf+.3),(W*1.56,ty*.78,.1),K))
+        for sd in(-1,1):
+            a,b_=g(sd*W*.74,ty*.52,zf+.3),g(sd*W*.70,ty*.52,z1); d=b_-a; l=np.linalg.norm(d); o.append(s.slab((a+b_)/2,(.1,ty*.76,l+.1),K,rot('y',np.arctan2(d[0],d[2]))))
+        a,b_=g(0,H*.30,zf+.3),g(0,H*.28,z1); d=b_-a; o.append(s.slab((a+b_)/2,(W*1.44,.1,np.linalg.norm(d)),K,rot('x',-np.arctan2(d[1],d[2]))))
         return o
 if __name__=='__main__':
     N,T=f3.nose,f3.tail

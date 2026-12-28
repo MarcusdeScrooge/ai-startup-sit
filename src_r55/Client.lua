@@ -7,6 +7,7 @@ local lighting=game:GetService("Lighting")
 local root=game:GetService("ReplicatedStorage"):WaitForChild("Apex")
 local function module(name) return require(root:WaitForChild(name)) end
 local G=module("Geometry")
+module("Panels").install(G) -- R103: bonnets, boots and bumpers that come loose
 module("Dents").install(G) -- R81: crushed bodies, lamps and panes
 local Shell=module("Shell")
 -- R102: where the automatic graphics begin. A tablet used to begin on MEDIUM and had to drive for two minutes to win its ULTRA back.
@@ -1202,7 +1203,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-24) versionTag.TextSize=11 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R102" versionTag.Parent=hud
+versionTag.Text="NYD R103" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -1223,6 +1224,7 @@ local function character()
 end
 -- R55: everything about weapons on foot (controls, aim, recoil, camera, pose, effects, HUD, robbery line) is module Arms.
 local Guns=module("Guns")
+G.panelSound=function(at,kind) if street.oneShot then street.oneShot(kind=="tear" and 7842407284 or 93748663519982,at,kind=="tear" and 1.5 or 1.1,kind=="tear" and .55 or .7,260) end end -- R103
 module("Boom").client({G=G,camera=function() return camera end,sound=function(...) if street.oneShot then street.oneShot(...) end end,ignore=function() return {player.Character or vehicles,vehicles,scene} end}) -- R59: every explosion of the game
 local arms=module("Arms").client({ownFrame=function() local b=street.on and rig and rig.body and rig.body.PrimaryPart return b and b.CFrame end,Guns=Guns,G=G,R=R,ui=ui,player=player,input=input,run=run,street=street,flow=flow,Peds=Peds,ny=ny,scene=scene,root=root,remote=armsRemote,
     character=character,camera=function() return camera end,car=function() return Vector3.new(v.x,v.y,v.z) end})
@@ -1232,6 +1234,7 @@ function G.ownBoom(at)
     if not rig or not car then return end
     local body=car
     v.speed=0 G.blown={t=os.clock(),seed=math.random(),car=car}
+    do local sk=rig.skin if sk and sk.panels and sk.meta and rig.body.PrimaryPart and G.panelsBlast then sk.field=sk.field or G.crushField(sk.meta,sk.dents,sk.roof) G.safe("blast",G.panelsBlast,sk.panels,rig.body,rig.body.PrimaryPart.CFrame,sk.meta,sk.field,sk.dents,1.1) end end -- R103
     G.explodeCar(body,{power=1.1,still=true})
     if not body.PrimaryPart and rig.body then G.boom.burn(rig.body.PrimaryPart,CFrame.new(0,2.4,-3.4),12) end
 end
@@ -2045,6 +2048,7 @@ local function render(delta)
         if G.pump then G.pump() end
         if G.posts then G.safe("posts",G.posts,math.min(delta,.06)) end
         if G.shine and rig and rig.skin then G.shine.tick(math.min(delta,.06),rig.bodyCF,rig.skin.meta and rig.skin.meta.dims,flow.cars,true) end
+        if G.innardsTick then G.safe("innards",G.innardsTick) end
         if hrp and os.clock()>=(G.shopTick or 0) then
             G.shopTick=os.clock()+.18
             show(hrp.Position.X,hrp.Position.Z,false)
@@ -2234,6 +2238,7 @@ local function render(delta)
     end
     view(dt,v.tumble and cameraMode~=4 and roadFrame or cf,body)
     if G.shine and rig.skin then G.shine.tick(dt,body or cf,rig.skin.meta and rig.skin.meta.dims,flow.cars,not (garage and G.studio) and cameraMode~=3) end
+    if G.panelsDrive then G.safe("panels",G.panelsDrive,rig.skin,rig,v,dt) G.safe("innards",G.innardsTick) end -- R103
     motion.tick(dt,not garage and cameraMode<=2,v,rig,body or cf)
     G.muted=mix.muted
     light.rainTick(camera,garage and G.studio or adaptation>.36,not garage and v.y or nil)

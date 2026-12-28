@@ -1016,6 +1016,11 @@ function G.explodeCar(obj,o)
     o=o or {}
     local frame=obj:GetPivot()
     if G.boom then G.boom.car(obj,o) end
+    local ends=G.trafficSkins and G.trafficSkins[obj]
+    if ends and ends.panels and G.panelsBlast then -- R103: bonnet, boot and bumpers fly first, in their own paint
+        local F=ends.field or G.crushField(ends.meta,ends.dents,ends.roof or 0) ends.field=F ends.bent=true
+        G.safe("blast",G.panelsBlast,ends.panels,obj,frame,ends.meta,F,ends.dents,o.power)
+    end
     pcall(G.wreckTraffic,obj,{1,1,1,1,1,1},Vector3.new(0,26,0),1.2,frame.Position+Vector3.new(0,1.5,0))
     for _,p in ipairs(obj:GetDescendants()) do
         if p:IsA("BasePart") and p.Transparency<1 then
@@ -1602,7 +1607,7 @@ function G.wheelPush(m,f)
     local frame=m:GetPivot()
     for _,q in ipairs(w.list) do
         q.home=q.home or q.hub
-        q.hub=f and CFrame.new(q.home.Position+f(q.home.Position)) or q.home
+        if f then local d,t=f(q.home.Position) q.hub=CFrame.new(q.home.Position+d)*(t or CFrame.identity) else q.hub=q.home end
         if q.part.Parent==m then
             local yaw=CFrame.Angles(0,q.front and w.steer or 0,0)
             q.part.CFrame=frame*q.hub*(q.fixed and yaw or yaw*CFrame.Angles(-w.spin,0,0))*q.rel
@@ -2526,6 +2531,14 @@ local rest=rigid and p.HasSkinnedMesh
             table.insert(b.list,k)
         end
     end
+    do -- R103: the same pieces for module Panels, a lamp in a bumper with its other looks
+        local list={}
+        for _,k in ipairs(skin.parts) do if k.e.panel then
+            local bones=table.clone(k.bones) if k.set then for _,b in ipairs(k.set.bones) do bones[#bones+1]=b end end
+            list[#list+1]={part=k.part,cf=k.cf,size=k.size,code=k.e.panel,bones=bones,set=k.set}
+        end end
+        if G.panelsOf and not kit.rigid and G.softBody~=false then skin.panels=G.panelsOf(list,kit.name) end
+    end
     function skin:camera(inside)
         self.inside=inside
         if meta.glazing then
@@ -2734,6 +2747,10 @@ p.Parent=m
         if G.lampSet and G.LAMP[e.cat] and e.cat~="A" then set=G.lampSet(p,e,list,m)
         elseif G.paneSet and e.cat=="G" and not e.sourceGauge then set=G.paneSet(p,e,list,m) end
         if set then rec.sets[#rec.sets+1]=set for _,b in ipairs(set.bones) do rec.bones[#rec.bones+1]=b end if e.kind=="door" then local l=rec.doors[e.side] l[#l].set=set end end
+        if e.panel then -- R103
+            local bones=list if set and #set.bones>0 then bones=table.clone(list) for _,b in ipairs(set.bones) do bones[#bones+1]=b end end
+            rec.ends=rec.ends or {} rec.ends[#rec.ends+1]={part=p,cf=e.cf,size=e.size,code=e.panel,bones=bones,set=set}
+        end
     end
     local made={}
     for corner,list in pairs(kit.wheels) do
@@ -2752,6 +2769,7 @@ p.Parent=m
             end
         end
     end
+    if G.panelsOf and rec.ends and not kit.rigid and G.softBody~=false then rec.panels=G.panelsOf(rec.ends,name) end
     G.wheelsOf(m,made,calipers)
     if driver~=false then
 local d=kit.meta.doors and kit.meta.doors.L local dim=kit.meta.dims local st=kit.meta.steer

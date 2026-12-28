@@ -496,7 +496,7 @@ function Mixer.create(parent)
         tire.src.PlaybackSpeed=.85+air*.25
         local puncture=v.ballistic and v.ballistic.count>0 and not v.airborne
         local pulse=puncture and math.min(1,air*5)*(.13+.064*math.sin(v.spin or 0)) or 0
-        local rubbing=math.max(v.scrape or 0,pulse)
+        local rubbing=math.max(v.scrape or 0,pulse,v.dragging or 0)
         scrape.src.Volume=self.master*math.clamp(rubbing*.6,0,.45)
         scrape.src.PlaybackSpeed=.8+air*.4
         road.src.Volume=self.master*(v.surface=="grass" and .22 or v.surface=="dirt" and .26 or .1)*air
