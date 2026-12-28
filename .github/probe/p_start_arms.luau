@@ -1,4 +1,4 @@
-local PART={start=true,jump=true,physics=true,crash81=true}
+local PART={start=true,arms=true}
 
 local REAL=game
 local T0=os.clock()
@@ -3327,7 +3327,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30)soundLabel.Size=UDim2.fromOffset(420,20
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text=""soundLabel.Parent=hud
 local versionTag=soundLabel:Clone()versionTag.Position=UDim2.new(0,8,1,-24)versionTag.TextSize=11 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R96"versionTag.Parent=hud
+versionTag.Text="NYD R97"versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
 local s=Instance.new("Sound")
@@ -4746,133 +4746,6 @@ for i=1,math.min(#bad,25)do report("  ",bad[i])end
 flow.enabled=true
 end)end
 report(string.format("frame time avg %.1f ms worst %.0f ms over %d frames",total/math.max(count,1)*1000,worst*1000,count))worst,total,count=0,0,0
-guard("jump",function()
-index=1 for i,m in ipairs(Motors)do if m.name=="COUPE"then index=i end end spawn()flow.enabled=false
-local all={}
-local function run_(x,z,yaw,speed)
-place({x=R.origin+x,y=0,z=z,yaw=yaw})v.cool=0 v.dy=0 v.airborne=false show(v.x,v.z,false)
-do local y=R.space.sample(v.x,v.z)if not y then return end v.y=y end
-local t0,y0,peak,far,dy0,n=nil,0,0,0,0,0
-local ph,pd=v.y,0
-v.speed=speed
-for i=1,300 do
-if i%60==0 then show(v.x,v.z,false)task.wait()end
-local was=v.airborne
-local dyb=v.dy or 0
-if not D.step(R,spec,v,1,0,false,1/120)then break end
-if v.speed>speed then v.speed=speed end
-if v.airborne and not was then t0=i y0=v.y peak=0 far=0 dy0=v.dy n+=1 pd=dyb ph=v.x end
-if v.airborne then peak=math.max(peak,v.y-y0)far+=math.abs(v.speed)/120 end
-if was and not v.airborne and t0 then all[#all+1]={(i-t0)/120,peak,far,dy0,y0-v.y,x,math.floor(v.x-R.origin),math.floor(v.z),speed,v.serial}t0=nil end
-if v.failed or v.crashComplete then break end
-if math.abs(v.speed)<8 and i>200 then break end
-end
-end
-local g={1e9,1e9,-1e9,-1e9}
-for _,e in ipairs(R.edges)do if e.name=="CENTRAL PARK"or e.name=="CENTRAL PARK W"or e.name=="CENTRAL PARK S"then
-for _,p in ipairs({e.a,e.b})do g[1]=math.min(g[1],p.x-R.origin)g[2]=math.min(g[2],p.z)g[3]=math.max(g[3],p.x-R.origin)g[4]=math.max(g[4],p.z)end end end
-if g[1]>1e8 then g={-1400,-2300,300,-60}end
-report("park",g[1],g[2],g[3],g[4])
-local n=0
-for x=g[1],g[3],140 do for z=g[2],g[4],150 do
-show(R.origin+x,z,false)if n%8==0 then task.wait()end
-if R.space.sample(R.origin+x,z)then for k=0,3 do n+=1 run_(x,z,k*math.pi/2+.4,k%2==0 and 210 or 130)end end
-end end
-table.sort(all,function(a,b)return a[1]>b[1]end)
-report("jumps",#all,"in runs",n)
-for i=1,math.min(14,#all)do local a=all[i]report(string.format("air %.2f s, up %.1f, flew %.0f, start dy %.0f, drop %.1f at %d,%d speed %d hits %d",a[1],a[2],a[3],a[4],a[5],a[7],a[8],a[9],a[10]))end
-flow.enabled=true
-end)
-guard("physics",function()
-index=1 for i,m in ipairs(Motors)do if m.name=="COUPE"then index=i end end
-local function case(name,speed,off,turn_,mass,brake,dt_)
-spawn()flow.enabled=true
-place({x=R.origin-640+4.6,y=0,z=2000,yaw=0})flow.protect=flow.time+99 frames(30)
-local a for _,c in ipairs(flow.cars)do if c.obj and c.extra==0 and not c.wreck and not c.free and(not a or(c.x-v.x)^2+(c.z-v.z)^2<(a.x-v.x)^2+(a.z-v.z)^2)then a=c end end
-if not a then report("no street car")return end
-for _,c in ipairs(flow.cars)do if c~=a and c.obj and math.abs(c.x-v.x)<16 and math.abs(c.z-v.z)<620 then c.hidden=flow.time+60 end end
-a.mass=mass or 1550 a.wreck=nil a.hits=nil
-a.free={x=v.x+off,z=v.z-46,yaw=turn_,vx=0,vz=0,w=0,rest=0,t=0}a.x,a.z,a.yaw=v.x+off,v.z-46,turn_
-flow.protect=0 v.cool=0 v.speed=speed v.twist=0 v.kx=nil v.kz=nil
-keys={}if not brake then down[Enum.KeyCode.W]=true else down[Enum.KeyCode.W]=nil end
-local x0,z0,y0=a.x,a.z,turn_
-local s0,after,av,t,top,rest=v.serial,nil,nil,0,0,nil
-local px,pz,jump,spun,gap=nil,nil,0,0,1e9
-for i=1,60*7 do
-render(dt_ or 1/60)if i%20==0 then task.wait()end
-if v.serial>s0 and not after then after=v.speed down[Enum.KeyCode.W]=nil if a.free then av=math.sqrt(a.free.vx^2+a.free.vz^2)end down[Enum.KeyCode.S]=nil end
-if after then t+=1/60 end
-if a.free then top=math.max(top,math.sqrt(a.free.vx^2+a.free.vz^2))spun=math.max(spun,math.abs(a.free.yaw-y0))if after and not rest and top>0 and a.free.rest>0 then rest=t end end
-if px then jump=math.max(jump,math.sqrt((a.x-px)^2+(a.z-pz)^2))end px,pz=a.x,a.z
-if D.meet(v,a)then local _,_,pen=D.meet(v,a)gap=math.min(gap,-pen)end
-end
-report(string.format("%-26s at %3d: player %s, struck car %s, slid %.0f studs = %.1f m in %.1f s, turned %.0f deg, biggest step %.1f, sunk in %.1f, dent %s",name,speed,after and string.format("%.0f",after)or "-",av and string.format("%.0f",av)or "-",math.sqrt((a.x-x0)^2+(a.z-z0)^2),math.sqrt((a.x-x0)^2+(a.z-z0)^2)/3.6,rest or -1,math.deg(spun),jump,gap<1e8 and -gap or 0,tostring(a.wreck)))
-a.free=nil a.wreck=nil a.spinYaw=nil a.slideOff=nil a.hidden=flow.time+9 a.mass=1470
-command("reset")frames(4)
-end
-case("tail, full",50,0,0)case("tail, full",110,0,0)case("tail, full",250,0,0)
-case("tail, half offset",110,3.4,0)case("tail, corner",110,5.6,0)
-case("side, middle",110,0,math.pi/2)case("side, rear axle",110,-5,math.pi/2)case("side, bumper",150,-7.4,math.pi/2)
-case("head on, standing",110,0,math.pi)case("heavy lorry",110,0,0,4100)case("touch",16,0,0)
-case("tail, ten frames a second",250,0,0,nil,nil,1/10)case("side, ten frames a second",300,2,math.pi/2,nil,nil,1/10)
-end)
-guard("crash81",function() 
-local X=R.origin local function pick(name)for i,m in ipairs(Motors)do if m.name==name then return i end end end
-local PROPS={"Color","Material","MaterialVariant","Transparency","Reflectance","DoubleSided","Size","CastShadow","LocalTransparencyModifier"}
-local function watch(list) 
-local w={n=0,what={},c={}}
-local function note(p,k)w.n+=1 w.what[k]=(w.what[k]or 0)+1 w.first=w.first or(p.Name.." "..k)end
-for _,p in ipairs(list)do if p:IsA("MeshPart")then for _,k in ipairs(PROPS)do w.c[#w.c+1]=p:GetPropertyChangedSignal(k):Connect(function()note(p,k)end)end
-w.c[#w.c+1]=p.ChildAdded:Connect(function(c)note(p,"+"..c.ClassName)end)w.c[#w.c+1]=p.AncestryChanged:Connect(function()note(p,"parent")end)end end
-function w.stop()task.wait()for _,c in ipairs(w.c)do c:Disconnect()end local o={}for k,n in pairs(w.what)do o[#o+1]=k.." "..n end return w.n,table.concat(o,", ").." "..(w.first or "")end
-return w end
-local function straight(speed,x,z,yaw)place({x=x,y=0,z=z,yaw=yaw})flow.protect=flow.time+30 v.kx=nil v.kz=nil v.twist=0 v.speed=0 keys={}down={}frames(3)v.speed=speed v.travel=v.yaw v.cool=0 end
-for _,name in ipairs({"SOVEREIGN","VETRA","GELANDE","ORBIT"})do for _,speed in ipairs({50,100,190})do
-index=pick(name)spawn()straight(0,X-640+4,1500,math.pi/2)local w=watch(rig.body:GetDescendants())local bones=0
-v.speed=speed local tilt,high,hop,s0,t,gone=0,0,0,v.serial,0,nil
-for i=1,150 do frames(1,1/60)if v.serial>s0 then t+=1 local b=rig.bodyCF tilt=math.max(tilt,math.abs(b.LookVector.Y))high=math.max(high,b.Position.Y)hop=math.max(hop,v.hop and v.hop.a or 0)end if v.tumble then gone=true end end
-local n,what=w.stop()
-report("CRASH81 wall",name,speed,"force",v.hit and math.floor(v.hit.power),v.hit and v.hit.kind,string.format("nose down %.1f deg, body up to %.2f, tail jumped %.1f deg, shorter by %.2f, wheels lost %d, failed %s, left speed %.0f, dents %d, looks changed %d %s",math.deg(math.asin(math.min(1,tilt))),high,math.deg(hop),v.cutF or 0,v.limp,tostring(v.failed),v.speed,#rig.skin.dents,n,what))
-do local far=0 for _,w in ipairs(rig.wheels)do if w.push then far=math.max(far,w.push.Magnitude)end end report("CRASH81 the hubs moved by",string.format("%.2f",far))assert(far<2.3,"a wheel outside the arch")end
-assert(v.serial>s0,"no crash")assert(not gone and tilt<.26,"it stood on its nose")assert(n==0,"a piece of the body changed its look: "..what)
-local moved=0 for _,b in ipairs(rig.skin.bones)do if b.bone.Transform.Position.Magnitude>.2 then moved+=1 end end do local g=rig.skin.meta.grid local F=rig.skin.field local off=0 for k=1,#rig.skin.bones,37 do local b=rig.skin.bones[k]local rest=Vector3.new(g.x[b.ix],g.y[b.iy],g.z[b.iz])local at=rig.body:GetPivot():PointToObjectSpace(b.bone.TransformedWorldCFrame.Position)if at.Y>-40 then off=math.max(off,(at-rest-F[b.ix][b.iy][b.iz].d).Magnitude)end end assert(off<.03,"a joint stands beside its place by "..off)end assert(speed<60 or moved>20,"the sheet did not bend")
-end end
-index=pick("SOVEREIGN")spawn()straight(80,X-640+4.6,2300,0)local w=watch(rig.body:GetDescendants())light.filter={hour=22}applyDay(true)local seen={}for i=1,200 do keys={}down={}if i%40<15 then down[Enum.KeyCode.S]=true else down[Enum.KeyCode.W]=true end flow.protect=flow.time+9 frames(1,1/60)for _,q in ipairs(rig.skin.sets)do if q.kind=="lamp"then seen[q.cur]=true end end if i==100 then light.filter={hour=12}applyDay(true)end end down={}
-local n,what=w.stop()report("CRASH81 lamps shown",seen.off,seen.on,seen.brake,"looks changed",n,what)assert(seen.off and seen.on and seen.brake and n==0,"lamps")
-for _,q in ipairs(rig.skin.sets)do local p=q.parts[q.cur]local at=rig.body:GetPivot():ToObjectSpace(p.CFrame).Position assert((at-q.cf.Position).Magnitude<.05,"a lamp lies beside its place "..p.Name)for s,o in pairs(q.parts)do if s~=q.cur then assert((o.Position-p.Position).Magnitude>50,"a spare lamp is in the picture")end end end
-light.filter=nil applyDay(true)
-for _,q in ipairs({{"SOVEREIGN","taxi_t3",1840},{"VETRA","ambul_t3",2600},{"SOVEREIGN","corolla_t3",1240},{"VETRA","corolla_t3",1240},{"MAYWALD","kiri_t3",1250}})do
-index=pick(q[1])spawn()straight(0,X-640+4.6,2000,0)flow.enabled=true flow.protect=flow.time+99 frames(20)
-local a for _=1,80 do for _,c in ipairs(flow.cars)do if c.obj and c.extra==0 and not c.wreck and not c.free and c.kind~=9 then a=c break end end if a then break end frames(6,1/30)task.wait(.05)end assert(a,"no street car")
-for _,c in ipairs(flow.cars)do if c~=a and c.obj then c.hidden=flow.time+60 end end
-local dims=a.dims assert(dims,"no measures of the street car")a.mass=q[3]a.wreck=nil a.hits=nil a.free={x=v.x,z=v.z-40,yaw=0,vx=0,vz=0,w=0,rest=0,t=0}a.x,a.z,a.yaw=v.x,v.z-40,0
-local w=watch(a.obj:GetDescendants())flow.protect=0 v.cool=0 v.speed=100 local s0=v.serial local mine,his
-for i=1,60 do local was=v.speed frames(1,1/60)if v.serial>s0 and not mine then mine=v.speed his=a.free and math.sqrt(a.free.vx^2+a.free.vz^2)or 0 break end end
-local before,after=100*spec.mass,(mine or 0)*spec.mass+(his or 0)*q[3]local nose=(-rig.skin.meta.dims.front)+(dims.rear)local z0=a.z frames(150,1/60)local n,what=w.stop()
-report("CRASH81 weight",q[1],spec.mass,"into",q[2],q[3],string.format("at 100: goes on with %.0f, the other gets %.0f, momentum kept %.2f, pushed %.0f studs, looks changed %d %s",mine or -1,his or -1,after/before,math.abs(a.z-z0),n,what))
-assert(mine and math.abs(after/before-1)<.09,"momentum")assert(n==0,"looks of the street car changed "..what)a.free=nil a.wreck=nil a.hidden=flow.time+9 frames(3)
-end
-report("CRASH81 heavy goes on, light stops: see above")
-index=pick("SOVEREIGN")spawn()local post,heads=nil,0 straight(0,X-640+4.6,1500,0)frames(20)
-R.space.each(function(o)if o.post and not o.off and o.a<1 and o.b<1 then heads+=1 local d=(o.x-v.x)^2+(o.z-v.z)^2 if not post or d<post.d then post={o=o,d=d}end end end)assert(post,"no posts")report("CRASH81 posts that can fall",heads)
-do local o=post.o local best for _,yaw in ipairs({0,math.pi/2,math.pi,-math.pi/2})do local free=true for k=1,9 do local px,pz=o.x-math.sin(yaw)*k*7,o.z+math.cos(yaw)*k*7 if R.space.push(px,pz,0,yaw,7.7)>0 and k>1 then free=false end end if free then best=yaw break end end assert(best,"no way to the post")
-local top=o.post[1]local up0=top.CFrame straight(0,o.x-math.sin(best)*50,o.z+math.cos(best)*50,best)local s0=v.serial v.speed=95 v.travel=v.yaw local tilt=0 for i=1,100 do frames(1,1/60)tilt=math.max(tilt,math.abs(rig.bodyCF.LookVector.Y))end
-report("CRASH81 post",#o.post,"parts, speed after",math.floor(v.speed),"hit",v.serial>s0 and math.floor(v.hit.power),v.hit and v.hit.kind,"down",G.postsDown(),string.format("post up vector %.2f, car nose %.2f",top.CFrame.UpVector.Y,tilt))assert(o.off and G.postsDown()>=1 and v.speed>40 and v.speed<95 and tilt<.2,"post")
-frames(60,1/30)assert(math.abs(top.CFrame.UpVector.Y)<.5,"the post did not fall")frames(420,1/30)report("CRASH81 post later","there",top.Parent~=nil,"seen through",top.Transparency,"down",G.postsDown())assert(top.Parent==nil or top.Transparency>.9 or not o.off,"it still lies there")place({x=X-640+4.6,y=0,z=2900,yaw=0})flow.protect=flow.time+9 frames(20,1/30)
-report("CRASH81 post stands again",not o.off or top.Parent==nil,(top.CFrame.Position-up0.Position).Magnitude,G.postsDown())assert(G.postsDown()==0)end
-do local g for i,q in ipairs(R.greens)do if R.greenUse(i)=="parking"then g=q break end end assert(g,"no car park")index=pick("SOVEREIGN")spawn()local cx,cz=X+(g[1]+g[3])/2,(g[2]+g[4])/2 straight(0,cx,cz,0)flow.protect=flow.time+99 local box for _=1,60 do frames(20,1/30)task.wait(.05)box=nil R.space.each(function(o)if o.parked and not o.off and(o.x-cx)^2+(o.z-cz)^2<160^2 and(not box or(o.x-cx)^2+(o.z-cz)^2<(box.x-cx)^2+(box.z-cz)^2)then box=o end end)if box then break end end assert(box,"no parked car stands there")
-local yaw=math.atan2(box.v,box.u)local bx,bz=box.x,box.z local best for _,y in ipairs({yaw,yaw+math.pi,yaw+math.pi/2,yaw-math.pi/2})do local free=true for k=3,6 do if R.space.push(bx-math.sin(y)*k*7,bz+math.cos(y)*k*7,0,y,7.7)>0 then free=false end end if free then best=y break end end assert(best,"no way to the parked car")
-straight(0,bx-math.sin(best)*34,bz+math.cos(best)*34,best)flow.protect=0 local s0=v.serial v.speed=80 v.travel=v.yaw local after for i=1,150 do frames(1,1/60)if v.serial>s0 and not after then after=v.speed end end local k=flow.loose and flow.loose[#flow.loose]
-report("CRASH81 parked car",k and k.parked and "gave way"or "stood like a wall","my speed after",after and math.floor(after),"it moved",k and string.format("%.1f studs, mass %d, rests %.1f s",math.sqrt((k.x-bx)^2+(k.z-bz)^2),k.mass,k.free and k.free.rest or 0),"old place free",box.off==true)assert(k and k.parked and after and after>25 and(k.x-bx)^2+(k.z-bz)^2>9 and box.off,"parked car")
-local at=k.obj:GetPivot().Position assert(math.abs(at.X-k.x)+math.abs(at.Z-k.z)<1.5,"the model is somewhere else")place({x=X-640+4.6,y=0,z=2900,yaw=0})flow.protect=flow.time+9 frames(60,1/30)task.wait(.2)frames(20,1/30)assert(k.gone and not k.parked.body,"the pushed car was not put away")end
-for _,name in ipairs({"SOVEREIGN","VETRA","GELANDE"})do for _,s in ipairs({84,110,140})do index=pick(name)spawn()local e do for _,q in ipairs(R.edges)do if q.k==4 and q.len>500 and(not e or q.curb>e.curb)then e=q end end end local yaw=math.atan2(e.dx,-e.dz)place({x=e.a.x+e.dx*250,y=0,z=e.a.z+e.dz*250,yaw=yaw})flow.protect=flow.time+9 flow.enabled=false frames(3)v.speed=0 v.cool=0 D.impact(v,80,-1,.1,"traffic")D.setVelocity(v,math.cos(yaw)*s,math.sin(yaw)*s)local x0,z0=v.x,v.z local rolls,high,nose,t=false,0,0,0
-for k=1,300 do frames(1,1/60)if v.tumble then rolls=true local f=v.tumble.frame high=math.max(high,v.tumble.b.p.Y)nose=math.max(nose,math.abs(f.LookVector.Y))t=k/60 elseif rolls then break end end
-report("CRASH81 roll",name,s,"rolled",rolls,string.format("middle up to %.1f (rest %.1f), nose %.2f, %.1f s, moved %.0f",high,rig.skin.meta.dims.height*.4,nose,t,math.sqrt((v.x-x0)^2+(v.z-z0)^2)))assert(high<6.5 and nose<.2,"it flies")end end flow.enabled=true
-do index=1 spawn()straight(0,X-640+13,1450,math.pi)local net=remote("Drivers")local x,z=X-640+40,1440 local function send(d)net.OnClientEvent:Fire(777002,x,0,z,.4,0,3,0x9A1C1C,d)end for _=1,40 do send(0)frames(1)task.wait(.03)if flow.remote[777002]and flow.remote[777002].obj then break end end local a=flow.remote[777002]assert(a and a.obj,"no car of the other player")local obj=a.obj local w=watch(obj:GetDescendants())for _=1,8 do send(3*4^5+2*4^4)frames(1)task.wait(.05)end local n,what=w.stop()local rec=G.trafficSkins[obj]
-report("CRASH81 other player",a.obj==obj and "same car"or "built anew","dents",rec and#rec.dents,"looks changed",n,what)assert(a.obj==obj and rec and#rec.dents>=1 and n==0,"other player's car")end
-do local list={}R.space.each(function(o)if not o.kind and not o.post and o.a<1.1 and o.b<1.1 and o.top-o.base>6 and not o.wood and not o.parked then local k=string.format("%.2f x %.2f x %.1f",o.a*2,o.b*2,o.top-o.base)local q=list[k]or{n=0,x=o.x-X,z=o.z}list[k]=q q.n+=1 end end)local out={}for k,q in pairs(list)do out[#out+1]={k=k,q=q}end table.sort(out,function(a,b)return a.q.n>b.q.n end)for i=1,math.min(24,#out)do report("CRASH81 thin",out[i].k,out[i].q.n,"at",math.floor(out[i].q.x),math.floor(out[i].q.z))end end
-report("CRASH81 PASS")
-end)
 local AR=G.arms
 AR.view=function()return VIEW end
 local function onFoot(at)
@@ -4890,6 +4763,75 @@ local function live_(s)local t=os.clock()while os.clock()-t<s do frames(1,1/60)t
 local function finger(x,y,processed)local o={Position=Vector3.new(x,y,0),UserInputType=Enum.UserInputType.Touch,UserInputState=Enum.UserInputState.Begin,KeyCode=Enum.KeyCode.Unknown}Input.TouchStarted:Fire(o,processed==true)return o end
 local function slide(o,x,y)o.Position=Vector3.new(x,y,0)o.UserInputState=Enum.UserInputState.Change Input.TouchMoved:Fire(o)end
 local function up(o,silent)o.UserInputState=Enum.UserInputState.End if not silent then Input.TouchEnded:Fire(o)Input.InputEnded:Fire(o)end end
+guard("arms",function()
+VIEW=Vector2.new(844,390)local S=AR.state
+local base=Vector3.new(R.origin-640+22,3.2,1460)local ch=onFoot(base)local hrp=ch.HumanoidRootPart
+AR.setMode("touch")live_(.3)
+local rs=RaycastParams.new()rs.FilterDescendantsInstances={ch}
+local bad={}
+for _,k in ipairs(module("Arms").ORDER)do
+local w=H.WEAPONS[k]local t=hold_(k)
+if not t then bad[#bad+1]=k.." no tool"continue end
+player:SetAttribute("Wanted",0)ch.Humanoid.Health=100 local far=w.melee and 5 or 20 local d=dummy(base+Vector3.new(0,0,far),true)d.Humanoid.MaxHealth=1e5 d.Humanoid.Health=1e5
+t:SetAttribute("Temp",0)t:SetAttribute("LockUntil",nil)t:SetAttribute("LoadingUntil",nil)
+if not w.melee then local r=H.profile[me].ammo[k]if r then r.clip=w.mag r.stock=w.reserve t:SetAttribute("Rounds",w.mag)t:SetAttribute("Stock",w.reserve)end end
+AR.lookUp()look(d.HumanoidRootPart.Position)street.shotAt=0 S.shown=nil
+local n0=armsRemote.sent.fire or 0 local clip0=t:GetAttribute("Rounds")or 0 local hp0=d.Humanoid.Health local peak=0
+local r=AR.rect.fire local o=finger(r.x,r.y)local t0=os.clock()while os.clock()-t0<1 do frames(1,1/60)peak=math.max(peak,S.pr)task.wait()end up(o)
+local sent=(armsRemote.sent.fire or 0)-n0 local used=w.melee and sent or clip0-(t:GetAttribute("Rounds")or 0)live_(.35)local dealt=hp0-d.Humanoid.Health local settled=S.pr
+local expect=math.min(w.mag or 99,math.floor(1/(w.rate*((w.auto or w.shells)and 1 or 1.2)+((w.auto or w.shells)and 0 or .05)))+1)
+local re="-"
+if not w.melee and k~="taser"then
+if(t:GetAttribute("Rounds")or 0)>=t:GetAttribute("Mag")then t:SetAttribute("Rounds",0)H.profile[me].ammo[k].clip=0 end
+street.reloadAt=0 AR.reload()task.wait(.05)local began=t:GetAttribute("LoadingUntil")~=nil frames(1)local ringOn=S.loadPart~=nil
+if w.reload<2 then live_(w.reload+.25)re=(began and "starts"or "NO")..(ringOn and " ring"or " NORING").." → "..tostring(t:GetAttribute("Rounds")).."/"..w.mag else t.Parent=bp task.wait(.05)re=(began and "starts"or "NO").." cancelled by switch: "..tostring(t:GetAttribute("LoadingUntil")==nil)t.Parent=ch frames(2)end
+end
+street.aiming=true live_(.45)local fov=camera.FieldOfView local ads=S.ads street.aiming=false live_(.1)
+report(string.format("%-9s sent %d used %d (about %d) damage %.0f kick %.1f° → %.2f° | reload %s | aim %.2f fov %.0f",k,sent,used,expect,dealt,math.deg(peak),math.deg(settled),re,ads,fov))
+if used<1 or used>expect+2 then bad[#bad+1]=k.." rate"end if not w.taser and not w.arc and dealt<=0 then bad[#bad+1]=k.." no damage"end
+d:Destroy()t.Parent=bp frames(1)
+end
+report("weapons with a problem",#bad,table.concat(bad,", "))
+player:SetAttribute("Wanted",0)
+hold_("rifle")live_(.2)local yaw0=street.yaw
+local f=AR.rect.fire local a=finger(f.x,f.y)local b=finger(520,150)slide(b,560,150)slide(b,600,160)local y1=street.yaw slide(a,f.x+5,f.y)slide(a,f.x+45,f.y)local y2=street.yaw
+report(string.format("two fingers: look finger turns %.1f°, the finger on FIRE turns %.1f°, firing %s",math.deg((y1-yaw0+math.pi)%(2*math.pi)-math.pi),math.deg((y2-y1+math.pi)%(2*math.pi)-math.pi),tostring(street.firing)))
+up(b)report("look finger up: still firing",street.firing)up(a,true)frames(1)report("fire finger lost without an event: firing",street.firing)
+a=finger(f.x,f.y)Input.WindowFocusReleased:Fire()report("application left: firing",street.firing,"touches",next(AR.touches)==nil and 0 or "LEFT")
+a=finger(f.x,f.y)street.menu=true frames(2)report("menu open: firing",street.firing or street.scripted)street.menu=false up(a)frames(2)
+a=finger(f.x,f.y)player:SetAttribute("OnFoot",false)frames(2)report("into the car: firing",street.firing,"touches",next(AR.touches)==nil and 0 or "LEFT","camera scripted",street.scripted)player:SetAttribute("OnFoot",true)frames(4)hold_("rifle")live_(.2)
+local r=AR.rect.aim a=finger(r.x,r.y)up(a)local on=street.aiming a=finger(r.x,r.y)up(a)report("aim button toggles",on,"→",street.aiming)
+r=AR.rect.crouch a=finger(r.x,r.y)up(a)live_(.5)report("crouch",S.crouch,"attribute",player:GetAttribute("Crouch"),"speed",ch.Humanoid.WalkSpeed,"hip",string.format("%.2f of %.2f",ch.Humanoid.HipHeight,S.hip))a=finger(r.x,r.y)up(a)live_(.3)
+r=AR.rect.card local t=AR.held()t:SetAttribute("Rounds",3)H.profile[me].ammo.rifle.clip=3 street.reloadAt=0 a=finger(r.x,r.y)up(a)task.wait(.05)report("tap on the card reloads",t:GetAttribute("LoadingUntil")~=nil)
+a=finger(r.x,r.y)live_(.4)report("card held: strip",AR.strip~=nil,"tiles",AR.strip and#AR.strip.tiles,"fits",AR.strip and string.format("%.0f %.0f of %d %d",AR.strip.tiles[#AR.strip.tiles].x+AR.strip.tiles[#AR.strip.tiles].w,AR.strip.tiles[#AR.strip.tiles].y+AR.strip.tiles[#AR.strip.tiles].h,AR.w,AR.h))up(a)AR.closeStrip()
+a=finger(100,300)slide(a,102,225)report("stick pushed far: touch role",AR.touches[a]and AR.touches[a].kind)up(a)
+t:SetAttribute("LoadingUntil",nil)
+local function assist(wall,mode)AR.setMode(mode or "touch")local d=dummy(base+Vector3.new(0,0,45),true)local w if wall then w=Instance.new("Part")w.Anchored=true w.Size=Vector3.new(20,14,1)w.Position=base+Vector3.new(0,4,25)w.Parent=workspace end
+look(d.HumanoidRootPart.Position+Vector3.new(0,.7,0))street.yaw+=math.rad(2.6)AR.lookUp()street.aiming=true frames(1)local slow=AR.slow local y=street.yaw local n=0 for q=1,60 do frames(1,1/60)if q%6==0 then AR.lookUp()end end
+local g=math.deg(street.yaw-y)street.aiming=false d:Destroy()if w then w:Destroy()end AR.setMode("touch")return string.format("slow %.2f, pulled %.2f° in 1 s",slow or 1,g)end
+report("aim assist, touch:",assist())report("behind a wall:",assist(true))report("mouse:",assist(false,"mouse"))AR.set.assist=0 report("switched off:",assist())AR.set.assist=1
+look(base+Vector3.new(0,2,60))for _,q in ipairs({{"front",0,30},{"right",-30,0},{"behind",0,-30},{"left",30,0}})do local h0=ch.Humanoid.Health R.damagePlayer(player,ch.Humanoid,1,base+Vector3.new(q[2],1,q[3]))frames(2)report("hit from",q[1],"arc",string.format("%.0f°",(AR.arc.f.Rotation+180)%360-180),"health",h0,"→",ch.Humanoid.Health)task.wait(1.6)end ch.Humanoid.Health=100
+local d=dummy(base+Vector3.new(0,0,30),true)d.Humanoid.MaxHealth=1e5 d.Humanoid.Health=1e5 local function lost()local x=1e5-d.Humanoid.Health d.Humanoid.Health=1e5 return x end
+t=hold_("rifle")live_(.3)lost()local dir=Vector3.new(0,0,1)local org=hrp.Position+Vector3.new(0,1,0)local function full()local q=H.profile[me].ammo.rifle q.clip=30 q.stock=120 t:SetAttribute("LoadingUntil",nil)t:SetAttribute("Temp",0)t:SetAttribute("LockUntil",nil)task.wait(.3)end
+full()for _=1,40 do armsRemote:FireServer("fire",org,dir,true,t)end task.wait(.05)report("40 shots in one moment: rounds used",30-H.profile[me].ammo.rifle.clip)
+full()lost()armsRemote:FireServer("fire",org+Vector3.new(0,0,25),dir,true,t)task.wait(.05)report("origin 25 studs away: damage",lost())
+full()armsRemote:FireServer("fire",org,Vector3.new(1,0,0),true,t,d.HumanoidRootPart,Vector3.zero)task.wait(.05)report("aim 90° aside with a claimed target: damage",lost())
+local wl=Instance.new("Part")wl.Anchored=true wl.Size=Vector3.new(20,14,1)wl.Position=base+Vector3.new(0,4,15)wl.Parent=workspace full()armsRemote:FireServer("fire",org,dir,true,t,d.HumanoidRootPart,Vector3.zero)task.wait(.05)report("through a wall: damage",lost())wl:Destroy()
+full()armsRemote:FireServer("fire",org,Vector3.new(0/0,0,1),true,t)armsRemote:FireServer("fire",org,dir,true,bp:FindFirstChildWhichIsA("Tool"))armsRemote:FireServer("prefs",1e9)armsRemote:FireServer("prefs","x")armsRemote:FireServer("fire")task.wait(.05)report("not a number, foreign tool, rubbish: damage",lost())
+H.profile[me].owned.rifle=nil full()armsRemote:FireServer("fire",org,dir,true,t)task.wait(.05)report("weapon not owned: damage",lost())H.profile[me].owned.rifle=true
+full()armsRemote:FireServer("fire",org,(d.HumanoidRootPart.Position+Vector3.new(1.0,0,0)-org).Unit,true,t,d.HumanoidRootPart,Vector3.zero)task.wait(.05)report("honest shot: damage",lost())do local q=RaycastParams.new()q.FilterDescendantsInstances={ch}local to=d.HumanoidRootPart.Position-org local h=workspace:Raycast(org,to*1.2,q)report("dummy",d.HumanoidRootPart.Position-org,d.Humanoid.Health,h and h.Instance:GetFullName(),h and h.Distance)end
+d:Destroy()player:SetAttribute("Wanted",0)
+AR.crouch(true)local cop=dummy(base+Vector3.new(4,0,20),true)cop:SetAttribute("Aim",true)AR.lookUp()for _=1,40 do AR.gestures(1/60)end
+local function deg(m,p,j)local q=m:FindFirstChild(p)q=q and q:FindFirstChild(j)return q and string.format("%.0f°",math.deg((q.Transform:ToEulerAnglesXYZ())))or "none"end
+report("crouch: hip",deg(ch,"LeftUpperLeg","LeftHip"),"knee",deg(ch,"LeftLowerLeg","LeftKnee"),"officer aims, arm",deg(cop,"RightUpperArm","RightShoulder"))AR.crouch(false)for _=1,60 do AR.gestures(1/60)end report("stands again: hip",deg(ch,"LeftUpperLeg","LeftHip"))cop:Destroy()
+hold_("ak")local q=H.profile[me].ammo.ak q.clip=30 AR.held():SetAttribute("LoadingUntil",nil)local function cost(n)local t=os.clock()for k=1,n do AR.tick(1/60,true)AR.gestures(1/60)if k%20==0 then task.wait()t+=0 end end return(os.clock()-t)/n*1000 end
+local t0,sum,n_=0,0,0 for k=1,300 do if k%6==0 then task.wait()end t0=os.clock()AR.tick(1/60,true)AR.gestures(1/60)sum+=os.clock()-t0 n_+=1 end local calm=sum/n_*1000 street.mouseFire=true sum,n_=0,0 for k=1,300 do if k%3==0 then task.wait()end t0=os.clock()AR.tick(1/60,true)sum+=os.clock()-t0 n_+=1 end street.mouseFire=false
+report(string.format("module Arms per frame: %.2f ms, while firing %.2f ms",calm,sum/n_*1000))player:SetAttribute("Wanted",0)
+do local ped for _,m in ipairs(ny:GetDescendants())do if m:IsA("Humanoid")and m.Parent:FindFirstChild("HumanoidRootPart")then ped=m.Parent break end end
+if ped then local at=ped.HumanoidRootPart.Position local from=at+Vector3.new(0,0,-9)S.marks=0 armsRemote.OnClientEvent:Fire("volley",me.UserId,from,{{at+Vector3.new(0,0,9),false,false}},false,"pistol")frames(2)report("a shot at a pedestrian: kill mark",S.marks>0 and S.markKind)end end
+local n=0 for _,m in ipairs(ny:GetDescendants())do if m:IsA("Humanoid")then n+=1 end end report("pedestrians in the scene",n)
+if player:GetAttribute("OnFoot")then player:SetAttribute("OnFoot",false)frames(4)end
+end)
 local function marcher(ch)
 local group=workspace:FindFirstChild("MidtownPatrol")local rp=RaycastParams.new()rp.RespectCanCollide=true rp.FilterDescendantsInstances={group,ch}rp.FilterType=Enum.RaycastFilterType.Exclude
 return function(dt)for _,m in ipairs(group:GetChildren())do local h,r=m:FindFirstChildOfClass("Humanoid"),m:FindFirstChild("HumanoidRootPart")if h and r and h.Health>0 then

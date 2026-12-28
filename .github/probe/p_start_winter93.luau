@@ -1,4 +1,4 @@
-local PART={start=true,airport=true}
+local PART={start=true,winter93=true}
 
 local REAL=game
 local T0=os.clock()
@@ -3327,7 +3327,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30)soundLabel.Size=UDim2.fromOffset(420,20
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text=""soundLabel.Parent=hud
 local versionTag=soundLabel:Clone()versionTag.Position=UDim2.new(0,8,1,-24)versionTag.TextSize=11 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R96"versionTag.Parent=hud
+versionTag.Text="NYD R97"versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
 local s=Instance.new("Sound")
@@ -4745,75 +4745,6 @@ report(string.format("roads %d: %d streets of %d, drove %.0f studs in %.0f s, ob
 for i=1,math.min(#bad,25)do report("  ",bad[i])end
 flow.enabled=true
 end)end
-guard("airport",function()
-local X=R.origin
-local entry
-for _,q in ipairs(R.extra)do if q.id=="liberty"then entry=q end end
-assert(entry and entry.p.X==X+5600)
-local A=G.airport
-local Ch=module("Chase")
-local net=chase.net
-local e,s=net.locate(X+2400,2600)
-local g,t=net.locate(X+5600,2600)
-local legs,len,_,ok=Ch.route(net,e,s,1,g,t,{reach=4000})
-report("FIELD police route",#legs,len,ok)
-assert(ok and math.abs(len-3200)<5)
-for _,speed in ipairs({60,200})do
-for _,dir in ipairs({1,-1})do
-local x=dir==1 and 2350 or 5600
-local z=2600+dir*9
-local car=D.start({x=X+x,z=z,y=0,yaw=math.pi/2*dir})
-local peak,grade,jump=0,0,0
-for j=1,math.ceil(3260*120/speed)do
-local y,px=car.y,car.x
-car.speed=speed car.travel=car.yaw
-D.step(R,Motors[1],car,0,0,false,1/120)
-peak=math.max(peak,car.y)
-grade=math.max(grade,math.abs(car.grade))
-jump=math.max(jump,math.abs(y-car.y))
-assert((car.x-px)*dir>speed/150 and car.serial==0 and car.y>-.6 and not car.airborne,"bridge contact at "..(car.x-X).." y "..car.y.." z "..car.z.." serial "..car.serial.." air "..tostring(car.airborne).." step "..(car.x-px).." wall "..(car.obstacle and string.format("%.0f %.0f half %.0f %.0f y %.1f..%.1f",car.obstacle.x-X,car.obstacle.z,car.obstacle.a,car.obstacle.b,car.obstacle.base,car.obstacle.top)or"-"))
-if j%240==0 then task.wait()end
-end
-report("FIELD crossing",speed,dir,car.x-X,peak,grade,jump)
-assert(peak>36 and peak<39 and jump<.18)
-end
-end
-local floor=workspace:FindFirstChild("LibertyGround")
-assert(floor,"no pedestrian deck")
-local rp=RaycastParams.new()rp.RespectCanCollide=true
-for x=2830,4500,4 do
-local y=R.viaduct(X+x)
-local ray=workspace:Raycast(Vector3.new(X+x,y+3,2607),Vector3.new(0,-5,0),rp)
-assert(ray and math.abs(ray.Position.Y-y)<.26,"missing server slab "..x)
-end
-for z=2450,2560,2 do
-local ray=workspace:Raycast(Vector3.new(X+5600,6,z),Vector3.new(0,-9,0),rp)
-assert(ray and math.abs(ray.Position.Y)<.3,"entrance "..z)
-end
-assert(not workspace:Raycast(Vector3.new(X+5600,3,2550),Vector3.new(0,0,-94),rp),"closed entrance")
-local v0={x=X+5600,z=2450}
-for i=1,90 do A.tick(v0,.08)if i%6==0 then task.wait()end end
-report("FIELD hall",#A.people,#A.bags,#A.tiles,"planes",A.a~=nil,A.b~=nil,A.fly~=nil,"announcement",A.pa.IsLoaded)
-assert(#A.people>=8 and#A.bags==6 and A.a and A.b and A.fly)
-local seen={}
-place({x=X+3610,z=2609,y=37,yaw=math.pi/2})
-for i=1,360 do
-frames(1,1/30,8)
-for _,a in ipairs(flow.cars)do
-if a.x and a.x>X+2990 and a.x<X+4240 and math.abs(a.z-2600)<28 then
-local y=R.viaduct(a.x)
-assert(math.abs(a.y-y)<.5,"floating traffic")
-seen[a.id]=true
-end
-end
-if i%30==0 then task.wait()end
-end
-report("FIELD traffic",next(seen))
-assert(next(seen),"no bridge traffic")
-A.tick({x=X,z=1100},.1)
-assert(not A.zones.hall and not A.zones.plaza and not A.zones.field)
-report("FIELD PASS")
-end)
 report(string.format("frame time avg %.1f ms worst %.0f ms over %d frames",total/math.max(count,1)*1000,worst*1000,count))worst,total,count=0,0,0
 local AR=G.arms
 AR.view=function()return VIEW end
@@ -4840,6 +4771,40 @@ if way>.02 then local dir=d.Unit local hit=workspace:Blockcast(CFrame.new(at),Ve
 local f=r:FindFirstChildOfClass("AlignOrientation")local look=f and f.Enabled and f.CFrame.LookVector or d.Magnitude>.2 and d.Unit or r.CFrame.LookVector
 m:PivotTo(CFrame.lookAt(at,at+Vector3.new(look.X,0,look.Z)))end end end
 end
+guard("winter93",function() 
+local V=Vector3.new local W=module("Winter")local S=H.atelier.winter local ch=player.Character local t0=os.clock()
+assert(W.weeks(os.time({year=2026,month=12,day=27,hour=12}))and W.weeks(os.time({year=2027,month=1,day=14,hour=12}))and not W.weeks(os.time({year=2027,month=1,day=16,hour=12}))and not W.weeks(os.time({year=2026,month=7,day=4,hour=12})),"wrong weeks")
+report("WINTER93 season",G.winter,S~=nil,G.snow~=nil)assert(G.winter and S and G.snow,"no winter")
+local shelf=REAL:GetService("ReplicatedStorage"):FindFirstChild("NYDAssets")
+while not G.treeKit(true)and os.clock()-t0<70 do wait_(1)end
+local src=shelf:FindFirstChild("r93_plane_snow")for _,p in ipairs(src and src:GetDescendants()or{})do if p:IsA("MeshPart")then local sa=p:FindFirstChildOfClass("SurfaceAppearance")local a,b,c=p.CFrame:ToOrientation()report("WINTER93 import",p.Name,tostring(p.Size),tostring(p.Position),string.format("%.2f %.2f %.2f",a,b,c),sa and sa.AlphaMode.Name or "no surface",p.TextureID,p.RenderFidelity.Name,p.DoubleSided)end end
+while not G.snow.ready and os.clock()-t0<90 do wait_(1)end assert(G.snow.ready,"no big tree")
+assert(G.treeKit(true),"the trees have not come")
+do local m=Instance.new("Model")m.Parent=workspace for _,h in ipairs({8,30})do for id=0,8 do local p=G.shoot(m,CFrame.new(0,0,0),h,id,3)local sa=p:FindFirstChildOfClass("SurfaceAppearance")assert(sa and sa.AlphaMode==Enum.AlphaMode.Transparency,"white cards instead of leaves")local low=p.Position.Y-p.Size.Y/2 assert(low<0 and low>-h*.08 and p.Position.Y+p.Size.Y/2>h*.85 and p.Position.Y+p.Size.Y/2<h*1.4,string.format("a tree of %d stands from %.1f to %.1f",h,low,p.Position.Y+p.Size.Y/2))end end m:Destroy()local sa=G.snow.tree:FindFirstChildOfClass("SurfaceAppearance")assert(sa and sa.AlphaMode==Enum.AlphaMode.Transparency,"the big tree is not cut out")end
+local foot=W.tree(R)local star=G.snow.star assert(math.abs(foot:PointToObjectSpace(star.Position).Y-(1.0258*W.TALL+W.RISE))<.1 and G.snow.tree.Position.Y-G.snow.tree.Size.Y/2>.8,"the tree stands in the ground")report("WINTER93 star",tostring(foot:PointToObjectSpace(star.Position)),"tree",tostring(foot:PointToObjectSpace(G.snow.tree.Position)))
+local x=shelf:FindFirstChild("r93_xmas")for _,p in ipairs(x:GetDescendants())do if p:IsA("MeshPart")then report("WINTER93 xmas import",p.Name,tostring(p.Size),tostring(p.Position))end end
+local function at_(cf)ch:PivotTo(cf)for _=1,10 do frames(2)task.wait(.05)end end
+player:SetAttribute("InParking",nil)player:SetAttribute("InApartment",nil)footAction()wait_(1.5)if not street.on then footAction()wait_(1.5)end report("WINTER93 on foot",street.on)
+at_(foot*CFrame.new(-25,3.5,23))local r=ch.HumanoidRootPart
+local count,ballsOf,snow,grass=0,0,0,0 local t1=os.clock()
+while os.clock()-t1<25 do frames(6,1/20)task.wait(.1)end
+for _,p in ipairs(workspace:GetDescendants())do if p:IsA("MeshPart")and p.Name=="Tree"then count+=1 elseif p:IsA("BasePart")then if p.Material==Enum.Material.LeafyGrass and p:IsA("Part")and p.Shape==Enum.PartType.Ball then ballsOf+=1 elseif p.Material==Enum.Material.Snow then snow+=1 elseif p.Material==Enum.Material.Grass then grass+=1 if grass<9 then report("WINTER93 grass",p:GetFullName(),tostring(p.Size))end end end end
+report("WINTER93 trees",count,"old round crowns left",ballsOf,"snow",snow,"grass",grass)report("WINTER93 exchanged",G.grown)assert(count>12 and snow>0 and ballsOf<count,"the city has not changed")
+do local q0=G.quality local one for _,p in ipairs(workspace:GetDescendants())do if p:IsA("MeshPart")and p.Name=="Tree"and p.Size.Y>20 and p.Transparency==0 and not p:FindFirstAncestor("NYDWood")then one=p break end end assert(one,"no light tree")
+local clock_=os.clock()+100 for _,q in ipairs({4,3,2,1})do G.quality=q clock_+=1 G.woods(one.Position,clock_)local full,shade=0,0 for _,p in ipairs(workspace.NYDWood:GetChildren())do if p.Position.Y>-500 then full+=1 end end report("WINTER93 trees near the camera",G.woodNear,"of",G.woodAll,"level",q,"full ones",full)assert(full==G.woodNear and full<=({0,8,15,24})[q]and(q==1)==(full==0)and(one.Transparency==1)==(q>1),"wrong trees near the camera")end
+G.quality=4 clock_+=1 G.woods(one.Position,clock_)clock_+=1 G.woods(one.Position+V(0,0,1200),clock_)assert(one.Transparency==0,"a tree is gone after one has passed")G.quality=q0 end
+local pr=H.profile[me]pr.life.gift=nil local day=os.time({year=2026,month=12,day=27,hour=12})local cash=pr.cash
+assert(S.gift(me,day)==2500 and S.gift(me,day)=="late"and pr.cash==cash+2500,"first present")assert(S.gift(me,day+86400)==5000 and S.gift(me,day+3*86400)==2500,"the row of days")
+assert(S.gift(me,os.time({year=2027,month=1,day=1,hour=12}))==20270,"New Year")for i=2,9 do S.gift(me,os.time({year=2027,month=1,day=i,hour=12}))end assert(pr.life.gift.n==9,"row "..pr.life.gift.n)
+at_(foot*CFrame.new(0,3.5,70))assert(S.gift(me,day)=="far","a present from afar")pr.life.gift=nil pr.cash=cash
+for i=1,8 do frames(2,1/20)task.wait(.05)end report("WINTER93 button",G.snow.button.Visible,tostring(G.snow.button.Position),tostring(G.snow.button.Size))assert(G.snow.button.Visible,"no button at the tree")
+local id=S.throw(me,V(0,.1,-1))assert(type(id)=="number"and S.throw(me,V(0,.1,-1))==false,"no pause between throws")assert(not S.throw(me,V(0,0,0)),"empty direction")
+local t2=os.clock()while S.balls[id]and os.clock()-t2<6 do task.wait(.05)frames(1,1/20)end assert(not S.balls[id],"a snowball flies for ever")report("WINTER93 snowball",string.format("%.1f s",os.clock()-t2))
+G.snow.splash()assert(#G.snow.patches==7)for i=1,40 do frames(1,1/20)end assert(#G.snow.patches==0,"snow stays on the screen")
+at_(foot*CFrame.new(0,3.5,420))for i=1,8 do frames(2,1/20)task.wait(.05)end assert(not G.snow.button.Visible,"the button is there far from the tree")
+task.wait(.5)assert(not S.throw(me,V(0,.1,-1)),"a snowball in the middle of the city")
+G.snow.midnight()report("WINTER93 snowfall",G.light.snow,workspace:FindFirstChild("NYDSnow")~=nil,"rain",G.light.rain)assert(G.light.rain==0,"rain in winter")report("WINTER93 PASS")
+end)
 local qaEngineRoles={SE11_ffffff_bay=true,SE12_ffffff_rails=true,SE13_ffffff_bankl=true,SE14_ffffff_bankr=true,SE15_ffffff_ducts=true,SE16_ffffff_housing=true,SE17_ffffff_ribs=true,SE18_ffffff_fittings=true}
 local qaEngineID=107009182757896 
 local function qa65matrix(q)
