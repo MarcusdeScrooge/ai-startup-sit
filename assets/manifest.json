@@ -2555,6 +2555,18 @@
     "assetId": "86977906788146",
     "type": "Image"
   },
+  "textures/r119_rush1.png": {
+    "assetId": "93244922493374",
+    "type": "Image"
+  },
+  "textures/r119_rush2.png": {
+    "assetId": "124023445206391",
+    "type": "Image"
+  },
+  "textures/r119_vignette.png": {
+    "assetId": "83063623066032",
+    "type": "Image"
+  },
   "textures/r63_gothic_relic_ivory.png": {
     "assetId": "136615313636708",
     "type": "Image"
