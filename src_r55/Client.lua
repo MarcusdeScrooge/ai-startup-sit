@@ -1626,6 +1626,7 @@ function G.askRide(uid,name,done)
     task.delay(26,function() if s.Parent then s:Destroy() end end)
 end
 -- R102: the chain saw opens a parked car faster than the pick, and the whole street hears it
+flow.calm=function() return player:GetAttribute("Peace")==true end -- R104: in peace nobody rams
 flow.onSawn=function(p,obj)
     local x,_,z=flow:bay(p) flow:hoot(p) footRemote:FireServer("alarm",Vector3.new(x,0,z)) ui:message("ЗАМОК СРЕЗАН  •  САДИТЕСЬ, ПОЛИЦИЯ УЖЕ ЕДЕТ",3,now)
 end

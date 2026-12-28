@@ -2208,7 +2208,7 @@ if G.driverPool and a.driverFrame then G.driverPool:pose(a,a.driverFrame,dt,G.qu
                 end
                 a.last=a.frame or a.last and a.last:Lerp(goal,math.min(1,dt*13)) or goal
                 -- R104: cars of players push one another: every device moves its own car, the other one weighs what it weighs
-                if a.stamp and self.time-a.stamp<.7 and not a.frame and not garage and not self.footMode and not self.realCar and not v.tumble and not a.tilt and self.time>(self.protect or 0) and owner and not owner:GetAttribute("Peace") and not game:GetService("Players").LocalPlayer:GetAttribute("Peace") then
+                if a.stamp and self.time-a.stamp<.7 and not a.frame and not garage and not self.footMode and not self.realCar and not v.tumble and not a.tilt and self.time>(self.protect or 0) and not (owner and owner:GetAttribute("Peace")) and not (self.calm and self.calm()) then
                     local at=a.last.Position local ex,ez=at.X-v.x,at.Z-v.z local pace=math.abs(v.speed)*dt+3
                     if ex*ex+ez*ez<(19+pace)^2 and math.abs(at.Y-(v.y or 0))<4 then
                         local b=a.box or {} a.box=b local look=a.last.LookVector local d=a.obj:GetAttribute("Kit") and G.V3 and G.V3[a.obj:GetAttribute("Kit")]
