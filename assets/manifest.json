@@ -655,8 +655,32 @@
     "assetId": "77080021794916",
     "type": "Model"
   },
+  "models/r107_house_casa.glb": {
+    "assetId": "75504290812954",
+    "type": "Model"
+  },
+  "models/r107_house_casa2.glb": {
+    "assetId": "131308869257679",
+    "type": "Model"
+  },
+  "models/r107_house_ranch.glb": {
+    "assetId": "110892916837117",
+    "type": "Model"
+  },
+  "models/r107_house_ranch2.glb": {
+    "assetId": "100749704677479",
+    "type": "Model"
+  },
   "models/r107_roads.glb": {
     "assetId": "89191022903320",
+    "type": "Model"
+  },
+  "models/r107_room_casa.glb": {
+    "assetId": "103716691336228",
+    "type": "Model"
+  },
+  "models/r107_room_ranch.glb": {
+    "assetId": "98205768853762",
     "type": "Model"
   },
   "models/r49_challenger_v3.glb": {
