@@ -580,7 +580,7 @@ a.driverState="alive"a.spilled=nil a.driverEpoch=(a.driverEpoch or 0)+1 a.driver
     for i,e in ipairs(R.links) do
         if e.len>300 then
             -- denser city streets: a car every ~300 studs, alternating directions
-            local n=e.jail and 0 or e.airport and 1 or e.airportApproach and 20 or math.max(1,math.floor(e.len/300)) -- few cars on the bridge and the island
+            local n=e.jail and 0 or e.coral or e.airport and 1 or e.airportApproach and 20 or math.max(1,math.floor(e.len/300)) -- few cars on the bridge and the island
             for k=1,n do
                 local q=(k+i)%2==0 and 1 or -1
                 -- lane centres between the kerbs (R49): inner and outer lane, never the pavement

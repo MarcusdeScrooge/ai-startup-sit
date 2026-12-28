@@ -658,7 +658,7 @@ function NY.build(G,R,folder,progress)
     end
     for _,side in ipairs({-1,1}) do
         for i=0,29 do
-            local away=side==1 and -1460+202*i>1300 and -1460+202*i<3900 and 3080 or side==-1 and -1460+202*i>200 and 2100 or 0 -- R70: LIBERTY FIELD lies there now, the far bank stands behind it
+            local away=side==1 and -1460+202*i<3900 and 3080 or side==-1 and -1460+202*i>200 and 2100 or 0 -- R70: LIBERTY FIELD lies there now, R106: and the new districts, the far bank stands behind them
             local f=C(X+side*(4360+away+130*sin(i*8)),0,-1460+202*i)
             local h=90+(i*137+side*41)%327
             local skyline=P(folder,f*C(0,h/2-9,0),164,h,161,0x647783,stone)
@@ -730,7 +730,7 @@ function NY.build(G,R,folder,progress)
         for j=0,45 do
             local z=-1490+j*130
             local t=C(X+2927,0,z)
-            local open=abs(z-2600)>52
+            local open=abs(z-2600)>52 and not R.gap(z,14)
             for _,row in ipairs(R.piers) do if abs(z-row[1])<36 then open=false end end
             if R.beach and z>R.beach[2]-10 and z<R.beach[4]+10 then open=false end
             if open then beacon(folder,t) end
@@ -745,7 +745,7 @@ function NY.build(G,R,folder,progress)
                         P(m,t*C(-22,-.042,k*18.57),67,.024,.135,0x666B69,stone)
                         local f=t*C(9,0,k*18.57)
                         for s=-2,2 do
-                            local clear=abs(f.Position.Z+s*3.1-2600)>40 and not (R.beach and f.Position.Z+s*3.1>R.beach[2]-1 and f.Position.Z+s*3.1<R.beach[4]+1)
+                            local clear=abs(f.Position.Z+s*3.1-2600)>40 and not R.gap(f.Position.Z+s*3.1,1) and not (R.beach and f.Position.Z+s*3.1>R.beach[2]-1 and f.Position.Z+s*3.1<R.beach[4]+1)
                             for _,row in ipairs(R.piers) do
                                 if abs(f.Position.Z+s*3.1-row[1])<row[3]*.5 then clear=false break end
                             end

@@ -172,6 +172,7 @@ function Skies.new(G,player)
         local room=not S.presentation and player and player:GetAttribute("InStore") and player:GetAttribute("Room") or nil
         -- R92: a painted room with the living city behind its glass: the city keeps its hour, only what lies under a roof is lit evenly
         local home=player and player:GetAttribute("InApartment") local view=not S.presentation and (room and S.views and S.views[room] or home and not player:GetAttribute("InParking") and not player:GetAttribute("InStore") and S.views and S.views[home]) or nil
+        if not view and not S.presentation and not room and player and S.views then local park=player:GetAttribute("InParking") view=park and S.views["park:"..tostring(park)] or nil end -- R106: a painted garage
         if view then room=nil end
         if S.presentation then
             if not S.studioApplied then studioLook() S.studioApplied=true end

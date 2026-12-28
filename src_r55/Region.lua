@@ -164,6 +164,11 @@ do -- R97: 42nd Street runs on west over the causeway to LUNA SHORE (module Luna
     road(-2760,1850,-4400,1850,"LUNA SHORE",22) local e=R.links[#R.links] e.airport=true e.luna=true
     road(-4386,1866,-4386,104,"BLACKROCK ROAD",13) e=R.links[#R.links] e.airport=true e.jail=true -- R104: from there north to the prison (module Jail)
 end
+do -- R106: CORAL BAY in the East River (module Coral draws it): the boulevard on the beach, the street at the lagoon and three ways between them
+    local n=#R.links road(2715,900,5440,900,"OCEAN DRIVE",22) road(3640,690,5300,690,"LAGOON STREET",22)
+    for _,x in ipairs({3640,4470,5300}) do road(x,690,x,900,"CORAL BAY",22) end
+    for i=n+1,#R.links do R.links[i].airport=true R.links[i].coral=i==n+1 and 7 or i==n+2 and 4 or 1 end
+end
 -- height and slope of the bridge at a world x
 function R.viaduct(x)
     local d=x-R.origin-2850
@@ -228,9 +233,12 @@ R.stunt={-4330,2060,-3690,2960} -- R97: the arena of LUNA SHORE
 R.piers={{-674,102,38,"YORKVILLE"},{628,124,44,"SUTTON"},{1990,152,52,"MIDTOWN"},{3108,110,40,"MURRAY"},{3945,131,46,"BELLEVUE"}}
 -- R54: a spit of land with the beach house between two piers (module Villa): from x to x, from z to z beyond the quay
 R.beach={2936,1135,3336,1465}
+R.GAPS={{866,934}} -- R106: where a causeway leaves the east quay
+function R.gap(z,m) for _,g in ipairs(R.GAPS) do if z>g[1]-(m or 0) and z<g[2]+(m or 0) then return true end end return false end
 function R.quay(emit)
     local last=R.bounds.north
     local function shoreline(z)
+        for _,g in ipairs(R.GAPS) do if last<g[1] and z>g[2] then emit("SeaWall",R.origin+2936,(last+g[1])*.5,2.3,g[1]-last) last=g[2] end end
         emit("SeaWall",R.origin+2936,(last+z)*.5,2.3,z-last)
     end
     for _,row in ipairs(R.piers) do
@@ -300,6 +308,7 @@ local function boutique(lot,x,z,side,key,name,deep,inner)
 end
 boutique(47,198,814,1,"relic","STERLING SAINTS",104,{44,17.5,30})
 boutique(48,198,950,1,"time","CORONEX",76,{42,13.5,28})
+pinNY("Coral Bay","ИСТ-РИВЕР","Пляж, отели, гидроциклы и автосходка",3560,890,90)
 pinNY("Luna Shore","ГУДЗОН","Остров-парк: колесо, горки, стант-арена и драг-полоса",-3470,1850,270)
 R.salons[3]={lot=145,boutique="palisade",name="PALISADE",front=CFrame.new(-10256,0,1127.4)*TURN,room=CFrame.new(-10287,63,1172)*TURN,inner={38,13,27}}
 
@@ -313,7 +322,7 @@ local function flat(key,id,title,price,x,z,turn,bw,bd,y,door,o)
     local wide=o and (o.wide or o.wing and 113.5) or 66
     local shift=o and o.wing and -24 or 0
     local f={key=key,id=id,title=title,price=price,bw=bw,bd=bd,y=y,wide=wide,mid=mid,
-        base=mid*CFrame.new(shift,0,-bd/2+21.4),door=door,wing=o and o.wing,look=o and o.look,gate=o and o.gate,room=o and o.room,tall=o and o.tall or 15,perk=o and o.perk,porch=o and o.porch,under=o and o.under,start=o and o.start,outer=o and o.outer,desc=o and o.desc} -- gate: the car park, where the road is near
+        base=mid*CFrame.new(shift,0,-bd/2+21.4),door=door,wing=o and o.wing,look=o and o.look,gate=o and o.gate,room=o and o.room,tall=o and o.tall or 15,perk=o and o.perk,porch=o and o.porch,under=o and o.under,start=o and o.start,outer=o and o.outer,desc=o and o.desc,deep=o and o.deep,face=o and o.face} -- gate: the car park, where the road is near
     R.flats[#R.flats+1]=f R.flatBy[key]=f
 end
 local function at(x,z,turn) return CFrame.new(R.origin+x,0,z)*CFrame.Angles(0,turn*math.pi/2,0) end
@@ -348,6 +357,15 @@ do -- SOLITUDE: base = the middle of the hall, its glass looks north at the ligh
     R.flats[#R.flats+1]={key="isle",id="isle",title="SOLITUDE",price=4500000,villa=true,isle=true,base=base,mid=base,bw=84,bd=48,y=1,wide=82,deep=44,tall=24,room="room_isle",outer="house_isle",look="white",
         desc="Частный остров в открытом море. Дом с маяком, бассейн, пляж. Попасть можно только на вертолёте: площадка у терминала на LUNA SHORE",
         door=base*CFrame.new(2.4,-.9,23.6)*CFrame.Angles(0,math.pi,0),gate=at(-3447.4,931.6,3),start={-3428,940,math.pi}} R.flatBy.isle=R.flats[#R.flats]
+end
+-- R106: homes of CORAL BAY (tools/rooms/azur.py, coral.py). PELICAN SUITE: the top floor of the hotel, its glass looks at the sea; face: the front of the house model looks the same way.
+-- VILLA AZUR stands on the beach at the end of the boulevard: base = the middle of the hall, front to the north, glass to the sea
+flat("pelican","pelican","PELICAN SUITE",135000,3990,836,2,66,54,47,at(3990,858,2),{room="room_pelican",tall=13,wide=46,deep=34,look="white",gate=at(4038,860,2),outer="deco_pelican",face=math.pi,desc="CORAL BAY, верхний этаж отеля PELICAN: арт-деко, кровать под аркой, неоновый фламинго и море в окнах. Гараж ниже уровня моря"})
+do
+    local base=at(5384,1010,2)*CFrame.new(0,1,0)
+    R.flats[#R.flats+1]={key="azur",id="azur",title="VILLA AZUR",price=2900000,villa=true,bay=true,base=base,mid=base,bw=76,bd=48,y=1,wide=74,deep=44,tall=22,room="room_azur",outer="house_azur",look="white",
+        desc="CORAL BAY, прямо на пляже: два этажа, ваша машина на подиуме в гостиной, лестница вокруг пальмы, бассейн у моря, гараж ниже уровня моря и своя вертолётная площадка",
+        door=base*CFrame.new(21.5,-.9,23.6)*CFrame.Angles(0,math.pi,0),gate=at(5455,942,0),start={5420,888,-math.pi/2}} R.flatBy.azur=R.flats[#R.flats]
 end
 -- R92: AURORA, the restaurant in a tower of the same street as the first homes: a storey open to the city like a flat, but nobody's
 R.aurora={key="lot148",id="aurora",title="AURORA",bw=106,bd=94,y=180,wide=66,tall=15,mid=at(593,1176,0)+Vector3.new(0,180,0),base=at(593,1176,0)*CFrame.new(0,180,-47+21.4),door=at(593,1127.4,0),room="room_aurora"}

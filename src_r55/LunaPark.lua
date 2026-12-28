@@ -52,6 +52,7 @@ local function text(p,face,words,color,font,o)
     local l=Instance.new("TextLabel") l.Name="Words" l.BackgroundTransparency=1 l.Size=UDim2.fromScale(.94,.86) l.Position=UDim2.fromScale(.03,.07) l.Font=font or Enum.Font.GothamBlack l.TextScaled=true l.TextColor3=rgb(color) l.Text=words l.Parent=g
     return l
 end
+Park.raise,Park.part,Park.text,Park.set=raise,part,text,set -- R106: module CoralView builds with the same tools
 local N=Enum.NormalId
 -- c: G,R,player,street,Peds,net,say(text,seconds),chime(),freeze(on),car() -> v,night() -> is it dark
 function Park.client(c)

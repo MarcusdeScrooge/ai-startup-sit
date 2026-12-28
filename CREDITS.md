@@ -267,3 +267,5 @@ R101, семь машин в продаже (модели с Sketchfab, CC BY 4.
 - БАРС 4X4: «Tiger», haraldina, https://sketchfab.com/3d-models/af522550ffa8419db854c94461cab414
 - KYBER 6X6: «Tesla CyberTruck 6*6 Sahara-Sport SDC», Lambo_SC04, https://sketchfab.com/3d-models/58045e65735c4dc3871aa2f165c1bf19
 - AGERRA RS: «Koenigsegg Agera RS», RongstadJ, https://sketchfab.com/3d-models/a30e098257254fcfa1323f2841e26d13
+
+- Шум прибоя CORAL BAY (R106): синтезирован для игры (tools/rooms), чужих записей нет.
