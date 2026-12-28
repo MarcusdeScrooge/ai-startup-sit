@@ -45680,7 +45680,7 @@ do
     -- R104: UNIT 9 and BLACKROCK (modules Swat and Jail)
     ok,err=pcall(function()
         local SwatM=require(store:WaitForChild("Swat")) local function touch(p) local pr=profile[p] if pr then pr.rev=(pr.rev or 0)+1 dirty[p]=true end end local function note(p,text) footRemote:FireClient(p,"note",text) end
-        local function stand(p,cf) return Atelier.estate and Atelier.estate.leaveAt(p,cf) end local function event(p,kind) if Atelier.career then pcall(Atelier.career.event,p,kind) end end
+        local function stand(p,cf) return Atelier.estate and Atelier.estate.leaveAt(p,cf) end local function event(p,kind) if Atelier.count then Atelier.count(p,kind) end if Atelier.career then pcall(Atelier.career.event,p,kind) end end
         local function give(p,id,pos,yaw) return Atelier.estate and Atelier.estate.give(p,id,pos,yaw) end
         local function strip(p) for _,b in ipairs({p:FindFirstChild("Backpack") or false,p.Character or false}) do if b then for _,t in ipairs(b:GetChildren()) do if t:IsA("Tool") and t:GetAttribute("Kind") then t:Destroy() end end end end end
         -- the net over a player: he sits, held by the server, until his time is up or he has torn it
@@ -45706,7 +45706,7 @@ do
     ok,err=pcall(function()
         local teller=require(script.Parent:WaitForChild("Teller"))
         Atelier.gold=require(store:WaitForChild("Gold")).server({R=R,store=store,players=function() return Players:GetPlayers() end,place=Atelier.guards.place,pay=function(p,sum,why) return Economy.add(p,sum,why) end,stars=stars,wanted=function(p,n) Wanted.add(p,n,"guards") end,
-            officer=function(p) return Atelier.swat~=nil and Atelier.swat.on[p]~=nil end,xp=function(p,n) if Atelier.swat then Atelier.swat.xp(p,n) end end,event=function(p,kind) if Atelier.career then pcall(Atelier.career.event,p,kind) end end,
+            officer=function(p) return Atelier.swat~=nil and Atelier.swat.on[p]~=nil end,xp=function(p,n) if Atelier.swat then Atelier.swat.xp(p,n) end end,event=function(p,kind) if Atelier.count then Atelier.count(p,kind) end if Atelier.career then pcall(Atelier.career.event,p,kind) end end,
             shoot=function(p,from,at,h) Force.volley(p,{gun="rifle",body=8,damage=2.2},from,at,h,h and .42 or .5) end,
             escape=function(p,sum,cf) local net=store:FindFirstChild("ShopVisit") if not net or not teller.hide then return end local spot=teller.hide(cf*Vector3.new(0,0,24)) if teller.escape then teller.escape(p,sum,spot) end net:FireClient(p,"paid",sum,spot,"all") end})
     end)
@@ -47485,7 +47485,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-24) versionTag.TextSize=11 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R103" versionTag.Parent=hud
+versionTag.Text="NYD R105" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
