@@ -35,7 +35,7 @@ function Photo.new(c)
     end
     -- ---------- the way in
     local open=button(door,0,0,110,46,"ФОТО",16,function() P.open() end,rgb(20,26,34)) open.Name="Photo" open.Visible=false
-    do local s=Instance.new("UIStroke") s.Color=paper s.Thickness=1.5 s.Transparency=.35 s.ApplyStrokeMode=Enum.ApplyStrokeMode.Border s.Parent=open end
+    do local s=Instance.new("UIStroke") s.Color=paper s.Thickness=1.3 s.Transparency=.6 open.BackgroundTransparency=.4 s.ApplyStrokeMode=Enum.ApplyStrokeMode.Border s.Parent=open end
     function P.why() -- nil when a picture may be taken now
         local v,garage,visiting,trial=c.state()
         local street=c.street
@@ -53,8 +53,8 @@ function Photo.new(c)
     local nextLook=0
     function P.door() -- the button: beside ВЫЙТИ at a standstill, under the money on foot
         local now=os.clock()
-        if now<nextLook then return end
-        nextLook=now+.2
+        if now<nextLook and P.walked==c.street.on then return end
+        nextLook=now+.2 P.walked=c.street.on -- R123: at once when one gets in or out, or the button stands a moment on the map
         local v=c.state()
         local why=P.why()
         local on=why==nil and (c.street.on or abs(v.speed)<4)

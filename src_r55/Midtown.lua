@@ -310,7 +310,18 @@ function NY.build(G,R,folder,progress)
         return true
     end
     local function rand(a,b)return seed:NextNumber(a,b) end
+    -- R123: why the day looked like candy: 46 % of all walls were blue with a saturation of .26 to .61, under a blue sky and in blue
+    -- shade; the evening is orange and takes that away. Big walls keep their tone, but as glass and steel have it: grey first, blue second.
+    local quiet={}
+    local function calm(c)
+        local q=quiet[c] if q then return q end
+        local h,s,v=(typeof(c)=="Color3" and c or G.color(c)):ToHSV()
+        if h>.47 and h<.70 and s>.12 then s,h,v=.12+(s-.12)*.3,h+(.585-h)*.5,math.min(1,v*1.03)
+        elseif s>.30 then s=.30+(s-.30)*.55 else quiet[c]=c return c end
+        q=Color3.fromHSV(h,s,v) quiet[c]=q return q
+    end
     local function P(m,t,w,h,d,c,mat,r)
+        if h>6 and math.max(w,d)>10 and mat~=glow and c then c=calm(c) end
         local p=G.part(m,t,V(w,h,d),c,mat,nil,nil,r)
         if mat==glow then local on=p.Color dusk(p,on,on:Lerp(OFF,.55)) end
         return p

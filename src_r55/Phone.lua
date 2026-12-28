@@ -82,7 +82,7 @@ function Phone.client(c)
     local low=Instance.new("ScreenGui") low.Name="NYDPhoneLine" low.IgnoreGuiInset=true low.ResetOnSpawn=false low.DisplayOrder=6 low.ZIndexBehavior=Enum.ZIndexBehavior.Sibling low.Parent=gui.Parent
     local W,H,U,tall=1280,720,1,false -- the screen in pixels, the size of small things on it
     -- the button: a small telephone with the number of unread letters
-    local call=box(low,0,0,44,44,ink,.25,12,"TextButton") call.Name="Phone" call.Text="" call.Selectable=false call.Visible=false
+    local call=box(low,0,0,44,44,ink,.45,12,"TextButton") call.Name="Phone" call.Text="" call.Selectable=false call.Visible=false
     local rim=Instance.new("UIStroke") rim.Color=rgb(0xFFFFFF) rim.Transparency=.72 rim.Thickness=1.5 rim.Parent=call
     local body=box(call,14,8,16,28,paper,0,4) box(body,2,4,12,18,ink,0,2) box(body,6,24,4,2,ink,0,1)
     local dot=box(call,28,-5,20,20,0xFF5A45,0,99) local dotText=text(dot,0,0,20,20,"",12,0xFFFFFF,mid,heavy) dot.Visible=false
