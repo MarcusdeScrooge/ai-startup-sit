@@ -715,8 +715,16 @@
     "assetId": "104665115624730",
     "type": "Model"
   },
+  "models/r111_house_manor2.glb": {
+    "assetId": "114314343359348",
+    "type": "Model"
+  },
   "models/r111_room_cedar2.glb": {
     "assetId": "96284759492443",
+    "type": "Model"
+  },
+  "models/r111_room_manor2.glb": {
+    "assetId": "92102256697930",
     "type": "Model"
   },
   "models/r49_challenger_v3.glb": {
