@@ -1204,7 +1204,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-24) versionTag.TextSize=11 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R111" versionTag.Parent=hud
+versionTag.Text="NYD R113" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -2024,7 +2024,7 @@ local function render(delta)
     if G.cannon then G.safe("cannon",G.cannon.tick,math.min(delta,.1)) end
     do local e=G.lodEye or {n=0} local q=camera.CFrame e.x,e.z,e.lx,e.lz,e.n=q.X,q.Z,q.LookVector.X,q.LookVector.Z,(e.n+1)%600 G.lodEye=e end
     if G.woods then G.safe("woods",G.woods,camera.CFrame.Position,os.clock()) end
-    if G.snow then G.safe("winter",G.snow.tick,math.min(delta,.1)) end
+    if G.snow then G.safe("winter",G.snow.tick,math.min(delta,.1)) end if G.newyear then G.safe("newyear",G.newyear.tick,math.min(delta,.1)) end
     if G.yard then G.safe("yard",G.yard.frame,os.clock(),camera.CFrame.Position) end
     if G.convoy then G.safe("convoy",G.convoy.tick,math.min(delta,.12),walker,garage or trial.active or G.story and G.story.on) end
     if walker.x>R.origin+2750 or G.airport.active then G.safe("airport",G.airport.tick,walker,math.min(delta,.12)) if G.liberty then G.safe("airport gates",G.liberty.tick,walker.x-R.origin,walker.z,math.min(delta,.1)) end end
@@ -2378,6 +2378,7 @@ do local say=function(a,b,s,k) if street.on then arms.say(a,b,s,k) else ui:messa
     ok,res=pcall(function() return module("Jail").client({G=G,R=R,player=player,street=street,store=root,say=say,chime=function() mix:chime() end,sound=sound,row=row,go=go,ask=G.ask2}) end) if ok then G.jail=res else warn("[NYD] jail: "..tostring(res)) end end
 do local ok,res=pcall(function() return module("CoralView").client({G=G,R=R,player=player,street=street,Park=module("LunaPark"),Rooms=module("Rooms"),Peds=module("Peds"),store=root,copter=function() return G.copter end,breathe=function() task.wait() end,ask=G.ask2,say=function(a,b,s,k) if street.on then arms.say(a,b,s,k) else ui:message(b and a.."  •  "..b or a,s or 3,now) end end,
     row=function(t) if G.gangs then G.gangs.row(t) end end,chime=function() mix:chime() end,go=function(q) if G.life then pcall(G.life.go,q,q~=nil) end end,car=function() return not garage and not visiting and not G.limbo and v or nil end}) end) if ok then G.coral=res else warn("[NYD] coral: "..tostring(res)) end end -- R106
+if G.winter then task.spawn(function() local ok,res=pcall(function() return module("Newyear").client({G=G,R=R,player=player,street=street,Park=module("LunaPark"),store=root,ask=G.ask2,say=function(a,b,s,k) if street.on then arms.say(a,b,s,k) else ui:message(b and a.."  •  "..b or a,s or 3,now) end end,chime=function() mix:chime() end,go=function(q) if G.life then pcall(G.life.go,q,q~=nil) end end}) end) if ok then G.newyear=res else warn("[NYD] newyear: "..tostring(res)) end end) end -- R113
 do local ok,res=pcall(function() return module("HillsView").client({G=G,R=R,player=player,street=street,Park=module("LunaPark"),Rooms=module("Rooms"),store=root,input=input,say=function(a,b,s,k) if street.on then arms.say(a,b,s,k) else ui:message(b and a.."  •  "..b or a,s or 3,now) end end,chime=function() mix:chime() end}) end) if ok then G.hills=res else warn("[NYD] hills: "..tostring(res)) end end -- R107
 do local ok,res=pcall(function() return module("Walkin").client({G=G,R=R,player=player,street=street,Park=module("LunaPark"),Rooms=module("Rooms"),Motors=Motors,net=function() return G.estateNet end,owned=function(id) return string.find(player:GetAttribute("Owned") or "",'"'..id..'"',1,true)~=nil end,say=function(a,b,s,k) if street.on then arms.say(a,b,s,k) else ui:message(b and a.."  •  "..b or a,s or 3,now) end end,
     car=function() if player:GetAttribute("NoCar") or player:GetAttribute("OnFoot") or G.limbo then return nil end return v end,model=function() return index end}) end) module("Hills").at=function() if street.on or G.copter and G.copter.flying then return camera.CFrame.Position.Y end return v and v.y or 1e9 end if ok then G.walkin=res else warn("[NYD] walkin: "..tostring(res)) end end -- R109

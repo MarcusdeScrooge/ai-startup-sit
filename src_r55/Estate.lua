@@ -1165,7 +1165,7 @@ function Estate.server(c)
     function E.leaveAt(p,cf) local root,h=c.rootOf(p) if not root or not h or h.Health<=0 then return false end away(p) p:SetAttribute("NoCar",true) p:SetAttribute("NYDOwnDriving",nil) if p:GetAttribute("OnFoot") then walk(p,cf) elseif hold(p,cf) then p:SetAttribute("OnFoot",true) else return false end return true end
     function E.fromRoof(p,id) -- the lift of the helideck: home if he lives here, else out into the street
         local f=flats[id] if not f or not p:GetAttribute("OnFoot") then return end
-        if owns(p,id) then enter(p,id,f.data.house and "park" or "room") else away(p) walk(p,f.data.door*C(0,3.6,-7)) end
+        if owns(p,id) then enter(p,id,f.data.house and not f.data.walk and "park" or "room") else away(p) walk(p,f.data.door*C(0,3.6,-7)) end
     end
     -- the first arrival and every return after a death or an arrest: at home
     function E.arrive(p)
@@ -1199,7 +1199,7 @@ function Estate.server(c)
     end
     local function inRoom(p,id)
         local rec=flats[id] local root,h=living(p,true) -- sitting on the actual living-room furniture is a valid visit
-        if not rec or rec.data.house or not root then return end
+        if not rec or rec.data.house and not rec.data.walk or not root then return end
         local f=rec.data local q=f.base:PointToObjectSpace(root.Position)
         local zmin=rec.tier>=3 and not f.room and -21-Estate.TERRACE or -21
         local w=math.max(33,(f.wide or 0)/2) if f.deep then zmin=-f.deep/2-1 end
@@ -1432,7 +1432,7 @@ function Estate.server(c)
         if p:GetAttribute("OnFoot") or p:GetAttribute("NoCar") then return end
         if c.stars(p)>0 then note(p,"СНАЧАЛА ОТОРВИТЕСЬ ОТ ПОЛИЦИИ") return end
         if c.hustle() and c.hustle().isHot(p) then note(p,"УГНАННУЮ МАШИНУ В ПАРКИНГ НЕ ПУСТЯТ  •  СДАЙТЕ ЕЁ СКУПЩИКУ") return end
-        if flats[id] and flats[id].data.walk then E.leaveAt(p,flats[id].room.byLift) return end
+        if flats[id] and flats[id].data.garage then E.leaveAt(p,flats[id].room.byLift) return end
         enter(p,id,"park")
     end
     function ops.mod(p,id,slot,opt) E.works.fit(p,id,slot,opt) end -- R57: the workshop (module Works)
@@ -1524,7 +1524,7 @@ function Estate.server(c)
         local ok,err=pcall(function()
             local rec={id=f.id,data=f,tier=tier}
             rec.park=buildParking(f,tier)
-            if f.house then rec.room=(f.walk and Walk or Villa).build({tools=tools,put=put,seat=seat,money=money},f) rec.portal={door=rec.room.door,gate=f.gate}
+            if f.house then rec.room=(f.walk and Walk or Villa).build({tools=tools,put=put,seat=seat,money=money,carGate=carGate},f) rec.portal={door=rec.room.door,gate=f.gate,show=rec.room.show}
             else rec.room=f.room and buildSuite(f,tier) or buildFlat(f,tier) rec.portal=f.villa and buildYard(f,tier,f.price) or f.outer and buildFront(f,tier,f.price) or buildPortal(f,f.porch or tier,f.price) end
             rec.curb,rec.yaw=Estate.curb(R,rec.portal.gate,f)
             flats[f.id]=rec
@@ -1769,7 +1769,7 @@ function Estate.client(c)
         if player:GetAttribute("OnFoot") or G.limbo then return end
         if G.walkin then local text,fn=G.walkin.offer(x,y or 0,z) if text then return text,fn end end -- R109
         for _,g in ipairs(gates) do
-            if not g.f.walk and (g.p.X-x)^2+(g.p.Z-z)^2<(g.f.house and 17 or 26)^2 then
+            if not g.f.garage and (g.p.X-x)^2+(g.p.Z-z)^2<(g.f.house and 17 or 26)^2 then
                 if owned(g.f.id) or g.f.price==0 then return "🅿  В ПАРКИНГ  •  "..g.f.title,function() E.veil(true,"ПАРКИНГ") task.delay(4,function() E.veil(false) end) net:FireServer("park",g.f.id) end end
                 return "🅿  ПАРКИНГ ТОЛЬКО ДЛЯ ЖИТЕЛЕЙ "..g.f.title
             end
@@ -1955,7 +1955,7 @@ function Estate.client(c)
         elseif room and street.on then
             for _,f in ipairs(R.flats) do
                 local spots=not player:GetAttribute("GuestVisit") and f.id==room and Estate.CAR_SPOTS[f.id]
-                if spots and not f.house then
+                if spots and (not f.house or f.walk) then
                     local list=E.garage()
                     for k,s in ipairs(spots) do local i=list[(k-1)%math.max(1,#list)+1] if i and (k<=#list) then want["sky"..k]={i=i,cf=f.base*C(s.x,.64,s.z)*A(0,.6+k,0),spin=true,mine=true} end end
                 end

@@ -370,7 +370,7 @@ flat("carousel","carousel","CAROUSEL",340000,-3500,1640,0,96,96,132,at(-3510,168
 flat("horizon","horizon","HORIZON PENTHOUSE",1800000,-3500,1640,3,96,96,300,at(-3451.6,1624,3),{room="room_horizon",tall=31,look="white",gate=at(-3451.6,1658,3),porch=4,start={-3428,1658,math.pi},under=CFrame.new(0,0,200),desc="LUNA SHORE, верх башни TIDE: два этажа, бассейн у стекла, стена-аквариум, весь Манхэттен в окне и своя площадка на крыше"})
 do -- SOLITUDE: base = the middle of the hall, its glass looks north at the lights of LUNA SHORE and Manhattan; gate = the private terminal on LUNA SHORE
     local base=at(-4060,4270,0)*CFrame.new(0,1,0)
-    R.flats[#R.flats+1]={key="isle",id="isle",title="SOLITUDE",price=4500000,villa=true,isle=true,base=base,mid=base,bw=84,bd=48,y=1,wide=82,deep=44,tall=24,room="room_isle",outer="house_isle",look="white",
+    R.flats[#R.flats+1]={key="isle",id="isle",title="SOLITUDE",price=4500000,house=true,walk=true,isle=true,leaf=0x3A2416,base=base,mid=base,bw=84,bd=48,y=1,wide=82,deep=44,tall=24,room="room_isle2",outer="house_isle2",look="white",
         desc="Частный остров в открытом море. Дом с маяком, бассейн, пляж. Попасть можно только на вертолёте: площадка у терминала на LUNA SHORE",
         door=base*CFrame.new(2.4,-.9,23.6)*CFrame.Angles(0,math.pi,0),gate=at(-3447.4,931.6,3),start={-3428,940,math.pi}} R.flatBy.isle=R.flats[#R.flats]
 end
@@ -379,7 +379,7 @@ end
 flat("pelican","pelican","PELICAN SUITE",135000,3990,836,2,66,54,47,at(3990,858,2),{room="room_pelican",tall=13,wide=46,deep=34,look="white",gate=at(4038,860,2),outer="deco_pelican",face=math.pi,desc="CORAL BAY, верхний этаж отеля PELICAN: арт-деко, кровать под аркой, неоновый фламинго и море в окнах. Гараж ниже уровня моря"})
 do
     local base=at(5384,1010,2)*CFrame.new(0,1,0)
-    R.flats[#R.flats+1]={key="azur",id="azur",title="VILLA AZUR",price=2900000,villa=true,bay=true,base=base,mid=base,bw=76,bd=48,y=1,wide=74,deep=44,tall=22,room="room_azur",outer="house_azur",look="white",
+    R.flats[#R.flats+1]={key="azur",id="azur",title="VILLA AZUR",price=2900000,house=true,walk=true,bay=true,leaf=0x1FA9B4,base=base,mid=base,bw=76,bd=48,y=1,wide=74,deep=44,tall=22,room="room_azur2",outer="house_azur2",look="white",
         desc="CORAL BAY, прямо на пляже: два этажа, ваша машина на подиуме в гостиной, лестница вокруг пальмы, бассейн у моря, гараж ниже уровня моря и своя вертолётная площадка",
         door=base*CFrame.new(21.5,-.9,23.6)*CFrame.Angles(0,math.pi,0),gate=at(5455,942,0),start={5420,888,-math.pi/2}} R.flatBy.azur=R.flats[#R.flats]
 end

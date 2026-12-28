@@ -1830,6 +1830,8 @@ do
     if workspace:GetAttribute("NYDWinter") then
         ok,err=pcall(function() Atelier.winter=Winter.server({R=R,store=store,players=function() return Players:GetPlayers() end,profile=function(p) return profile[p] end,pay=function(p,sum) Economy.add(p,sum,"gift") end,touch=function(p) local pr=profile[p] if pr then pr.rev=(pr.rev or 0)+1 dirty[p]=true end end,note=function(p,text) footRemote:FireClient(p,"note",text) end}) end)
         if not ok then warn("[NYD] winter: "..tostring(err)) end
+        ok,err=pcall(function() Atelier.newyear=require(store:WaitForChild("Newyear")).server({R=R,store=store,players=function() return Players:GetPlayers() end,rootOf=rootOf,carAt=function(p) return carAt[p] end,life=function(p) local pr=profile[p] if pr and not pr.readOnly then pr.life=pr.life or {} return pr.life end end,pay=function(p,sum) Economy.add(p,sum,"gift") end,touch=function(p) local pr=profile[p] if pr then pr.rev=(pr.rev or 0)+1 dirty[p]=true end end,note=function(p,text) footRemote:FireClient(p,"note",text) end}) end) -- R113
+        if not ok then warn("[NYD] newyear: "..tostring(err)) end
     end
     -- R91: the special collection for Robux
     ok,err=pcall(function() Atelier.perks=require(store:WaitForChild("Perks")).server({store=store,players=function() return Players:GetPlayers() end,profile=profile,publish=publish,

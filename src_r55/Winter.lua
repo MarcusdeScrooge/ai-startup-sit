@@ -192,11 +192,8 @@ function Winter.client(c)
             K.beat=(K.beat or 0)+1 local k=K.beat%6<3 K.lamps.Color=k and Color3.fromRGB(255,214,142) or Color3.fromRGB(255,190,104)
             for i,p in ipairs(K.bulbs) do p.Transparency=(i+(K.beat//2))%3==0 and .55 or 0 end
         end
-        -- fireworks: at midnight of the city, and when a New Year begins somewhere on the Earth
+        -- fireworks at midnight of the city; the New Years of the Earth are the work of module Newyear
         local h=G.light and G.light.hour and G.light.hour() if h then if hour and hour>23 and h<1 then K.midnight() end hour=h end
-        local t=workspace:GetServerTimeNow() local q=os.date("!*t",math.floor(t+3*3600)) local full=q.hour
-        if last and full~=last and (q.month==12 and q.day==31 or q.month==1 and q.day==1) then c.say("ГДЕ-ТО НА ЗЕМЛЕ СЕЙЧАС НОВЫЙ ГОД") if q.month==1 and full==0 then c.say("С НОВЫМ "..q.year.." ГОДОМ!") K.year=true end K.midnight(K.year and 3 or 1) K.year=nil end
-        last=full
     end
     function K.midnight(n)
         K.shows=(K.shows or 0)+1

@@ -11,6 +11,7 @@ local pi,sin,cos,abs,min,max,floor,clamp=math.pi,math.sin,math.cos,math.abs,math
 local function data(f) return Rooms.DATA[f.outer] end
 -- far: what stands for the house when it is far away; dim: the dark inside behind the glass while the rooms are not drawn. x,y,z,w,h,d,colour
 Walk.SHAPE={
+    azur={far=nil,dim={{0,10.8,0,71,21,43}}},isle={far=nil,dim={{0,11.8,0,79,23,43}}}, -- R112: from afar their districts draw them (LunaPark, CoralView)
     cedar={far={{-6,6.6,0,48,13.8,34,0xA9744A},{-6,19.8,0,48,11.8,34,0x9C6840},{-6,26.4,0,53,1.2,40,0x2A2B2F},{31,6.6,.5,26,13.4,25,0xE2DDD2},{31,.4,30,24,.7,34,0x9D9A92}},dim={{-6,6.2,0,46.6,12,32.6},{-6,19.6,0,46.6,11.2,32.6},{31,5.6,.5,24.6,11,23.6}}},
     manor={far={{0,13,-1,53,26.4,35,0xEDEAE2},{0,28.6,-1,55,5,26,0x4A5058},{0,33,-1,55,5,12,0x4A5058},{35.6,6,3.5,19,12,23,0xEDEAE2},{35.6,14.6,3.5,20,4,15,0x4A5058},{0,13.6,20.5,21,1.2,9,0xF7F4EC},{35.6,.4,31,18,.7,32,0x9A6350}},dim={{0,6.4,-1,50.6,12.4,32.6},{0,20,-1,50.6,11.4,32.6},{35.6,5.6,3.5,17.6,11,21.6}}},
     ridge={far={{0,6.6,0,88,13.8,44,0x8E8F8D},{9,20.6,-5,70,12.6,34,0xE4E1DA},{9,20.4,12.2,60,9,.6,0x2A3138},{-26.3,20.4,-3,.6,9,24,0x2A3138},{9,27.3,-3,74,1.2,40,0xF0EEE8},{19,33.6,-7,50,11,30,0xE4E1DA},{12,33.6,8.2,34,8,.6,0x2A3138},{35,24,11,18,33,22,0x8A5A33},{35,25,22.2,13,26,.6,0x2A3138},{19,41.6,-3,56,1.4,44,0xF4F2EC},{-35.5,14.4,-4,16,1.6,28,0x49BFD0}},
@@ -38,17 +39,19 @@ function Walk.build(K,f)
     local dm=Walk.mark(f,"door") local door=O.part(C(dm.Position)*(base-base.Position),4,6,.6,0,nil,{alpha=1,ghost=true,soft=true})
     if f.plate then local b=O.part(base*f.plate,5.4,2.3,.24,0x14181E,M.SmoothPlastic) O.sign(b,Enum.NormalId.Back,f.title..(f.price>0 and "\n"..K.money(f.price) or ""),0xF4E9D2,Enum.Font.GothamBold) end
     if f.yard then local gx=f.garage and (f.garage[1]+f.garage[3])/2 or 35 -- the way over the pavement, the board with the price at the hedge
-        for _,q in ipairs({{0,6.4,0xB7B2A8},{gx,17,0x9D9A92}}) do O.part(base*C(q[1],-.86,56),q[2],.5,24,q[3],M.Concrete,{soft=true}) O.part(base*C(q[1],-.52,48.4),q[2],.5,4.6,q[3],M.Concrete,{soft=true}) end
-        local s=Walk.mark(f,"sign") O.part(s*C(0,2.4,0),.35,4.8,.35,0x2A2320,M.Wood) O.part(s*C(2.2,4.5,0),4.8,.3,.3,0x2A2320,M.Wood) for _,q in ipairs({-1,1}) do O.part(s*C(2.4+q*1.6,4.1,0),.08,.6,.08,0x1A1A1A,M.Metal,{ghost=true}) end
+        for _,q in ipairs({{0,6.4,0xB7B2A8},{gx,17,0x9D9A92}}) do O.part(base*C(q[1],-.86,56),q[2],.5,24,q[3],M.Concrete,{soft=true}) O.part(base*C(q[1],-.52,48.4),q[2],.5,4.6,q[3],M.Concrete,{soft=true}) end end
+    if d.marks.sign then local s=Walk.mark(f,"sign") O.part(s*C(0,2.4,0),.35,4.8,.35,0x2A2320,M.Wood) O.part(s*C(2.2,4.5,0),4.8,.3,.3,0x2A2320,M.Wood) for _,q in ipairs({-1,1}) do O.part(s*C(2.4+q*1.6,4.1,0),.08,.6,.08,0x1A1A1A,M.Metal,{ghost=true}) end
         local board=O.part(s*C(2.4,2.9,0),4.2,2.1,.22,0xF4EFE4,M.Wood) for _,n in ipairs({Enum.NormalId.Front,Enum.NormalId.Back}) do O.sign(board,n,f.title..(f.price>0 and "\n"..K.money(f.price) or ""),0x27433C,Enum.Font.GothamBold) end end
     local pm,ps=Walk.mark(f,"pool"),d.marks.poolsize if pm then local w=O.part(pm,ps[1],ps[2],ps[3],0x4FC4D4,M.Glass,{alpha=.42,ghost=true,soft=true}) w.Reflectance=.12 w.Name="PoolWater" end
-    local vm=Walk.mark(f,"vault",true) local vault if vm then local p=T.part(vm,1,1,1,0,nil,{alpha=1,ghost=true,soft=true}) vault=T.prompt(p,"Забрать доход семьи","Семейный сейф",{key=Enum.KeyCode.E,dist=8}) end
+    local vm=Walk.mark(f,"vault",true) local vault if vm then local p=T.part(vm,1,1,1,0,nil,{alpha=1,ghost=true,soft=true}) vault=T.prompt(p,f.isle and "Забрать доход острова" or "Забрать доход семьи",f.isle and "Сейф" or "Семейный сейф",{key=Enum.KeyCode.E,dist=8}) end
     for i=1,48 do local cf=Walk.mark(f,"seat"..i,true) if not cf then break end K.seat(T,cf) end
-    local fm=Walk.mark(f,"fire") if fm then local p=O.part(fm,1,1,1,0,nil,{alpha=1,ghost=true,soft=true}) local flame=Instance.new("Fire") flame.Size=5 flame.Heat=7 flame.Parent=p end
+    for i=1,16 do for _,k in ipairs({"bench","stool"}) do local cf=Walk.mark(f,k..i,k=="stool") if cf then K.seat(k=="stool" and T or O,cf) end end end if not f.garage then K.carGate(O,f.gate,4) end
+    local show local fm=Walk.mark(f,"fire") if fm then local p=O.part(fm,1,1,1,0,nil,{alpha=1,ghost=true,soft=true}) show=f.isle and O.prompt(p,"Салют над островом","Для всего города",{key=Enum.KeyCode.G,dist=13}) or nil local flame=Instance.new("Fire") flame.Size=5 flame.Heat=7 flame.Parent=p end
     local lm=Walk.mark(f,"lift",true) or base*C(-42.6,3.4,2) local lift=T.part(lm,1,1,1,0,nil,{alpha=1,ghost=true,soft=true})
-    local down=T.prompt(lift,"Все ваши машины","Нижний гараж",{key=Enum.KeyCode.E,dist=9}) local leave=T.prompt(lift,"Выйти","",{key=Enum.KeyCode.G,dist=1}) leave.Enabled=false
+    local down=T.prompt(lift,f.isle and "Аэротакси к машинам" or f.garage and "Все ваши машины" or "Спуститься в паркинг",f.isle and "Терминал на LUNA SHORE" or f.garage and "Нижний гараж" or "Ваши машины",{key=Enum.KeyCode.E,dist=9}) local leave=T.prompt(lift,"Выйти","",{key=Enum.KeyCode.G,dist=1}) leave.Enabled=false
+    local decks=require(script.Parent:WaitForChild("Copter")).decks local roof=decks[f.id] and T.prompt(T.part(lm*C(.6,0,0),1,1,1,0,nil,{alpha=1,ghost=true,soft=true}),"Выйти к вертолёту","Площадка у дома",{key=Enum.KeyCode.R,dist=9,offset=Vector2.new(0,76)}) or nil
     local function eye(key) local cf=Walk.mark(f,key,true) return cf and C(cf.Position)*(base-base.Position) end
-    return {vault=vault,model=model,door=door,leave=leave,down=down,inside=eye("in"),byLift=C(lm.Position)*(base-base.Position)*C(3,0,0),porch=C(dm.Position)*(base-base.Position)*C(0,0,2),furnish=function() end}
+    return {vault=vault,show=show,roof=roof,model=model,door=door,leave=leave,down=down,inside=eye("in"),byLift=eye("bylift") or C(lm.Position)*(base-base.Position)*C(3,0,0),porch=C(dm.Position)*(base-base.Position)*C(0,0,2),furnish=function() end}
 end
 -- ===================================================================== the device
 -- c: G,R,player,street,Park (LunaPark),say,owned(id),net() -> EstateNet,car() -> the car he drives or nil,carKind
@@ -75,7 +78,7 @@ function Walk.client(c)
     function K.dressCase(h) local s=h.case local shelf=game:GetService("ReplicatedStorage"):FindFirstChild("NYDAssets") local src=shelf and shelf:FindFirstChild("case_ash") if not src then return end local m=Instance.new("Model") m.Name="CaseModel" if c.Rooms.dress(m,src,s.at)==0 then return end s.dressed=true m.Parent=h.fo for _,p in ipairs(m:GetChildren()) do s.p[#s.p+1]={p=p,rel=s.at:ToObjectSpace(p.CFrame)} end end
     -- far away: a few boxes; between far and near: the shell of the house with darkness behind its glass
     local stand,shade={},{} local function boxes(f,list,name) local fo=Instance.new("Folder") fo.Name=name..f.id for _,q in ipairs(list or {}) do part(fo,f.base*C(q[1],q[2],q[3]),V(q[4],q[5],q[6]),q[7] or 0x262A2E,M.SmoothPlastic) end return fo end
-    local function put(t,id,key,on) local f=R.flatBy[id] local s=f and f.walk and Walk.SHAPE[id] if not s then return false end if on and not t[id] then t[id]=boxes(f,s[key],key=="far" and "Far_" or "Dim_") end local q=t[id] if q and (q.Parent~=nil)~=on then q.Parent=on and top or nil end return true end
+    local function put(t,id,key,on) local f=R.flatBy[id] local s=f and f.walk and Walk.SHAPE[id] if not s or not s[key] then return false end if on and not t[id] then t[id]=boxes(f,s[key],key=="far" and "Far_" or "Dim_") end local q=t[id] if q and (q.Parent~=nil)~=on then q.Parent=on and top or nil end return true end
     local old=G.farHouse function G.farHouse(id,on) if not put(stand,id,"far",on) and old then old(id,on) end end
     function K.dim(id,on) put(shade,id,"dim",on) end
     local function wanted() return (player:GetAttribute("Wanted") or 0)>0 end
