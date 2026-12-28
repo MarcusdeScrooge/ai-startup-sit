@@ -440,7 +440,9 @@ function UI.create(G,player,input,R,palette,action)
         factoryLivery.Visible=showPaint and s.fixedLivery==true
         colorHeading.Text=s.fixedLivery and "ОРИГИНАЛЬНЫЙ КУЗОВ" or "ЦВЕТ КУЗОВА"
         tuningLabel.Text=s.fixedLivery and "ДИСКИ, САЛОН, ТОНИРОВКА, ПОСАДКА" or "КАРБОН, ДИСКИ, ТОНИРОВКА, ПОСАДКА"
-        for i,o in ipairs(paints) do o.Visible=showPaint and not s.fixedLivery o.BackgroundTransparency=i==paint and 0 or 1 local need=G.career and G.career.locked(i) chips[i].Text=need and tostring(need) or "" chips[i].TextColor3=color(dark) chips[i].BackgroundTransparency=need and .62 or 0 end
+        do local see={} for i in ipairs(paints) do if not (G.career and G.career.shown) or G.career.shown(i) then see[#see+1]=i end end -- R114: with the colours of the seasons two rows become closer
+            local per=math.max(9,math.ceil(#see/2)) local gap=397/per local d=math.min(40,math.floor(gap-3)) if per~=paints.per or #see~=paints.n then paints.per,paints.n=per,#see for k,i in ipairs(see) do local o=paints[i] o.Position=U((k-1)%per*gap,302+math.floor((k-1)/per)*50) o.Size=U(d,d) chips[i].Size=U(d-6,d-6) end end paints.see={} for _,i in ipairs(see) do paints.see[i]=true end end
+        for i,o in ipairs(paints) do o.Visible=showPaint and not s.fixedLivery and paints.see[i]==true o.BackgroundTransparency=i==paint and 0 or 1 local need=G.career and G.career.locked(i) chips[i].Text=need and tostring(need) or "" chips[i].TextColor3=color(dark) chips[i].BackgroundTransparency=need and .62 or 0 end
         quality.Text="ГРАФИКА   "..({"LOW","MEDIUM","HIGH","ULTRA"})[G.quality]
         sense.Text="РУЛЬ   "..({"64%","85%","100%"})[flow.sense or 2]
         if G.dayClock then time.Text=G.dayClock() end

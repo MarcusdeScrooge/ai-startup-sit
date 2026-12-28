@@ -71,6 +71,7 @@ function Phone.client(c)
         if kind=="today" then q(.1,.16,.8,.72,.14) q(.18,.38,.64,.42,.06,panel) q(.28,.06,.1,.2,.05) q(.62,.06,.1,.2,.05) q(.28,.48,.16,.16,.04)
         elseif kind=="stories" then q(.08,.14,.84,.56,.16) local t=q(.24,.56,.24,.24,.02) t.Rotation=45 for i=0,2 do q(.25+i*.2,.37,.1,.1,.05,panel) end
         elseif kind=="album" then q(.06,.1,.64,.6,.1) local t=q(.3,.3,.64,.6,.1) local e=Instance.new("UIStroke") e.Color=rgb(panel) e.Thickness=s*.06 e.Parent=t q(.42,.58,.4,.18,.05,panel)
+        elseif kind=="season" then text(f,0,-.04*s,s,s*1.1,"★",s,color,mid,heavy)
         elseif kind=="people" then q(.34,.1,.32,.32,.16) q(.18,.5,.64,.38,.18)
         else for i=0,2 do q(.12+i*.28,.6-i*.24,.2,.3+i*.24,.05) end end
         return f
@@ -274,7 +275,7 @@ function Phone.client(c)
         local s=box(p,x,y,w,h,ink,1,nil,"ScrollingFrame") s.ScrollBarThickness=4 s.ScrollBarImageColor3=rgb(dim) s.ScrollingDirection=Enum.ScrollingDirection.Y s.CanvasSize=UDim2.fromOffset(0,tallness or 0)
         return s
     end
-    local pages={}
+    local pages={} local season
     local function welcome(p,w,h)
         text(p,0,0,w,30,"ДОБРО ПОЖАЛОВАТЬ",21,paper,left,heavy).Name="WelcomeTitle"
         para(p,0,34,w,44,"Нью-Йорк открыт сразу. Выберите, как провести первый день. Это можно изменить в телефоне позже.",14,dim)
@@ -710,7 +711,10 @@ function Phone.client(c)
             if r.on and not r.paint then text(b,w-130,0,102,40,"НОСИТЕ",11,amber,right,heavy) end
         end
     end
-    local TABS={{"today","СЕГОДНЯ"},{"stories","ИСТОРИИ"},{"album","АЛЬБОМ"},{"people","ЛЮДИ"},{"levels","ПУТЬ"}}
+    local TABS={{"today","СЕГОДНЯ"},{"season","СЕЗОН"},{"stories","ИСТОРИИ"},{"album","АЛЬБОМ"},{"people","ЛЮДИ"},{"levels","ПУТЬ"}}
+    season=require(store:WaitForChild("Season")).client({G=G,player=player,Motors=Motors,palette=c.palette,net=function() return store:WaitForChild("SeasonNet",60) end,ui={box=box,text=text,para=para,button=button,scroll=scroll,rgb=rgb},
+        tell=function(n) tell(n) end,draw=function() draw() end,open=function() return view~=nil and page=="season" end,close=function() K.close() end,chime=function() mix:chime() end}) K.season=season -- R114
+    function pages.season(p,w,h) season.page(p,w,h) end
     function draw()
         if not view then return end
         if view.box then view.box:Destroy() end
@@ -735,11 +739,12 @@ function Phone.client(c)
                 if page=="stories" then readStories() end
                 if page=="people" and sub.people=="patrol" then K.refreshPatrol() elseif page=="people" and sub.people=="showcase" then K.openShowcase() end draw()
             end
-            if tall then q=button(b,10+(i-1)*76.4,PH-66,72,56,"",11,on and 0x3A2C18 or panel,paper,selectPage) glyph(q,t[1],25,7,22,on and amber or dim) text(q,0,34,72,16,t[2],10,on and paper or dim,mid)
+            if tall then q=button(b,10+(i-1)*64,PH-66,60,56,"",11,on and 0x3A2C18 or panel,paper,selectPage) glyph(q,t[1],19,7,22,on and amber or dim) text(q,0,34,60,16,t[2],9,on and paper or dim,mid)
             else q=button(b,12,40+(i-1)*56,rail,48,"",12,on and 0x3A2C18 or panel,paper,selectPage) glyph(q,t[1],12,12,24,on and amber or dim) text(q,46,0,88,48,t[2],12,on and paper or dim) end
             -- Opening the free-earning page no longer silently clears unread correspondence.
+            if t[1]=="season" and season.waiting()>0 then local badge=box(q,tall and 43 or rail-18,3,14,14,amber,0,99) badge.Name="SeasonWaiting" text(badge,0,0,14,14,season.waiting()>9 and "+" or tostring(season.waiting()),9,ink,mid,heavy) end
             if t[1]=="stories" and K.unread>0 then
-                local badge=box(q,tall and 53 or rail-18,3,14,14,0xFF5A45,0,99) badge.Name="StoriesUnread"
+                local badge=box(q,tall and 43 or rail-18,3,14,14,0xFF5A45,0,99) badge.Name="StoriesUnread"
                 text(badge,0,0,14,14,K.unread>9 and "+" or tostring(K.unread),9,0xFFFFFF,mid,heavy)
             end
         end
@@ -1009,7 +1014,8 @@ function Phone.client(c)
         aim.Size=UDim2.fromOffset(aw,ah) aimText.Size=UDim2.fromOffset(aw-20,ah) aimText.TextWrapped=tall
         aim.Position=UDim2.fromOffset(tall and W-aw-12 or (W-aw)/2,tall and 32 or (H<600 and 6 or 14))
     end
-    function K.locked(i) local need=Career.paintLevel(i) local n=player:GetAttribute("Level") or 1 return n<need and need or nil end
+    function K.shown(i) return season.shown(i) end
+    function K.locked(i) if i>18 then return season.locked(i) end local need=Career.paintLevel(i) local n=player:GetAttribute("Level") or 1 return n<need and need or nil end
     function K.guiding() return st==nil or not st.skip and st.step<=#first.steps end
     function K.tick(dt)
         layout()
@@ -1020,7 +1026,7 @@ function Phone.client(c)
         if view and (garage or visiting or L and L.race) then K.close() end
         local busy=view~=nil
         call.Visible=not busy and not (street.on and street.menu)
-        dot.Visible=K.unread>0 if dot.Visible then dotText.Text=K.unread>9 and "9+" or tostring(K.unread) call.Rotation=now%6<.5 and math.sin(now*40)*5 or 0 else call.Rotation=0 end
+        local news=K.unread+season.waiting() dot.Visible=news>0 if dot.Visible then dotText.Text=news>9 and "9+" or tostring(news) call.Rotation=now%6<.5 and math.sin(now*40)*5 or 0 else call.Rotation=0 end
         rep.Visible=now<repEnd and not busy
         -- the card at the left edge slides in, stays, slides out
         if note then

@@ -18,6 +18,7 @@ Career.titles={
 Career.extra={ -- titles that no level gives: id, title, how to get it
     {"story","НОВЫЙ АДРЕС","Пройти историю «Первые сутки»"},{"theo","СОПЕРНИК ТЕО","Выиграть у Тео реванш"},{"city","ДРУГ ГОРОДА","Помочь всем восьмерым"},
     {"week","ПОСТОЯННЫЙ ГОСТЬ","Закрыть задания семи дней"},{"guide","ЭКСКУРСОВОД","Открыть все места"},{"post","ПОЧТАЛЬОН","Найти все открытки"},
+    {"s1","ХРАНИТЕЛЬ ОГНЕЙ","Сезон «Огни Манхэттена», уровень 10"},{"s2","ЛЕДОКОЛ","Сезон «Лёд Ист-Ривер», уровень 10"},{"s3","САДОВНИК КРЫШ","Сезон «Сады на крышах», уровень 10"}, -- R114
 }
 Career.paints={{5,0xD99A86,"РОЗОВОЕ ЗОЛОТО"},{10,0x8FE0C0,"МЯТА"},{16,0xB9A5E8,"ЛАВАНДА"},{22,0x9FD8F0,"ЛЁД"},{30,0xFF7B6B,"КОРАЛЛ"},{40,0xB6E03A,"ЛАЙМ"}} -- numbers 13 to 18 of the palette
 Career.PAINT0=12
@@ -537,7 +538,7 @@ function Career.server(c)
     K.book=book
     local function level(p) local s=book(p) return s and (Career.level(s.xp)) or 1 end
     K.level=level
-    local function mayPaint(p,i) return level(p)>=Career.paintLevel(i) end
+    local function mayPaint(p,i) if i>18 then local pr=c.profile[p] local k=pr and type(pr.life)=="table" and pr.life.keep return type(k)=="table" and k["p"..i]~=nil end return level(p)>=Career.paintLevel(i) end -- R114: 19 to 24 come from seasons
     K.mayPaint=mayPaint
     local function hold(p) c.touch(p) local q=S[p] if q then q.ui=true end end
     local function badge(p) -- what the others see of him
@@ -567,6 +568,7 @@ function Career.server(c)
     local function pay(p,cash,why) if cash and cash>0 then Economy.add(p,cash,why or "story") end end
     local function give(p,s,xp,why)
         if xp<=0 then return end
+        if why=="task" and c.season then c.season(p,xp*.5) end -- R114
         local a=Career.level(s.xp)
         s.xp=math.min(1e7,s.xp+xp)
         local b=Career.level(s.xp)

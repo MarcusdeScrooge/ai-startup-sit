@@ -78,7 +78,7 @@ function Market.server(c)
         local e=sellable(r.i) if not e then return end
         local mods=clean(r.m,e.m) local worth=Market.worth(e.m,mods,c.Works) local lo,hi=Market.limits(worth)
         if r.p<lo-1 or r.p>hi+1 then return end
-        return {i=r.i,p=floor(r.p),u=r.u,n=type(r.n)=="string" and r.n:sub(1,24) or "Игрок",t=tonumber(r.t) or 0,c=clamp(floor(tonumber(r.c) or 1),1,18),m=mods,sold=r.sold,by=r.by}
+        return {i=r.i,p=floor(r.p),u=r.u,n=type(r.n)=="string" and r.n:sub(1,24) or "Игрок",t=tonumber(r.t) or 0,c=clamp(floor(tonumber(r.c) or 1),1,24),m=mods,sold=r.sold,by=r.by}
     end
     S.valid=valid
     local function owns(pr,id) return pr.owned[id]==true end
@@ -139,7 +139,7 @@ function Market.server(c)
         local m=byId[id].m pr.owned[id]=true
         mods=clean(mods,m) l.mods=type(l.mods)=="table" and l.mods or {} l.mods[id]=nil
         if mods then local own={} for slot,opt in pairs(mods) do own[slot..":"..opt]=true end l.mods[id]={on=table.clone(mods),own=own} end
-        l.paint=type(l.paint)=="table" and l.paint or {} l.paint[id]={clamp(floor(tonumber(paint) or 1),1,18),1}
+        l.paint=type(l.paint)=="table" and l.paint or {} l.paint[id]={clamp(floor(tonumber(paint) or 1),1,24),1}
     end
     local function settle(p) c.touch(p) if c.share then c.share(p) end c.publish(p) c.save(p) end
     local ops={}

@@ -79,6 +79,7 @@ local pi,sin,cos,abs,min,max=math.pi,math.sin,math.cos,math.abs,math.min,math.ma
 local clamp=math.clamp
 local palette={0xEF590E,0x1265E0,0x097565,0xF2B30C,0xD41F42,0xDBE4E6,0x343B4B,0x9E59D9,0x0E1014,0x5E1226,0x123A2A,0xC39A45} -- R53: black, burgundy, racing green, gold
 for _,q in ipairs(module("Career").paints) do palette[#palette+1]=q[2] end -- R55: colours that come with levels
+for _,q in ipairs(module("Season").paints) do palette[#palette+1]=q[1] end -- R114: colours of the seasons
 local camera=workspace.CurrentCamera
 while not camera do task.wait() camera=workspace.CurrentCamera end
 local function takeCamera()
@@ -861,7 +862,7 @@ command=function(key)
         elseif key:sub(1,5)=="paint" or key=="color" then
             if spec.fixedLivery then ui:message("ЗАВОДСКАЯ ЛИВРЕЯ  •  ЦВЕТ СОХРАНЯЕТСЯ",2.4,now) return end
             local want=tonumber(key:sub(6)) or (paint%12+1)
-            if G.career and G.career.locked(want) then ui:message("ЭТОТ ЦВЕТ ОТКРОЕТСЯ НА УРОВНЕ "..G.career.locked(want),2.4,now) return end
+            if G.career and G.career.locked(want) then local need=G.career.locked(want) ui:message(type(need)=="number" and "ЭТОТ ЦВЕТ ОТКРОЕТСЯ НА УРОВНЕ "..need or "ЭТОТ ЦВЕТ ДАЁТ СЕЗОН  •  ТЕЛЕФОН, «СЕЗОН»",2.4,now) return end
             paint=want
             spawn()
         elseif key=="traffic" then flow.enabled=not flow.enabled end
@@ -1204,7 +1205,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-24) versionTag.TextSize=11 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R113" versionTag.Parent=hud
+versionTag.Text="NYD R114" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")

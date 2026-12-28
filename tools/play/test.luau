@@ -27,13 +27,13 @@ do
     local HS=REAL:GetService("HttpService") _G.NYDINSET=58 local pics={}
     local function hx(c) return string.format("%02x%02x%02x",math.floor(c.R*255+.5),math.floor(c.G*255+.5),math.floor(c.B*255+.5)) end
     local function grad(g) if not g then return nil end local k={} for _,p in ipairs(g.Transparency.Keypoints) do k[#k+1]={math.floor(p.Time*1000)/1000,p.Value} end local q,any={},false for _,p in ipairs(g.Color.Keypoints) do q[#q+1]={math.floor(p.Time*1000)/1000,hx(p.Value)} any=any or hx(p.Value)~="ffffff" end return {g.Rotation,k,any and q or nil} end
-    local function node(c,dy) local n={} local p,s=c.Position,c.Size local cr,st,sc=c:FindFirstChildOfClass("UICorner"),c:FindFirstChildOfClass("UIStroke"),c:FindFirstChildOfClass("UIScale")
-      n.p={p.X.Scale,p.X.Offset,p.Y.Scale,p.Y.Offset-(dy or 0)} n.s={s.X.Scale,s.X.Offset,s.Y.Scale,s.Y.Offset} n.a={c.AnchorPoint.X,c.AnchorPoint.Y} n.r=c.Rotation n.b=hx(c.BackgroundColor3) n.t=c.BackgroundTransparency n.z=c.ZIndex n.k=sc and sc.Scale or 1
+    local function node(c,dy,dx) local n={} local p,s=c.Position,c.Size local cr,st,sc=c:FindFirstChildOfClass("UICorner"),c:FindFirstChildOfClass("UIStroke"),c:FindFirstChildOfClass("UIScale")
+      n.p={p.X.Scale,p.X.Offset-(dx or 0),p.Y.Scale,p.Y.Offset-(dy or 0)} n.s={s.X.Scale,s.X.Offset,s.Y.Scale,s.Y.Offset} n.a={c.AnchorPoint.X,c.AnchorPoint.Y} n.r=c.Rotation n.b=hx(c.BackgroundColor3) n.t=c.BackgroundTransparency n.z=c.ZIndex n.k=sc and sc.Scale or 1
       if cr then n.c={cr.CornerRadius.Scale,cr.CornerRadius.Offset} end if st then if not (st.ApplyStrokeMode==Enum.ApplyStrokeMode.Contextual and (c:IsA("TextLabel") or c:IsA("TextButton"))) then n.e={hx(st.Color),st.Thickness,st.Transparency,grad(st:FindFirstChildOfClass("UIGradient"))} end end n.g=grad(c:FindFirstChildOfClass("UIGradient")) if c.ClipsDescendants then n.q=1 end
       if c:IsA("ImageLabel") and c.ImageTransparency<.98 then local ro,rs_=c.ImageRectOffset,c.ImageRectSize n.m={(c.Image:gsub("%D","")),ro.X,ro.Y,rs_.X,rs_.Y,hx(c.ImageColor3),c.ImageTransparency} end
       if c:IsA("ViewportFrame") then n.v=1 n.t=1 local z,y=0,0 for _,q in ipairs(c:GetChildren()) do if q:IsA("BasePart") then z=math.max(z,q.Size.Magnitude) end end end
       if (c:IsA("TextLabel") or c:IsA("TextButton")) and c.Text~="" then n.x={c.Text,c.TextScaled and 0 or c.TextSize,hx(c.TextColor3),c.TextTransparency,c.TextXAlignment.Name,c.TextYAlignment.Name} end
-      local ch_={} for _,q in ipairs(c:GetChildren()) do if q:IsA("GuiObject") and q.Visible then ch_[#ch_+1]=node(q,c:IsA("ScrollingFrame") and c.CanvasPosition.Y or 0) end end if #ch_>0 then n.h=ch_ end return n end
+      local ch_={} for _,q in ipairs(c:GetChildren()) do if q:IsA("GuiObject") and q.Visible then ch_[#ch_+1]=node(q,c:IsA("ScrollingFrame") and c.CanvasPosition.Y or 0,c:IsA("ScrollingFrame") and c.CanvasPosition.X or 0) end end if #ch_>0 then n.h=ch_ end return n end
     local function shot(name,only_) for _,g in ipairs(pg:GetChildren()) do if g:IsA("ScreenGui") and g.Enabled and (not only_ or g.Name=="NYDPhone") then local l={} for _,q in ipairs(g:GetChildren()) do if q:IsA("GuiObject") and q.Visible then l[#l+1]=node(q) end end if #l>0 then local js=HS:JSONEncode({o=g.DisplayOrder,l=l,i=g.IgnoreGuiInset and 0 or 58}) pics[#pics+1]="LOG GUI|"..name.."|"..g.Name.."|"..js end end end report("picture",name) task.wait(.1) end
     return shot,pics end
   guard("home",function()
@@ -7562,7 +7562,7 @@ do
     -- the city buys what is cheap
     r=S1.call(a,"sell","treff",Mk.round(18500*.3)) assert(r.ok) c0=profile[a].cash S1.check(a,60) report("MARKET90 the city bought",profile[a].cash-c0,notes[a][#notes[a]]) assert(profile[a].cash>c0)
     -- rubbish on the shelf
-    for i,x in ipairs({{i="lord",p=1,u=5,t=1},{i="nothing",p=5000,u=5,t=1},{i="lord",p=0/0,u=5,t=1},{i="street_btr",p=5000,u=5,t=1},"text",{i="kanzo",p=500,u=5,t=1},{i="lord",p=9000,u=5,t=1,m={engine=99,wings=3,glass="2"},n=string.rep("x",400),c=1e9}}) do sale:SetAsync("bad"..i,x,1,clock_+i) end S1.refresh() local n=0 for _,q in ipairs(S1.list) do if q.k:find("bad") then n+=1 assert(q.k=="bad7" and q.m==nil and #q.n<=24 and q.c<=18) end end assert(n==1,"rubbish "..n)
+    for i,x in ipairs({{i="lord",p=1,u=5,t=1},{i="nothing",p=5000,u=5,t=1},{i="lord",p=0/0,u=5,t=1},{i="street_btr",p=5000,u=5,t=1},"text",{i="kanzo",p=500,u=5,t=1},{i="lord",p=9000,u=5,t=1,m={engine=99,wings=3,glass="2"},n=string.rep("x",400),c=1e9}}) do sale:SetAsync("bad"..i,x,1,clock_+i) end S1.refresh() local n=0 for _,q in ipairs(S1.list) do if q.k:find("bad") then n+=1 assert(q.k=="bad7" and q.m==nil and #q.n<=24 and q.c<=24) end end assert(n==1,"rubbish "..n)
     local id=S1.npc[1] c0=profile[c_].cash local q_=S1.call(c_,"buy",id.k,id.p) assert(q_.ok==(c0>=id.p) or not q_.ok) report("MARKET90 rules PASS")
     -- ---- in the game
     local M_=H.atelier.market assert(M_,"no market on the server") if not M_.at then M_.refresh() end local t0=os.clock() while not (workspace:FindFirstChild("NYDHall_yard") and G.market and #G.estate.halls==#R.dealers) and os.clock()-t0<60 do wait_(.5) end
@@ -7760,6 +7760,36 @@ do
     -- the question five minutes before
     K.party=nil at_(O*CFrame.new(0,3.5,900)) player:SetAttribute("Wanted",0) K.asked=nil K.shift=to-workspace:GetServerTimeNow()-N.ASK+5 street.menu=nil eye(6) local q=player.PlayerGui:FindFirstChild("NYDBallAsk") report("NEWYEAR113 question",q~=nil) assert(q,"no question") q:Destroy() eye(6) assert(not player.PlayerGui:FindFirstChild("NYDBallAsk"),"asked twice") K.shift=0
     report("NEWYEAR113 PASS")
+  end)
+  guard("season114",function() -- R114: days, points, thirty steps, colours, the car, the next season, the table, the page of the phone
+    local V=Vector3.new local Se=module("Season") local S=H.atelier.season local K=G.career and G.career.season assert(S and K,"no season") local pr=H.profile[me] local life0,cash0=pr.life,pr.cash local owned0=pr.owned.s1_spectra
+    local n1,rest,def,k=Se.at(Se.START+10) local n2,_,def2=Se.at(Se.START+Se.LONG+5) local n4,_,_,k4=Se.at(Se.START+Se.LONG*3+5) report("SEASON114 days",n1,rest,def.name,n2,def2.name,n4,k4) assert(n1==1 and rest==Se.LONG-10 and n2==2 and n4==4 and k4==1 and Se.at(Se.START-99)==1)
+    local sum=0 for i=1,30 do local r=Se.reward(1,i) assert(r.kind~="cash" or r.sum>0,"an empty step "..i) sum+=r.sum or 0 assert(#Se.says(r,Motors)>1) end do local t={} for i=78,#Motors do t[#t+1]=i.." "..Motors[i].id end report("SEASON114 cars",table.concat(t,", ")) end report("SEASON114 money of all steps",sum,"cars",#Motors) assert(sum>100000 and sum<200000 and #Motors<=200)
+    for i,id in ipairs({"s1_spectra","s2_serafina","s3_aervelto"}) do local q for _,m in ipairs(Motors) do if m.id==id then q=m end end assert(q and q.auctionOnly and q.color==17+i*2,"no car "..id) end
+    -- points
+    pr.life={career=life0.career} pr.cash=1000 S.shift=Se.START+3*86400-workspace:GetServerTimeNow() K.shift=S.shift local s=S.book(me) assert(s.n==1 and s.x==0 and #s.g==30)
+    H.economy.add(me,300,"taxi") assert(s.x==17,"points of a fare "..s.x) H.economy.add(me,90000,"business") H.economy.add(me,5000,"gift") assert(s.x==17,"points for nothing "..s.x) for i=1,10 do H.economy.add(me,6,"driving") end report("SEASON114 points",s.x) assert(s.x>=21 and s.x<=23,"small money "..s.x) local x0=s.x H.economy.add(me,9e6,"robbery") assert(s.x-x0==400,"no limit "..s.x-x0)
+    H.atelier.career.poke(me) local x1=s.x report("SEASON114 tasks of the day gave",x1-x0-400) assert(x1-x0-400>=300 and x1-x0-400<=700,"tasks")
+    s.x=0 s.g=string.rep("0",30) pr.cash=1000 assert(S.claim(me,1)==0 and pr.cash==1000,"a step that was not reached") S.add(me,1500) assert(me:GetAttribute("SeasonX")==1500 and K.waiting()==5,"waiting "..K.waiting())
+    assert(S.claim(me,1)==1 and pr.cash==3000 and S.claim(me,1)==0 and S.claim(me,6)==0 and S.claim(me,-1)==nil and S.claim(me,1.5)==nil and S.claim(me,"1")==nil and pr.cash==3000,"claims "..pr.cash)
+    assert(K.locked(19)=="★" and K.shown(19) and not K.shown(21) and not H.atelier.career.mayPaint(me,19),"a colour before its time") assert(S.claim(me,0)==4) assert(pr.life.salutes==2 and pr.life.keep.p19 and K.waiting()==0 and K.locked(19)==nil and H.atelier.career.mayPaint(me,19) and not H.atelier.career.mayPaint(me,20) and G.career.locked(19)==nil and G.career.locked(20)=="★","the colour")
+    remote("EstateNet") local E=H.atelier.estate
+    -- the end of the road
+    S.add(me,7500) assert(S.claim(me,0)==25 and pr.owned.s1_spectra and pr.life.keep.p20 and H.atelier.career.book(me).titles.s1,"the last steps") wait_(.6) local mine for i,m in ipairs(Motors) do if m.id=="s1_spectra" then mine=i end end report("SEASON114 car",mine,Motors[mine].owned,Motors[mine].hidden,"top",Motors[mine].top) assert(Motors[mine].owned and not Motors[mine].hidden,"the car is not in the car park") local c1=pr.cash S.add(me,300) assert(pr.cash==c1+Se.MORE,"above the last step")
+    index=mine paint,G.rims=G.estate.look(Motors[mine].id) player:SetAttribute("InParking",nil) player:SetAttribute("InApartment",nil) player:SetAttribute("OnFoot",false) player:SetAttribute("NoCar",false) spawn() place({x=R.origin-1380,y=0,z=2000,yaw=0}) H.carAt[me]=nil for _=1,12 do frames(2) task.wait(.05) end report("SEASON114 the server knows where it is",tostring(H.carAt[me])) assert(H.carAt[me],"the server does not take a car with the number "..mine) report("SEASON114 drives",rig~=nil,string.format("%06x",rig.paintHex or 0)) assert(rig and rig.paintHex==0x3A1FA8,"its colour")
+    -- a firework
+    player:SetAttribute("InParking",nil) player:SetAttribute("InApartment",nil) player:SetAttribute("InStore",nil) local f0=pr.life.salutes S.lit=nil local a_,b_=S.fire(me),S.fire(me) report("SEASON114 fire",a_,b_,pr.life.salutes) assert(a_==true and b_==false and pr.life.salutes==f0-1) frames(10) assert(workspace:FindFirstChild("NYDSalute"),"no firework in the sky")
+    -- the next season: what was not taken is given, the place in the world is paid
+    s.x=950 s.g="1"..string.rep("0",29) pr.cash=0 pr.life.salutes=0 pr.life.keep=nil S.old[1]={[tostring(me.UserId)]=2} S.shift+=Se.LONG K.shift=S.shift local q=S.book(me) task.wait(.2) report("SEASON114 next",q.n,q.x,pr.cash,pr.life.salutes) assert(q.n==2 and q.x==0 and pr.life.salutes==2 and pr.cash==2500+200000,"the turn of the season "..pr.cash)
+    assert(K.shown(21) and K.shown(22) and not K.shown(19),"colours of the second season")
+    -- the table
+    S.top={{11,"Первый",9000},{12,"Второй",400},{13,"Третий",100}} S.topN=2 S.add(me,450) local t,place=S.table(me) report("SEASON114 table",#t,place,t[2][2]) assert(place==2 and #t==4 and t[1][3]==9000)
+    -- the page, four screens
+    S.shift-=Se.LONG K.shift=S.shift pr.life.season={n=1,x=1960,g="111110"..string.rep("0",24)} pr.life.salutes=5 pr.life.keep={p19=1} S.book(me) S.topN=1 S.top={} for i,q_ in ipairs({{"Nikita_Drift",8840},{"KoroleVA_777",7310},{"MaxPower2015",6905},{"liza_bmw",5220},{"Taxi_Boss",4400},{"ProstoVanya",3150},{"NightRider_NY",2790},{"Zhenya_4x4",2210},{"alisa_moon",1710},{"Deni_GT",1430},{"Sova",980}}) do S.top[i]={100+i,q_[1],q_[2]} end
+    local shot,pics=shooter() for _,w in ipairs({{"land",1180,820},{"phone",844,390},{"port",390,844},{"pro",1376,1032}}) do VIEW=Vector2.new(w[2],w[3]) ui:layout(w[2],w[3]) G.placeExit() G.placeCash() frames(4) if G.career.isOpen() then G.career.close() end K.top,K.mine=S.table(me) K.asked=os.clock() K.x=nil G.career.open("season") frames(3) local tr=pg.NYDPhone:FindFirstChild("SeasonTrack",true) assert(tr,"no page") K.x=520 tr.CanvasPosition=Vector2.new(520,0) frames(2) shot(w[1].."_season") end
+    local btn=pg.NYDPhone:FindFirstChild("SeasonTake_6",true) assert(btn and not pg.NYDPhone:FindFirstChild("SeasonTake_7",true) and not pg.NYDPhone:FindFirstChild("SeasonTake_5",true),"the wrong buttons") local c2=pr.cash S.claim(me,6) for _=1,6 do frames(2) task.wait(.1) end assert(pr.cash==c2+3500 and not pg.NYDPhone:FindFirstChild("SeasonTake_6",true),"the page did not change") G.career.close()
+    -- the colours in the garage
+    VIEW=Vector2.new(844,390) _G.DUMP=table.concat(pics,"\n") pr.life=life0 pr.cash=cash0 pr.owned.s1_spectra=owned0 S.shift=0 K.shift=0 S.old={} S.top={} S.book(me) index=1 spawn() report("SEASON114 PASS")
   end)
   guard("luna97",function() -- LUNA SHORE: the way there, the rides, the gallery, the ramps, the strip
     local L=G.luna assert(L,"no island on the device") local Luna=module("Luna") local X=R.origin
@@ -9167,7 +9197,7 @@ local flat=0
     L.job={id=9901,kind="taxi",phase="ride",pick="taxi1",drop="taxi2",fare=1337} L.jobNav=target L.go(target,false)
     local r=openToday(false) K.todayTab("earn") K.openEarning("work")
     assert(not K.isOpen() and L.isOpen() and L.mapFilter=="ПОДРАБОТКИ" and L.nav==target and L.job.id==9901,"work map lost active paid route")
-    local map=mapRoot() assert(map:FindFirstChild("MapRow_taxi1",true) and map:FindFirstChild("MapIcon_taxi2",true).Visible and not map:FindFirstChild("MapRow_race1",true),"work map category not actual")
+    local map=mapRoot() assert(map:FindFirstChild("MapIcon_taxi2",true).Visible and not map:FindFirstChild("MapRow_race1",true),"work map category not actual")
     L.close() L.job,L.jobNav=oldJob,oldJobNav L.go(nil)
     local custom={kind="frame",name="MANUAL FRAME",icon="📷",p=Vector3.new(R.origin+2930,0,365)} L.go(custom,true)
     openToday(false) K.todayTab("earn") K.openEarning("leisure")

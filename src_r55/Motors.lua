@@ -274,4 +274,12 @@ for _,q in ipairs({{"street_police97",{id="unit9_cruiser",series="ИНСПЕКТ
     e.title="UNIT 9" e.kind="СЛУЖЕБНАЯ МАШИНА SWAT" e.duty=true e.police=true e.street=true e.hidden=true e.steal=false e.price=0 e.robux=nil e.auctionOnly=nil e.class=nil e.color=1 e.fence=nil
     table.insert(M,e)
 end
+-- R114: the last step of a season: a car nobody can buy. Append only; the numbers of the palette are module Season's.
+do
+    local function clone(t) local c={} for k,v in pairs(t) do c[k]=type(v)=="table" and clone(v) or v end return c end
+    for _,q in ipairs({{"spectra","s1_spectra","SPECTRA AURORA",19,0xFF6FB5},{"serafina","s2_serafina","SERAFINA GLACIER",21,0x7FDDEC},{"aervelto","s3_aervelto","AERVELTO BLOOM",23,0xFFB3C7}}) do
+        for _,m in ipairs(M) do if m.id==q[1] then local e=clone(m) e.id=q[2] e.series=q[3] e.color=q[4] e.accent=q[5] e.season=true e.auctionOnly=true e.hidden=false e.steal=false e.price=900000
+            e.top=math.floor(m.top*1.04) e.accel=m.accel*1.06 e.grip=m.grip+.03 e.gears[#e.gears]=e.top table.insert(M,e) break end end
+    end
+end
 return M

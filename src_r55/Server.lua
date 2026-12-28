@@ -563,6 +563,7 @@ function Economy.add(p,amount,reason)
     pr.cash=math.clamp(math.floor(pr.cash+amount),0,1e9)
     pr.rev=(pr.rev or 0)+1
     dirty[p]=true publish(p)
+    if amount>0 and Atelier.season then local ok,err=pcall(Atelier.season.earned,p,amount,reason) if not ok then warn("[NYD] season: "..tostring(err)) end end -- R114
     if Atelier.career and amount>0 and (reason=="robbery" or reason=="tide_vault") then Atelier.career.event(p,reason=="robbery" and reason or "vault",amount) end -- R55
     return pr.cash
 end
@@ -720,7 +721,7 @@ net.OnServerEvent:Connect(function(p,x,y,z,b,g,index,paint,damage,tilt)
     if now-(last[p] or -1)<.09 then return end
     last[p]=now
     if not (valid(x,14700) and valid(damage,4095) and damage>=0 and damage%1==0 and valid(y,600) and valid(z,14500) and valid(b,6.4) and valid(g,.35)
-        and valid(index,80) and index>=1 and index%1==0 and valid(paint,16777215) and paint>=0 and paint%1==0) then return end
+        and valid(index,200) and index>=1 and index%1==0 and valid(paint,16777215) and paint>=0 and paint%1==0) then return end
     if tilt~=nil and not (valid(tilt,16777215) and tilt>=0 and tilt%1==0) then tilt=nil end -- R80: how a rolling car lies, for the eyes only
     -- This relay carries cosmetic transforms only. Off-road coordinates are valid.
     if y< -30 or z< -6400 or x< -14600 then return end
@@ -1137,7 +1138,7 @@ local function hooked(p)
 end
 Players.PlayerAdded:Connect(hooked)
 for _,p in ipairs(Players:GetPlayers()) do task.spawn(hooked,p) end
-Players.PlayerRemoving:Connect(function(p) if Atelier.gang then Atelier.gang.gone(p) end if Atelier.swat then Atelier.swat.gone(p) end if Atelier.jail then Atelier.jail.gone(p) end if Atelier.coral then Atelier.coral.gone(p) end Atelier.showcaseParking[p]=nil Atelier.showcaseIndex[p]=nil carAt[p]=nil carBearing[p]=nil carStamp[p]=nil seenAt[p]=nil shotAt[p]=nil bustAt[p]=nil collisionAt[p]=nil earnWindow[p]=nil end)
+Players.PlayerRemoving:Connect(function(p) if Atelier.season then Atelier.season.gone(p) end if Atelier.gang then Atelier.gang.gone(p) end if Atelier.swat then Atelier.swat.gone(p) end if Atelier.jail then Atelier.jail.gone(p) end if Atelier.coral then Atelier.coral.gone(p) end Atelier.showcaseParking[p]=nil Atelier.showcaseIndex[p]=nil carAt[p]=nil carBearing[p]=nil carStamp[p]=nil seenAt[p]=nil shotAt[p]=nil bustAt[p]=nil collisionAt[p]=nil earnWindow[p]=nil end)
 local Wanted={}
 -- R80: stars are earned. Deeds are added up; the next star comes when the sum has reached its level AND some time has passed since
 -- the last one. So one killed officer is not a star any more, and five stars are the end of a long fight, not of three shots.
@@ -1235,6 +1236,7 @@ do
             profile=profile,carAt=carAt,carStamp=carStamp,damageAt=damageAt,rootOf=rootOf,store=store,players=function() return Players:GetPlayers() end,
             patrolSeen=function(p) if stars(p)>0 then Wanted.seen(p) end end,
             driving=function(p) return Atelier.hustle and Atelier.hustle.model(p) or profile[p] and type(profile[p].life)=="table" and profile[p].life.car or "kanzo" end,
+            season=function(p,n) if Atelier.season then Atelier.season.add(p,n) end end,
             touch=function(p) local pr=profile[p] if pr then pr.rev=(pr.rev or 0)+1 dirty[p]=true end end})
         Atelier.career=K
         Players.PlayerAdded:Connect(K.join) for _,p in ipairs(Players:GetPlayers()) do K.join(p) end
@@ -1826,6 +1828,12 @@ do
     ok,err=pcall(function() Atelier.aurora=require(store:WaitForChild("Aurora")).server({R=R,store=store,players=function() return Players:GetPlayers() end,spend=function(p,sum) return Economy.spend(p,sum,"aurora") end,note=function(p,text) footRemote:FireClient(p,"note",text) end,
         seat=function(cf,parent) local q=Instance.new("Seat") q.Name="AuroraSeat" q.Anchored=true q.CanCollide=false q.Transparency=1 q.Size=Vector3.new(2.4,.3,2.2) q.CFrame=cf q.Parent=parent end}) end)
     if not ok then warn("[NYD] aurora: "..tostring(err)) end
+    -- R114: the season
+    ok,err=pcall(function() local DS=game:GetService("DataStoreService") local had={}
+        Atelier.season=require(store:WaitForChild("Season")).server({store=store,Motors=require(store:WaitForChild("Motors")),players=function() return Players:GetPlayers() end,profile=function(p) return profile[p] end,publish=publish,rootOf=rootOf,career=function() return Atelier.career end,
+            pay=function(p,sum) Economy.add(p,sum,"season") end,touch=function(p) local pr=profile[p] if pr then pr.rev=(pr.rev or 0)+1 dirty[p]=true end end,note=function(p,text) footRemote:FireClient(p,"note",text) end,nameOf=function(uid) return Players:GetNameFromUserIdAsync(uid) end,
+            ordered=function(name) if had[name]==nil then local fine,q=pcall(function() return DS:GetOrderedDataStore(name) end) had[name]=fine and q or false end return had[name] or nil end}) end)
+    if not ok then warn("[NYD] season: "..tostring(err)) end
     -- R93: the New Year weeks
     if workspace:GetAttribute("NYDWinter") then
         ok,err=pcall(function() Atelier.winter=Winter.server({R=R,store=store,players=function() return Players:GetPlayers() end,profile=function(p) return profile[p] end,pay=function(p,sum) Economy.add(p,sum,"gift") end,touch=function(p) local pr=profile[p] if pr then pr.rev=(pr.rev or 0)+1 dirty[p]=true end end,note=function(p,text) footRemote:FireClient(p,"note",text) end}) end)

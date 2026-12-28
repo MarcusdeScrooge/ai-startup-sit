@@ -1425,7 +1425,7 @@ function Estate.server(c)
         local l=life(p)
         if not l or not i or m.hidden or not owns(p,id) or type(paint)~="number" or type(rims)~="number" then return end
         l.paint=type(l.paint)=="table" and l.paint or {}
-        paint=math.clamp(math.floor(paint),1,18) if m.fixedLivery or paint>12 and not (c.career and c.career.mayPaint(p,paint)) then paint=m.color or 1 end -- R55: 13–18 unlock; R64: fixed source livery
+        paint=math.clamp(math.floor(paint),1,24) if m.fixedLivery or paint>12 and not (c.career and c.career.mayPaint(p,paint)) then paint=m.color or 1 end -- R55: 13–18 unlock; R64: fixed source livery
         l.paint[id]={paint,math.clamp(math.floor(rims),1,3)} c.touch(p) share(p)
     end
     local function garage(p,id)
