@@ -5358,6 +5358,8 @@ do
     G.safe=function(name,fn,...) local t=os.clock() local r=table.pack(safe0(name,fn,...)) note(name,os.clock()-t) return table.unpack(r,1,r.n) end
     flow:profile(function(name,fn) return function(...) local t=os.clock() local r=table.pack(fn(...)) note(name,os.clock()-t) return table.unpack(r,1,r.n) end end)
     G.pump=function() local t=os.clock() pump0() note("city blocks",os.clock()-t) end
+    local kept_={} local function wrap(o,k,name) local f=o and o[k] if type(f)~="function" then return end kept_[#kept_+1]={o,k,rawget(o,k)} o[k]=function(...) local t=os.clock() local r=table.pack(f(...)) note(name,os.clock()-t) return table.unpack(r,1,r.n) end end
+    for _,k in ipairs({"glideAll","glide","rollWheels","trafficLamps","blinker","fetch","shelve","glideForget"}) do wrap(G,k,"g."..k) end wrap(G.driverPool,"pose","g.driver pose") wrap(G.driverPool,"tick","g.driver tick")
     local ok,err=pcall(function()
       D.step=function() return true end
       local ways={
@@ -5374,13 +5376,14 @@ do
             here=string.format("%d,%d",v.x-X,v.z) local t=os.clock() render(1/60) local d=os.clock()-t n+=1 all+=d each[#each+1]=d worst_=math.max(worst_,d) if d>.012 then slow+=1 end if n%2==0 then task.wait() end end end
         table.sort(spikes,function(a,b) return a[1]>b[1] end) local l={} for k,r in pairs(rows) do l[#l+1]={k,r} end table.sort(l,function(a,b) return a[2][2]>b[2][2] end)
         report("HITCH",w[1],"frames",n,string.format("average %.2f ms, worst %.1f, over 12 ms: %d",all/math.max(1,n)*1000,worst_*1000,slow))
-        local t={} for i=1,math.min(9,#l) do t[i]=string.format("%s %.2f/%.1f (%d)",l[i][1],l[i][2][1]/n*1000,l[i][2][2]*1000,l[i][2][4]) end report("HITCH",w[1],"average/longest (over 5 ms):",table.concat(t,", "))
+        local t={} for i=1,math.min(18,#l) do t[i]=string.format("%s %.2f/%.1f (%d)",l[i][1],l[i][2][1]/n*1000,l[i][2][2]*1000,l[i][2][4]) end report("HITCH",w[1],"average/longest (over 5 ms):",table.concat(t,", "))
         t={} for i=1,math.min(8,#spikes) do t[i]=string.format("%s %.1f at %s",spikes[i][2],spikes[i][1]*1000,spikes[i][3]) end report("HITCH",w[1],"spikes:",table.concat(t,"; ")) for _,k in ipairs({"house","show car"}) do if G.heavy[k] then report("HITCH",w[1],k,string.format("at most %.1f ms",G.heavy[k][2]*1000)) G.heavy[k]=nil end end
         -- what stands there and throws a shadow
         local parts,shade,mesh,small=0,0,0,0 for _,q in ipairs(workspace:GetDescendants()) do if q:IsA("BasePart") and q.Transparency<1 and (q.Position-Vector3.new(v.x,0,v.z)).Magnitude<1400 then parts+=1 if q:IsA("MeshPart") then mesh+=1 end if q.CastShadow then shade+=1 if q.Size.X*q.Size.Y*q.Size.Z<20 then small+=1 end end end end report("HITCH",w[1],"at the end within 1400 studs: parts",parts,"meshes",mesh,"with a shadow",shade,"of them small",small)
         table.sort(each,function(a,b) return a>b end) hitch_[w[1]]={each[4] or 0,slow} -- the fourth longest: the machine of the test itself stops for a moment now and then
       end
     end)
+    for _,q in ipairs(kept_) do q[1][q[2]]=q[3] end
     D.step=step0 G.safe,G.pump=safe0,pump0 index=1 place({x=X-640+4.6,y=0,z=1300,yaw=0}) spawn() assert(ok,err)
     local bad="" for k,h in pairs(hitch_) do if h[1]>.022 then bad..=string.format("%s %.0f ms  ",k,h[1]*1000) end end report("HITCH119 worst frames",bad=="" and "all below 22 ms" or bad) assert(bad=="","long frames: "..bad) report("HITCH119 PASS")
   end)

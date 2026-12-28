@@ -83,7 +83,8 @@ function Show.client(c)
     local function figure(s) -- the body comes when the hall is near and the people of the city are there
         if s.rec or not G.driverPool or os.clock()<(s.tryAt or 0) then return end
         s.tryAt=os.clock()+1.5 local src=source(s.i) if not src then return end
-        local ok,rec=pcall(function() return G.driverPool:figure(src) end) if ok and rec then s.rec=rec dress(s) rec.model.Name="Seller"..s.i rec.model.Parent=folder end
+        if s.busy then return end s.busy=true -- R124: put together a little every frame, not all in one (6 ms)
+        task.spawn(function() local ok,rec=pcall(G.driverPool.background,function(rest) return G.driverPool:figure(src,rest) end) s.busy=nil if ok and rec and not s.rec then s.rec=rec dress(s) rec.model.Name="Seller"..s.i rec.model.Parent=folder end end)
     end
     local function draw(s,dt,look)
         local go=s.moving and 1 or 0

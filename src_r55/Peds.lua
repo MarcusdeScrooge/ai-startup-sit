@@ -266,8 +266,10 @@ if not j.constraint then j.motor.Transform=CFrame.identity end
 applyJoint(j,CFrame.identity)
 end
 end
-local function rig(source)
-local m=source:Clone()local h=m:FindFirstChildOfClass("Humanoid")local root=m:FindFirstChild("HumanoidRootPart")
+-- R124: `rest` lets the builder stop for a frame between two steps; a person put together at once took up to 6 ms of the frame he was needed in
+local function rig(source,rest)
+rest=rest or function()end
+local m=source:Clone()rest()local h=m:FindFirstChildOfClass("Humanoid")local root=m:FindFirstChild("HumanoidRootPart")
 if not h or h.RigType~=Enum.HumanoidRigType.R15 or not root then m:Destroy()return end
 local joints={}local meshN=0 local parts={}local connected={[root]=true}
 for _,p in ipairs(m:GetDescendants())do
@@ -291,6 +293,7 @@ for _,name in ipairs({"Root","Waist","Neck","LeftShoulder","RightShoulder","Left
 if not joints[name]then m:Destroy()return end
 end
 if meshN<10 then m:Destroy()return end
+rest()
 local links={}
 -- A moment in the world: only there the engine gives an accessory its real size and place (on the shelf it lies up to 28 studs away).
 m:PivotTo(C(0,3000,0))m.Parent=workspace
@@ -314,10 +317,12 @@ else for i=#parts,1,-1 do if parts[i]:IsDescendantOf(acc)then table.remove(parts
 acc:Destroy()
 end end
 m.Parent=nil
+rest()
+local welds={}for _,w in ipairs(m:GetDescendants())do if w:IsA("Weld")or w:IsA("WeldConstraint")then welds[#welds+1]=w end end
 for _,p in ipairs(parts)do if not connected[p]then
 local body,weld,reverse
-for _,w in ipairs(m:GetDescendants())do
-if w:IsA("Weld")or w:IsA("WeldConstraint")then
+for _,w in ipairs(welds)do
+do
 if w.Part0==p and connected[w.Part1]then body=w.Part1 weld=w reverse=false break
 elseif w.Part1==p and connected[w.Part0]then body=w.Part0 weld=w reverse=true break end
 end
@@ -503,7 +508,44 @@ table.sort(all,function(a,b)return a.Name<b.Name end)
 table.sort(complete,function(a,b)return a.Name<b.Name end)
 return#complete>0 and complete or all,all
 end
-function P:attach(a,obj,flow)
+-- R124: people are put together ahead of time, a little every frame, and wait here; `want` are those a car has asked for
+local want={}local epoch=0
+local function most()return 16+(G.quality or 1)*7+4 end
+local function room()
+if total<most()then return true end
+for _,spare in pairs(pool)do if#spare>0 then local old=table.remove(spare)old.model:Destroy()total-=1 return true end end
+return false
+end
+local function spare(options)
+for _,m in ipairs(options)do local bin=pool[m.Name]if bin and#bin>0 then return m end end
+end
+local function background(work)
+local t=os.clock()
+return work(function()if os.clock()-t>.0012 then task.wait()t=os.clock()end end)
+end
+task.spawn(function()
+local turn=0
+while true do
+task.wait(.12)
+local ok,why=pcall(function()
+local options,all=sources()if#options==0 then return end
+local source local name=table.remove(want,1)
+if name then for _,m in ipairs(all)do if m.Name==name then source=m end end
+else
+local waiting=0 for _,bin in pairs(pool)do waiting+=#bin end
+if waiting<5 and total<most()then turn+=1 source=options[1+(turn-1)%#options]end
+end
+if not source or not room()then return end
+local era=epoch total+=1 -- his place is taken while he is being put together
+local good,rec=pcall(background,function(rest)return rig(source,rest)end)
+if era~=epoch then if good and rec then rec.model:Destroy()end -- the quality was changed meanwhile, everybody was sent home
+elseif good and rec then local bin=pool[rec.source]or{}pool[rec.source]=bin bin[#bin+1]=rec
+else total-=1 if not good then error(rec,0)end end
+end)
+if not ok and not P.warned then P.warned=true warn("[NYD] driver builder:",why)end
+end
+end)
+function P:attach(a,obj,flow,patient)
 if not obj or a.kind==9 or a.spilled then return false end
 if a.driverActor and live[a]then return true end
 a.driverVisualObj=obj a.driverVisualFlow=flow
@@ -512,14 +554,17 @@ local source
 if a.driverSourceEpoch==a.driverEpoch and a.driverSourceName then
 for _,m in ipairs(all or options)do if m.Name==a.driverSourceName then source=m break end end
 end
+local known=source~=nil
 source=source or options[1+((a.id or 1)-1)%#options]
+if not known and not(pool[source.Name]and#pool[source.Name]>0)then source=spare(options)or source end -- whoever is ready gets behind the wheel
+if patient and not(pool[source.Name]and#pool[source.Name]>0)then
+if#want<4 and not table.find(want,source.Name)then want[#want+1]=source.Name end
+return false
+end
 local key=source.Name a.driverSourceName=key a.driverSourceEpoch=a.driverEpoch
 local bin=pool[key]local rec=bin and table.remove(bin)
 if not rec then
-if total>=16+(G.quality or 1)*7+4 then
-for _,spare in pairs(pool)do if#spare>0 then local old=table.remove(spare)old.model:Destroy()total-=1 break end end
-end
-if total>=16+(G.quality or 1)*7+4 then return false end
+if not room()then return false end
 rec=rig(source)if not rec then return false end total+=1
 end
 seat(rec,a,obj)
@@ -629,7 +674,7 @@ if a.spilled or made>0 or not a.driverVisualObj or type(dist)~="number"or dist>r
 local n=0 for _ in pairs(live)do n+=1 end
 if n>=MOST[q]then return end
 made+=1
-self:attach(a,a.driverVisualObj,a.driverVisualFlow)rec=live[a]
+self:attach(a,a.driverVisualObj,a.driverVisualFlow,true)rec=live[a]
 if not rec then return end
 end
 local down=a.driverState=="incapacitated"and 1 or 0
@@ -659,8 +704,8 @@ rec.model.Parent=nil neutral(rec)
 local bin=pool[rec.source]or{}pool[rec.source]=bin bin[#bin+1]=rec
 end
 -- R71: figures of a scene (module Story): the same people of plain parts, posed by hand
-function P:figure(source)
-local rec=rig(source)if not rec then return end
+function P:figure(source,rest) -- rest: from a thread of its own, a little every frame (P.background)
+local rec=rig(source,rest)if not rec then return end
 local h=rec.model:FindFirstChildOfClass("Humanoid")
 rec.lift=h.HipHeight+rec.root.Size.Y*.5
 for _,p in ipairs(rec.parts)do
@@ -672,6 +717,7 @@ p.Color=skin end
 end
 return rec
 end
+P.background=background
 function P:turn(rec,turns)retarget(rec,1)for name,turn in pairs(turns)do poseJoint(rec,name,turn)end end
 function P:reach(rec,side,target)reach(rec,side,target,0)end
 function P:set(rec,cf)poseFrames(rec)for i,p in ipairs(rec.parts)do p.CFrame=cf*rec.frames[i]end end
@@ -685,7 +731,7 @@ function P:clear()
 for i=#falls,1,-1 do hide(table.remove(falls,i))end
 for a in pairs(live)do self:release(a)end
 for _,bin in pairs(pool)do for _,rec in ipairs(bin)do rec.model:Destroy()end end
-table.clear(pool)total=0
+table.clear(pool)table.clear(want)total=0 epoch+=1
 end
 function P:counts()
 local n=0 for _ in pairs(live)do n+=1 end return n,total
