@@ -7370,6 +7370,21 @@ do
     index=at.kyber spawn() place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi}) v.speed=0 frames(4) local w for _,q in ipairs(rig.wheels) do if q.twin then w=q end end local r0=rig.body.PrimaryPart.CFrame:ToObjectSpace(w.twin:GetPivot()).UpVector v.speed=60 frames(5) local r1=rig.body.PrimaryPart.CFrame:ToObjectSpace(w.twin:GetPivot()).UpVector report("CARS101 third axle turned",string.format("%.2f",r0:Dot(r1))) assert(r0:Dot(r1)<.999)
     player:SetAttribute("OnFoot",false) frames(4) report("CARS101 PASS")
   end)
+  guard("newcomer",function() -- the first minutes measured: what is on the screen, how far the car is, what the phone says
+    local pg_=player.PlayerGui local function visible(o) while o and o~=pg_ do if o:IsA("GuiObject") and not o.Visible then return false end if o:IsA("ScreenGui") and not o.Enabled then return false end if o:IsA("CanvasGroup") and o.GroupTransparency>.9 then return false end o=o.Parent end return true end
+    local shot,pics=shooter()
+    local function count(name) local b,t={},{} for _,o in ipairs(pg_:GetDescendants()) do if (o:IsA("GuiButton") or o:IsA("TextLabel")) and visible(o) then local p,z=o.AbsolutePosition,o.AbsoluteSize if z.X>6 and z.Y>6 and p.X<VIEW.X and p.Y<VIEW.Y and p.X+z.X>0 and p.Y+z.Y>0 then
+        if o:IsA("GuiButton") and (o.Text~="" or o.BackgroundTransparency<1 or #o:GetChildren()>0) then b[#b+1]=(o.Text~="" and o.Text or o.Name) elseif o:IsA("TextLabel") and o.Text~="" and o.TextTransparency<.9 then t[#t+1]=o.Text:gsub("\n"," ") end end end end
+        report("NEWCOMER",name,"buttons",#b,table.concat(b," | "):sub(1,700)) report("NEWCOMER",name,"texts",#t,table.concat(t," | "):sub(1,900)) end
+    VIEW=Vector2.new(844,390) if G.story and G.story.playing then G.story.stop("test") end frames(30) wait_(.6)
+    local r=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+    report("NEWCOMER start on foot",player:GetAttribute("OnFoot"),"flat",player:GetAttribute("InApartment"),"park",player:GetAttribute("InParking"),"at",r and string.format("%.0f %.0f %.0f",r.Position.X-R.origin,r.Position.Y,r.Position.Z),"car",string.format("%.0f %.0f",v.x-R.origin,v.z),"steps to the car",r and string.format("%.0f",(Vector3.new(v.x,0,v.z)-Vector3.new(r.Position.X,0,r.Position.Z)).Magnitude),"cash",player:GetAttribute("Cash"),"owned cars",#G.estate.garage())
+    local st=G.career and G.career.state report("NEWCOMER career",st and st.welcome,st and st.skip,"arrival",st and st.arrival)
+    count("foot") shot("phone_new_foot")
+    if G.career then G.career.open("today") wait_(.5) count("phone") shot("phone_new_menu") G.career.close() end
+    player:SetAttribute("OnFoot",false) index=1 spawn() place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi}) frames(20) wait_(1.2) count("car") shot("phone_new_car")
+    _G.DUMP=table.concat(pics,"\n") report("NEWCOMER PASS")
+  end)
   guard("armour89",function() -- R89: the carrier of the army: taken on foot, its turret looks where the camera looks, the server fires its gun, armour, lies
     local V=Vector3.new local F,Ar=H.force,module("Armour") local C5=F.tiers[5].tank local delay0,jit0=C5.delay,C5.arrivalJitter C5.delay,C5.arrivalJitter=.2,0
     local btr for i,m in ipairs(Motors) do if m.id=="street_btr" then btr=i end end assert(btr) local t0=os.clock() while not G.kit3("btr_v3") and os.clock()-t0<60 do wait_(.5) end assert(G.kit3("btr_v3") and G.kit3("btr_t3"),"no body")
