@@ -80,7 +80,7 @@ local KIND={ -- icon, colour, group
     airport={"✈",0x6CE1E6,"ГОРОД"},park={"🎡",0xFF7FB0,"ГОРОД"},heli={"🚁",0x9FE0FF,"ГОРОД"},
     black={"◆",0xC9A2FF,"УГОН"},home={"🏠",0x7CF0A8,"ДОМА"},dealer={"🚗",0xFFD696,"ГОРОД"},arms={"🔫",0xFF956F,"ГОРОД"},style={"👕",0xC6A7FE,"ГОРОД"},bank={"🏦",0xFFD476,"ГОРОД"},store={"🛒",0x79DDA9,"МАГАЗИНЫ"},
     shop={"🔧",0x6FD0FF,"УГОН"},fence={"⚓",0xFF7D6B,"УГОН"},race={"🏁",0xFFFFFF,"АКТИВНОСТИ"},radar={"📷",0xFFE46B,"АКТИВНОСТИ"},drift={"🌀",0xD59BFF,"АКТИВНОСТИ"},
-    jump={"🪂",0x7FE3FF,"АКТИВНОСТИ"},fish={"🎣",0x8FD0FF,"АКТИВНОСТИ"},taxi={"🚕",0xFFD476,"ПОДРАБОТКИ"},parcel={"📦",0x80DFD5,"ПОДРАБОТКИ"},
+    burgle={"🎭",0xFFA24A,"УГОН"},jump={"🪂",0x7FE3FF,"АКТИВНОСТИ"},fish={"🎣",0x8FD0FF,"АКТИВНОСТИ"},taxi={"🚕",0xFFD476,"ПОДРАБОТКИ"},parcel={"📦",0x80DFD5,"ПОДРАБОТКИ"},
 }
 Life.KIND=KIND
 function Life.spots(R)
@@ -118,6 +118,9 @@ function Life.spots(R)
     add("liberty","airport","Аэропорт","LIBERTY FIELD  ·  Высадка у терминала",V(X+5600,0,2588))
     add("skyline","heli","SKYLINE HELI","Салон вертолётов в аэропорту. Вход пешком",V(X+6415,0,3075))
     add("fence1","fence","ПОРТ • ПИРС 36","Скупка угнанных машин. Без розыска и лучше с новыми номерами",V(X+3010,0,1990),{pier=true})
+    -- R115: the houses that can be burgled; far away one sign stands for all of them
+    if R.hills then add("house0","burgle","MAPLE HILLS: ДОМА ДЛЯ ОГРАБЛЕНИЯ","Пригород на севере. Приблизьте карту: у каждого дома свой знак. Зелёная маска: никого нет, оранжевая: спят, мешок: наводка, замок: под охраной",V(X+20,0,-1985),{hub=true})
+        for _,h in ipairs(R.hills.HOUSES) do add("house"..h.id,"burgle","ДОМ "..(h.id*2+(h.row%2==0 and 1 or 0)),"Вскрыть замок, найти пульт у двери, унести четыре вещи и сейф. Продать скупщику",(C(X+h.x,0,h.z)*A(0,h.yaw,0)*C(0,0,24)).Position,{house=h.id}) end end
     local yard=wall(836.8,1572,1)
     add("fence2","fence","АВТОРАЗБОР МЭДИСОН","Скупка угнанных машин. Без розыска и лучше с новыми номерами",(yard*C(0,0,-6)).Position,{front=yard})
     for i,t in ipairs(Life.tracks) do

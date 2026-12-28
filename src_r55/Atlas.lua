@@ -16,7 +16,7 @@ local function rgb(h) return Color3.fromRGB(floor(h/65536)%256,floor(h/256)%256,
 -- what the signs mean: key, name in the legend, drawing, colour, group (the phone opens the map by group), small: a dot from far away
 Atlas.KINDS={
     {"home","Дома","home",0x62DC92,"ДОМА"},
-    {"heist","Дела","heist",0xFF5E7A,"УГОН"},{"black","Чёрный рынок","market2",0xC9A2FF,"УГОН"},
+    {"heist","Дела","heist",0xFF5E7A,"УГОН"},{"black","Чёрный рынок","market2",0xC9A2FF,"УГОН"},{"burgle","Дома для ограбления","mask",0xFFA24A,"УГОН",true},
     {"bank","Банки","bank",0xF7CB52,"ГОРОД"},{"arms","Оружие","arms",0xFF7A5C,"ГОРОД"},{"dealer","Автосалоны","dealer",0xFFB03A,"ГОРОД"},{"heli","Вертолёты","heli",0x7FDDEC,"ГОРОД"},
     {"airport","Аэропорт","airport",0x7FDDEC,"ГОРОД"},{"park","LUNA SHORE","star",0xFF7FB0,"ГОРОД"},{"food","Рестораны","coffee",0xFFD479,"ГОРОД"},{"style","Одежда и часы","style",0xBE97FF,"ГОРОД"},{"store","Магазины","market",0x57D0A8,"МАГАЗИНЫ"},
     {"shop","Мастерские","shop",0x66B8FF,"УГОН"},{"fence","Скупка машин","fence",0xFF8E62,"УГОН"},
@@ -32,6 +32,7 @@ local SHOPS={market="market",coffee="coffee",burger="burger",gems="gems",pharmac
 function Atlas.kind(s) return s.kind=="store" and (s.shop=="credit" or s.shop=="trust") and "bank" or s.kind end
 function Atlas.look(s) -- drawing and colour of a place
     local k=BY[Atlas.kind(s)]
+    if s.house and Atlas.burgle then local n,color=Atlas.burgle(s.house) return n,color,k end
     if k then return k.key=="store" and SHOPS[s.shop] or k.icon,k.color,k end
     local o=OTHER[s.kind] or OTHER.story
     return o[1],o[2]
@@ -184,8 +185,8 @@ function Atlas.open(c)
     end
     function M.refresh()
         for _,i in ipairs(M.icons) do
-            local on=shown(i) if i.b.Visible~=on then i.b.Visible=on end
-            local dot=flat and i.kind.small and i.s~=L.nav and i.s~=M.chosen and M.openKind~=i.kind.key and L.mapFilter=="all" and not M.near
+            local on=shown(i) if i.kind.key=="burgle" and i.s~=L.nav and i.s~=M.chosen then if flat then on=on and i.s.hub==true elseif i.s.hub then on=false end end if i.b.Visible~=on then i.b.Visible=on end
+            local dot=flat and i.kind.small and not i.s.hub and i.s~=L.nav and i.s~=M.chosen and M.openKind~=i.kind.key and L.mapFilter=="all" and not M.near
             if i.dot~=dot then i.dot=dot i.face.Visible=not dot i.b.Size=dot and U(ceil(signSize*.36),ceil(signSize*.36)) or U(signSize,signSize) i.rim.Thickness=dot and 1.4 or max(1.6,signSize*.075) end
             i.b.ZIndex=i.s==M.chosen and 9 or i.s==L.nav and 8 or i.kind.key==M.openKind and 7 or dot and 5 or 6
             i.rim.Color=rgb(i.s==M.chosen and 0xFFFFFF or i.s==L.nav and amber or i.mine and 0xFFE9A8 or 0x0B0F15)
@@ -265,7 +266,7 @@ function Atlas.open(c)
         if s.kind=="home" and s.flat then extra=c.owned(s.flat.id) and "Ваш дом" or s.price>0 and "Дом  •  "..c.cash(s.price) or s.flat.perk and "Дом  •  особая коллекция" or "Дом  •  бесплатно"
         elseif L.saved[s.kind] then extra..="  "..c.starsOf(s) end
         kindT.Text=string.format("%s  •  %s",extra,d>=1000 and string.format("%.1f км",d/1000) or math.floor(d+.5).." м") kindT.TextColor3=rgb(color)
-        infoT.Text=s.desc or ""
+        infoT.Text=(s.house and Atlas.burgle and select(3,Atlas.burgle(s.house))..". " or "")..(s.desc or "")
         local cancel=L.job and L.job.phase=="ride" and s==L.jobNav
         go.Text=cancel and "ОТМЕНИТЬ" or L.nav==s and "УБРАТЬ" or "МАРШРУТ" go.BackgroundColor3=rgb((cancel or L.nav==s) and line or amber) go.TextColor3=rgb((cancel or L.nav==s) and paper or 0x14181F)
         M.lastNav=L.nav route() M.refresh() apply()

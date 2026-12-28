@@ -93,6 +93,11 @@ function Walk.client(c)
         if player:GetAttribute("OnFoot") then return end local h=K.near(V(x,y,z),160) if not h or not h.f.garage or not Walk.garage(h.f,V(x,y+1,z)) or not mine(h.f) then return end
         return "🅿  ПОСТАВИТЬ В ГАРАЖ  •  "..h.f.title,function() if wanted() then c.say("СНАЧАЛА ОТОРВИТЕСЬ ОТ ПОЛИЦИИ",nil,2.4) return end local best,bd for k,b in ipairs(Walk.bays(h.f)) do local d=(b.p-V(x,y,z)).Magnitude if not bd or d<bd then best,bd=k,d end end h.at=h.at or {} for k in pairs(h.at) do if h.at[k]==c.model() then h.at[k]=nil end end if best then h.at[best]=c.model() end c.net():FireServer("stow",h.f.id) end
     end
+    -- R115: the camera of the driver stays under the ceiling and behind the walls of the garage
+    function K.camera(from,pos,car) local h=K.near(from,170) if not h or not h.f.garage then return pos end local f=h.f local g=f.garage local p=f.base:PointToObjectSpace(from) if p.X<g[1]-8 or p.X>g[3]+8 or p.Z<g[2]-8 or p.Z>g[4]+16 or p.Y<(f.gy or 0)-3 or p.Y>(f.gy or 0)+11 then return pos end
+        if not h.look then local a,b=workspace:FindFirstChild("NYDPortal_"..f.id),workspace:FindFirstChild("NYDApartment_"..f.id) if not a or not b then return pos end h.look=RaycastParams.new() h.look.FilterType=Enum.RaycastFilterType.Include h.look.FilterDescendantsInstances={a,b,h.fo} h.look.RespectCanCollide=false end
+        local top=(f.gy or 0)+(f.high or 9.6) local d=pos-from local q=f.base:PointToObjectSpace(pos) if q.Y>top and p.Y<top then d=d*((top-p.Y)/(q.Y-p.Y)) end local hit=workspace:Raycast(from,d,h.look) if hit then d=d.Unit*max(1.2,hit.Distance-1) end return from+d
+    end
     -- cars that stand in the garages: his own (first where he left them, then the dearest), two of the house for a visitor
     local demo function K.cars(want,pos,list)
         local driven=not player:GetAttribute("NoCar") and player:GetAttribute("NYDOwnDriving") or nil

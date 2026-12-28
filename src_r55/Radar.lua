@@ -195,7 +195,7 @@ function Radar.new(G,R,map,pins)
                 on=ix>8 and ix<178 and iy>26 and iy<149 and (e[1]>(17/zoom)^2)
                 if on then
                     o.f.Position=U(ix,iy)
-                    if o.p~=e[2] then o.p=e[2] local n,color=Atlas.look(e[2]) Atlas.setIcon(o.t,n) o.f.BackgroundColor3=rgb(color) end
+                    if o.p~=e[2] or e[2].house and now>(o.again or 0) then o.p=e[2] o.again=now+1 local n,color=Atlas.look(e[2]) Atlas.setIcon(o.t,n) o.f.BackgroundColor3=rgb(color) end
                 end
             end
             if o.f.Visible~=on then o.f.Visible=on end

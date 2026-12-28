@@ -181,7 +181,7 @@ local KIND={ -- icon, colour, group
     airport={"✈",0x6CE1E6,"ГОРОД"},park={"🎡",0xFF7FB0,"ГОРОД"},heli={"🚁",0x9FE0FF,"ГОРОД"},
     black={"◆",0xC9A2FF,"УГОН"},home={"🏠",0x7CF0A8,"ДОМА"},dealer={"🚗",0xFFD696,"ГОРОД"},arms={"🔫",0xFF956F,"ГОРОД"},style={"👕",0xC6A7FE,"ГОРОД"},bank={"🏦",0xFFD476,"ГОРОД"},store={"🛒",0x79DDA9,"МАГАЗИНЫ"},
     shop={"🔧",0x6FD0FF,"УГОН"},fence={"⚓",0xFF7D6B,"УГОН"},race={"🏁",0xFFFFFF,"АКТИВНОСТИ"},radar={"📷",0xFFE46B,"АКТИВНОСТИ"},drift={"🌀",0xD59BFF,"АКТИВНОСТИ"},
-    jump={"🪂",0x7FE3FF,"АКТИВНОСТИ"},fish={"🎣",0x8FD0FF,"АКТИВНОСТИ"},taxi={"🚕",0xFFD476,"ПОДРАБОТКИ"},parcel={"📦",0x80DFD5,"ПОДРАБОТКИ"},
+    burgle={"🎭",0xFFA24A,"УГОН"},jump={"🪂",0x7FE3FF,"АКТИВНОСТИ"},fish={"🎣",0x8FD0FF,"АКТИВНОСТИ"},taxi={"🚕",0xFFD476,"ПОДРАБОТКИ"},parcel={"📦",0x80DFD5,"ПОДРАБОТКИ"},
 }
 Life.KIND=KIND
 function Life.spots(R)
@@ -219,6 +219,9 @@ function Life.spots(R)
     add("liberty","airport","Аэропорт","LIBERTY FIELD  ·  Высадка у терминала",V(X+5600,0,2588))
     add("skyline","heli","SKYLINE HELI","Салон вертолётов в аэропорту. Вход пешком",V(X+6415,0,3075))
     add("fence1","fence","ПОРТ • ПИРС 36","Скупка угнанных машин. Без розыска и лучше с новыми номерами",V(X+3010,0,1990),{pier=true})
+    -- R115: the houses that can be burgled; far away one sign stands for all of them
+    if R.hills then add("house0","burgle","MAPLE HILLS: ДОМА ДЛЯ ОГРАБЛЕНИЯ","Пригород на севере. Приблизьте карту: у каждого дома свой знак. Зелёная маска: никого нет, оранжевая: спят, мешок: наводка, замок: под охраной",V(X+20,0,-1985),{hub=true})
+        for _,h in ipairs(R.hills.HOUSES) do add("house"..h.id,"burgle","ДОМ "..(h.id*2+(h.row%2==0 and 1 or 0)),"Вскрыть замок, найти пульт у двери, унести четыре вещи и сейф. Продать скупщику",(C(X+h.x,0,h.z)*A(0,h.yaw,0)*C(0,0,24)).Position,{house=h.id}) end end
     local yard=wall(836.8,1572,1)
     add("fence2","fence","АВТОРАЗБОР МЭДИСОН","Скупка угнанных машин. Без розыска и лучше с новыми номерами",(yard*C(0,0,-6)).Position,{front=yard})
     for i,t in ipairs(Life.tracks) do
@@ -12316,7 +12319,7 @@ function Radar.new(G,R,map,pins)
                 on=ix>8 and ix<178 and iy>26 and iy<149 and (e[1]>(17/zoom)^2)
                 if on then
                     o.f.Position=U(ix,iy)
-                    if o.p~=e[2] then o.p=e[2] local n,color=Atlas.look(e[2]) Atlas.setIcon(o.t,n) o.f.BackgroundColor3=rgb(color) end
+                    if o.p~=e[2] or e[2].house and now>(o.again or 0) then o.p=e[2] o.again=now+1 local n,color=Atlas.look(e[2]) Atlas.setIcon(o.t,n) o.f.BackgroundColor3=rgb(color) end
                 end
             end
             if o.f.Visible~=on then o.f.Visible=on end
@@ -19064,7 +19067,7 @@ local function rgb(h) return Color3.fromRGB(floor(h/65536)%256,floor(h/256)%256,
 -- what the signs mean: key, name in the legend, drawing, colour, group (the phone opens the map by group), small: a dot from far away
 Atlas.KINDS={
     {"home","Дома","home",0x62DC92,"ДОМА"},
-    {"heist","Дела","heist",0xFF5E7A,"УГОН"},{"black","Чёрный рынок","market2",0xC9A2FF,"УГОН"},
+    {"heist","Дела","heist",0xFF5E7A,"УГОН"},{"black","Чёрный рынок","market2",0xC9A2FF,"УГОН"},{"burgle","Дома для ограбления","mask",0xFFA24A,"УГОН",true},
     {"bank","Банки","bank",0xF7CB52,"ГОРОД"},{"arms","Оружие","arms",0xFF7A5C,"ГОРОД"},{"dealer","Автосалоны","dealer",0xFFB03A,"ГОРОД"},{"heli","Вертолёты","heli",0x7FDDEC,"ГОРОД"},
     {"airport","Аэропорт","airport",0x7FDDEC,"ГОРОД"},{"park","LUNA SHORE","star",0xFF7FB0,"ГОРОД"},{"food","Рестораны","coffee",0xFFD479,"ГОРОД"},{"style","Одежда и часы","style",0xBE97FF,"ГОРОД"},{"store","Магазины","market",0x57D0A8,"МАГАЗИНЫ"},
     {"shop","Мастерские","shop",0x66B8FF,"УГОН"},{"fence","Скупка машин","fence",0xFF8E62,"УГОН"},
@@ -19080,6 +19083,7 @@ local SHOPS={market="market",coffee="coffee",burger="burger",gems="gems",pharmac
 function Atlas.kind(s) return s.kind=="store" and (s.shop=="credit" or s.shop=="trust") and "bank" or s.kind end
 function Atlas.look(s) -- drawing and colour of a place
     local k=BY[Atlas.kind(s)]
+    if s.house and Atlas.burgle then local n,color=Atlas.burgle(s.house) return n,color,k end
     if k then return k.key=="store" and SHOPS[s.shop] or k.icon,k.color,k end
     local o=OTHER[s.kind] or OTHER.story
     return o[1],o[2]
@@ -19232,8 +19236,8 @@ function Atlas.open(c)
     end
     function M.refresh()
         for _,i in ipairs(M.icons) do
-            local on=shown(i) if i.b.Visible~=on then i.b.Visible=on end
-            local dot=flat and i.kind.small and i.s~=L.nav and i.s~=M.chosen and M.openKind~=i.kind.key and L.mapFilter=="all" and not M.near
+            local on=shown(i) if i.kind.key=="burgle" and i.s~=L.nav and i.s~=M.chosen then if flat then on=on and i.s.hub==true elseif i.s.hub then on=false end end if i.b.Visible~=on then i.b.Visible=on end
+            local dot=flat and i.kind.small and not i.s.hub and i.s~=L.nav and i.s~=M.chosen and M.openKind~=i.kind.key and L.mapFilter=="all" and not M.near
             if i.dot~=dot then i.dot=dot i.face.Visible=not dot i.b.Size=dot and U(ceil(signSize*.36),ceil(signSize*.36)) or U(signSize,signSize) i.rim.Thickness=dot and 1.4 or max(1.6,signSize*.075) end
             i.b.ZIndex=i.s==M.chosen and 9 or i.s==L.nav and 8 or i.kind.key==M.openKind and 7 or dot and 5 or 6
             i.rim.Color=rgb(i.s==M.chosen and 0xFFFFFF or i.s==L.nav and amber or i.mine and 0xFFE9A8 or 0x0B0F15)
@@ -19313,7 +19317,7 @@ function Atlas.open(c)
         if s.kind=="home" and s.flat then extra=c.owned(s.flat.id) and "Ваш дом" or s.price>0 and "Дом  •  "..c.cash(s.price) or s.flat.perk and "Дом  •  особая коллекция" or "Дом  •  бесплатно"
         elseif L.saved[s.kind] then extra..="  "..c.starsOf(s) end
         kindT.Text=string.format("%s  •  %s",extra,d>=1000 and string.format("%.1f км",d/1000) or math.floor(d+.5).." м") kindT.TextColor3=rgb(color)
-        infoT.Text=s.desc or ""
+        infoT.Text=(s.house and Atlas.burgle and select(3,Atlas.burgle(s.house))..". " or "")..(s.desc or "")
         local cancel=L.job and L.job.phase=="ride" and s==L.jobNav
         go.Text=cancel and "ОТМЕНИТЬ" or L.nav==s and "УБРАТЬ" or "МАРШРУТ" go.BackgroundColor3=rgb((cancel or L.nav==s) and line or amber) go.TextColor3=rgb((cancel or L.nav==s) and paper or 0x14181F)
         M.lastNav=L.nav route() M.refresh() apply()
@@ -28025,7 +28029,7 @@ function Burglar.server(c)
     task.spawn(function() while true do task.wait(.25) local ok,err=pcall(function() S.beat() end) if not ok then warn("[NYD] burglar: "..tostring(err)) task.wait(4) end end end)
     local busy=setmetatable({},{__mode="k"})
     net.OnServerEvent:Connect(function(p,op,a) local t=os.clock() if t-(busy[p] or 0)<.12 then return end busy[p]=t
-        if op=="pick" and type(a)=="number" then S.pick(p,a) elseif op=="result" then S.result(p,a==true) elseif op=="take" then S.take(p,a) elseif op=="quiet" then S.quiet(p) elseif op=="trunk" then S.trunk(p) elseif op=="hello" then local b=shelf(p) tell(p,"hello",b and b.n or 0) end end)
+        if op=="pick" and type(a)=="number" then S.pick(p,a) elseif op=="result" then if a=="left" then S.try[p]=nil else S.result(p,a==true) end elseif op=="take" then S.take(p,a) elseif op=="quiet" then S.quiet(p) elseif op=="trunk" then S.trunk(p) elseif op=="hello" then local b=shelf(p) tell(p,"hello",b and b.n or 0) end end)
     workspace:SetAttribute("NYDHouses","")
     return S
 end
@@ -28078,7 +28082,7 @@ function Burglar.client(c)
     end
     -- ===== what the server says
     local on={} K.on=on
-    function on.pick(id,level) if G.lock and G.lock.open then G.lock.open({level=level,title=named(id),done=function(ok) send("result",ok==true) end}) else send("result",true) end end
+    function on.pick(id,level) if G.lock and G.lock.open then G.lock.open({level=level,title=named(id),there=function() local r=player.Character and player.Character:FindFirstChild("HumanoidRootPart") local e=G.hills and G.hills.houses[id] return r~=nil and e~=nil and (r.Position-e.cf.Position).Magnitude<46 end,done=function(how) send("result",how=="open" and true or how=="lost" and "lost" or "left") end}) else send("result",true) end end
     function on.enter(id,sleep,till,items,k) K.job={id=id,sleep=sleep,alarm=till,quiet=till==0,noise=0,items=items} K.sent=nil K.items=items c.say(k>1 and "НАВОДКА: ДОРОГОЙ ДОМ" or named(id),sleep and "ХОЗЯЕВА СПЯТ. ПРИСЯДЬТЕ, И ШАГОВ НЕ СЛЫШНО" or "ХОЗЯЕВА МОГУТ ВЕРНУТЬСЯ. НАЙДИТЕ ПУЛЬТ У ДВЕРИ",4,AMBER) paint() end
     function on.gone(id,i) if K.job and K.job.id==id then K.job.items[i]=false end local r=K.rooms[id] if r then local t=r.items[i] if t then t:Destroy() r.items[i]=nil end end end
     function on.got(name,sum,n,all,big) K.bag,K.sum=n,all if big then K.hand=true c.say("СЕЙФ","ЧТО ВНУТРИ, УЗНАЕТЕ У СКУПЩИКА",3,AMBER) else c.say(name,"+"..cash(sum),1.8,0x9BE36C) end c.chime() paint() end
@@ -28096,12 +28100,25 @@ function Burglar.client(c)
     function on.hello(n) K.count=n end
     task.spawn(function() net=c.store:WaitForChild("BurglarNet",120) if net then net.OnClientEvent:Connect(function(op,...) if on[op] then on[op](...) end end) net:FireServer("hello") end end)
     local function read() local s=workspace:GetAttribute("NYDHouses") table.clear(K.state) if type(s)=="string" then for id,q in s:gmatch("(%d+)(%a)") do K.state[tonumber(id)]=q end end end workspace:GetAttributeChangedSignal("NYDHouses"):Connect(read) read()
-    function K.pins(out) local id=workspace:GetAttribute("NYDTip") if type(id)=="number" and H[id] and K.state[id]==nil then out[#out+1]={key="housetip",icon="home",color=AMBER,name="НАВОДКА: "..named(id),x=X+H[id].x,z=H[id].z} end end
+    function K.pins(out) end -- R115: every house has its sign, see K.sign
+    -- R115: the sign of a house on the maps and over its door: what one finds there now
+    function K.sign(id) local st=K.state[id] if st=="g" then return "lock",0x8D97A3,"Под охраной: здесь только что были" elseif st=="o" then return "unlock",0xFF5E7A,"Дверь открыта, внутри уже кто-то есть" end
+        if workspace:GetAttribute("NYDTip")==id then return "bag",0xFFC24A,"Наводка: внутри почти вдвое больше" end
+        if (id*7919+floor(clock()/600)*104729)%100<58 then return "mask",0xFFA24A,"Хозяева спят: красться и не шуметь" end return "mask",0x86E58C,"Никого нет дома, но могут вернуться" end
+    local Atlas=c.Atlas if Atlas then Atlas.burgle=K.sign end
+    local marks={} local function overdoor(at) -- the five nearest houses carry the sign over the door
+        if not Atlas then return end local L=G.hills local near={} for id,e in ipairs(L.houses) do if e.m then local d=(e.cf.Position-at).Magnitude if d<190 then near[#near+1]={d,id,e} end end end table.sort(near,function(a,b) return a[1]<b[1] end)
+        for i=1,5 do local q=near[i] local m=marks[i] if q and not K.job and not G.inHouse then
+            if not m then local p=part(top,C(0,-900,0),V(1,1,1),0,nil,{alpha=1}) p.Name="HouseSign" local g=Instance.new("BillboardGui") g.Size=UDim2.fromOffset(38,38) g.LightInfluence=0 g.MaxDistance=200 g.AlwaysOnTop=false g.Parent=p local s=Atlas.sign(g,"mask",AMBER,34) s.Position=UDim2.fromScale(.5,.5) m={p=p,s=s,g=g} marks[i]=m end
+            if m.id~=q[2] then m.id=q[2] m.key=nil local d=c.Rooms.DATA["house_"..q[3].h.kind].marks.door m.p.CFrame=C(q[3].cf*V(d[1],d[2]+5.6,d[3]+1.6)) end local n,col=K.sign(q[2]) if m.key~=n..col then m.key=n..col m.s.BackgroundColor3=rgb(col) for _,x in ipairs(m.s:GetDescendants()) do if x:IsA("ImageLabel") then Atlas.setIcon(x,n) end end end if not m.g.Enabled then m.g.Enabled=true end
+        elseif m and m.g.Enabled then m.g.Enabled=false end end
+    end K.marks=marks
     -- ===== every frame
     local frame=0 local ring
     function K.tick(dt)
         frame+=1 local L=G.hills if not L then return end local ch=player.Character local root=ch and ch:FindFirstChild("HumanoidRootPart") local foot=player:GetAttribute("OnFoot")==true local at=root and root.Position if not at then return end
-        if at.Z>-1200 then if K.near then K.near=nil door.Enabled=false end if next(K.rooms)==nil and not K.job then if boot.Enabled then boot.Enabled=false end return end end
+        if at.Z>-1200 then if marks[1] then for _,m in pairs(marks) do m.g.Enabled=false end end if K.near then K.near=nil door.Enabled=false end if next(K.rooms)==nil and not K.job then if boot.Enabled then boot.Enabled=false end return end end
+        if frame%30==0 then overdoor(at) end
         if frame%10==0 then
             -- the door he stands at
             local best,bd for _,e in ipairs(L.houses) do if e.m then local d=c.Rooms.DATA["house_"..e.h.kind].marks.door local w=e.cf*V(d[1],d[2],d[3]) local q=((w-at)*V(1,0,1)).Magnitude if q<26 and (not bd or q<bd) then best,bd=e,q K.spot=w end end end K.near=best
@@ -28225,6 +28242,11 @@ function Walk.client(c)
     function K.offer(x,y,z)
         if player:GetAttribute("OnFoot") then return end local h=K.near(V(x,y,z),160) if not h or not h.f.garage or not Walk.garage(h.f,V(x,y+1,z)) or not mine(h.f) then return end
         return "🅿  ПОСТАВИТЬ В ГАРАЖ  •  "..h.f.title,function() if wanted() then c.say("СНАЧАЛА ОТОРВИТЕСЬ ОТ ПОЛИЦИИ",nil,2.4) return end local best,bd for k,b in ipairs(Walk.bays(h.f)) do local d=(b.p-V(x,y,z)).Magnitude if not bd or d<bd then best,bd=k,d end end h.at=h.at or {} for k in pairs(h.at) do if h.at[k]==c.model() then h.at[k]=nil end end if best then h.at[best]=c.model() end c.net():FireServer("stow",h.f.id) end
+    end
+    -- R115: the camera of the driver stays under the ceiling and behind the walls of the garage
+    function K.camera(from,pos,car) local h=K.near(from,170) if not h or not h.f.garage then return pos end local f=h.f local g=f.garage local p=f.base:PointToObjectSpace(from) if p.X<g[1]-8 or p.X>g[3]+8 or p.Z<g[2]-8 or p.Z>g[4]+16 or p.Y<(f.gy or 0)-3 or p.Y>(f.gy or 0)+11 then return pos end
+        if not h.look then local a,b=workspace:FindFirstChild("NYDPortal_"..f.id),workspace:FindFirstChild("NYDApartment_"..f.id) if not a or not b then return pos end h.look=RaycastParams.new() h.look.FilterType=Enum.RaycastFilterType.Include h.look.FilterDescendantsInstances={a,b,h.fo} h.look.RespectCanCollide=false end
+        local top=(f.gy or 0)+(f.high or 9.6) local d=pos-from local q=f.base:PointToObjectSpace(pos) if q.Y>top and p.Y<top then d=d*((top-p.Y)/(q.Y-p.Y)) end local hit=workspace:Raycast(from,d,h.look) if hit then d=d.Unit*max(1.2,hit.Distance-1) end return from+d
     end
     -- cars that stand in the garages: his own (first where he left them, then the dearest), two of the house for a visitor
     local demo function K.cars(want,pos,list)
@@ -44552,6 +44574,7 @@ function UI.create(G,player,input,R,palette,action)
     end
     local pins={} ui.pins=pins
     for _,q in ipairs(R.extra or {}) do if not Atlas.QUIET[q.kind] then pins[#pins+1]={p=q.p,kind=q.kind,shop=q.shop,name=q.name} end end
+    if R.hills then for _,h in ipairs(R.hills.HOUSES) do pins[#pins+1]={p=(CFrame.new(R.origin+h.x,0,h.z)*CFrame.Angles(0,h.yaw,0)*CFrame.new(0,0,18)).Position,kind="burgle",house=h.id} end end -- R115
     radarMap=Radar.new(G,R,map,pins)
     ui.radar=radarMap
     local tapMap=base("TextButton",map,0,30,200,170,dark,1) tapMap.Text="" tapMap.ZIndex=6 tapMap.Selectable=false
@@ -49234,7 +49257,7 @@ local function view(dt,cf,body)
                 target=target:Lerp(from,min(1,(abs(way.yaw)+way.lift)*1.2))
             end
         end
-        pos=R.space.clip(from,pos)
+        pos=R.space.clip(from,pos) if G.walkin and not garage then pos=G.walkin.camera(from,pos,v) end -- R115: under the ceiling of a garage at home
         -- R81: a van that stands right behind the car hid it from the camera
         local free=garage and 1 or flow:sight(from,pos,v,G.patrols and G.patrols())
         G.viewFree=G.viewFree or 1
@@ -49287,7 +49310,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-24) versionTag.TextSize=11 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R114" versionTag.Parent=hud
+versionTag.Text="NYD R115" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -50465,7 +50488,7 @@ if G.winter then task.spawn(function() local ok,res=pcall(function() return modu
 do local ok,res=pcall(function() return module("HillsView").client({G=G,R=R,player=player,street=street,Park=module("LunaPark"),Rooms=module("Rooms"),store=root,input=input,say=function(a,b,s,k) if street.on then arms.say(a,b,s,k) else ui:message(b and a.."  •  "..b or a,s or 3,now) end end,chime=function() mix:chime() end}) end) if ok then G.hills=res else warn("[NYD] hills: "..tostring(res)) end end -- R107
 do local ok,res=pcall(function() return module("Walkin").client({G=G,R=R,player=player,street=street,Park=module("LunaPark"),Rooms=module("Rooms"),Motors=Motors,net=function() return G.estateNet end,owned=function(id) return string.find(player:GetAttribute("Owned") or "",'"'..id..'"',1,true)~=nil end,say=function(a,b,s,k) if street.on then arms.say(a,b,s,k) else ui:message(b and a.."  •  "..b or a,s or 3,now) end end,
     car=function() if player:GetAttribute("NoCar") or player:GetAttribute("OnFoot") or G.limbo then return nil end return v end,model=function() return index end}) end) module("Hills").at=function() if street.on or G.copter and G.copter.flying then return camera.CFrame.Position.Y end return v and v.y or 1e9 end if ok then G.walkin=res else warn("[NYD] walkin: "..tostring(res)) end end -- R109
-do local ok,res=pcall(function() return module("Burglar").client({G=G,R=R,player=player,street=street,Park=module("LunaPark"),Rooms=module("Rooms"),Peds=module("Peds"),store=root,input=input,say=function(a,b,s,k) if street.on then arms.say(a,b,s,k) else ui:message(b and a.."  •  "..b or a,s or 3,now) end end,chime=function() mix:chime() end,go=function(q) if G.life then pcall(G.life.go,q,q~=nil) end end,
+do local ok,res=pcall(function() return module("Burglar").client({Atlas=module("Atlas"),G=G,R=R,player=player,street=street,Park=module("LunaPark"),Rooms=module("Rooms"),Peds=module("Peds"),store=root,input=input,say=function(a,b,s,k) if street.on then arms.say(a,b,s,k) else ui:message(b and a.."  •  "..b or a,s or 3,now) end end,chime=function() mix:chime() end,go=function(q) if G.life then pcall(G.life.go,q,q~=nil) end end,
     carPos=function() if player:GetAttribute("NoCar") then return nil end return Vector3.new(v.x,v.y or 0,v.z),v.yaw end,fences=(function() local t={} for _,s in ipairs(module("Life").spots(R)) do if s.kind=="fence" then t[#t+1]=s.p end end return t end)()}) end) if ok then G.burglar=res else warn("[NYD] burglar: "..tostring(res)) end end -- R108
 do local ok,res=pcall(function() return module("Start").client({G=G,R=R,player=player,street=street,ui=ui,store=root,input=input,say=function(a,b,s,k) if street.on then arms.say(a,b,s,k) else ui:message(b and a.."  •  "..b or a,s or 3,now) end end,chime=function() mix:chime() end,go=function(q) if G.life then pcall(G.life.go,q,q~=nil) end end,ask=G.ask2,
     car=function() return not garage and not visiting and not G.limbo and not street.on and v or nil end}) end) if ok then G.start=res else warn("[NYD] start: "..tostring(res)) end end -- R105
@@ -50732,6 +50755,8 @@ print("[NYD] Ready",#R.edges,"road segments",#Motors,"cars")
       </Item>
     </Item>
   </Item>
+
+
 
 
 

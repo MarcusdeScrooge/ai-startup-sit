@@ -108,7 +108,7 @@ function Burglar.server(c)
     task.spawn(function() while true do task.wait(.25) local ok,err=pcall(function() S.beat() end) if not ok then warn("[NYD] burglar: "..tostring(err)) task.wait(4) end end end)
     local busy=setmetatable({},{__mode="k"})
     net.OnServerEvent:Connect(function(p,op,a) local t=os.clock() if t-(busy[p] or 0)<.12 then return end busy[p]=t
-        if op=="pick" and type(a)=="number" then S.pick(p,a) elseif op=="result" then S.result(p,a==true) elseif op=="take" then S.take(p,a) elseif op=="quiet" then S.quiet(p) elseif op=="trunk" then S.trunk(p) elseif op=="hello" then local b=shelf(p) tell(p,"hello",b and b.n or 0) end end)
+        if op=="pick" and type(a)=="number" then S.pick(p,a) elseif op=="result" then if a=="left" then S.try[p]=nil else S.result(p,a==true) end elseif op=="take" then S.take(p,a) elseif op=="quiet" then S.quiet(p) elseif op=="trunk" then S.trunk(p) elseif op=="hello" then local b=shelf(p) tell(p,"hello",b and b.n or 0) end end)
     workspace:SetAttribute("NYDHouses","")
     return S
 end
@@ -161,7 +161,7 @@ function Burglar.client(c)
     end
     -- ===== what the server says
     local on={} K.on=on
-    function on.pick(id,level) if G.lock and G.lock.open then G.lock.open({level=level,title=named(id),done=function(ok) send("result",ok==true) end}) else send("result",true) end end
+    function on.pick(id,level) if G.lock and G.lock.open then G.lock.open({level=level,title=named(id),there=function() local r=player.Character and player.Character:FindFirstChild("HumanoidRootPart") local e=G.hills and G.hills.houses[id] return r~=nil and e~=nil and (r.Position-e.cf.Position).Magnitude<46 end,done=function(how) send("result",how=="open" and true or how=="lost" and "lost" or "left") end}) else send("result",true) end end
     function on.enter(id,sleep,till,items,k) K.job={id=id,sleep=sleep,alarm=till,quiet=till==0,noise=0,items=items} K.sent=nil K.items=items c.say(k>1 and "НАВОДКА: ДОРОГОЙ ДОМ" or named(id),sleep and "ХОЗЯЕВА СПЯТ. ПРИСЯДЬТЕ, И ШАГОВ НЕ СЛЫШНО" or "ХОЗЯЕВА МОГУТ ВЕРНУТЬСЯ. НАЙДИТЕ ПУЛЬТ У ДВЕРИ",4,AMBER) paint() end
     function on.gone(id,i) if K.job and K.job.id==id then K.job.items[i]=false end local r=K.rooms[id] if r then local t=r.items[i] if t then t:Destroy() r.items[i]=nil end end end
     function on.got(name,sum,n,all,big) K.bag,K.sum=n,all if big then K.hand=true c.say("СЕЙФ","ЧТО ВНУТРИ, УЗНАЕТЕ У СКУПЩИКА",3,AMBER) else c.say(name,"+"..cash(sum),1.8,0x9BE36C) end c.chime() paint() end
@@ -179,12 +179,25 @@ function Burglar.client(c)
     function on.hello(n) K.count=n end
     task.spawn(function() net=c.store:WaitForChild("BurglarNet",120) if net then net.OnClientEvent:Connect(function(op,...) if on[op] then on[op](...) end end) net:FireServer("hello") end end)
     local function read() local s=workspace:GetAttribute("NYDHouses") table.clear(K.state) if type(s)=="string" then for id,q in s:gmatch("(%d+)(%a)") do K.state[tonumber(id)]=q end end end workspace:GetAttributeChangedSignal("NYDHouses"):Connect(read) read()
-    function K.pins(out) local id=workspace:GetAttribute("NYDTip") if type(id)=="number" and H[id] and K.state[id]==nil then out[#out+1]={key="housetip",icon="home",color=AMBER,name="НАВОДКА: "..named(id),x=X+H[id].x,z=H[id].z} end end
+    function K.pins(out) end -- R115: every house has its sign, see K.sign
+    -- R115: the sign of a house on the maps and over its door: what one finds there now
+    function K.sign(id) local st=K.state[id] if st=="g" then return "lock",0x8D97A3,"Под охраной: здесь только что были" elseif st=="o" then return "unlock",0xFF5E7A,"Дверь открыта, внутри уже кто-то есть" end
+        if workspace:GetAttribute("NYDTip")==id then return "bag",0xFFC24A,"Наводка: внутри почти вдвое больше" end
+        if (id*7919+floor(clock()/600)*104729)%100<58 then return "mask",0xFFA24A,"Хозяева спят: красться и не шуметь" end return "mask",0x86E58C,"Никого нет дома, но могут вернуться" end
+    local Atlas=c.Atlas if Atlas then Atlas.burgle=K.sign end
+    local marks={} local function overdoor(at) -- the five nearest houses carry the sign over the door
+        if not Atlas then return end local L=G.hills local near={} for id,e in ipairs(L.houses) do if e.m then local d=(e.cf.Position-at).Magnitude if d<190 then near[#near+1]={d,id,e} end end end table.sort(near,function(a,b) return a[1]<b[1] end)
+        for i=1,5 do local q=near[i] local m=marks[i] if q and not K.job and not G.inHouse then
+            if not m then local p=part(top,C(0,-900,0),V(1,1,1),0,nil,{alpha=1}) p.Name="HouseSign" local g=Instance.new("BillboardGui") g.Size=UDim2.fromOffset(38,38) g.LightInfluence=0 g.MaxDistance=200 g.AlwaysOnTop=false g.Parent=p local s=Atlas.sign(g,"mask",AMBER,34) s.Position=UDim2.fromScale(.5,.5) m={p=p,s=s,g=g} marks[i]=m end
+            if m.id~=q[2] then m.id=q[2] m.key=nil local d=c.Rooms.DATA["house_"..q[3].h.kind].marks.door m.p.CFrame=C(q[3].cf*V(d[1],d[2]+5.6,d[3]+1.6)) end local n,col=K.sign(q[2]) if m.key~=n..col then m.key=n..col m.s.BackgroundColor3=rgb(col) for _,x in ipairs(m.s:GetDescendants()) do if x:IsA("ImageLabel") then Atlas.setIcon(x,n) end end end if not m.g.Enabled then m.g.Enabled=true end
+        elseif m and m.g.Enabled then m.g.Enabled=false end end
+    end K.marks=marks
     -- ===== every frame
     local frame=0 local ring
     function K.tick(dt)
         frame+=1 local L=G.hills if not L then return end local ch=player.Character local root=ch and ch:FindFirstChild("HumanoidRootPart") local foot=player:GetAttribute("OnFoot")==true local at=root and root.Position if not at then return end
-        if at.Z>-1200 then if K.near then K.near=nil door.Enabled=false end if next(K.rooms)==nil and not K.job then if boot.Enabled then boot.Enabled=false end return end end
+        if at.Z>-1200 then if marks[1] then for _,m in pairs(marks) do m.g.Enabled=false end end if K.near then K.near=nil door.Enabled=false end if next(K.rooms)==nil and not K.job then if boot.Enabled then boot.Enabled=false end return end end
+        if frame%30==0 then overdoor(at) end
         if frame%10==0 then
             -- the door he stands at
             local best,bd for _,e in ipairs(L.houses) do if e.m then local d=c.Rooms.DATA["house_"..e.h.kind].marks.door local w=e.cf*V(d[1],d[2],d[3]) local q=((w-at)*V(1,0,1)).Magnitude if q<26 and (not bd or q<bd) then best,bd=e,q K.spot=w end end end K.near=best
