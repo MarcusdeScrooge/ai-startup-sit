@@ -41424,7 +41424,7 @@ if G.driverPool and a.driverFrame then G.driverPool:pose(a,a.driverFrame,dt,G.qu
                 end
                 a.last=a.frame or a.last and a.last:Lerp(goal,math.min(1,dt*13)) or goal
                 -- R104: cars of players push one another: every device moves its own car, the other one weighs what it weighs
-                if a.stamp and self.time-a.stamp<.7 and not a.frame and not garage and not self.footMode and not self.realCar and not v.tumble and not a.tilt and self.time>(self.protect or 0) and owner and not owner:GetAttribute("Peace") and not game:GetService("Players").LocalPlayer:GetAttribute("Peace") then
+                if a.stamp and self.time-a.stamp<.7 and not a.frame and not garage and not self.footMode and not self.realCar and not v.tumble and not a.tilt and self.time>(self.protect or 0) and not (owner and owner:GetAttribute("Peace")) and not (self.calm and self.calm()) then
                     local at=a.last.Position local ex,ez=at.X-v.x,at.Z-v.z local pace=math.abs(v.speed)*dt+3
                     if ex*ex+ez*ez<(19+pace)^2 and math.abs(at.Y-(v.y or 0))<4 then
                         local b=a.box or {} a.box=b local look=a.last.LookVector local d=a.obj:GetAttribute("Kit") and G.V3 and G.V3[a.obj:GetAttribute("Kit")]
@@ -47201,7 +47201,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-24) versionTag.TextSize=11 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R103" versionTag.Parent=hud
+versionTag.Text="NYD R104" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -47623,6 +47623,7 @@ function G.askRide(uid,name,done)
     task.delay(26,function() if s.Parent then s:Destroy() end end)
 end
 -- R102: the chain saw opens a parked car faster than the pick, and the whole street hears it
+flow.calm=function() return player:GetAttribute("Peace")==true end -- R104: in peace nobody rams
 flow.onSawn=function(p,obj)
     local x,_,z=flow:bay(p) flow:hoot(p) footRemote:FireServer("alarm",Vector3.new(x,0,z)) ui:message("ЗАМОК СРЕЗАН  •  САДИТЕСЬ, ПОЛИЦИЯ УЖЕ ЕДЕТ",3,now)
 end
@@ -48627,6 +48628,7 @@ print("[NYD] Ready",#R.edges,"road segments",#Motors,"cars")
       </Item>
     </Item>
   </Item>
+
 
 
 
