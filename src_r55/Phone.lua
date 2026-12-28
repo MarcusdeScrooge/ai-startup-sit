@@ -254,7 +254,9 @@ function Phone.client(c)
     -- These are just shortcuts to the existing pages/map. No job, duty, race or reward is started here.
     function K.openEarning(key)
         if not view then return end
-        if key=="frames" then page="album" sub.album="frames" K.pick=nil K.at=nil draw()
+        if key=="trade" then K.close() if G.trade then G.trade.open() end
+        elseif key=="cargo" then if G.trade then G.trade.cargo() end K.close()
+        elseif key=="frames" then page="album" sub.album="frames" K.pick=nil K.at=nil draw()
         elseif key=="patrol" then page="people" sub.people="patrol" K.pick=nil K.at=nil K.refreshPatrol() draw()
         elseif key=="work" or key=="leisure" then
             local L=G.life if not L then return end
@@ -326,15 +328,19 @@ function Phone.client(c)
         y+=52
         if sub.today~="daily" then
             local L=G.life local job=L and L.job
-            local cw=(w-10)/2 local rh=math.min(tall and 104 or 86,math.floor((h-y-8)/2))
+            local T=G.trade local line_,about,now_ if T then line_,about,now_=T.line() end
+            if line_ then local e=button(p,0,y,w,26,"",12,now_ and 0x3A2C12 or panel,paper,function() if T.caseWay() then K.close() end end) e.Name="CityEvent" text(e,12,0,w-24,26,line_..(w>520 and "  •  "..about or ""),12,now_ and amber or dim,left,now_ and heavy or nil) y+=32 end
+            local cols,rows=tall and 2 or 3,tall and 3 or 2 local cw=(w-(cols-1)*10)/cols local rh=math.min(tall and 104 or 86,math.floor((h-y-(rows-1)*8)/rows))
             local cards={
+                {"trade","МОЙ БИЗНЕС",T and next(T.own) and "В кассах "..cash(math.floor(T.total())).." и растёт" or "Киоск, кофейня, заправка. Доход, даже пока вас нет.",0xFFD479},
+                {"cargo",T and T.sky and "ГРУЗ: ОТМЕНИТЬ" or "ВОЗДУШНЫЙ ГРУЗ",T and T.sky and (T.sky.phase=="pick" and "Забрать: " or "Сдать: ")..T.sky.name or "С крыши на крышу на своём вертолёте или SKYBEE.",0x7FDDEC},
                 {"work",job and (job.kind=="parcel" and "ТЕКУЩАЯ ДОСТАВКА" or "ТЕКУЩАЯ ПОЕЗДКА") or "ТАКСИ / ДОСТАВКА",job and "Ваш заказ на карте. Маршрут сохраняется." or "Заказы у обочины. Вы выбираете сами, без таймера.",amber},
                 {"frames","ФОТОПРОГУЛКИ","Кадры города. До "..cash(Career.FRAME_CASH*Career.FRAME_MAX).." в день, по желанию.",blue},
                 {"patrol","ПОМОЧЬ ГОРОДУ","Дежурство по желанию. До "..cash(Career.PATROL_CASH*Career.PATROL_MAX).." в день, без арестов.",mint},
                 {"leisure","ГОНКИ И ДОСУГ","Гонки, рыбалка и другие места. Просто карта.",paper},
             }
             for i,t in ipairs(cards) do
-                local r=button(p,(i-1)%2*(cw+10),y+math.floor((i-1)/2)*(rh+8),cw,rh,"",13,panel,paper,function() K.openEarning(t[1]) end)
+                local r=button(p,(i-1)%cols*(cw+10),y+math.floor((i-1)/cols)*(rh+8),cw,rh,"",13,panel,paper,function() K.openEarning(t[1]) end)
                 r.Name="TodayEarn_"..t[1]
                 text(r,12,7,cw-24,21,t[2],14,t[4],left,heavy)
                 para(r,12,31,cw-24,rh-37,t[3],12,dim)

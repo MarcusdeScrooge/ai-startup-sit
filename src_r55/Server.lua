@@ -549,6 +549,7 @@ function Economy.add(p,amount,reason)
         local more=math.min(math.floor(amount),left) pr.life.help=left-more amount+=more
         if p.Parent then Atelier.foot:FireClient(p,"note","НОВИЧОК: ОПЛАТА ВДВОЕ, +$"..more..(pr.life.help>0 and "  •  ОСТАЛОСЬ $"..pr.life.help or "  •  ДАЛЬШЕ САМИ")) end
     end
+    if amount>0 and Atelier.trade then amount=math.floor(amount*Atelier.trade.boost(reason)) end -- R100: the event of the half hour
     pr.cash=math.clamp(math.floor(pr.cash+amount),0,1e9)
     pr.rev=(pr.rev or 0)+1
     dirty[p]=true publish(p)
@@ -2073,5 +2074,11 @@ function _G.NYDArmsBuy(p,id)
 end
 end
 require(store:WaitForChild("Airport")).server(R)
-Atelier.copter=require(store:WaitForChild("Copter")).server({launch=function(...) return Atelier.launch(...) end,R=R,store=store,profile=profile,dirty=dirty,Economy=Economy,saveWallet=saveWallet,rootOf=rootOf,stars=stars,bust=bust,
+Atelier.copter=require(store:WaitForChild("Copter")).server({launch=function(...) return Atelier.launch(...) end,landed=function(p,x,y,z) if Atelier.trade then Atelier.trade.landed(p,x,y,z) end end,R=R,store=store,profile=profile,dirty=dirty,Economy=Economy,saveWallet=saveWallet,rootOf=rootOf,stars=stars,bust=bust,
     down=function(p,id) if Atelier.estate then Atelier.estate.fromRoof(p,id) end end})
+-- R100: businesses, air cargo, what happens in the city every half hour (module Trade)
+do local ok,res=pcall(function() local Life=require(store:WaitForChild("Life")) return require(store:WaitForChild("Trade")).server({R=R,store=store,Copter=require(store:WaitForChild("Copter")),players=function() return Players:GetPlayers() end,rootOf=rootOf,carAt=carAt,profile=profile,
+    touch=function(p) local pr=profile[p] if pr then pr.rev=(pr.rev or 0)+1 dirty[p]=true end end,earn=function(p,sum,why) return Economy.add(p,sum,why) end,spend=function(p,sum,why) return Economy.spend(p,sum,why) end,note=function(p,text) footRemote:FireClient(p,"note",text) end,
+    curbs=function() local t={} for _,q in ipairs(Life.spots(R)) do if q.kind=="taxi" or q.kind=="parcel" then t[#t+1]=q.p end end return t end,
+    prompt=function(part,action,object,key) local q=Instance.new("ProximityPrompt") q.ActionText=action q.ObjectText=object q.KeyboardKeyCode=key q.HoldDuration=.2 q.RequiresLineOfSight=false q.Style=Enum.ProximityPromptStyle.Custom q.Parent=part return q end}) end)
+    if ok then Atelier.trade=res else warn("[NYD] trade: "..tostring(res)) end end

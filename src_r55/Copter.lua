@@ -221,6 +221,7 @@ function Copter.server(c)
         if h then h.on=f.id h.at={x-X,y,z,yaw%(2*pi)} touch(p) end
         show(p)
         release(p,C(x,y+3.4,z)*A(0,-yaw,0)*C(-f.m.radius-3.5,0,-4))
+        if c.landed then c.landed(p,x-X,y,z) end
     end
     function S.rocket(p,aim)
         local f=S.fly[p]
