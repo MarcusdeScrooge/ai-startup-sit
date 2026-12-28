@@ -1967,6 +1967,46 @@
     "assetId": "71907364598521",
     "type": "Model"
   },
+  "models/r99_house_isle.glb": {
+    "assetId": "80334713618326",
+    "type": "Model"
+  },
+  "models/r99_house_salt.glb": {
+    "assetId": "83516700482367",
+    "type": "Model"
+  },
+  "models/r99_isle.glb": {
+    "assetId": "98868611021767",
+    "type": "Model"
+  },
+  "models/r99_palm.glb": {
+    "assetId": "107446987899524",
+    "type": "Model"
+  },
+  "models/r99_room_carousel.glb": {
+    "assetId": "91456030195979",
+    "type": "Model"
+  },
+  "models/r99_room_horizon.glb": {
+    "assetId": "88053706785994",
+    "type": "Model"
+  },
+  "models/r99_room_isle.glb": {
+    "assetId": "93394450784760",
+    "type": "Model"
+  },
+  "models/r99_room_salt.glb": {
+    "assetId": "77707654211135",
+    "type": "Model"
+  },
+  "models/r99_terminal.glb": {
+    "assetId": "125117012352463",
+    "type": "Model"
+  },
+  "models/r99_tide.glb": {
+    "assetId": "109444661716366",
+    "type": "Model"
+  },
   "models/rosso_v3.glb": {
     "assetId": "77181162351627",
     "type": "Model"
