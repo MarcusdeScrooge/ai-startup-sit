@@ -55,6 +55,8 @@ local function grey(c,k,cool) -- the same light without its colour
     local l=(c.R*.2126+c.G*.7152+c.B*.0722)*k
     return Color3.new(clamp(l*(1-cool),0,1),clamp(l,0,1),clamp(l*(1+cool),0,1))
 end
+Skies.NOON={exp=.43,sat=.05,con=.075,eds=.28,den=.10,haze=.42,lift=.012,spec=.82}
+function Skies.noon(h) return smooth(6.6,8.4,h)*(1-smooth(15.4,16.9,h)) end
 function Skies.new(G,player)
     local lighting=game:GetService("Lighting")
     for _,t in ipairs(Skies.LOOKS) do for _,k in ipairs(COL) do if type(t[k])=="number" then t[k]=G.color(t[k]) end end end
@@ -161,6 +163,13 @@ function Skies.new(G,player)
         -- R118: clear air and clean colours. The evening used to drown in brown mist: far houses are seen again, the glow stays at the horizon
         do local low=1-daylight t.den*=.84-.10*low*(1-over) t.haze*=.72-.17*low*(1-over) t.off+=.05 end
         t.sat=t.sat*1.3+.02 t.con+=.022
+        -- R119: the day the owner called cloying: two and a half times too much light burnt the grass to lime and the sand to white, the blue
+        -- sky painted every shade. Measured on his video against his own examples: the day has now the exposure of the evening he likes,
+        -- hardly any added colour, more contrast, shade without blue and a thin haze at the horizon. Evening and night stay as they were.
+        do local k=Skies.noon(h) if k>0 then local N=Skies.NOON
+            t.exp-=N.exp*k t.sat+=(N.sat-t.sat)*k t.con+=N.con*k t.eds*=1-N.eds*k t.den*=1+N.den*k t.haze*=1+N.haze*k t.lift=N.lift*k
+            t.out=t.out:Lerp(grey(t.out,1.1,.012),k*.8) t.amb=t.amb:Lerp(grey(t.amb,1,.01),k*.7) t.sun=t.sun:Lerp(Color3.new(1,.955,.89),k*.6)
+            t.air=t.air:Lerp(grey(t.air,1,.025),k*.6) t.dec=t.dec:Lerp(grey(t.dec,1,.06),k*.6) t.tint=t.tint:Lerp(Color3.new(1,.992,.975),k*.7) end end
         -- These are decorative, not the underlying lighting/weather. The lowest quality still
         -- sees all roads and the same weather, with cheaper bloom and sun glare on phones.
         local quality=clamp(G.quality or 2,1,4)
@@ -187,9 +196,9 @@ function Skies.new(G,player)
             lighting.ClockTime=h
             lighting.GeographicLatitude=t.lat
             lighting.Brightness=t.bri lighting.Ambient=t.amb lighting.OutdoorAmbient=t.out lighting.ColorShift_Top=t.sun
-            lighting.EnvironmentDiffuseScale=t.eds lighting.EnvironmentSpecularScale=outdoorSpecular lighting.ShadowSoftness=t.soft
+            lighting.EnvironmentDiffuseScale=t.eds lighting.EnvironmentSpecularScale=outdoorSpecular*(1-(1-Skies.NOON.spec)*Skies.noon(h)) lighting.ShadowSoftness=t.soft
             S.adapt(adapted)
-            grade.TintColor=t.tint grade.Contrast=t.con grade.Saturation=max(-1,t.sat) grade.Brightness=(F and F.bri or 0)+.016+.016*(1-daylight) -- R96: black keeps a trace of light, a phone in the sun shows it as black anyway
+            grade.TintColor=t.tint grade.Contrast=t.con grade.Saturation=max(-1,t.sat) grade.Brightness=(F and F.bri or 0)+.016+.016*(1-daylight)+(t.lift or 0) -- R96: black keeps a trace of light, a phone in the sun shows it as black anyway
             air.Color=t.air air.Decay=t.dec air.Density=t.den air.Glare=t.glare air.Haze=t.haze air.Offset=max(0,t.off)
             glow.Intensity=t.bloom glow.Threshold=t.thr glow.Size=t.size
             if clouds then clouds.Cover=t.cov clouds.Density=t.cden clouds.Color=t.ccol end

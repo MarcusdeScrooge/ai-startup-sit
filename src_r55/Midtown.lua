@@ -629,7 +629,7 @@ function NY.build(G,R,folder,progress)
             ground(i*1960,z,1960,1522.5,-.4,0x64666A,stone)
             if i~=0 then
                 -- R55: the river is real water (server, module Water); here only its dark bed and the foot of the quay wall
-                ground(i*3800,z,1720,1522.5,-13.4,0x16323B,M.SmoothPlastic)
+                ground(i*3800,z,1720,1522.5,-13.4,0x2C4750,M.SmoothPlastic)
                 P(folder,C(X+i*2938,-9.6,z),4,9,1522.5,0x565A58,stone)
                 ground(i*2890,z,100,1522.5,-.05,0x98958D,stone)
                 if i==1 then continue end
@@ -2033,7 +2033,7 @@ function NY.build(G,R,folder,progress)
             for _,side in ipairs({-1,1}) do tree(C(X+x,0,445+side*44),28+6*cos(i),i*side+111) end
         end
     end
-    local asphalt=0x5E6166 -- R118: the new surface is darker by itself than the engine's
+    local asphalt=0x55575B -- R118: the new surface is darker by itself than the engine's; R119: neutral and darker, the lines stand out
     local loop=R.roads[3]
     for _,x in ipairs({-640,170,810}) do
         local f=C(X+x,0,222.5)

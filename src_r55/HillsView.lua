@@ -15,6 +15,7 @@ local RAILS={{1113.1,13.3,-2406.9,-1.062},{1104.1,14.4,-2411.6,-1.112},{1094.5,1
 View.WALKS,View.RAILS=WALKS,RAILS
 -- the green trees of summer, whatever the season of the city is: centre and size of a tree 1 high (light mesh), see Geometry
 local LEAF={linden={{.0380,.5332,-.0276},{.9647,1.1122,.8706}},fir={{-.0169,.4691,.0030},{.5272,1.0618,.5682}}}
+local FULL={linden={{.0250,.5428,.0038},{.8305,1.1357,.7426}},fir={{.0034,.4767,.0036},{.5203,1.0465,.5018}}} -- R119: the full mesh of the same trees, for the few that stand next to the road
 -- c: G,R,player,street,Park (module LunaPark),Rooms,store,say(a,b,sec,color),row(t),go(q),chime(),car() -> the car he drives,input
 function View.client(c)
     local G,R,player,street=c.G,c.R,c.player,c.street local X=R.origin local O=C(X,0,0) local part,text,raise=c.Park.part,c.Park.text,c.Park.raise
@@ -26,7 +27,7 @@ function View.client(c)
     R.space.add(O*Hills.TERRACE*C(0,1,6.6),V(140,2.8,1.4),M.Concrete,nil,nil,true) for _,s in ipairs({-1,1}) do R.space.add(O*Hills.TERRACE*C(s*13.4+0,0,0),V(.1,.1,.1),M.Concrete,nil,nil,true) end
     do local d=c.Rooms.DATA.hill_view if d then for _,s in ipairs(d.solids) do if s.p[2]>2 and s.p[3]<0 then R.space.add(O*Hills.TERRACE*C(s.p[1],s.p[2],s.p[3]),V(s.s[1],s.s[2],s.s[3]),M.Concrete,nil,nil,true) end end end
         d=c.Rooms.DATA.hill_gate if d then for _,s in ipairs(d.solids) do R.space.add(O*Hills.GATE*C(s.p[1],s.p[2],s.p[3]),V(s.s[1],s.s[2],s.s[3]),M.Concrete,nil,nil,true) end end end
-    for i=-2,2 do for j=0,1 do part(top,C(X+i*1900,-16.4,-2360-j*1590),V(1900,4,1590),0x16323B) end end -- the dark bed of the sea
+    for i=-2,2 do for j=0,1 do part(top,C(X+i*1900,-16.4,-2360-j*1590),V(1900,4,1590),0x2C4750) end end -- the dark bed of the sea
     -- pavements for feet
     for _,w in ipairs(WALKS) do local p=part(top,C(X+w[1],-.08,w[2]),V(w[3],1,w[4]),0,nil,{alpha=1}) p.Name="HillsWalk" p.CanCollide=true end
     -- under his feet the road is solid: a few slabs travel along with the walker
@@ -57,10 +58,19 @@ function View.client(c)
     local CELL=150 local leaf
     local function leaves()
         if leaf then return true end local t={} for k in pairs(LEAF) do local src=shelf and shelf:FindFirstChild("r93_"..k) if not src then return false end
-            for _,p in ipairs(src:GetDescendants()) do if p:IsA("MeshPart") and p.Name:find("far",1,true) then local q=p:Clone() q.Name="HillsTree" q.Anchored=true q.CanCollide=false q.CanTouch=false q.CanQuery=false q.CastShadow=false q.Material=M.SmoothPlastic q.Color=Color3.new(1,1,1) local sa=q:FindFirstChildOfClass("SurfaceAppearance") if sa then pcall(function() sa.AlphaMode=Enum.AlphaMode.Transparency end) end t[k]=q end end if not t[k] then return false end end
+            for _,p in ipairs(src:GetDescendants()) do if p:IsA("MeshPart") and p.Name:find("far",1,true) then local q=p:Clone() q.Name="HillsTree" q.Anchored=true q.CanCollide=false q.CanTouch=false q.CanQuery=false q.CastShadow=false q.Material=M.SmoothPlastic q.Color=Color3.new(1,1,1) local sa=q:FindFirstChildOfClass("SurfaceAppearance") if sa then pcall(function() sa.AlphaMode=Enum.AlphaMode.Transparency end) end t[k]=q elseif p:IsA("MeshPart") then local q=p:Clone() q.Name="HillsTreeNear" q.Anchored=true q.CanCollide=false q.CanTouch=false q.CanQuery=false q.CastShadow=true q.Material=M.SmoothPlastic q.Color=Color3.new(1,1,1) local sa=q:FindFirstChildOfClass("SurfaceAppearance") if sa then pcall(function() sa.AlphaMode=Enum.AlphaMode.Transparency end) end t[k.."+"]=q end end if not t[k] then return false end end
         leaf=t return true
     end
-    local function grow(f,kind,x,y,z,h,turn) local s=LEAF[kind] local p=leaf[kind]:Clone() p.Size=V(s[2][1],s[2][2],s[2][3])*h p.CFrame=C(X+x,y,z)*A(0,turn,0)*C(-s[1][1]*h,s[1][2]*h,-s[1][3]*h) p.Parent=f return p end K.grow=grow
+    local function grow(f,kind,x,y,z,h,turn) local s=LEAF[kind] local p=leaf[kind]:Clone() p.Size=V(s[2][1],s[2][2],s[2][3])*h p.CFrame=C(X+x,y,z)*A(0,turn,0)*C(-s[1][1]*h,s[1][2]*h,-s[1][3]*h) p.Parent=f if h>11 then K.wood=K.wood or {} table.insert(K.wood,{p=p,k=kind,x=x,y=y,z=z,h=h,turn=turn}) end return p end K.grow=grow
+    local spare={}
+    local function back(e) if e.near then e.near.CFrame=C(0,-900,0) spare[e.k]=spare[e.k] or {} table.insert(spare[e.k],e.near) e.near=nil if e.p.Parent then e.p.Transparency=0 end end end
+    function K.close(x,z) -- the trees next to the road change to their full shape
+        local w=K.wood if not w or not leaf then return end local most=({0,5,9,14})[G.quality or 2] or 5 local pick={}
+        for i=#w,1,-1 do local e=w[i] if not e.p.Parent then back(e) w[i]=w[#w] w[#w]=nil else local d=(e.x-x)^2+(e.z-z)^2 local r=(e.near and 118 or 104) if d<r*r and leaf[e.k.."+"] then e.d=d pick[#pick+1]=e elseif e.near then back(e) end end end
+        table.sort(pick,function(a,b) return a.d<b.d end) for i=most+1,#pick do back(pick[i]) end
+        for i=1,min(most,#pick) do local e=pick[i] if not e.near then local s=FULL[e.k] local p=spare[e.k] and table.remove(spare[e.k]) if not p then p=leaf[e.k.."+"]:Clone() p.Parent=top end
+            p.Size=V(s[2][1],s[2][2],s[2][3])*e.h p.CFrame=C(X+e.x,e.y,e.z)*A(0,e.turn,0)*C(-s[1][1]*e.h,s[1][2]*e.h,-s[1][3]*e.h) e.near=p e.p.Transparency=1 end end K.closeN=min(most,#pick)
+    end
     local function free(x,z,m) -- nothing grows on roads, in front of the terrace or under the letters
         local d=Hills.road(x,z) if d and d<m then return false end for _,p in ipairs(Hills.PADS) do if abs(x-p.x)<p.hx+m and z>p.z-p.hz-m and z<p.z+p.hz+90 then return false end end
         if abs(x-205)<262 and z>-3935 and z<-3770 then return false end return true
@@ -171,7 +181,7 @@ function View.client(c)
         if frame%10==0 then look(x,z) end
         local near_=z<-900 K.near=near_
         if near_ or next(K.cells) or next(K.blocks) then
-            if frame%12==0 then groves(x,z) elseif frame%12==6 then suburb(x,z) end
+            if frame%12==0 then groves(x,z) elseif frame%12==6 then suburb(x,z) elseif frame%12==3 then K.close(x,z) end
             if frame%6==3 then foot(body or eye) end
         end
         if frame%8==5 then homes(x,z) end

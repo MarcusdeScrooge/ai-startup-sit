@@ -69,7 +69,7 @@ if zone=="base"then
 A.deck(R,function(k,cf,size)
 local ground=k=="Ground"or k=="Road"
 if k=="Hidden"or k=="High"then put(cf,size,ink,M.Metal,{shell=k,none=true})return end
-put(cf,size,k=="Hall"and 0xD9DCDD or k=="Ground"and 0x547C64 or k=="Road"and 0x39464F or k=="Window"and glass or k=="Fence"and steel or white,
+put(cf,size,k=="Hall"and 0xD9DCDD or k=="Ground"and 0x66704A or k=="Road"and 0x39464F or k=="Window"and glass or k=="Fence"and steel or white,
 k=="Hall"and M.Marble or k=="Ground"and M.Grass or ground and M.Asphalt or k=="Window"and M.Glass or M.Concrete,{shell=k})
 end)
 box(6340,98,2230,79,18,79,glass,M.Glass)
@@ -311,7 +311,7 @@ for z=2720,3620,90 do tree(4345,z,30)tree(6860,z,30)end
 -- hedges and benches at the terminal
 for _,s in ipairs({-1,1})do
 for j=0,4 do
-box(5600+s*(60+j*50),1.3,2536,30,2.4,4,0x35603F,M.Grass)
+box(5600+s*(60+j*50),1.3,2536,30,2.4,4,0x566238,M.Grass)
 box(5600+s*(85+j*50),1.1,2536,9,.4,2.6,wood,M.Wood)box(5600+s*(85+j*50),.5,2536,7,.9,1.6,0x2B333A,M.Metal)
 end
 end

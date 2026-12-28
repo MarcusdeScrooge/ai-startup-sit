@@ -102,7 +102,7 @@ Water.lakes={{772,-490,374,269},{538,-627,296,286}}
 function Water.world(R,players,rootOf,tell)
     local T=workspace.Terrain
     -- clear and quiet: the light tiles make the pools turquoise, the dark bed makes the river deep
-    T.WaterColor=Color3.fromRGB(44,132,148) T.WaterTransparency=.72 T.WaterReflectance=.62 T.WaterWaveSize=.08 T.WaterWaveSpeed=7
+    T.WaterColor=Color3.fromRGB(34,70,82) T.WaterTransparency=.5 T.WaterReflectance=.7 T.WaterWaveSize=.08 T.WaterWaveSpeed=7
     local X=R.origin
     local function river(x0,x1,z0,z1) -- from -14 up to -6, in blocks
         for x=x0,x1-1,512 do for z=z0,z1-1,512 do

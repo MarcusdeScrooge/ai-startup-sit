@@ -9,10 +9,11 @@ local sin,cos,abs,min,max,exp,pi=math.sin,math.cos,math.abs,math.min,math.max,ma
 local clamp=math.clamp
 local LEVEL={
     [0]={fov=3,push=0,look=.35,drop=.4,feel=0,lines=0,vig=.10,kick=.22,pulse=0},
-    [1]={fov=11.5,push=1.6,look=1,drop=1.1,feel=.02,lines=.7,vig=.15,kick=.7,pulse=1.2,smear=.7},
-    [2]={fov=16,push=2.4,look=1.35,drop=1.35,feel=.05,lines=1,vig=.2,kick=1,pulse=2.2,smear=1},
+    [1]={fov=15,push=2.2,look=1,drop=1.1,feel=.03,lines=.8,vig=.15,kick=.7,pulse=1.2,smear=.7},
+    [2]={fov=20,push=3,look=1.35,drop=1.25,feel=.06,lines=1,vig=.2,kick=1,pulse=2.2,smear=1},
 }
 Motion.LEVEL=LEVEL
+Motion.RUSH={"93244922493374","124023445206391"} Motion.VIGNETTE="83063623066032" -- R119: tools/mat/rush.py
 Motion.NAMES={[0]="СПОКОЙНО",[1]="ОБЫЧНО",[2]="ЯРКО"}
 function Motion.new(c)
     local G,R,D,player,ui=c.G,c.R,c.D,c.player,c.ui
@@ -99,16 +100,16 @@ function Motion.new(c)
         local feel=k.feel*vel*rough
         local sway=V(math.noise(m.t*1.5,3.1)*feel,math.noise(m.t*1.9,8.7)*feel,0)
         local aspect=clamp(ui.w/ui.h,.42,2.8)
-        local fov=far and 62 or clamp(53+max(0,1.14-aspect)*45,52,84)
-        fov=min(90,fov+(far and .5 or 1)*k.fov*m.vel^1.5+k.pulse*m.pulse)
-        local width=({.299,.25,.216})[G.distance]
+        local fov=far and 62 or clamp(61+max(0,1.14-aspect)*40,60,86)
+        fov=min(94,fov+(far and .5 or 1)*k.fov*m.vel^1.5+k.pulse*m.pulse)
+        local width=({.31,.262,.226})[G.distance]
         local range=far and 33.2-2*k.drop*m.vel or 7.72+7.34/(2*aspect*math.tan(math.rad(fov*.5))*width)
-        range=max(15.2,range+k.push*m.push)+7*m.roll
+        range=max(13.6,range+k.push*m.push)+7*m.roll M.range=range
         local extra=((spec.name=="GELANDE" or spec.name=="VAN" or spec.name=="BOX") and 1.65 or 0)+(spec.name=="NORD" and .47 or 0)
-        local height=(far and 12.7 or 5.84-1.05*k.drop*m.vel)+extra+2.4*m.roll
+        local height=(far and 12.7 or 5.05-.95*k.drop*m.vel)+extra+2.4*m.roll
         local frame=C(base+m.off)*A(0,-m.look,0)*A(m.pitch,0,0)
         local at=V(-m.rate*.7*k.look,height,range)+m.kick+sway
-        local to=V(m.rate*4.2*k.look,1.08+.7*k.drop*m.vel,-31)+sway
+        local to=V(m.rate*4.2*k.look,1.3+.75*k.drop*m.vel,-31)+sway
         -- Look around a stable pivot instead of translating through the car at 180 degrees.
         -- Keep a parked view; on the road gently return after a brief pause.
         if o.sx~=0 or o.sy~=0 then orbitDelta(o.sx*2.35*dt,o.sy*1.35*dt) end
@@ -145,12 +146,11 @@ function Motion.new(c)
     function M.sweep(len) if (G.motion or 1)>0 then M.sweepAt={t=0,len=len or 3.2,side=math.random()<.5 and -1 or 1} end end
     -- ---------- at the edges of the screen
     local gui=Instance.new("ScreenGui") gui.Name="NYDSpeed" gui.IgnoreGuiInset=true gui.ResetOnSpawn=false gui.DisplayOrder=0 gui.Enabled=false
-    local edges={}
-    for i,e in ipairs({{0,0,.24,1,0},{.76,0,.24,1,180},{0,0,1,.2,90},{0,.78,1,.22,270}}) do
-        local f=Instance.new("Frame") f.Name="Edge" f.BorderSizePixel=0 f.BackgroundColor3=Color3.new() f.Position=UDim2.fromScale(e[1],e[2]) f.Size=UDim2.fromScale(e[3],e[4]) f.BackgroundTransparency=1
-        local g=Instance.new("UIGradient") g.Rotation=e[5] g.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,0),NumberSequenceKeypoint.new(.45,.62),NumberSequenceKeypoint.new(1,1)}) g.Parent=f
-        f.Parent=gui edges[i]=f
-    end
+    -- R119: one soft picture for the darker corners and two pictures of streaks that grow out of the middle one after the other,
+    -- like the smear in the films; the car and the road ahead stay clean. (The 20 thin frames of R58 could hardly be seen.)
+    local function sheet(image) local i=Instance.new("ImageLabel") i.Name=image==Motion.VIGNETTE and "Corners" or "Rush" i.BackgroundTransparency=1 i.Image="rbxassetid://"..image i.ImageTransparency=1 i.AnchorPoint=Vector2.new(.5,.5) i.Position=UDim2.fromScale(.5,.5) i.Size=UDim2.fromScale(1.02,1.02) i.ScaleType=Enum.ScaleType.Stretch i.Parent=gui return i end
+    local corners=sheet(Motion.VIGNETTE) corners.ImageColor3=Color3.fromRGB(4,7,12)
+    local rush={} for i,a in ipairs(Motion.RUSH) do rush[i]={i=sheet(a),p=(i-1)/#Motion.RUSH} end
     -- R58: the smear of the big games. Roblox cannot blur the edges of a picture, so it is done in two ways that do not tire the
     -- eye: the lens is focused on the car, whatever rushes past nearer than the car (asphalt, posts, parked cars: all of
     -- it at the sides and at the bottom) melts away, and long soft veils in the colour of the light flow outwards at the
@@ -160,50 +160,33 @@ function Motion.new(c)
     local function focus(dt,on,vel,car)
         if not lens then return end
         if c.photo and c.photo() then haze=-1 return end
-        local want=on and (level().smear or 0)*clamp((vel-.22)/.6,0,1)^1.3 or 0
+        local want=on and (level().smear or 0)*clamp((vel-.2)/.5,0,1)^1.2 or 0
         if haze<0 then haze=0 end
         haze+=(want-haze)*(1-exp(-dt*1.8))
         local live=haze>.03 and (G.quality or 2)>=2
         if live then
-            lens.FocusDistance=100 lens.InFocusRadius=92.4 -- sharp from the tail of the car to two hundred studs ahead
-            lens.NearIntensity=.8*haze lens.FarIntensity=.10*haze
+            local edge=clamp((M.range or 24)-7.6,7.6,17) lens.FocusDistance=(edge+230)/2 lens.InFocusRadius=(230-edge)/2 -- sharp from the tail of the car to two hundred studs ahead (R119: whatever is nearer than the tail runs out of focus)
+            lens.NearIntensity=haze lens.FarIntensity=.10*haze
             if not M.lensOn then M.lensOn=true lens.Enabled=true end
         elseif M.lensOn then M.lensOn=nil c.lensBack() end
     end
-    local lines={}
     gui.Parent=player:WaitForChild("PlayerGui")
-    local shade=0
-    local function screen(dt,on,vel)
+    local shade,power=0,0
+    local function screen(dt,on,vel,inside)
         local k=level()
-        local want=on and k.vig*clamp((vel-.25)/.6,0,1) or 0
-        shade+=(want-shade)*(1-exp(-dt*2.2))
+        local want=(on or inside) and .16+k.vig*2*clamp((vel-.12)/.7,0,1) or 0
+        shade+=(want-shade)*(1-exp(-dt*2.2)) M.shade=shade
+        local go=(on or inside) and k.lines*clamp((vel-.27)/.55,0,1)^1.25*(inside and .5 or 1)*(1+.35*clamp(m and m.push or 0,0,1)) or 0
+        power+=(go-power)*(1-exp(-dt*(go>power and 1.6 or 3.2))) M.rush=power
         local show=shade>.006
         if gui.Enabled~=show then gui.Enabled=show end
         if not show then return end
-        if abs(shade-(M.shade or 0))>.004 then M.shade=shade for i,f in ipairs(edges) do f.BackgroundTransparency=1-shade*(i<3 and 1 or .75) end end
-        local power=clamp((vel-.58)/.34,0,1)*k.lines*(on and 1 or 0)
-        local n=power>.02 and ({8,12,16,20})[G.quality or 2] or 0
-        for i=#lines,n+1,-1 do lines[i].f:Destroy() lines[i]=nil end
-        local tone=G.lightsOn and Color3.fromRGB(255,214,168) or Color3.fromRGB(232,238,244)
-        for i=1,n do
-            local l=lines[i]
-            if not l then
-                local f=Instance.new("Frame") f.Name="Air" f.BorderSizePixel=0 f.AnchorPoint=Vector2.new(.5,.5) f.BackgroundColor3=Color3.fromRGB(236,242,250) f.BackgroundTransparency=1
-                local g=Instance.new("UIGradient") g.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,1),NumberSequenceKeypoint.new(.35,.62),NumberSequenceKeypoint.new(.72,.3),NumberSequenceKeypoint.new(1,1)}) g.Parent=f
-                f.Parent=gui
-                l={f=f,p=(i*.618)%1,a=i*2.399,s=.8+(i*.37)%.5} lines[i]=l
-            end
-            l.p+=dt*l.s*(.75+.9*vel)
-            if l.p>=1 then l.p-=1 l.a+=2.399+l.s end
-            -- only outside an ellipse of two thirds of the screen
-            local r=.40+.26*l.p
-            local x,y=cos(l.a),sin(l.a)
-            l.f.Position=UDim2.fromScale(.5+x*r,.5+y*r)
-            local fat=i%3==0 -- every third is a broad soft veil, the others are thin
-            l.f.Size=UDim2.fromOffset(ui.w*((fat and .16 or .09)+.12*l.p),max(1,ui.h*(fat and .011+.02*l.p or .0022+.002*l.p)))
-            l.f.Rotation=math.deg(math.atan2(y*ui.h,x*ui.w))
-            if l.tone~=tone then l.tone=tone l.f.BackgroundColor3=tone end
-            l.f.BackgroundTransparency=1-(fat and .085 or .2)*power*min(1,l.p*3)*min(1,(1-l.p)*3)
+        if abs(shade-(M.shown or 0))>.004 then M.shown=shade corners.ImageTransparency=1-min(.62,shade) end
+        local tone=G.lightsOn and Color3.fromRGB(255,220,178) or Color3.fromRGB(240,244,248)
+        for _,r in ipairs(rush) do
+            r.p+=dt*(.55+2.1*vel) if r.p>=1 then r.p-=1 r.turn=not r.turn r.i.Rotation=r.turn and 180 or 0 end
+            local seen=power>.015 if r.i.Visible~=seen then r.i.Visible=seen end
+            if seen then local s=1.02+.62*r.p*r.p r.i.Size=UDim2.fromScale(s,s) r.i.ImageTransparency=1-(G.lightsOn and .34 or .46)*power*sin(pi*r.p) if r.tone~=tone then r.tone=tone r.i.ImageColor3=tone end end
         end
     end
     -- ---------- in the world behind the car
@@ -295,11 +278,12 @@ function Motion.new(c)
         whoosh.PlaybackSpeed=.92+math.random()*.2 whoosh.TimePosition=0 whoosh:Play()
     end
     -- on: the player drives and looks at the car from outside
-    function M.tick(dt,on,v,rig,cf)
+    function M.tick(dt,on,v,rig,cf,inside)
         local vel=min(1,abs(v.speed)/245)
-        local fx=on and G.effects
+        local fx=on and G.effects inside=inside and G.effects and not (c.photo and c.photo())
+        if c.photo and c.photo() then on=false end
         local dims=rig and rig.skin and rig.skin.meta and rig.skin.meta.dims
-        screen(dt,fx and not M.sweepAt,vel)
+        screen(dt,fx and on and not M.sweepAt,vel,inside)
         focus(dt,fx and not M.sweepAt or false,vel)
         local shine=fx and (G.motion or 1)==2 and G.lightsOn and vel>.28 and (G.quality or 2)>=2 and dims~=nil and cf~=nil or false
         if shine or trails then light(shine,cf,dims) end

@@ -17,7 +17,7 @@ local function kit(name)
     local k=.2/ref.Size.X local inv=ref.CFrame:Inverse() local turn=A(0,pi,0) local out={}
     for _,p in ipairs(m:GetDescendants()) do if p:IsA("MeshPart") and p~=ref then
         local what,hex,mat=p.Name:match("^(.-)__(%x+)__(%a+)")
-        if what then local r=inv*p.CFrame out[#out+1]={part=p,name=what,color=rgb(tonumber(hex,16)),mat=mat,cf=turn*C(r.Position*k)*r.Rotation,size=p.Size*k} end
+        if what then local r=inv*p.CFrame out[#out+1]={part=p,name=what,color=name=="r99_palm" and what=="leaf" and rgb(0x5C6B3C) or rgb(tonumber(hex,16)),mat=mat,cf=turn*C(r.Position*k)*r.Rotation,size=p.Size*k} end
     end end
     kits[name]=out return out
 end
@@ -65,7 +65,7 @@ function Park.client(c)
     local clock=c.now or function() return workspace:GetServerTimeNow() end
     local function rich() return (G.quality or 2)>=3 end
     -- ===== the ground: solid for cars at once, its look too
-    local LOOK={Ground={0x6F8F62,M.Grass},Road={0x3A3E44,M.Asphalt},Sand={0xD9C49A,M.Sand},Rail={0xB9B6AC,M.Concrete},Step={0xB98A5A,M.WoodPlanks},Core={0x34505E,M.Glass}}
+    local LOOK={Ground={0x6B7650,M.Grass},Road={0x3A3E44,M.Asphalt},Sand={0xD9C49A,M.Sand},Rail={0xB9B6AC,M.Concrete},Step={0xB98A5A,M.WoodPlanks},Core={0x34505E,M.Glass}}
     local base=Instance.new("Folder") base.Name="NYDLunaBase" base.Parent=top K.base=base
     Luna.deck(function(kind,cf,size)
         if kind=="Isle" or kind=="Shore" then R.space.add(O*cf,size,kind=="Isle" and M.Grass or M.Sand,nil,nil,false) return end -- R99: SOLITUDE is drawn by its model
@@ -77,7 +77,7 @@ function Park.client(c)
         local color=q[1] if G.winter then if kind=="Ground" then color=0xD6DEE6 elseif kind=="Sand" then color=0xCFC8B8 end end
         local p=part(base,w,size,color,G.winter and kind=="Ground" and M.Snow or q[2]) p.Name="LS_"..kind if kind=="Core" then p.Reflectance=.16 end
     end)
-    part(base,O*C(-4300,-16.4,2690),V(2900,4,5600),0x16323B) -- the dark bed of the river
+    part(base,O*C(-4300,-16.4,2690),V(2900,4,5600),0x2C4750) -- the dark bed of the river
     -- the causeway: white lines, lamps
     for x=-2950,-3390,-40 do part(base,O*C(x,.03,Luna.GATE),V(20,.05,.5),0xF5C265) end
     for _,s in ipairs({-1,1}) do part(base,O*C(-3168,.03,Luna.GATE+s*28),V(464,.05,.5),0xD5D4C9) part(base,O*C(-3168,-7,Luna.GATE+s*20),V(464,8,5),0x6F7478,M.Concrete) end

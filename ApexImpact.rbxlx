@@ -4367,7 +4367,7 @@ function Villa.build(K,f)
     local px0=Water.up4(at(0,0,-16.15).Position.X+29) local px1=px0+28
     local pz0=Water.up4(at(6.8,0,0).Position.Z+13) local pz1=pz0+68
     Water.around(part,x0,yard,z0,z1,px0,px1,pz0,pz1,-.1,6,0x8B8B81,M.Concrete,nil,drive)
-    Water.around(part,x0+.5,yard-.5,z0+1,z1-1,px0,px1,pz0,pz1,.01,.14,0x5D8A45,M.Grass,{soft=true},drive)
+    Water.around(part,x0+.5,yard-.5,z0+1,z1-1,px0,px1,pz0,pz1,.01,.14,0x69784A,M.Grass,{soft=true},drive)
     local fx0=x0+14
     local gz=f.gate.Position.Z -- axis of the drive
     local house=f.gate.Position.X
@@ -10028,10 +10028,11 @@ local sin,cos,abs,min,max,exp,pi=math.sin,math.cos,math.abs,math.min,math.max,ma
 local clamp=math.clamp
 local LEVEL={
     [0]={fov=3,push=0,look=.35,drop=.4,feel=0,lines=0,vig=.10,kick=.22,pulse=0},
-    [1]={fov=11.5,push=1.6,look=1,drop=1.1,feel=.02,lines=.7,vig=.15,kick=.7,pulse=1.2,smear=.7},
-    [2]={fov=16,push=2.4,look=1.35,drop=1.35,feel=.05,lines=1,vig=.2,kick=1,pulse=2.2,smear=1},
+    [1]={fov=15,push=2.2,look=1,drop=1.1,feel=.03,lines=.8,vig=.15,kick=.7,pulse=1.2,smear=.7},
+    [2]={fov=20,push=3,look=1.35,drop=1.25,feel=.06,lines=1,vig=.2,kick=1,pulse=2.2,smear=1},
 }
 Motion.LEVEL=LEVEL
+Motion.RUSH={"93244922493374","124023445206391"} Motion.VIGNETTE="83063623066032" -- R119: tools/mat/rush.py
 Motion.NAMES={[0]="СПОКОЙНО",[1]="ОБЫЧНО",[2]="ЯРКО"}
 function Motion.new(c)
     local G,R,D,player,ui=c.G,c.R,c.D,c.player,c.ui
@@ -10118,16 +10119,16 @@ function Motion.new(c)
         local feel=k.feel*vel*rough
         local sway=V(math.noise(m.t*1.5,3.1)*feel,math.noise(m.t*1.9,8.7)*feel,0)
         local aspect=clamp(ui.w/ui.h,.42,2.8)
-        local fov=far and 62 or clamp(53+max(0,1.14-aspect)*45,52,84)
-        fov=min(90,fov+(far and .5 or 1)*k.fov*m.vel^1.5+k.pulse*m.pulse)
-        local width=({.299,.25,.216})[G.distance]
+        local fov=far and 62 or clamp(61+max(0,1.14-aspect)*40,60,86)
+        fov=min(94,fov+(far and .5 or 1)*k.fov*m.vel^1.5+k.pulse*m.pulse)
+        local width=({.31,.262,.226})[G.distance]
         local range=far and 33.2-2*k.drop*m.vel or 7.72+7.34/(2*aspect*math.tan(math.rad(fov*.5))*width)
-        range=max(15.2,range+k.push*m.push)+7*m.roll
+        range=max(13.6,range+k.push*m.push)+7*m.roll M.range=range
         local extra=((spec.name=="GELANDE" or spec.name=="VAN" or spec.name=="BOX") and 1.65 or 0)+(spec.name=="NORD" and .47 or 0)
-        local height=(far and 12.7 or 5.84-1.05*k.drop*m.vel)+extra+2.4*m.roll
+        local height=(far and 12.7 or 5.05-.95*k.drop*m.vel)+extra+2.4*m.roll
         local frame=C(base+m.off)*A(0,-m.look,0)*A(m.pitch,0,0)
         local at=V(-m.rate*.7*k.look,height,range)+m.kick+sway
-        local to=V(m.rate*4.2*k.look,1.08+.7*k.drop*m.vel,-31)+sway
+        local to=V(m.rate*4.2*k.look,1.3+.75*k.drop*m.vel,-31)+sway
         -- Look around a stable pivot instead of translating through the car at 180 degrees.
         -- Keep a parked view; on the road gently return after a brief pause.
         if o.sx~=0 or o.sy~=0 then orbitDelta(o.sx*2.35*dt,o.sy*1.35*dt) end
@@ -10164,12 +10165,11 @@ function Motion.new(c)
     function M.sweep(len) if (G.motion or 1)>0 then M.sweepAt={t=0,len=len or 3.2,side=math.random()<.5 and -1 or 1} end end
     -- ---------- at the edges of the screen
     local gui=Instance.new("ScreenGui") gui.Name="NYDSpeed" gui.IgnoreGuiInset=true gui.ResetOnSpawn=false gui.DisplayOrder=0 gui.Enabled=false
-    local edges={}
-    for i,e in ipairs({{0,0,.24,1,0},{.76,0,.24,1,180},{0,0,1,.2,90},{0,.78,1,.22,270}}) do
-        local f=Instance.new("Frame") f.Name="Edge" f.BorderSizePixel=0 f.BackgroundColor3=Color3.new() f.Position=UDim2.fromScale(e[1],e[2]) f.Size=UDim2.fromScale(e[3],e[4]) f.BackgroundTransparency=1
-        local g=Instance.new("UIGradient") g.Rotation=e[5] g.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,0),NumberSequenceKeypoint.new(.45,.62),NumberSequenceKeypoint.new(1,1)}) g.Parent=f
-        f.Parent=gui edges[i]=f
-    end
+    -- R119: one soft picture for the darker corners and two pictures of streaks that grow out of the middle one after the other,
+    -- like the smear in the films; the car and the road ahead stay clean. (The 20 thin frames of R58 could hardly be seen.)
+    local function sheet(image) local i=Instance.new("ImageLabel") i.Name=image==Motion.VIGNETTE and "Corners" or "Rush" i.BackgroundTransparency=1 i.Image="rbxassetid://"..image i.ImageTransparency=1 i.AnchorPoint=Vector2.new(.5,.5) i.Position=UDim2.fromScale(.5,.5) i.Size=UDim2.fromScale(1.02,1.02) i.ScaleType=Enum.ScaleType.Stretch i.Parent=gui return i end
+    local corners=sheet(Motion.VIGNETTE) corners.ImageColor3=Color3.fromRGB(4,7,12)
+    local rush={} for i,a in ipairs(Motion.RUSH) do rush[i]={i=sheet(a),p=(i-1)/#Motion.RUSH} end
     -- R58: the smear of the big games. Roblox cannot blur the edges of a picture, so it is done in two ways that do not tire the
     -- eye: the lens is focused on the car, whatever rushes past nearer than the car (asphalt, posts, parked cars: all of
     -- it at the sides and at the bottom) melts away, and long soft veils in the colour of the light flow outwards at the
@@ -10179,50 +10179,33 @@ function Motion.new(c)
     local function focus(dt,on,vel,car)
         if not lens then return end
         if c.photo and c.photo() then haze=-1 return end
-        local want=on and (level().smear or 0)*clamp((vel-.22)/.6,0,1)^1.3 or 0
+        local want=on and (level().smear or 0)*clamp((vel-.2)/.5,0,1)^1.2 or 0
         if haze<0 then haze=0 end
         haze+=(want-haze)*(1-exp(-dt*1.8))
         local live=haze>.03 and (G.quality or 2)>=2
         if live then
-            lens.FocusDistance=100 lens.InFocusRadius=92.4 -- sharp from the tail of the car to two hundred studs ahead
-            lens.NearIntensity=.8*haze lens.FarIntensity=.10*haze
+            local edge=clamp((M.range or 24)-7.6,7.6,17) lens.FocusDistance=(edge+230)/2 lens.InFocusRadius=(230-edge)/2 -- sharp from the tail of the car to two hundred studs ahead (R119: whatever is nearer than the tail runs out of focus)
+            lens.NearIntensity=haze lens.FarIntensity=.10*haze
             if not M.lensOn then M.lensOn=true lens.Enabled=true end
         elseif M.lensOn then M.lensOn=nil c.lensBack() end
     end
-    local lines={}
     gui.Parent=player:WaitForChild("PlayerGui")
-    local shade=0
-    local function screen(dt,on,vel)
+    local shade,power=0,0
+    local function screen(dt,on,vel,inside)
         local k=level()
-        local want=on and k.vig*clamp((vel-.25)/.6,0,1) or 0
-        shade+=(want-shade)*(1-exp(-dt*2.2))
+        local want=(on or inside) and .16+k.vig*2*clamp((vel-.12)/.7,0,1) or 0
+        shade+=(want-shade)*(1-exp(-dt*2.2)) M.shade=shade
+        local go=(on or inside) and k.lines*clamp((vel-.27)/.55,0,1)^1.25*(inside and .5 or 1)*(1+.35*clamp(m and m.push or 0,0,1)) or 0
+        power+=(go-power)*(1-exp(-dt*(go>power and 1.6 or 3.2))) M.rush=power
         local show=shade>.006
         if gui.Enabled~=show then gui.Enabled=show end
         if not show then return end
-        if abs(shade-(M.shade or 0))>.004 then M.shade=shade for i,f in ipairs(edges) do f.BackgroundTransparency=1-shade*(i<3 and 1 or .75) end end
-        local power=clamp((vel-.58)/.34,0,1)*k.lines*(on and 1 or 0)
-        local n=power>.02 and ({8,12,16,20})[G.quality or 2] or 0
-        for i=#lines,n+1,-1 do lines[i].f:Destroy() lines[i]=nil end
-        local tone=G.lightsOn and Color3.fromRGB(255,214,168) or Color3.fromRGB(232,238,244)
-        for i=1,n do
-            local l=lines[i]
-            if not l then
-                local f=Instance.new("Frame") f.Name="Air" f.BorderSizePixel=0 f.AnchorPoint=Vector2.new(.5,.5) f.BackgroundColor3=Color3.fromRGB(236,242,250) f.BackgroundTransparency=1
-                local g=Instance.new("UIGradient") g.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,1),NumberSequenceKeypoint.new(.35,.62),NumberSequenceKeypoint.new(.72,.3),NumberSequenceKeypoint.new(1,1)}) g.Parent=f
-                f.Parent=gui
-                l={f=f,p=(i*.618)%1,a=i*2.399,s=.8+(i*.37)%.5} lines[i]=l
-            end
-            l.p+=dt*l.s*(.75+.9*vel)
-            if l.p>=1 then l.p-=1 l.a+=2.399+l.s end
-            -- only outside an ellipse of two thirds of the screen
-            local r=.40+.26*l.p
-            local x,y=cos(l.a),sin(l.a)
-            l.f.Position=UDim2.fromScale(.5+x*r,.5+y*r)
-            local fat=i%3==0 -- every third is a broad soft veil, the others are thin
-            l.f.Size=UDim2.fromOffset(ui.w*((fat and .16 or .09)+.12*l.p),max(1,ui.h*(fat and .011+.02*l.p or .0022+.002*l.p)))
-            l.f.Rotation=math.deg(math.atan2(y*ui.h,x*ui.w))
-            if l.tone~=tone then l.tone=tone l.f.BackgroundColor3=tone end
-            l.f.BackgroundTransparency=1-(fat and .085 or .2)*power*min(1,l.p*3)*min(1,(1-l.p)*3)
+        if abs(shade-(M.shown or 0))>.004 then M.shown=shade corners.ImageTransparency=1-min(.62,shade) end
+        local tone=G.lightsOn and Color3.fromRGB(255,220,178) or Color3.fromRGB(240,244,248)
+        for _,r in ipairs(rush) do
+            r.p+=dt*(.55+2.1*vel) if r.p>=1 then r.p-=1 r.turn=not r.turn r.i.Rotation=r.turn and 180 or 0 end
+            local seen=power>.015 if r.i.Visible~=seen then r.i.Visible=seen end
+            if seen then local s=1.02+.62*r.p*r.p r.i.Size=UDim2.fromScale(s,s) r.i.ImageTransparency=1-(G.lightsOn and .34 or .46)*power*sin(pi*r.p) if r.tone~=tone then r.tone=tone r.i.ImageColor3=tone end end
         end
     end
     -- ---------- in the world behind the car
@@ -10314,11 +10297,12 @@ function Motion.new(c)
         whoosh.PlaybackSpeed=.92+math.random()*.2 whoosh.TimePosition=0 whoosh:Play()
     end
     -- on: the player drives and looks at the car from outside
-    function M.tick(dt,on,v,rig,cf)
+    function M.tick(dt,on,v,rig,cf,inside)
         local vel=min(1,abs(v.speed)/245)
-        local fx=on and G.effects
+        local fx=on and G.effects inside=inside and G.effects and not (c.photo and c.photo())
+        if c.photo and c.photo() then on=false end
         local dims=rig and rig.skin and rig.skin.meta and rig.skin.meta.dims
-        screen(dt,fx and not M.sweepAt,vel)
+        screen(dt,fx and on and not M.sweepAt,vel,inside)
         focus(dt,fx and not M.sweepAt or false,vel)
         local shine=fx and (G.motion or 1)==2 and G.lightsOn and vel>.28 and (G.quality or 2)>=2 and dims~=nil and cf~=nil or false
         if shine or trails then light(shine,cf,dims) end
@@ -12521,6 +12505,8 @@ local function grey(c,k,cool) -- the same light without its colour
     local l=(c.R*.2126+c.G*.7152+c.B*.0722)*k
     return Color3.new(clamp(l*(1-cool),0,1),clamp(l,0,1),clamp(l*(1+cool),0,1))
 end
+Skies.NOON={exp=.43,sat=.05,con=.075,eds=.28,den=.10,haze=.42,lift=.012,spec=.82}
+function Skies.noon(h) return smooth(6.6,8.4,h)*(1-smooth(15.4,16.9,h)) end
 function Skies.new(G,player)
     local lighting=game:GetService("Lighting")
     for _,t in ipairs(Skies.LOOKS) do for _,k in ipairs(COL) do if type(t[k])=="number" then t[k]=G.color(t[k]) end end end
@@ -12627,6 +12613,13 @@ function Skies.new(G,player)
         -- R118: clear air and clean colours. The evening used to drown in brown mist: far houses are seen again, the glow stays at the horizon
         do local low=1-daylight t.den*=.84-.10*low*(1-over) t.haze*=.72-.17*low*(1-over) t.off+=.05 end
         t.sat=t.sat*1.3+.02 t.con+=.022
+        -- R119: the day the owner called cloying: two and a half times too much light burnt the grass to lime and the sand to white, the blue
+        -- sky painted every shade. Measured on his video against his own examples: the day has now the exposure of the evening he likes,
+        -- hardly any added colour, more contrast, shade without blue and a thin haze at the horizon. Evening and night stay as they were.
+        do local k=Skies.noon(h) if k>0 then local N=Skies.NOON
+            t.exp-=N.exp*k t.sat+=(N.sat-t.sat)*k t.con+=N.con*k t.eds*=1-N.eds*k t.den*=1+N.den*k t.haze*=1+N.haze*k t.lift=N.lift*k
+            t.out=t.out:Lerp(grey(t.out,1.1,.012),k*.8) t.amb=t.amb:Lerp(grey(t.amb,1,.01),k*.7) t.sun=t.sun:Lerp(Color3.new(1,.955,.89),k*.6)
+            t.air=t.air:Lerp(grey(t.air,1,.025),k*.6) t.dec=t.dec:Lerp(grey(t.dec,1,.06),k*.6) t.tint=t.tint:Lerp(Color3.new(1,.992,.975),k*.7) end end
         -- These are decorative, not the underlying lighting/weather. The lowest quality still
         -- sees all roads and the same weather, with cheaper bloom and sun glare on phones.
         local quality=clamp(G.quality or 2,1,4)
@@ -12653,9 +12646,9 @@ function Skies.new(G,player)
             lighting.ClockTime=h
             lighting.GeographicLatitude=t.lat
             lighting.Brightness=t.bri lighting.Ambient=t.amb lighting.OutdoorAmbient=t.out lighting.ColorShift_Top=t.sun
-            lighting.EnvironmentDiffuseScale=t.eds lighting.EnvironmentSpecularScale=outdoorSpecular lighting.ShadowSoftness=t.soft
+            lighting.EnvironmentDiffuseScale=t.eds lighting.EnvironmentSpecularScale=outdoorSpecular*(1-(1-Skies.NOON.spec)*Skies.noon(h)) lighting.ShadowSoftness=t.soft
             S.adapt(adapted)
-            grade.TintColor=t.tint grade.Contrast=t.con grade.Saturation=max(-1,t.sat) grade.Brightness=(F and F.bri or 0)+.016+.016*(1-daylight) -- R96: black keeps a trace of light, a phone in the sun shows it as black anyway
+            grade.TintColor=t.tint grade.Contrast=t.con grade.Saturation=max(-1,t.sat) grade.Brightness=(F and F.bri or 0)+.016+.016*(1-daylight)+(t.lift or 0) -- R96: black keeps a trace of light, a phone in the sun shows it as black anyway
             air.Color=t.air air.Decay=t.dec air.Density=t.den air.Glare=t.glare air.Haze=t.haze air.Offset=max(0,t.off)
             glow.Intensity=t.bloom glow.Threshold=t.thr glow.Size=t.size
             if clouds then clouds.Cover=t.cov clouds.Density=t.cden clouds.Color=t.ccol end
@@ -12843,7 +12836,7 @@ Water.lakes={{772,-490,374,269},{538,-627,296,286}}
 function Water.world(R,players,rootOf,tell)
     local T=workspace.Terrain
     -- clear and quiet: the light tiles make the pools turquoise, the dark bed makes the river deep
-    T.WaterColor=Color3.fromRGB(44,132,148) T.WaterTransparency=.72 T.WaterReflectance=.62 T.WaterWaveSize=.08 T.WaterWaveSpeed=7
+    T.WaterColor=Color3.fromRGB(34,70,82) T.WaterTransparency=.5 T.WaterReflectance=.7 T.WaterWaveSize=.08 T.WaterWaveSpeed=7
     local X=R.origin
     local function river(x0,x1,z0,z1) -- from -14 up to -6, in blocks
         for x=x0,x1-1,512 do for z=z0,z1-1,512 do
@@ -16667,7 +16660,7 @@ if zone=="base"then
 A.deck(R,function(k,cf,size)
 local ground=k=="Ground"or k=="Road"
 if k=="Hidden"or k=="High"then put(cf,size,ink,M.Metal,{shell=k,none=true})return end
-put(cf,size,k=="Hall"and 0xD9DCDD or k=="Ground"and 0x547C64 or k=="Road"and 0x39464F or k=="Window"and glass or k=="Fence"and steel or white,
+put(cf,size,k=="Hall"and 0xD9DCDD or k=="Ground"and 0x66704A or k=="Road"and 0x39464F or k=="Window"and glass or k=="Fence"and steel or white,
 k=="Hall"and M.Marble or k=="Ground"and M.Grass or ground and M.Asphalt or k=="Window"and M.Glass or M.Concrete,{shell=k})
 end)
 box(6340,98,2230,79,18,79,glass,M.Glass)
@@ -16909,7 +16902,7 @@ for z=2720,3620,90 do tree(4345,z,30)tree(6860,z,30)end
 -- hedges and benches at the terminal
 for _,s in ipairs({-1,1})do
 for j=0,4 do
-box(5600+s*(60+j*50),1.3,2536,30,2.4,4,0x35603F,M.Grass)
+box(5600+s*(60+j*50),1.3,2536,30,2.4,4,0x566238,M.Grass)
 box(5600+s*(85+j*50),1.1,2536,9,.4,2.6,wood,M.Wood)box(5600+s*(85+j*50),.5,2536,7,.9,1.6,0x2B333A,M.Metal)
 end
 end
@@ -24909,7 +24902,7 @@ local function kit(name)
     local k=.2/ref.Size.X local inv=ref.CFrame:Inverse() local turn=A(0,pi,0) local out={}
     for _,p in ipairs(m:GetDescendants()) do if p:IsA("MeshPart") and p~=ref then
         local what,hex,mat=p.Name:match("^(.-)__(%x+)__(%a+)")
-        if what then local r=inv*p.CFrame out[#out+1]={part=p,name=what,color=rgb(tonumber(hex,16)),mat=mat,cf=turn*C(r.Position*k)*r.Rotation,size=p.Size*k} end
+        if what then local r=inv*p.CFrame out[#out+1]={part=p,name=what,color=name=="r99_palm" and what=="leaf" and rgb(0x5C6B3C) or rgb(tonumber(hex,16)),mat=mat,cf=turn*C(r.Position*k)*r.Rotation,size=p.Size*k} end
     end end
     kits[name]=out return out
 end
@@ -24957,7 +24950,7 @@ function Park.client(c)
     local clock=c.now or function() return workspace:GetServerTimeNow() end
     local function rich() return (G.quality or 2)>=3 end
     -- ===== the ground: solid for cars at once, its look too
-    local LOOK={Ground={0x6F8F62,M.Grass},Road={0x3A3E44,M.Asphalt},Sand={0xD9C49A,M.Sand},Rail={0xB9B6AC,M.Concrete},Step={0xB98A5A,M.WoodPlanks},Core={0x34505E,M.Glass}}
+    local LOOK={Ground={0x6B7650,M.Grass},Road={0x3A3E44,M.Asphalt},Sand={0xD9C49A,M.Sand},Rail={0xB9B6AC,M.Concrete},Step={0xB98A5A,M.WoodPlanks},Core={0x34505E,M.Glass}}
     local base=Instance.new("Folder") base.Name="NYDLunaBase" base.Parent=top K.base=base
     Luna.deck(function(kind,cf,size)
         if kind=="Isle" or kind=="Shore" then R.space.add(O*cf,size,kind=="Isle" and M.Grass or M.Sand,nil,nil,false) return end -- R99: SOLITUDE is drawn by its model
@@ -24969,7 +24962,7 @@ function Park.client(c)
         local color=q[1] if G.winter then if kind=="Ground" then color=0xD6DEE6 elseif kind=="Sand" then color=0xCFC8B8 end end
         local p=part(base,w,size,color,G.winter and kind=="Ground" and M.Snow or q[2]) p.Name="LS_"..kind if kind=="Core" then p.Reflectance=.16 end
     end)
-    part(base,O*C(-4300,-16.4,2690),V(2900,4,5600),0x16323B) -- the dark bed of the river
+    part(base,O*C(-4300,-16.4,2690),V(2900,4,5600),0x2C4750) -- the dark bed of the river
     -- the causeway: white lines, lamps
     for x=-2950,-3390,-40 do part(base,O*C(x,.03,Luna.GATE),V(20,.05,.5),0xF5C265) end
     for _,s in ipairs({-1,1}) do part(base,O*C(-3168,.03,Luna.GATE+s*28),V(464,.05,.5),0xD5D4C9) part(base,O*C(-3168,-7,Luna.GATE+s*20),V(464,8,5),0x6F7478,M.Concrete) end
@@ -27369,13 +27362,13 @@ function View.client(c)
     local tags=game:GetService("CollectionService") local function night(p,range,power,tone) local l=Instance.new("PointLight") l.Color=rgb(tone or 0xFFE0B0) l.Range=range l.Brightness=power or 1 l.Shadows=false l.Enabled=false l.Parent=p tags:AddTag(l,"NYDNight") return p end
     local function pause() c.breathe() end
     -- ===== the ground: solid for cars at once, its look too
-    local LOOK={Ground={0xDDD3C2,M.Pavement},Road={0x3A3E44,M.Asphalt},Lot={0x2B2F36,M.Asphalt},Sand={SAND,M.Sand},Shore={0xDCC89C,M.Sand},Lawn={0x7FA35C,M.Grass},Wood={0xC49A6C,M.WoodPlanks},Rail={CREAM,M.Concrete},Block={CREAM,M.SmoothPlastic}}
+    local LOOK={Ground={0xDDD3C2,M.Pavement},Road={0x3A3E44,M.Asphalt},Lot={0x2B2F36,M.Asphalt},Sand={SAND,M.Sand},Shore={0xDCC89C,M.Sand},Lawn={0x747F4C,M.Grass},Wood={0xC49A6C,M.WoodPlanks},Rail={CREAM,M.Concrete},Block={CREAM,M.SmoothPlastic}}
     Coral.deck(function(kind,cf,size)
         local w=O*cf local q=LOOK[kind] local flat=kind~="Rail" and kind~="Block" and kind~="Stop" and kind~="House" and kind~="Fence"
         if kind~="Fence" then R.space.add(w,size,flat and q[2] or M.Concrete,nil,nil,not flat) end if not q then return end
         local p=part(base,w,size,q[1],q[2],{shadow=kind=="Block"}) p.Name="CB_"..kind
     end)
-    part(base,O*C(5290,-16.4,900),V(5200,4,4900),0x16323B) -- the dark bed of the river
+    part(base,O*C(5290,-16.4,900),V(5200,4,4900),0x2C4750) -- the dark bed of the river
     part(base,O*C(2856,-.98,900),V(210,2,46),0x3A3E44,M.Asphalt) for _,s in ipairs({-1,1}) do part(base,O*C(2856,.05,900+s*24.4),V(210,.3,3),0xC6C0B4,M.Concrete) end -- from the drive to the quay
     -- the causeway: white rails with a coral foot, lamps, the gate
     for x=2772,3470,40 do part(base,O*C(x,.075,900),V(20,.05,.5),0xF5C265) end for _,s in ipairs({-1,1}) do part(base,O*C(3208,.03,900+s*28),V(546,.05,.5),CREAM) part(base,O*C(3208,3.5,900+s*31.4),V(540,.5,2),CORAL) part(base,O*C(3208,-7,900+s*20),V(520,8,5),0xCFC4B2,M.Concrete) end
@@ -27416,11 +27409,11 @@ function View.client(c)
         if q>=2 then for x=3492,5316,24 do part(f,O*C(x,1.1,929),V(.9,2.2,.9),CREAM,nil,{shape=Enum.PartType.Block}) part(f,O*C(x,2.3,929),V(1,.3,1),CORAL) end end pause()
         for i,x in ipairs({3600,3780,3930,4150,4330,4520,4720,4900,5120,5240}) do local b=O*C(x,0,934) part(f,b*C(0,1.7,0),V(8,.4,2.4),0x8A5F3F,M.WoodPlanks) for _,s in ipairs({-1,1}) do part(f,b*C(s*3,.9,0),V(.5,1.7,2),TEAL) end part(f,b*C(0,3,-1),V(8,1.4,.3),0x8A5F3F,M.WoodPlanks) if i%3==0 then pause() end end
         -- gardens between the houses: lawns, pools, hedges
-        local h=Coral.HOTELS for i=0,#h do local x=i==0 and 3672 or i==#h and 4436 or (h[i][2]+h[i+1][2])/2 local w=i==0 and 20 or i==#h and 22 or 56 if x~=4056 then part(f,O*C(x,.06,832),V(w,.2,66),0x86B062,M.Grass) if w>40 and i~=3 then pond(f,x,838,26,30) palm(f,x-19,858,i) palm(f,x+19,812,i+5) end end end part(f,O*C(4400-354,.07,760),V(768,.2,70),0x86B062,M.Grass) pause()
+        local h=Coral.HOTELS for i=0,#h do local x=i==0 and 3672 or i==#h and 4436 or (h[i][2]+h[i+1][2])/2 local w=i==0 and 20 or i==#h and 22 or 56 if x~=4056 then part(f,O*C(x,.06,832),V(w,.2,66),0x78854E,M.Grass) if w>40 and i~=3 then pond(f,x,838,26,30) palm(f,x-19,858,i) palm(f,x+19,812,i+5) end end end part(f,O*C(4400-354,.07,760),V(768,.2,70),0x78854E,M.Grass) pause()
         for i=0,7 do palm(f,3690+i*102,744+(i%2)*26,i+20) if i%3==2 then pause() end end for i=0,3 do pond(f,3760+i*186,766,58,22) end
-        part(f,O*C(5074,.07,790),V(420,.2,152),0x86B062,M.Grass) for i=0,8 do palm(f,4890+i*44,742+(i*37)%96,i+40) end pond(f,5060,800,110,46) part(f,O*C(5060,.5,800),V(26,1,26),0x86B062,M.Grass,{shape=Enum.PartType.Block}) palm(f,5060,800,3,.6) pause()
+        part(f,O*C(5074,.07,790),V(420,.2,152),0x78854E,M.Grass) for i=0,8 do palm(f,4890+i*44,742+(i*37)%96,i+40) end pond(f,5060,800,110,46) part(f,O*C(5060,.5,800),V(26,1,26),0x78854E,M.Grass,{shape=Enum.PartType.Block}) palm(f,5060,800,3,.6) pause()
         -- the lagoon: a promenade, lamps, the club of the marina
-        part(f,O*C(4520,.1,552),V(2070,.3,22),0xC49A6C,M.WoodPlanks) part(f,O*C(4520,.05,616),V(2070,.16,104),0x86B062,M.Grass) for x=3530,5520,q>=2 and 96 or 190 do lamp(f,x,566,x%192<96) palm(f,x+46,640,x) if x%288<96 then pause() end end
+        part(f,O*C(4520,.1,552),V(2070,.3,22),0xC49A6C,M.WoodPlanks) part(f,O*C(4520,.05,616),V(2070,.16,104),0x78854E,M.Grass) for x=3530,5520,q>=2 and 96 or 190 do lamp(f,x,566,x%192<96) palm(f,x+46,640,x) if x%288<96 then pause() end end
         local club=O*C(3960,0,602) part(f,club*C(0,7,0),V(66,14,30),CREAM,nil,{shadow=true}) part(f,club*C(0,14.8,0),V(78,1.6,42),0xFFFFFF) part(f,club*C(0,15.8,0),V(78.6,.5,42.6),TEAL) for _,s in ipairs({-1,1}) do part(f,club*C(0,6.4,s*15.1),V(56,9,.3),0x4F8C9E,M.Glass,{alpha=.15}) end local b=part(f,club*C(0,19,15),V(44,5,.8),0x1F5A66) text(b,N.Back,"MARINA CLUB",0xFFE3C2,Enum.Font.FredokaOne) R.space.add(club*C(0,7,0),V(66,14,30),M.Concrete)
         part(f,O*C(5455,.06,930),V(18,.12,26),0x4A4E54,M.Asphalt) local g=part(f,O*C(4038,6.7,848),V(19.4,13.4,19.6),0xBFE3D6) g.Name="GateHouse" part(f,O*C(5455,6.7,950),V(19.4,13.4,13),CREAM)
     end
@@ -27663,7 +27656,7 @@ function Hills.soil(x,z,h,steep,d) -- what grows there
 end
 function Hills.pour(X,breathe)
     local T=workspace.Terrain local Water,Air=M.Water,M.Air local L=Hills.LAND local SIZE=128 local N=SIZE/4 local LOW=-32
-    T:SetMaterialColor(M.Grass,Color3.fromRGB(126,146,78)) T:SetMaterialColor(M.LeafyGrass,Color3.fromRGB(98,128,66)) T:SetMaterialColor(M.Ground,Color3.fromRGB(176,146,102)) T:SetMaterialColor(M.Rock,Color3.fromRGB(158,136,110)) T:SetMaterialColor(M.Sand,Color3.fromRGB(226,206,160))
+    T:SetMaterialColor(M.Grass,Color3.fromRGB(112,110,70)) T:SetMaterialColor(M.LeafyGrass,Color3.fromRGB(86,94,56)) T:SetMaterialColor(M.Ground,Color3.fromRGB(138,118,86)) T:SetMaterialColor(M.Rock,Color3.fromRGB(128,118,106)) T:SetMaterialColor(M.Sand,Color3.fromRGB(204,188,154))
     -- the sea round it, from quay to quay
     for x=-4664,4663,1024 do for z=-4728,-1573,512 do local a,b=min(x+1024,4664),min(z+512,-1572) T:FillBlock(C(X+(x+a)/2,-10,(z+b)/2),V(a-x,8,b-z),Water) end end breathe()
     local lawn=Hills.LAWN local H={}
@@ -27695,7 +27688,7 @@ function Hills.pour(X,breathe)
 end
 function Hills.raise(X)
     local L=Hills.LAWN local n=2
-    for i=0,n-1 do local w=(L[3]-L[1])/n local p=Instance.new("Part") p.Name="HillsLawn" p.Anchored=true p.CanTouch=false p.CastShadow=false p.TopSurface=Enum.SurfaceType.Smooth p.Size=V(w,4,L[4]-L[2]) p.CFrame=C(X+L[1]+w*(i+.5),Hills.TOP-2,(L[2]+L[4])/2) p.Material=M.Grass p.Color=Color3.fromRGB(126,146,78) p.Parent=workspace end
+    for i=0,n-1 do local w=(L[3]-L[1])/n local p=Instance.new("Part") p.Name="HillsLawn" p.Anchored=true p.CanTouch=false p.CastShadow=false p.TopSurface=Enum.SurfaceType.Smooth p.Size=V(w,4,L[4]-L[2]) p.CFrame=C(X+L[1]+w*(i+.5),Hills.TOP-2,(L[2]+L[4])/2) p.Material=M.Grass p.Color=Color3.fromRGB(100,110,64) p.Parent=workspace end
     local clock=os.clock()
     task.spawn(function() Hills.pour(X,function() if os.clock()-clock>.006 then task.wait() clock=os.clock() end end) workspace:SetAttribute("NYDHills",true) end)
 end
@@ -27773,6 +27766,7 @@ local RAILS={{1113.1,13.3,-2406.9,-1.062},{1104.1,14.4,-2411.6,-1.112},{1094.5,1
 View.WALKS,View.RAILS=WALKS,RAILS
 -- the green trees of summer, whatever the season of the city is: centre and size of a tree 1 high (light mesh), see Geometry
 local LEAF={linden={{.0380,.5332,-.0276},{.9647,1.1122,.8706}},fir={{-.0169,.4691,.0030},{.5272,1.0618,.5682}}}
+local FULL={linden={{.0250,.5428,.0038},{.8305,1.1357,.7426}},fir={{.0034,.4767,.0036},{.5203,1.0465,.5018}}} -- R119: the full mesh of the same trees, for the few that stand next to the road
 -- c: G,R,player,street,Park (module LunaPark),Rooms,store,say(a,b,sec,color),row(t),go(q),chime(),car() -> the car he drives,input
 function View.client(c)
     local G,R,player,street=c.G,c.R,c.player,c.street local X=R.origin local O=C(X,0,0) local part,text,raise=c.Park.part,c.Park.text,c.Park.raise
@@ -27784,7 +27778,7 @@ function View.client(c)
     R.space.add(O*Hills.TERRACE*C(0,1,6.6),V(140,2.8,1.4),M.Concrete,nil,nil,true) for _,s in ipairs({-1,1}) do R.space.add(O*Hills.TERRACE*C(s*13.4+0,0,0),V(.1,.1,.1),M.Concrete,nil,nil,true) end
     do local d=c.Rooms.DATA.hill_view if d then for _,s in ipairs(d.solids) do if s.p[2]>2 and s.p[3]<0 then R.space.add(O*Hills.TERRACE*C(s.p[1],s.p[2],s.p[3]),V(s.s[1],s.s[2],s.s[3]),M.Concrete,nil,nil,true) end end end
         d=c.Rooms.DATA.hill_gate if d then for _,s in ipairs(d.solids) do R.space.add(O*Hills.GATE*C(s.p[1],s.p[2],s.p[3]),V(s.s[1],s.s[2],s.s[3]),M.Concrete,nil,nil,true) end end end
-    for i=-2,2 do for j=0,1 do part(top,C(X+i*1900,-16.4,-2360-j*1590),V(1900,4,1590),0x16323B) end end -- the dark bed of the sea
+    for i=-2,2 do for j=0,1 do part(top,C(X+i*1900,-16.4,-2360-j*1590),V(1900,4,1590),0x2C4750) end end -- the dark bed of the sea
     -- pavements for feet
     for _,w in ipairs(WALKS) do local p=part(top,C(X+w[1],-.08,w[2]),V(w[3],1,w[4]),0,nil,{alpha=1}) p.Name="HillsWalk" p.CanCollide=true end
     -- under his feet the road is solid: a few slabs travel along with the walker
@@ -27815,10 +27809,19 @@ function View.client(c)
     local CELL=150 local leaf
     local function leaves()
         if leaf then return true end local t={} for k in pairs(LEAF) do local src=shelf and shelf:FindFirstChild("r93_"..k) if not src then return false end
-            for _,p in ipairs(src:GetDescendants()) do if p:IsA("MeshPart") and p.Name:find("far",1,true) then local q=p:Clone() q.Name="HillsTree" q.Anchored=true q.CanCollide=false q.CanTouch=false q.CanQuery=false q.CastShadow=false q.Material=M.SmoothPlastic q.Color=Color3.new(1,1,1) local sa=q:FindFirstChildOfClass("SurfaceAppearance") if sa then pcall(function() sa.AlphaMode=Enum.AlphaMode.Transparency end) end t[k]=q end end if not t[k] then return false end end
+            for _,p in ipairs(src:GetDescendants()) do if p:IsA("MeshPart") and p.Name:find("far",1,true) then local q=p:Clone() q.Name="HillsTree" q.Anchored=true q.CanCollide=false q.CanTouch=false q.CanQuery=false q.CastShadow=false q.Material=M.SmoothPlastic q.Color=Color3.new(1,1,1) local sa=q:FindFirstChildOfClass("SurfaceAppearance") if sa then pcall(function() sa.AlphaMode=Enum.AlphaMode.Transparency end) end t[k]=q elseif p:IsA("MeshPart") then local q=p:Clone() q.Name="HillsTreeNear" q.Anchored=true q.CanCollide=false q.CanTouch=false q.CanQuery=false q.CastShadow=true q.Material=M.SmoothPlastic q.Color=Color3.new(1,1,1) local sa=q:FindFirstChildOfClass("SurfaceAppearance") if sa then pcall(function() sa.AlphaMode=Enum.AlphaMode.Transparency end) end t[k.."+"]=q end end if not t[k] then return false end end
         leaf=t return true
     end
-    local function grow(f,kind,x,y,z,h,turn) local s=LEAF[kind] local p=leaf[kind]:Clone() p.Size=V(s[2][1],s[2][2],s[2][3])*h p.CFrame=C(X+x,y,z)*A(0,turn,0)*C(-s[1][1]*h,s[1][2]*h,-s[1][3]*h) p.Parent=f return p end K.grow=grow
+    local function grow(f,kind,x,y,z,h,turn) local s=LEAF[kind] local p=leaf[kind]:Clone() p.Size=V(s[2][1],s[2][2],s[2][3])*h p.CFrame=C(X+x,y,z)*A(0,turn,0)*C(-s[1][1]*h,s[1][2]*h,-s[1][3]*h) p.Parent=f if h>11 then K.wood=K.wood or {} table.insert(K.wood,{p=p,k=kind,x=x,y=y,z=z,h=h,turn=turn}) end return p end K.grow=grow
+    local spare={}
+    local function back(e) if e.near then e.near.CFrame=C(0,-900,0) spare[e.k]=spare[e.k] or {} table.insert(spare[e.k],e.near) e.near=nil if e.p.Parent then e.p.Transparency=0 end end end
+    function K.close(x,z) -- the trees next to the road change to their full shape
+        local w=K.wood if not w or not leaf then return end local most=({0,5,9,14})[G.quality or 2] or 5 local pick={}
+        for i=#w,1,-1 do local e=w[i] if not e.p.Parent then back(e) w[i]=w[#w] w[#w]=nil else local d=(e.x-x)^2+(e.z-z)^2 local r=(e.near and 118 or 104) if d<r*r and leaf[e.k.."+"] then e.d=d pick[#pick+1]=e elseif e.near then back(e) end end end
+        table.sort(pick,function(a,b) return a.d<b.d end) for i=most+1,#pick do back(pick[i]) end
+        for i=1,min(most,#pick) do local e=pick[i] if not e.near then local s=FULL[e.k] local p=spare[e.k] and table.remove(spare[e.k]) if not p then p=leaf[e.k.."+"]:Clone() p.Parent=top end
+            p.Size=V(s[2][1],s[2][2],s[2][3])*e.h p.CFrame=C(X+e.x,e.y,e.z)*A(0,e.turn,0)*C(-s[1][1]*e.h,s[1][2]*e.h,-s[1][3]*e.h) e.near=p e.p.Transparency=1 end end K.closeN=min(most,#pick)
+    end
     local function free(x,z,m) -- nothing grows on roads, in front of the terrace or under the letters
         local d=Hills.road(x,z) if d and d<m then return false end for _,p in ipairs(Hills.PADS) do if abs(x-p.x)<p.hx+m and z>p.z-p.hz-m and z<p.z+p.hz+90 then return false end end
         if abs(x-205)<262 and z>-3935 and z<-3770 then return false end return true
@@ -27929,7 +27932,7 @@ function View.client(c)
         if frame%10==0 then look(x,z) end
         local near_=z<-900 K.near=near_
         if near_ or next(K.cells) or next(K.blocks) then
-            if frame%12==0 then groves(x,z) elseif frame%12==6 then suburb(x,z) end
+            if frame%12==0 then groves(x,z) elseif frame%12==6 then suburb(x,z) elseif frame%12==3 then K.close(x,z) end
             if frame%6==3 then foot(body or eye) end
         end
         if frame%8==5 then homes(x,z) end
@@ -38303,7 +38306,7 @@ function NY.build(G,R,folder,progress)
             ground(i*1960,z,1960,1522.5,-.4,0x64666A,stone)
             if i~=0 then
                 -- R55: the river is real water (server, module Water); here only its dark bed and the foot of the quay wall
-                ground(i*3800,z,1720,1522.5,-13.4,0x16323B,M.SmoothPlastic)
+                ground(i*3800,z,1720,1522.5,-13.4,0x2C4750,M.SmoothPlastic)
                 P(folder,C(X+i*2938,-9.6,z),4,9,1522.5,0x565A58,stone)
                 ground(i*2890,z,100,1522.5,-.05,0x98958D,stone)
                 if i==1 then continue end
@@ -39707,7 +39710,7 @@ function NY.build(G,R,folder,progress)
             for _,side in ipairs({-1,1}) do tree(C(X+x,0,445+side*44),28+6*cos(i),i*side+111) end
         end
     end
-    local asphalt=0x5E6166 -- R118: the new surface is darker by itself than the engine's
+    local asphalt=0x55575B -- R118: the new surface is darker by itself than the engine's; R119: neutral and darker, the lines stand out
     local loop=R.roads[3]
     for _,x in ipairs({-640,170,810}) do
         local f=C(X+x,0,222.5)
@@ -48734,9 +48737,9 @@ do
         local sig={} for _,e in ipairs(out) do sig[#sig+1]=e[1]..e[2] end sig=table.concat(sig,"|")
         if sig~=lastSig then lastSig=sig shownAt=now end
         gui.Enabled=#out>0 and maxRows>0 and (not small or now-shownAt<7)
-        list.Visible=small or now-shownAt<6 or math.abs(v.speed or 0)<2 -- R96: the words fold away while driving, the little car stays
+        local calm=cameraMode==4 or math.abs(v.speed or 0)<2 list.Visible=small or calm or now-shownAt<2.8 -- R96: the words fold away while driving, the little car stays; R119: sooner, and only the three worst lines
         for i,r in ipairs(rows) do
-            local e=i<=maxRows and out[i] or nil
+            local e=i<=(calm and maxRows or math.min(3,maxRows)) and out[i] or nil
             r.frame.Visible=e~=nil
             if e then r.a.Text=e[1] r.b.Text=e[2] r.b.TextColor3=SEV[e[3]] r.bar.BackgroundColor3=SEV[e[3]] end
         end
@@ -49404,6 +49407,7 @@ local function view(dt,cf,body)
         G.viewFree+=(free-G.viewFree)*(1-math.exp(-dt*(free<G.viewFree and 9 or 2.2)))
         if G.viewFree<.985 then pos=from:Lerp(pos,G.viewFree) end
     end
+    if not garage and (cameraMode==3 or cameraMode==5) and (G.motion or 1)>0 then fov=min(96,fov+9*min(1,abs(v.speed)/245)^1.4) end -- R119: speed widens the view of the driver too
     camera.CFrame=CFrame.lookAt(pos,target,up or V(0,1,0))
     camera.Focus=C(target)
     camera.FieldOfView=camera.FieldOfView+(fov-camera.FieldOfView)*min(1,dt*13)
@@ -49450,7 +49454,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-24) versionTag.TextSize=11 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R118" versionTag.Parent=hud
+versionTag.Text="NYD R119" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -50496,7 +50500,7 @@ local function render(delta)
     view(dt,v.tumble and cameraMode~=4 and roadFrame or cf,body)
     if G.shine and rig.skin then G.shine.tick(dt,body or cf,rig.skin.meta and rig.skin.meta.dims,flow.cars,not (garage and G.studio) and cameraMode~=3) end
     if G.panelsDrive then G.safe("panels",G.panelsDrive,rig.skin,rig,v,dt) G.safe("innards",G.innardsTick) end -- R103
-    motion.tick(dt,not garage and cameraMode<=2,v,rig,body or cf)
+    motion.tick(dt,not garage and cameraMode<=2,v,rig,body or cf,not garage and (cameraMode==3 or cameraMode==5))
     G.muted=mix.muted
     light.rainTick(camera,garage and G.studio or adaptation>.36,not garage and v.y or nil)
     v.scrape=math.max((v.scrape or 0)-dt*1.6,(contact or v.obstacle and math.abs(v.speed)>14) and math.clamp(math.abs(v.speed)/110,0,.8) or 0)
@@ -50899,6 +50903,8 @@ print("[NYD] Ready",#R.edges,"road segments",#Motors,"cars")
       </Item>
     </Item>
   </Item>
+
+
 
 
 

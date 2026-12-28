@@ -197,7 +197,7 @@ function Villa.build(K,f)
     local px0=Water.up4(at(0,0,-16.15).Position.X+29) local px1=px0+28
     local pz0=Water.up4(at(6.8,0,0).Position.Z+13) local pz1=pz0+68
     Water.around(part,x0,yard,z0,z1,px0,px1,pz0,pz1,-.1,6,0x8B8B81,M.Concrete,nil,drive)
-    Water.around(part,x0+.5,yard-.5,z0+1,z1-1,px0,px1,pz0,pz1,.01,.14,0x5D8A45,M.Grass,{soft=true},drive)
+    Water.around(part,x0+.5,yard-.5,z0+1,z1-1,px0,px1,pz0,pz1,.01,.14,0x69784A,M.Grass,{soft=true},drive)
     local fx0=x0+14
     local gz=f.gate.Position.Z -- axis of the drive
     local house=f.gate.Position.X

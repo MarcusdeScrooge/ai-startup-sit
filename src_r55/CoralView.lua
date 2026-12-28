@@ -19,13 +19,13 @@ function View.client(c)
     local tags=game:GetService("CollectionService") local function night(p,range,power,tone) local l=Instance.new("PointLight") l.Color=rgb(tone or 0xFFE0B0) l.Range=range l.Brightness=power or 1 l.Shadows=false l.Enabled=false l.Parent=p tags:AddTag(l,"NYDNight") return p end
     local function pause() c.breathe() end
     -- ===== the ground: solid for cars at once, its look too
-    local LOOK={Ground={0xDDD3C2,M.Pavement},Road={0x3A3E44,M.Asphalt},Lot={0x2B2F36,M.Asphalt},Sand={SAND,M.Sand},Shore={0xDCC89C,M.Sand},Lawn={0x7FA35C,M.Grass},Wood={0xC49A6C,M.WoodPlanks},Rail={CREAM,M.Concrete},Block={CREAM,M.SmoothPlastic}}
+    local LOOK={Ground={0xDDD3C2,M.Pavement},Road={0x3A3E44,M.Asphalt},Lot={0x2B2F36,M.Asphalt},Sand={SAND,M.Sand},Shore={0xDCC89C,M.Sand},Lawn={0x747F4C,M.Grass},Wood={0xC49A6C,M.WoodPlanks},Rail={CREAM,M.Concrete},Block={CREAM,M.SmoothPlastic}}
     Coral.deck(function(kind,cf,size)
         local w=O*cf local q=LOOK[kind] local flat=kind~="Rail" and kind~="Block" and kind~="Stop" and kind~="House" and kind~="Fence"
         if kind~="Fence" then R.space.add(w,size,flat and q[2] or M.Concrete,nil,nil,not flat) end if not q then return end
         local p=part(base,w,size,q[1],q[2],{shadow=kind=="Block"}) p.Name="CB_"..kind
     end)
-    part(base,O*C(5290,-16.4,900),V(5200,4,4900),0x16323B) -- the dark bed of the river
+    part(base,O*C(5290,-16.4,900),V(5200,4,4900),0x2C4750) -- the dark bed of the river
     part(base,O*C(2856,-.98,900),V(210,2,46),0x3A3E44,M.Asphalt) for _,s in ipairs({-1,1}) do part(base,O*C(2856,.05,900+s*24.4),V(210,.3,3),0xC6C0B4,M.Concrete) end -- from the drive to the quay
     -- the causeway: white rails with a coral foot, lamps, the gate
     for x=2772,3470,40 do part(base,O*C(x,.075,900),V(20,.05,.5),0xF5C265) end for _,s in ipairs({-1,1}) do part(base,O*C(3208,.03,900+s*28),V(546,.05,.5),CREAM) part(base,O*C(3208,3.5,900+s*31.4),V(540,.5,2),CORAL) part(base,O*C(3208,-7,900+s*20),V(520,8,5),0xCFC4B2,M.Concrete) end
@@ -66,11 +66,11 @@ function View.client(c)
         if q>=2 then for x=3492,5316,24 do part(f,O*C(x,1.1,929),V(.9,2.2,.9),CREAM,nil,{shape=Enum.PartType.Block}) part(f,O*C(x,2.3,929),V(1,.3,1),CORAL) end end pause()
         for i,x in ipairs({3600,3780,3930,4150,4330,4520,4720,4900,5120,5240}) do local b=O*C(x,0,934) part(f,b*C(0,1.7,0),V(8,.4,2.4),0x8A5F3F,M.WoodPlanks) for _,s in ipairs({-1,1}) do part(f,b*C(s*3,.9,0),V(.5,1.7,2),TEAL) end part(f,b*C(0,3,-1),V(8,1.4,.3),0x8A5F3F,M.WoodPlanks) if i%3==0 then pause() end end
         -- gardens between the houses: lawns, pools, hedges
-        local h=Coral.HOTELS for i=0,#h do local x=i==0 and 3672 or i==#h and 4436 or (h[i][2]+h[i+1][2])/2 local w=i==0 and 20 or i==#h and 22 or 56 if x~=4056 then part(f,O*C(x,.06,832),V(w,.2,66),0x86B062,M.Grass) if w>40 and i~=3 then pond(f,x,838,26,30) palm(f,x-19,858,i) palm(f,x+19,812,i+5) end end end part(f,O*C(4400-354,.07,760),V(768,.2,70),0x86B062,M.Grass) pause()
+        local h=Coral.HOTELS for i=0,#h do local x=i==0 and 3672 or i==#h and 4436 or (h[i][2]+h[i+1][2])/2 local w=i==0 and 20 or i==#h and 22 or 56 if x~=4056 then part(f,O*C(x,.06,832),V(w,.2,66),0x78854E,M.Grass) if w>40 and i~=3 then pond(f,x,838,26,30) palm(f,x-19,858,i) palm(f,x+19,812,i+5) end end end part(f,O*C(4400-354,.07,760),V(768,.2,70),0x78854E,M.Grass) pause()
         for i=0,7 do palm(f,3690+i*102,744+(i%2)*26,i+20) if i%3==2 then pause() end end for i=0,3 do pond(f,3760+i*186,766,58,22) end
-        part(f,O*C(5074,.07,790),V(420,.2,152),0x86B062,M.Grass) for i=0,8 do palm(f,4890+i*44,742+(i*37)%96,i+40) end pond(f,5060,800,110,46) part(f,O*C(5060,.5,800),V(26,1,26),0x86B062,M.Grass,{shape=Enum.PartType.Block}) palm(f,5060,800,3,.6) pause()
+        part(f,O*C(5074,.07,790),V(420,.2,152),0x78854E,M.Grass) for i=0,8 do palm(f,4890+i*44,742+(i*37)%96,i+40) end pond(f,5060,800,110,46) part(f,O*C(5060,.5,800),V(26,1,26),0x78854E,M.Grass,{shape=Enum.PartType.Block}) palm(f,5060,800,3,.6) pause()
         -- the lagoon: a promenade, lamps, the club of the marina
-        part(f,O*C(4520,.1,552),V(2070,.3,22),0xC49A6C,M.WoodPlanks) part(f,O*C(4520,.05,616),V(2070,.16,104),0x86B062,M.Grass) for x=3530,5520,q>=2 and 96 or 190 do lamp(f,x,566,x%192<96) palm(f,x+46,640,x) if x%288<96 then pause() end end
+        part(f,O*C(4520,.1,552),V(2070,.3,22),0xC49A6C,M.WoodPlanks) part(f,O*C(4520,.05,616),V(2070,.16,104),0x78854E,M.Grass) for x=3530,5520,q>=2 and 96 or 190 do lamp(f,x,566,x%192<96) palm(f,x+46,640,x) if x%288<96 then pause() end end
         local club=O*C(3960,0,602) part(f,club*C(0,7,0),V(66,14,30),CREAM,nil,{shadow=true}) part(f,club*C(0,14.8,0),V(78,1.6,42),0xFFFFFF) part(f,club*C(0,15.8,0),V(78.6,.5,42.6),TEAL) for _,s in ipairs({-1,1}) do part(f,club*C(0,6.4,s*15.1),V(56,9,.3),0x4F8C9E,M.Glass,{alpha=.15}) end local b=part(f,club*C(0,19,15),V(44,5,.8),0x1F5A66) text(b,N.Back,"MARINA CLUB",0xFFE3C2,Enum.Font.FredokaOne) R.space.add(club*C(0,7,0),V(66,14,30),M.Concrete)
         part(f,O*C(5455,.06,930),V(18,.12,26),0x4A4E54,M.Asphalt) local g=part(f,O*C(4038,6.7,848),V(19.4,13.4,19.6),0xBFE3D6) g.Name="GateHouse" part(f,O*C(5455,6.7,950),V(19.4,13.4,13),CREAM)
     end

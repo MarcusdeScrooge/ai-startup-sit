@@ -493,9 +493,9 @@ do
         local sig={} for _,e in ipairs(out) do sig[#sig+1]=e[1]..e[2] end sig=table.concat(sig,"|")
         if sig~=lastSig then lastSig=sig shownAt=now end
         gui.Enabled=#out>0 and maxRows>0 and (not small or now-shownAt<7)
-        list.Visible=small or now-shownAt<6 or math.abs(v.speed or 0)<2 -- R96: the words fold away while driving, the little car stays
+        local calm=cameraMode==4 or math.abs(v.speed or 0)<2 list.Visible=small or calm or now-shownAt<2.8 -- R96: the words fold away while driving, the little car stays; R119: sooner, and only the three worst lines
         for i,r in ipairs(rows) do
-            local e=i<=maxRows and out[i] or nil
+            local e=i<=(calm and maxRows or math.min(3,maxRows)) and out[i] or nil
             r.frame.Visible=e~=nil
             if e then r.a.Text=e[1] r.b.Text=e[2] r.b.TextColor3=SEV[e[3]] r.bar.BackgroundColor3=SEV[e[3]] end
         end
@@ -1163,6 +1163,7 @@ local function view(dt,cf,body)
         G.viewFree+=(free-G.viewFree)*(1-math.exp(-dt*(free<G.viewFree and 9 or 2.2)))
         if G.viewFree<.985 then pos=from:Lerp(pos,G.viewFree) end
     end
+    if not garage and (cameraMode==3 or cameraMode==5) and (G.motion or 1)>0 then fov=min(96,fov+9*min(1,abs(v.speed)/245)^1.4) end -- R119: speed widens the view of the driver too
     camera.CFrame=CFrame.lookAt(pos,target,up or V(0,1,0))
     camera.Focus=C(target)
     camera.FieldOfView=camera.FieldOfView+(fov-camera.FieldOfView)*min(1,dt*13)
@@ -1209,7 +1210,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-24) versionTag.TextSize=11 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R118" versionTag.Parent=hud
+versionTag.Text="NYD R119" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -2255,7 +2256,7 @@ local function render(delta)
     view(dt,v.tumble and cameraMode~=4 and roadFrame or cf,body)
     if G.shine and rig.skin then G.shine.tick(dt,body or cf,rig.skin.meta and rig.skin.meta.dims,flow.cars,not (garage and G.studio) and cameraMode~=3) end
     if G.panelsDrive then G.safe("panels",G.panelsDrive,rig.skin,rig,v,dt) G.safe("innards",G.innardsTick) end -- R103
-    motion.tick(dt,not garage and cameraMode<=2,v,rig,body or cf)
+    motion.tick(dt,not garage and cameraMode<=2,v,rig,body or cf,not garage and (cameraMode==3 or cameraMode==5))
     G.muted=mix.muted
     light.rainTick(camera,garage and G.studio or adaptation>.36,not garage and v.y or nil)
     v.scrape=math.max((v.scrape or 0)-dt*1.6,(contact or v.obstacle and math.abs(v.speed)>14) and math.clamp(math.abs(v.speed)/110,0,.8) or 0)
