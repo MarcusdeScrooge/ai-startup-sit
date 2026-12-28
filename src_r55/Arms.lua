@@ -59,7 +59,7 @@ local tweens=game:GetService("TweenService")
 local Debris=game:GetService("Debris")
 local gate=workspace
 local A={mode=input.TouchEnabled and "touch" or "mouse",touches={},rect={},fx={}}
-local set={look=3,aim=3,assist=1,left=1,fp=0}
+local set={look=3,aim=3,assist=1,left=1,fp=1,car=1} -- R117: the game is seen through the eyes of the player; car: 1 cabin, 2 chase, 3 panorama, 4 bonnet
 A.set=set
 local STEP={.55,.78,1,1.3,1.7}
 local P={dark=0x090D13,panel=0x141A22,glass=0x2A313C,fg=0xF5FAFC,sub=0xABBDCD,amber=0xFEAC45,red=0xFF4E3E,green=0x86E58C,blue=0x62A8FF}
@@ -1590,12 +1590,14 @@ function A.tick(dt,outside)
     if now-(S.lastShot or 0)>.09 then local k=exp(-dt*6.5) S.pr*=k S.yr*=k end
     if G.bench and G.bench.on then A.noHands() return end
     do -- first person without a weapon is the camera of Roblox at its shortest distance
-        local near=set.fp==1 and not held and not street.menu and (outside or A.mode=="touch" and player:GetAttribute("InApartment")==true)
-        if near~=(S.near or false) then S.near=near if near then player.CameraMinZoomDistance=.5 player.CameraMaxZoomDistance=.5 else player.CameraMaxZoomDistance=26 player.CameraMinZoomDistance=6 end end
+        local near=set.fp==1 and not held and not street.scripted and cam.CameraType==Enum.CameraType.Custom
+        local loose=near and A.mode~="touch" and (street.menu or A.strip~=nil or player:GetAttribute("InStore")~=nil and player:GetAttribute("InStore")~=false or input:IsKeyDown(Enum.KeyCode.LeftAlt)) or false if loose~=A.modal.Visible then A.modal.Visible=loose end -- the mouse is free in menus, in shops and with Alt
+        if near~=(S.near or false) then S.near=near if near then player.CameraMinZoomDistance=.5 player.CameraMaxZoomDistance=.5 else player.CameraMaxZoomDistance=26 player.CameraMinZoomDistance=6 hum.CameraOffset=V3() end end
+        if near then hum.CameraOffset=V3(0,A.step_(dt),0) end
     end
-    if held then
+    if held then if A.modal.Visible then A.modal.Visible=false end
         if not street.scripted then
-            street.scripted=true
+            street.scripted=true if hum.CameraOffset~=V3() then hum.CameraOffset=V3() end
             local rx,ry=cam.CFrame:ToOrientation()
             street.pitch,street.yaw=clamp(rx,-.6,.6),ry S.pr,S.yr=0,0
             cam.CameraType=Enum.CameraType.Scriptable
@@ -1652,7 +1654,7 @@ function A.tick(dt,outside)
         hum.AutoRotate=true S.target=nil A.slow=1 S.want=0
         if A.mode~="touch" and input.MouseBehavior~=Enum.MouseBehavior.Default then input.MouseBehavior=Enum.MouseBehavior.Default end
         if not input.MouseIconEnabled then input.MouseIconEnabled=true end
-        cam.FieldOfView=cam.FieldOfView+(70+(S.sprint and 5 or 0)-cam.FieldOfView)*min(1,dt*8)
+        cam.FieldOfView=cam.FieldOfView+((S.near and 76 or 70)+(S.sprint and 5 or 0)-cam.FieldOfView)*min(1,dt*8)
         street.aiming=false for io,t in pairs(A.touches) do if t.kind~="move" and t.kind~="card" and t.kind~="done" then A.touches[io]=nil end end street.firing=false
     end
 end
@@ -1670,13 +1672,14 @@ function A.reset() A.noHands() S.near=false street.clearInput() street.release()
 -- ===================================================================== settings
 local function saveSet()
     if A.saving then return end A.saving=true
-    task.delay(1.2,function() A.saving=nil if remote then remote:FireServer("prefs",set.look*1000+set.aim*100+set.assist*10+set.left+set.fp*2) end end)
+    task.delay(1.2,function() A.saving=nil if remote then remote:FireServer("prefs",set.car*10000+set.look*1000+set.aim*100+set.assist*10+set.left+set.fp*2+4) end end)
 end
 local function readSet()
     local n=player:GetAttribute("ArmsPrefs")
     if type(n)~="number" or A.saving then return end
-    set.look,set.aim,set.assist,set.left=clamp(floor(n/1000),1,5),clamp(floor(n/100)%10,1,5),floor(n/10)%10>0 and 1 or 0,n%10%2 A.laid=nil set.fp=floor(n%10/2)%2
+    set.car=clamp(floor(n/10000),1,4) set.look,set.aim,set.assist,set.left=clamp(floor(n/1000)%10,1,5),clamp(floor(n/100)%10,1,5),floor(n/10)%10>0 and 1 or 0,n%10%2 A.laid=nil set.fp=n%10>=4 and floor(n%10/2)%2 or 1 -- a choice made before R117 was a choice between other things
 end
+function A.carView(i) if i and i~=set.car then set.car=clamp(i,1,4) saveSet() end return set.car end
 function A.view_() set.fp=1-set.fp S.fovKick=0 A.say(set.fp==1 and "ВИД ОТ ПЕРВОГО ЛИЦА" or "ВИД ОТ ТРЕТЬЕГО ЛИЦА",nil,1.2) saveSet() end
 player:GetAttributeChangedSignal("ArmsPrefs"):Connect(readSet) readSet()
 function A.options()
@@ -1689,6 +1692,7 @@ function A.options()
     }
 end
 pcall(function() game:GetService("StarterGui"):SetCoreGuiEnabled(Enum.CoreGuiType.Health,false) end)
+do local b=Instance.new("TextButton") b.Name="FreeMouse" b.Size=UDim2.fromOffset(1,1) b.BackgroundTransparency=1 b.Text="" b.Modal=true b.Visible=false b.Selectable=false b.Parent=gui A.modal=b end
 gui.Parent=player:WaitForChild("PlayerGui")
 A.gui=gui A.layout()
 player:GetAttributeChangedSignal("OnFoot"):Connect(A.closeStrip)

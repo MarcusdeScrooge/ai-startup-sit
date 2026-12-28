@@ -7,7 +7,7 @@ local V,C,A=Vector3.new,CFrame.new,CFrame.Angles
 local pi=math.pi
 local M=Enum.Material
 local Villa=require(script.Parent:WaitForChild("Villa"))
-local Walk=require(script.Parent:WaitForChild("Walkin")) -- R109: homes one walks into
+local Garage=require(script.Parent:WaitForChild("Garage")) local Walk=require(script.Parent:WaitForChild("Walkin")) -- R109: homes one walks into
 local Show=require(script.Parent:WaitForChild("Showroom"))
 local Yard=require(script.Parent:WaitForChild("Yard"))
 Estate.Villa=Villa
@@ -1114,6 +1114,7 @@ function Estate.server(c)
         if l then
             p:SetAttribute("Mods",Http:JSONEncode(E.works and E.works.list(p) or {}))
             p:SetAttribute("Paints",Http:JSONEncode(type(l.paint)=="table" and l.paint or {}))
+            p:SetAttribute("Bays",Http:JSONEncode(type(l.bays)=="table" and l.bays or {}))
             p:SetAttribute("Home",l.home and owns(p,l.home) and flats[l.home] and l.home or "studio") p:SetAttribute("LastCar",l.car or "kanzo")
         end
     end
@@ -1382,13 +1383,17 @@ function Estate.server(c)
         while p.Parent and (not profile[p] or not c.rootOf(p)) and os.clock()-t0<25 do task.wait(.1) end
         if p.Parent then E.arrive(p) end
     end
-    function ops.drive(p,id)
+    function ops.bays(p,home,t) -- R116: which car stands on which place of this garage
+        local l=life(p) local f=type(home)=="string" and flats[home] if not l or not f or not owns(p,home) then return end local got=Garage.clean(t,function(id) local i,m=byId(id) return i~=nil and not m.hidden and owns(p,id) or i~=nil and m.auctionOnly and owns(p,id) end) if not got then return end
+        l.bays=type(l.bays)=="table" and l.bays or {} l.bays[home]=got c.touch(p) share(p)
+    end
+    function ops.drive(p,id,k)
         local f=flats[p:GetAttribute("InParking") or ""] or flats[p:GetAttribute("InApartment") or ""]
         local i,m=byId(id)
         if not f or not (p:GetAttribute("InParking") or f.data.house) or not i or m.hidden or not owns(p,id) then return end
         if not owns(p,f.id) then note(p,"ПАРКИНГ ТОЛЬКО ДЛЯ ЖИТЕЛЕЙ  •  КУПИТЕ КВАРТИРУ") return end
         if f.data.walk and not p:GetAttribute("InParking") then -- R109: straight out of the bay where it stands
-            local root=c.rootOf(p) local at,yaw=Walk.start(f.data,root and root.Position or f.data.base.Position) if at then dispatch(p,i,at,yaw) return end
+            local root=c.rootOf(p) local at,yaw=Walk.start(f.data,root and root.Position or f.data.base.Position,k) if at then dispatch(p,i,at,yaw) return end
         end
         dispatch(p,i,f.curb,f.yaw)
     end
@@ -1481,7 +1486,7 @@ function Estate.server(c)
             return
         end
         if guestBlocked[op] and guests.isGuest(p) then note(p,"В ГОСТЯХ ПАРКИНГ И ТЮНИНГ НЕДОСТУПНЫ") return end
-        if op=="look" or op=="modlist" or op=="hop" then pcall(fn,p,a,b,d) return end
+        if op=="look" or op=="modlist" or op=="hop" or op=="bays" then pcall(fn,p,a,b,d) return end
         if busy[p] then
             -- The workshop has an actual pending purchase button. A rapid next request
             -- rejected by the existing lock must acknowledge that exact request, not spin 4s.
@@ -1593,7 +1598,7 @@ function Estate.server(c)
                 end)
             end
             rec.room.leave.Triggered:Connect(function(p) if p:GetAttribute("InApartment")==f.id or f.house and not f.walk and p:GetAttribute("OnFoot") then away(p) walk(p,f.door*C(0,3.6,-7)) end end)
-            if not f.isle then rec.room.down.Triggered:Connect(function(p)
+            if not f.isle and not f.garage then rec.room.down.Triggered:Connect(function(p) -- R116: where the house has its own garage the lift brings cars (module Garage), nobody goes below
                 if p:GetAttribute("InApartment")~=f.id then return end
                 if guests.isGuest(p) or not owns(p,f.id) then note(p,"ПАРКИНГ ТОЛЬКО ДЛЯ ЖИТЕЛЕЙ  •  В ГОСТЯХ НЕДОСТУПЕН") return end
                 local root=living(p) if not root or (root.Position-rec.room.down.Parent.Position).Magnitude>12 then return end
@@ -1797,7 +1802,7 @@ function Estate.client(c)
     -- R64: one unparented showroom/parking build at a time. Never use the traffic pool's
     -- global slice clock: both background workers may be active concurrently.
     local pending,desired,budget=nil,{},0
-    local retry={}
+    local retry={} local villa_
     local stats={started=0,completed=0,canceled=0,promoted=0,slices=0,failed=0,maxPromotions=0}
     E.previewStats=stats
     local function wornKey(mods)
@@ -1887,6 +1892,11 @@ function Estate.client(c)
         local t=Instance.new("TextLabel") t.Size=UDim2.fromScale(1,1) t.BackgroundTransparency=1 t.Font=Enum.Font.GothamBlack t.TextSize=17 t.TextColor3=Color3.new(1,1,1) t.TextStrokeTransparency=.5 t.Text=name.."\n"..m.top.." км/ч" t.Parent=bb
         s.holder=h
     end
+    function E.plate(cf) -- R116: the opening of the car lift: a dark shaft with a striped edge, for as long as the car comes up
+        local fo=Instance.new("Folder") fo.Name="NYDCarLift" fo.Parent=workspace local function p(x,z,w_,d,color,mat) local q=Instance.new("Part") q.Anchored=true q.CanCollide=false q.CanTouch=false q.CanQuery=false q.Size=V(w_,.08,d) q.CFrame=cf*C(x,.05,z) q.Color=G.color(color) q.Material=mat q.Parent=fo end
+        p(0,0,9,19,0x07090C,M.SmoothPlastic) for _,s in ipairs({-1,1}) do for i=-4,4 do p(s*4.7,i*2.1,.5,1.05,0xFFB03A,M.Neon) end p(0,s*9.7,9.9,.5,0xFFB03A,M.Neon) end task.delay(1.9,function() fo:Destroy() end)
+    end
+    function E.beachBays() if not villa_ or not villa_.at then return end local t={} for _,s in ipairs(Villa.spots) do t[#t+1]=(villa_.f.base*C(s.x,s.y,s.z)).Position end return {own=owned("beach"),at=villa_.at,list=t} end
     local function promote(r,w)
         if not r.model or not same(r,w) or not Motors.sourceReady(Motors[r.i]) or not configMatches(r) then
             if r.model then r.model:Destroy() end
@@ -1899,11 +1909,12 @@ function Estate.client(c)
         drop(key)
         local s={m=m,i=w.i,cf=w.cf,spin=w.spin,a=0,paint=w.paint,worn=w.worn,mine=w.mine}
         shown[key]=s m.Parent=workspace
+        do local home,k if key:sub(1,3)=="bay" then home,k=player:GetAttribute("InParking"),key:sub(4) elseif key:sub(1,6)=="villa_" then home,k=key:match("^villa_(%a+)(%d+)$") elseif key:sub(1,5)=="villa" then home,k="beach",key:sub(6) end if home and G.garage and G.garage.rising(home,k) then G.garage.fresh[home..k]=nil s.rise=0 m:PivotTo(w.cf*C(0,-7,0)) E.plate(w.cf) end end -- R116
         if key:sub(1,3)=="bay" or key:sub(1,5)=="villa" then prompts(s,w.cf,w.i) end
         stats.promoted+=1
         return true
     end
-    local villa={slide=0} -- the beach house: its gate, its garage
+    local villa={slide=0} villa_=villa -- the beach house: its gate, its garage
     local big={} -- models that are taken out of the picture while nobody can see them
     local halls={}
     task.spawn(function()
@@ -1947,7 +1958,7 @@ function Estate.client(c)
                     local tier=Estate.tier[f.id] or 1
                     local list=E.garage()
                     local all={}
-                    for k,i in ipairs(list) do if k<=16 then local cf=Estate.room(f)*Estate.bay(k)*C(0,Estate.PARK[tier].rise+.02,0) all[#all+1]={key="bay"..k,i=i,cf=cf,mine=true,d=(cf.Position-pos).Magnitude} end end
+                    for k,i in pairs(G.garage and G.garage.arrange(f.id,16,list) or list) do if k<=16 then local cf=Estate.room(f)*Estate.bay(k)*C(0,Estate.PARK[tier].rise+.02,0) all[#all+1]={key="bay"..k,i=i,cf=cf,mine=true,d=(cf.Position-pos).Magnitude} end end
                     table.sort(all,function(a,b) return a.d<b.d end)
                     for k,w in ipairs(all) do if k<=budget then want[w.key]=w end end
                 end
@@ -1976,6 +1987,7 @@ function Estate.client(c)
             local mine=owned("beach")
             local list=mine and E.garage() or villa.demo
             if not list then list={} for _,id in ipairs({"spectra","serafina"}) do for i,m in ipairs(Motors) do if m.id==id then list[#list+1]=i end end end villa.demo=list end
+            if mine and G.garage then list=G.garage.arrange("beach",#Villa.spots,list) end
             for k,s in ipairs(Villa.spots) do if list[k] then want[(mine and "villa" or "guest")..k]={i=list[k],cf=villa.f.base*C(s.x,s.y+.1,s.z)*A(0,s.a,0),mine=mine} end end
         end
         if G.walkin and not park then G.walkin.cars(want,pos,E.garage()) end -- R109
@@ -2083,6 +2095,7 @@ function Estate.client(c)
         end
         for key,s in pairs(shown) do
             if s.spin and (G.quality>=2) then s.a+=dt*.22 s.m:PivotTo(s.cf*A(0,s.a,0)) end
+            if s.rise then s.rise=math.min(1,s.rise+dt/1.5) local k=1-(1-s.rise)^3 s.m:PivotTo(s.cf*C(0,-7*(1-k),0)) if s.rise>=1 then s.rise=nil end end
         end
     end
     net.OnClientEvent:Connect(function(op,a) if op=="salute" then for _,f in ipairs(R.flats) do if f.id==a and G.rise and G.rise.salute then task.spawn(function() for i=1,3 do G.rise.salute({mid=f.mid*C(({-60,40,0})[i],0,-120),y=-40}) task.wait(2.4) end end) end end elseif op=="studio" then c.studio(a) elseif op=="showcase" then showcaseEvent(a) elseif op=="dealer" then if G.showroom then G.showroom.result(a) end else guestEvent(op,a) end end)

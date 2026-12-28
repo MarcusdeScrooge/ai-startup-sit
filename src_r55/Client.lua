@@ -172,7 +172,8 @@ local now,score,nextDetail,accum=0,0,0,0
 local trial={active=false}
 local best={}
 local v=D.start(R.routes[route].start)
-local cameraMode=1
+local cameraMode=3 local VIEWS={3,1,2,5} -- R117: from the eyes of the driver; the button goes on to the chase, the panorama, the bonnet
+local function ownView() local i=G.arms and G.arms.carView and G.arms.carView() or 1 return VIEWS[i] or 3 end
 local motion=module("Motion").new({G=G,R=R,D=D,player=player,ui=ui,mix=mix,spec=function() return spec end,busy=function() return ui:key("gas") or ui:key("brake") end,
     lens=light.blur,photo=function() return G.photo and G.photo.active end,lensBack=function()
         local b=light.blur b.FarIntensity=.245 b.NearIntensity=.047 b.InFocusRadius=16 b.FocusDistance=28 b.Enabled=G.lensGarage~=nil and G.lensGarage()
@@ -743,7 +744,7 @@ end
 local function recover()
     local fr=root:FindFirstChild("Foot") if fr then fr:FireServer("repair") end
     local point
-    if cameraMode==4 then cameraMode=1 end
+    if cameraMode==4 then cameraMode=ownView() end
     if trial.bench then
         point=R.bench
     elseif trial.active then
@@ -877,15 +878,15 @@ command=function(key)
         G.lampChoice=not headlamps()
         ui:message(G.lampChoice and "ФАРЫ ВКЛЮЧЕНЫ" or "ФАРЫ ВЫКЛЮЧЕНЫ",1.1,now)
     elseif key=="view" or key=="inspect" then
-        cameraMode=key=="inspect" and (cameraMode==4 and 1 or 4) or cameraMode%5+1
+        if key=="inspect" then cameraMode=cameraMode==4 and ownView() or 4 elseif cameraMode==4 then cameraMode=ownView() else local i=(table.find(VIEWS,cameraMode) or 1)%#VIEWS+1 cameraMode=VIEWS[i] if G.arms and G.arms.carView then G.arms.carView(i) end end
         orbit,zoom,elevation=-.8,25,6.1
         setMode()
-        ui:message(({"ПОГОНЯ","ПАНОРАМА","САЛОН","ОСМОТР   /   ВРАЩАЙТЕ","КАПОТ"})[cameraMode],1.09,now)
+        ui:message(({"ВИД ОТ ТРЕТЬЕГО ЛИЦА","ПАНОРАМА","ВИД ОТ ПЕРВОГО ЛИЦА","ОСМОТР   /   ВРАЩАЙТЕ","КАПОТ"})[cameraMode],1.4,now)
     elseif key=="reset" then recover() end
     refresh()
 end
 local function canOrbit()
-    return ready and not garage and not visiting and cameraMode<=2 and not player:GetAttribute("OnFoot")
+    return ready and not garage and not visiting and cameraMode<=3 and not player:GetAttribute("OnFoot")
         and not G.photoOn and not G.limbo and not G.purchase and not (G.rise and G.rise.playing) and ui:cameraAvailable()
         and not (G.career and G.career.isOpen()) and not (G.radio and G.radio.isOpen())
         and not (G.life and G.life.isOpen()) and not (G.estate and G.estate.panel)
@@ -1125,6 +1126,9 @@ local function view(dt,cf,body)
         if not canOrbit() then motion.orbitCancel() end
         pos,target,fov=motion.chase(dt,v,spec,cameraMode==2) -- R55: module Motion
     end
+    if cameraMode==3 and not garage then -- R117: the driver looks round
+        if not canOrbit() then motion.orbitCancel() end local yaw,pitch=motion.peek(dt) if abs(yaw)+abs(pitch)>.002 then local q=CFrame.lookAt(pos,target,up or V(0,1,0))*A(0,yaw,0)*A(pitch,0,0) target=pos+q.LookVector*40 up=q.UpVector end
+    end
     if not (garage and G.studio) and cameraMode~=3 and cameraMode~=5 and R.space then
         local from=cf*V(0,3.8,0)
         -- R96: with its back to a wall the camera used to creep into the car or into the house (a black or brown screen).
@@ -1205,7 +1209,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-24) versionTag.TextSize=11 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R115" versionTag.Parent=hud
+versionTag.Text="NYD R117" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -1344,7 +1348,8 @@ local function setFoot(on)
         if controlsRef then controlsRef:Disable() end
         camera.CameraType=Enum.CameraType.Scriptable
         ui:visit(false)
-        table.clear(down) flow.protect=flow.time+1.2 setMode()
+        table.clear(down) flow.protect=flow.time+1.2 cameraMode=ownView() setMode() motion.orbitCancel()
+        if not G.toldView then G.toldView=true task.delay(6,function() if not street.on and cameraMode==3 then ui:message("КНОПКА «КАМЕРА»: ВИД ОТ ТРЕТЬЕГО ЛИЦА",4,now) end end) end
     end
 end
 local function footAction()
@@ -2035,7 +2040,7 @@ local function render(delta)
     if G.hills then G.safe("hills",G.hills.tick,camera.CFrame.Position,math.min(delta,.1),Vector3.new(walker.x,walker.y or 0,walker.z)) end
     if G.ride and not G.rideDone then G.safe("ride",G.ride.tick,math.min(delta,.1)) end G.rideDone=false
     G.safe("street",streetTick,math.min(delta,.06))
-    if G.walkin then G.safe("walkin",G.walkin.tick,math.min(delta,.1)) end
+    if G.walkin then G.safe("walkin",G.walkin.tick,math.min(delta,.1)) end if G.garage then G.safe("garage",G.garage.tick,math.min(delta,.1)) end
     hullTick(street.on and not garage and not G.limbo)
     if street.on then
         G.autoQualityStep(G.autoBudget,G.quality,false,delta)
@@ -2116,7 +2121,7 @@ local function render(delta)
     if G.hold then gas,turn,lock=0,0,true end if G.swat and G.swat.stalled() then gas=min(gas,0) end -- R104: a pulse of the squad has stopped the engine
     v.mass=spec.mass or 1550 v.ramp=spec.ramp==true
     v.dims=rig.skin and rig.skin.meta and rig.skin.meta.dims or nil
-    if cameraMode==4 and not v.crashComplete and math.abs(gas)>.06 then cameraMode=1 setMode() end
+    if cameraMode==4 and not v.crashComplete and math.abs(gas)>.06 then cameraMode=ownView() setMode() end
     if cameraMode==4 then gas,turn,lock=0,0,true end
     if not garage then
         -- R52: the frame is cut into whole steps of about 1/120 s. A fixed step left a remainder, so at 250 km/h the car moved
@@ -2383,6 +2388,9 @@ if G.winter then task.spawn(function() local ok,res=pcall(function() return modu
 do local ok,res=pcall(function() return module("HillsView").client({G=G,R=R,player=player,street=street,Park=module("LunaPark"),Rooms=module("Rooms"),store=root,input=input,say=function(a,b,s,k) if street.on then arms.say(a,b,s,k) else ui:message(b and a.."  •  "..b or a,s or 3,now) end end,chime=function() mix:chime() end}) end) if ok then G.hills=res else warn("[NYD] hills: "..tostring(res)) end end -- R107
 do local ok,res=pcall(function() return module("Walkin").client({G=G,R=R,player=player,street=street,Park=module("LunaPark"),Rooms=module("Rooms"),Motors=Motors,net=function() return G.estateNet end,owned=function(id) return string.find(player:GetAttribute("Owned") or "",'"'..id..'"',1,true)~=nil end,say=function(a,b,s,k) if street.on then arms.say(a,b,s,k) else ui:message(b and a.."  •  "..b or a,s or 3,now) end end,
     car=function() if player:GetAttribute("NoCar") or player:GetAttribute("OnFoot") or G.limbo then return nil end return v end,model=function() return index end}) end) module("Hills").at=function() if street.on or G.copter and G.copter.flying then return camera.CFrame.Position.Y end return v and v.y or 1e9 end if ok then G.walkin=res else warn("[NYD] walkin: "..tostring(res)) end end -- R109
+do local ok,res=pcall(function() return module("Garage").client({G=G,R=R,player=player,street=street,Motors=Motors,palette=palette,Walk=module("Walkin"),freeze=G.freeze,chime=function() mix:chime() end,net=function() return G.estateNet end,garage=function() return G.estate and G.estate.garage() or {} end,
+    look=function(id) return G.estate and (G.estate.look(id)) or 1 end,mods=function(id) return G.works and G.works.mine(id) or nil end,veil=function(on,t) if G.estate then G.estate.veil(on,t) end end,beach=function() return G.estate and G.estate.beachBays() end,
+    bay=function(f,k) local E=module("Estate") return E.room(f)*E.bay(k) end}) end) if ok then G.garage=res else warn("[NYD] garage: "..tostring(res)) end end -- R116
 do local ok,res=pcall(function() return module("Burglar").client({Atlas=module("Atlas"),G=G,R=R,player=player,street=street,Park=module("LunaPark"),Rooms=module("Rooms"),Peds=module("Peds"),store=root,input=input,say=function(a,b,s,k) if street.on then arms.say(a,b,s,k) else ui:message(b and a.."  •  "..b or a,s or 3,now) end end,chime=function() mix:chime() end,go=function(q) if G.life then pcall(G.life.go,q,q~=nil) end end,
     carPos=function() if player:GetAttribute("NoCar") then return nil end return Vector3.new(v.x,v.y or 0,v.z),v.yaw end,fences=(function() local t={} for _,s in ipairs(module("Life").spots(R)) do if s.kind=="fence" then t[#t+1]=s.p end end return t end)()}) end) if ok then G.burglar=res else warn("[NYD] burglar: "..tostring(res)) end end -- R108
 do local ok,res=pcall(function() return module("Start").client({G=G,R=R,player=player,street=street,ui=ui,store=root,input=input,say=function(a,b,s,k) if street.on then arms.say(a,b,s,k) else ui:message(b and a.."  •  "..b or a,s or 3,now) end end,chime=function() mix:chime() end,go=function(q) if G.life then pcall(G.life.go,q,q~=nil) end end,ask=G.ask2,

@@ -951,6 +951,7 @@ function Life.client(c)
             local text,fn,service=G.career.offer(x,z,y,v)
             if text then label=text L.action=fn if service then L.jobPrompt=true end end
         end
+        if not label and foot and G.garage and not open() and not r then local text,fn=G.garage.offer() if text then label=text L.action=fn end end -- R116
         layout() -- also handles entering/leaving the prompt without a viewport resize.
         act.Visible=label~=nil act2.Visible=label2~=nil
         if label then act.Text=label act.BackgroundColor3=rgb(rod and rod.bite and 0xFF4436 or L.action and 0xFFB03A or 0x2B3645) act.TextColor3=rgb(L.action and 0x14181F or paper) end

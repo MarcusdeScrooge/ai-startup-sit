@@ -19,6 +19,7 @@ do
     if not best_ or d_>(far or 1e9) then return nil,d_ end
     return function() near(best_[3]) task.wait(.05) task.spawn(best_[2],me) end,d_,best_[1]
   end
+  if G.arms and G.arms.carView then G.arms.carView(2) cameraMode=1 end -- R117: the older checks look from behind the car; view117 looks at the new beginning
   if G.story then G.story.auto=G.story.playing or G.story.shown G.story.shown=true end -- the arrival of a new player would start in the middle of a test
   local function status(name) local ch=player.Character local p=ch and ch.HumanoidRootPart.Position
     report(name,"| foot",street.on,"limbo",G.limbo,"garage",garage,"room",player:GetAttribute("InApartment"),"park",player:GetAttribute("InParking"),"nocar",player:GetAttribute("NoCar"),"at",p and string.format("%d %d %d",p.X-R.origin,p.Y,p.Z),"car",index,string.format("%d %d",v.x-R.origin,v.z)) end
@@ -1615,7 +1616,7 @@ do
       assert(motion.orbit.drag==nil and motion.orbit.sx==0 and motion.orbit.goalYaw==0,"focus lost left stale input")
       reset(3)
       local ignored=pointer(T.Touch,x,y) Input.InputBegan:Fire(ignored,false) ignored.Position+=Vector3.new(90,60,0) Input.InputChanged:Fire(ignored,false) Input.InputEnded:Fire(ignored)
-      assert(motion.orbit.goalYaw==0 and not motion.orbit.drag,"cabin intercepted orbit")
+      assert(motion.orbit.goalYaw~=0 and not motion.orbit.drag,"the driver cannot look round") reset(4) ignored=pointer(T.Touch,x,y) Input.InputBegan:Fire(ignored,false) assert(not motion.orbit.drag,"inspection intercepted orbit") Input.InputEnded:Fire(ignored)
       report("orbitcamera",size.X,size.Y,"touch mouse stick wall pedal OK",string.format("yaw=%.1f pitch=%.1f",math.deg(angle(az(side),az(base))),math.deg(math.atan2(side.Position.Y-v.y,math.max(1,(side.Position-carAt).Magnitude)))))
     end
     reset(1) VIEW=oldView ui:layout(VIEW.X,VIEW.Y) flow.enabled=oldTraffic
@@ -7790,6 +7791,58 @@ do
     local btn=pg.NYDPhone:FindFirstChild("SeasonTake_6",true) assert(btn and not pg.NYDPhone:FindFirstChild("SeasonTake_7",true) and not pg.NYDPhone:FindFirstChild("SeasonTake_5",true),"the wrong buttons") local c2=pr.cash S.claim(me,6) for _=1,6 do frames(2) task.wait(.1) end assert(pr.cash==c2+3500 and not pg.NYDPhone:FindFirstChild("SeasonTake_6",true),"the page did not change") G.career.close()
     -- the colours in the garage
     VIEW=Vector2.new(844,390) _G.DUMP=table.concat(pics,"\n") pr.life=life0 pr.cash=cash0 pr.owned.s1_spectra=owned0 S.shift=0 K.shift=0 S.old={} S.top={} S.book(me) index=1 spawn() report("SEASON114 PASS")
+  end)
+  guard("garage116",function() -- R116: every car in every garage: who stands where, the menu, the lift, driving out, coming home into a taken place
+    local V=Vector3.new local Ga=module("Garage") local K=G.garage local W=module("Walkin") local E=H.atelier.estate assert(K,"no menu") local pr=H.profile[me] local own0,bays0=table.clone(pr.owned),pr.life.bays pr.life.bays=nil pr.readOnly=false
+    -- the rules without the game
+    local M_={{id="a"},{id="b"},{id="c"},{id="d"}} local q,u=Ga.arrange({["2"]="c",["1"]="zzz"},3,{1,2,3,4},M_) assert(q[2]==3 and q[1]==1 and q[3]==2 and u[4]==nil and u[3]==2,"order") q=Ga.arrange(nil,2,{4},M_) assert(q[1]==4 and q[2]==nil)
+    local yes=function(id) return id~="x" end assert(Ga.clean({["1"]="a",["2"]="b"},yes) and not Ga.clean({["1"]="a",["2"]="a"},yes) and not Ga.clean({["1"]="x"},yes) and not Ga.clean({["17"]="a"},yes) and not Ga.clean({["1"]=5},yes) and not Ga.clean("x",yes) and not Ga.clean({["1.5"]="a"},yes),"lies")
+    for _,m in ipairs(Motors) do if not m.street and not m.auctionOnly then pr.owned[m.id]=true end end for _,id in ipairs({"cedar","ashford","beach"}) do pr.owned[id]=true end H.economy.add(me,0,"test") player:SetAttribute("Wanted",0) player:SetAttribute("Viewing",nil)
+    local function till(f_,sec) local t0=os.clock() repeat frames(3,1/20) task.wait(.05) until f_() or os.clock()-t0>(sec or 12) return f_() end till(function() return #K.arrange("cedar",2)==2 end) local list=G.estate.garage() report("GARAGE116 own cars",#list) assert(#list>30)
+    local f=R.flatBy.cedar local bays=W.bays(f) player:SetAttribute("InParking",nil) player:SetAttribute("InStore",nil) footAction() wait_(1) if not street.on then footAction() wait_(1) end player:SetAttribute("NoCar",true) me:SetAttribute("NoCar",true)
+    local ch=player.Character local function stand(p) ch:PivotTo(CFrame.new(p)) camera.CFrame=CFrame.lookAt(p+V(0,3,9),p) end local beside=(bays[1].cf*CFrame.new(6.2,3.4,0)).Position stand(beside) assert(till(function() stand(beside) return K.here()~=nil end),"not in the garage") local h_,n_,near_,kind_=K.here() report("GARAGE116 here",h_.id,n_,near_,kind_) assert(h_.id=="cedar" and n_==2 and near_==1 and kind_=="home")
+    assert(till(function() stand(beside) return pg.NYDLife:FindFirstChild("Act",true) and true or K.offer()~=nil end)) local label,open_=K.offer() report("GARAGE116 button",label) assert(label:find(tostring(#list),1,true)) open_() frames(3) assert(K.on and pg:FindFirstChild("NYDGarage") and street.menu,"no menu")
+    -- the cheapest car comes to the first place, the one that stood there goes below; the second place keeps its car
+    local q0=K.arrange("cedar",2) local cheap=list[#list] assert(q0[1]~=cheap) K.pick=cheap K.place=1 K.draw() assert(pg.NYDGarage:FindFirstChild("GaragePut",true).Text=="НА МЕСТО 1") assert(K.put("cedar",2,1,Motors[cheap].id)) K.draw() assert(till(function() return pr.life.bays and pr.life.bays.cedar and pr.life.bays.cedar["1"]==Motors[cheap].id and (player:GetAttribute("Bays") or ""):find(Motors[cheap].id,1,true)~=nil end),"the server did not hear") local q1=K.arrange("cedar",2) report("GARAGE116 places",Motors[q0[1]].id,"->",Motors[q1[1]].id,"second",Motors[q1[2]].id,Motors[q0[2]].id) assert(q1[1]==cheap and q1[2]==q0[2],"the wrong car moved")
+    local rose=till(function() stand(beside) local s=G.estate.shown.villa_cedar1 return s and s.i==cheap end,40) local s=G.estate.shown.villa_cedar1 report("GARAGE116 stands",rose,s and Motors[s.i].id,"still rising",s and s.rise) assert(rose,"the car did not come up") till(function() stand(beside) return s.rise==nil end,4) assert(math.abs(s.m:GetPivot().Position.Y-s.cf.Position.Y)<.05,"it hangs in the air")
+    -- two change places
+    K.put("cedar",2,2,Motors[cheap].id) local q2=K.arrange("cedar",2) assert(q2[2]==cheap and q2[1]==q0[2],"they did not change places") wait_(.4) K.put("cedar",2,1,Motors[cheap].id) wait_(.4)
+    -- pictures
+    local shot,pics=shooter() for _,w in ipairs({{"land",1180,820},{"phone",844,390},{"port",390,844},{"pro",1376,1032}}) do VIEW=Vector2.new(w[2],w[3]) ui:layout(w[2],w[3]) frames(3) K.close() K.open() K.pick=list[3] K.draw() frames(3) shot(w[1].."_garage") end VIEW=Vector2.new(844,390) ui:layout(844,390) frames(2) K.close() assert(not street.menu and not pg:FindFirstChild("NYDGarage"))
+    -- any car leaves from here, even one from below; its place stays empty while he drives
+    local far=list[7] assert(K.open()) assert(select(2,K.arrange("cedar",2))[far]==nil) K.place=2 K.drive(far) assert(till(function() return player:GetAttribute("OnFoot")==false and index==far end,14),"did not drive out") local d0=(V(v.x,0,v.z)-V(bays[2].p.X,0,bays[2].p.Z)).Magnitude report("GARAGE116 drives out",Motors[index].id,"from its place",string.format("%.1f",d0),"server",me:GetAttribute("NYDOwnDriving")) assert(d0<3 and me:GetAttribute("NYDOwnDriving")==Motors[far].id)
+    for _=1,10 do frames(3,1/20) task.wait(.05) end assert(not G.estate.shown.villa_cedar2,"another car stands in him") assert(till(function() return G.estate.shown.villa_cedar1~=nil end,20))
+    -- he drives into the first place: the car there goes down, his own stays
+    place({x=bays[1].p.X,y=bays[1].p.Y,z=bays[1].p.Z,yaw=bays[1].yaw}) v.speed=0 assert(till(function() return G.estate.shown.villa_cedar1==nil end,8),"the place is taken") local text_,park_=G.walkin.offer(v.x,v.y,v.z) assert(text_) wait_(.5) park_() assert(till(function() return player:GetAttribute("OnFoot")==true end,10),"did not park") wait_(.6) report("GARAGE116 parked",pr.life.bays.cedar["1"],pr.life.bays.cedar["2"]) assert(pr.life.bays.cedar["1"]==Motors[far].id,"the place forgot him")
+    -- the car park under a house: sixteen places, the same menu
+    if G.rise.playing then G.rise.stop() end till(function() if G.rise.playing then G.rise.stop() end return not street.menu end,6) local fl=R.flats[1] me:SetAttribute("InParking",fl.id) player:SetAttribute("InParking",fl.id) local Es=module("Estate") local at=(Es.room(fl)*Es.bay(3)).Position+V(0,4,-12) stand(at) wait_(.6) stand(at) report("GARAGE116 state",player:GetAttribute("InParking"),player:GetAttribute("OnFoot"),street.menu,player:GetAttribute("GuestVisit"),R.flatBy.studio~=nil) local a1,a2,_,a4=K.here() report("GARAGE116 car park",a1 and a1.id,a2,a4) assert(a2==16 and a4=="park" and K.open()) frames(2) assert(pg.NYDGarage:FindFirstChild("GaragePlace_16",true)) VIEW=Vector2.new(1180,820) ui:layout(1180,820) K.draw() frames(2) shot("land_park") VIEW=Vector2.new(844,390) ui:layout(844,390) K.draw() frames(2) shot("phone_park") K.close() me:SetAttribute("InParking",nil) player:SetAttribute("InParking",nil)
+    -- a stranger's list
+    E.flats.cedar=E.flats.cedar G.estateNet:FireServer("bays","cedar",{["1"]="r91_bolide"}) wait_(.5) assert(pr.owned.r91_bolide or pr.life.bays.cedar["1"]==Motors[far].id,"a car he does not own")
+    _G.DUMP=table.concat(pics,"\n") table.clear(pr.owned) for k,x in pairs(own0) do pr.owned[k]=x end pr.life.bays=bays0 H.economy.add(me,0,"test") report("GARAGE116 PASS")
+  end)
+  guard("view117",function() -- R117: through the eyes of the player: on foot, at the wheel, the button, looking round, what is remembered
+    local V=Vector3.new local A_=G.arms local function prefsNow() return player:GetAttribute("ArmsPrefs") end local old=prefsNow() assert(A_.modal and A_.carView,"no first person")
+    local function live_(t) local t0=os.clock() repeat frames(2,1/30) task.wait(.03) until os.clock()-t0>t end
+    -- a save from before R117 says nothing about the new choice
+    player:SetAttribute("ArmsPrefs",3311) live_(.2) assert(A_.carView()==1,"the car view of an old save") player:SetAttribute("OnFoot",false) player:SetAttribute("InParking",nil) player:SetAttribute("InApartment",nil) index=1 spawn() place({x=R.origin-1380,y=0,z=2300,yaw=0}) flow.enabled=false cameraMode=1 v.speed=0 frames(6)
+    footAction() live_(1.6) report("VIEW117 on foot",street.on,"zoom",player.CameraMinZoomDistance,player.CameraMaxZoomDistance,"type",camera.CameraType.Name,"mouse free",A_.modal.Visible) assert(street.on and player.CameraMaxZoomDistance<=.5,"not from the first person")
+    street.menu=true live_(.3) local free=A_.modal.Visible assert(player.CameraMaxZoomDistance<=.5,"a menu throws him out of his eyes") street.menu=false live_(.3) report("VIEW117 the mouse in a menu",A_.mode,free,A_.modal.Visible) assert(not A_.modal.Visible and (A_.mode=="touch" or free),"the mouse is caught in a menu")
+    player:SetAttribute("ArmsPrefs",3315) live_(.3) report("VIEW117 chosen third person",player.CameraMinZoomDistance,player.CameraMaxZoomDistance) assert(player.CameraMaxZoomDistance>=20 and player.CameraMinZoomDistance>=5,"his choice is lost") player:SetAttribute("ArmsPrefs",3317) live_(.3) assert(player.CameraMaxZoomDistance<=.5)
+    -- into the car: the cabin, then the button
+    footAction() live_(1.8) report("VIEW117 in the car",street.on,"mode",cameraMode) assert(not street.on and cameraMode==3,"not in the cabin") for _=1,60 do if rig.cabin and rig.cabin.inside then break end live_(.1) end
+    local p0,l0=camera.CFrame.Position,camera.CFrame.LookVector local here=V(v.x,v.y,v.z) report("VIEW117 eyes",string.format("%.1f from the car, %.1f high",((p0-here)*V(1,0,1)).Magnitude,p0.Y-v.y),"cabin",rig.cabin and rig.cabin.inside) assert(((p0-here)*V(1,0,1)).Magnitude<5 and p0.Y-v.y<7,"the eyes are not in the car")
+    motion.orbit.goalYaw=1.2 motion.orbit.hold=9 for _=1,12 do frames(1,1/20) end local a=math.acos(math.clamp(camera.CFrame.LookVector:Dot(l0),-1,1)) report("VIEW117 looks aside",string.format("%.2f",a)) assert(a>.9 and a<1.4 and (camera.CFrame.Position-p0).Magnitude<.4,"the head does not turn") motion.orbit.hold=0 for _=1,60 do frames(1,1/20) end assert(math.acos(math.clamp(camera.CFrame.LookVector:Dot(l0),-1,1))<.12,"the head does not come back")
+    local seen={} for i=1,4 do command("view") frames(4) seen[i]=cameraMode end report("VIEW117 the button",table.concat(seen," "),"kept",A_.carView()) assert(seen[1]==1 and seen[2]==2 and seen[3]==5 and seen[4]==3) command("view") frames(30,1/20) local far=((camera.CFrame.Position-V(v.x,v.y,v.z))).Magnitude assert(far>12,"no third person") live_(1.6) for _=1,30 do if prefsNow()~=3317 then break end live_(.1) end report("VIEW117 saved",prefsNow(),H.profile[me].life.arms) assert(math.floor((prefsNow() or 0)/10000)==2,"the view is not kept")
+    footAction() live_(1.6) footAction() live_(1.8) report("VIEW117 again in the car",cameraMode) assert(cameraMode==1,"his choice for the car is lost") command("inspect") frames(3) assert(cameraMode==4) command("view") frames(3) assert(cameraMode==1)
+    A_.carView(2) flow.enabled=true player:SetAttribute("ArmsPrefs",old) report("VIEW117 PASS")
+  end)
+  guard("mats118",function() -- what the streets are made of: area of every material round three places, with its usual colours
+    place({x=R.origin-1380,y=0,z=2300,yaw=0}) wait_(6)
+    for _,at in ipairs({{-1380,2300,"TIMES SQUARE"},{170,900,"FIFTH"},{-640,3300,"SIXTH"}}) do place({x=R.origin+at[1],y=0,z=at[2],yaw=0}) for _=1,40 do frames(3,1/20) task.wait(.05) end local M_={} local c0=Vector3.new(R.origin+at[1],0,at[2])
+      for _,p in ipairs(workspace:GetDescendants()) do if p:IsA("BasePart") and p.Transparency<.5 and (p.Position-c0).Magnitude<520+p.Size.Magnitude/2 then local s_=p.Size local area=2*(s_.X*s_.Y+s_.Y*s_.Z+s_.X*s_.Z) if p:IsA("MeshPart") then area*=.5 end local k=p.Material.Name..(p.MaterialVariant~="" and "/"..p.MaterialVariant or "") local e=M_[k] or {n=0,a=0,c={}} M_[k]=e e.n+=1 e.a+=area local h=p.Color:ToHex() e.c[h]=(e.c[h] or 0)+area end end
+      local l={} for k,e in pairs(M_) do l[#l+1]={k,e} end table.sort(l,function(a,b) return a[2].a>b[2].a end)
+      for i=1,math.min(22,#l) do local e=l[i][2] local cs={} for h,a in pairs(e.c) do cs[#cs+1]={h,a} end table.sort(cs,function(a,b) return a[2]>b[2] end) local w={} for j=1,math.min(5,#cs) do w[j]=cs[j][1]..":"..math.floor(cs[j][2]/e.a*100) end report("MATS",at[3],l[i][1],"parts",e.n,"area",math.floor(e.a/1000),table.concat(w," ")) end end
+    report("MATS118 done")
   end)
   guard("luna97",function() -- LUNA SHORE: the way there, the rides, the gallery, the ramps, the strip
     local L=G.luna assert(L,"no island on the device") local Luna=module("Luna") local X=R.origin

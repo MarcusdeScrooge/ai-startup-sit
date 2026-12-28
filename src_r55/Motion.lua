@@ -45,6 +45,12 @@ function Motion.new(c)
     function M.orbitEnd(io)
         if o.drag and (io==o.drag or o.drag.UserInputType~=Enum.UserInputType.Touch and io.UserInputType==o.drag.UserInputType) then o.drag=nil end
     end
+    function M.peek(dt) -- R117: the head of the driver: turns with the finger, comes back when the road goes on
+        if o.sx~=0 or o.sy~=0 then orbitDelta(-o.sx*2.6*dt,-o.sy*1.4*dt) end
+        if not o.drag and o.sx==0 and o.sy==0 then o.hold=max(0,o.hold-dt*1.5) if o.hold<=0 then local k=exp(-dt*3.4) o.goalYaw*=k o.goalPitch*=k end end
+        o.goalYaw=clamp(o.goalYaw,-2.3,2.3) o.goalPitch=clamp(o.goalPitch,-.48,.5) local k=1-exp(-dt*14) o.yaw+=(o.goalYaw-o.yaw)*k o.pitch+=(o.goalPitch-o.pitch)*k
+        local side=o.drag and o.drag.UserInputType~=Enum.UserInputType.Touch and -1 or o.side or 1 if o.drag then o.side=side end return o.yaw*side,o.pitch*side
+    end
     function M.orbitStick(x,y)
         local r=math.sqrt(x*x+y*y)
         local a=r>.16 and (min(1,r)-.16)/(.84*r) or 0

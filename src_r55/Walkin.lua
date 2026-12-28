@@ -26,8 +26,9 @@ function Walk.inside(f,pos,room) -- in one of its rooms (the terraces are the st
 end
 function Walk.bays(f) local t=f.bays if t then return t end t={} f.bays=t for i=1,12 do local cf=Walk.mark(f,"car"..i,true) if cf then local q=cf*A(0,0,0) local look=q.LookVector t[i]={cf=q,p=q.Position,yaw=math.atan2(look.X,-look.Z)} end end return t end
 function Walk.garage(f,pos) local g=f.garage local p=f.base:PointToObjectSpace(pos) return g~=nil and p.X>g[1] and p.X<g[3] and p.Z>g[2] and p.Z<g[4] and p.Y>(f.gy or 0)-3 and p.Y<(f.gy or 0)+9 end
-function Walk.start(f,pos) -- where a car of his begins to drive: at the mark "out", else in the bay next to him
+function Walk.start(f,pos,k) -- where a car of his begins to drive: at the mark "out", else in its own bay (k) or the one next to him
     local cf=Walk.mark(f,"out",true) if cf then local l=cf.LookVector return cf.Position,math.atan2(l.X,-l.Z) end
+    local own=type(k)=="number" and Walk.bays(f)[k] if own and (own.p-pos).Magnitude<90 then return own.p,own.yaw end
     local best,bd for _,b in ipairs(Walk.bays(f)) do local d=(b.p-pos).Magnitude if not bd or d<bd then best,bd=b,d end end if best and bd<60 then return best.p,best.yaw end
 end
 -- ===================================================================== server: the house as Estate expects a home
@@ -91,10 +92,10 @@ function Walk.client(c)
     -- what the driver is offered in his own garage; the car stays on the place where he left it
     function K.offer(x,y,z)
         if player:GetAttribute("OnFoot") then return end local h=K.near(V(x,y,z),160) if not h or not h.f.garage or not Walk.garage(h.f,V(x,y+1,z)) or not mine(h.f) then return end
-        return "🅿  ПОСТАВИТЬ В ГАРАЖ  •  "..h.f.title,function() if wanted() then c.say("СНАЧАЛА ОТОРВИТЕСЬ ОТ ПОЛИЦИИ",nil,2.4) return end local best,bd for k,b in ipairs(Walk.bays(h.f)) do local d=(b.p-V(x,y,z)).Magnitude if not bd or d<bd then best,bd=k,d end end h.at=h.at or {} for k in pairs(h.at) do if h.at[k]==c.model() then h.at[k]=nil end end if best then h.at[best]=c.model() end c.net():FireServer("stow",h.f.id) end
+        return "🅿  ПОСТАВИТЬ В ГАРАЖ  •  "..h.f.title,function() if wanted() then c.say("СНАЧАЛА ОТОРВИТЕСЬ ОТ ПОЛИЦИИ",nil,2.4) return end local best,bd for k,b in ipairs(Walk.bays(h.f)) do local d=(b.p-V(x,y,z)).Magnitude if not bd or d<bd then best,bd=k,d end end if best and G.garage and c.Motors[c.model()] and c.Motors[c.model()].owned then G.garage.put(h.f.id,#Walk.bays(h.f),best,c.Motors[c.model()].id) table.clear(G.garage.fresh) end c.net():FireServer("stow",h.f.id) end
     end
     -- R115: the camera of the driver stays under the ceiling and behind the walls of the garage
-    function K.camera(from,pos,car) local h=K.near(from,170) if not h or not h.f.garage then return pos end local f=h.f local g=f.garage local p=f.base:PointToObjectSpace(from) if p.X<g[1]-8 or p.X>g[3]+8 or p.Z<g[2]-8 or p.Z>g[4]+16 or p.Y<(f.gy or 0)-3 or p.Y>(f.gy or 0)+11 then return pos end
+    function K.camera(from,pos,car) from=V(car.x,(car.y or 0)+3.7,car.z) local h=K.near(from,170) if not h or not h.f.garage then return pos end local f=h.f local g=f.garage local p=f.base:PointToObjectSpace(from) if p.X<g[1]-8 or p.X>g[3]+8 or p.Z<g[2]-8 or p.Z>g[4]+14 or p.Y<(f.gy or 0)-3 or p.Y>(f.gy or 0)+11 then return pos end
         if not h.look then local a,b=workspace:FindFirstChild("NYDPortal_"..f.id),workspace:FindFirstChild("NYDApartment_"..f.id) if not a or not b then return pos end h.look=RaycastParams.new() h.look.FilterType=Enum.RaycastFilterType.Include h.look.FilterDescendantsInstances={a,b,h.fo} h.look.RespectCanCollide=false end
         local top=(f.gy or 0)+(f.high or 9.6) local d=pos-from local q=f.base:PointToObjectSpace(pos) if q.Y>top and p.Y<top then d=d*((top-p.Y)/(q.Y-p.Y)) end local hit=workspace:Raycast(from,d,h.look) if hit then d=d.Unit*max(1.2,hit.Distance-1) end return from+d
     end
@@ -103,8 +104,8 @@ function Walk.client(c)
         local driven=not player:GetAttribute("NoCar") and player:GetAttribute("NYDOwnDriving") or nil
         for _,h in ipairs(K.homes) do local f=h.f if (f.base.Position-pos).Magnitude<(G.quality<=2 and 210 or 340) then
             local own=mine(f) local bays=Walk.bays(f) local q={}
-            if own then local used={} local has={} for _,i in ipairs(list) do has[i]=true end for k,i in pairs(h.at or {}) do if bays[k] and has[i] and not used[i] and c.Motors[i].id~=driven then q[k]=i used[i]=true end end
-                local n=1 for _,i in ipairs(list) do if not used[i] and c.Motors[i].id~=driven then while q[n] do n+=1 end if not bays[n] then break end q[n]=i used[i]=true end end
+            if own then q=G.garage and G.garage.arrange(f.id,#bays,list) or {} local at=driven and c.car() -- R116: the place of the car he drives stays free; into whichever place he drives, the car there goes down
+                for k,i in pairs(q) do if c.Motors[i].id==driven or at and (bays[k].p-V(at.x,at.y or 0,at.z)).Magnitude<10.5 then q[k]=nil end end
             else if not demo then demo={} for _,id in ipairs({"spectra","serafina"}) do for i,m in ipairs(c.Motors) do if m.id==id then demo[#demo+1]=i end end end end q[2]=demo[1] q[4]=#bays>3 and demo[2] or nil end
             for k,i in pairs(q) do local b=bays[k] if b then want[(own and "villa_" or "guest_")..f.id..k]={i=i,cf=b.cf*C(0,.08,0),mine=own} end end
         end end
