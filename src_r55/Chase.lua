@@ -1394,6 +1394,7 @@ function Chase.client(c)
         show=function(k,quiet)
             k.model.Parent=c.scene k.lit=nil k.doorsOpen=nil k.px=nil k.heads=nil
             if k.guns and not k.dead then k.guns=nil if G.mendTraffic then G.mendTraffic(k.model) end end -- a fresh car, not the shot one
+            if not k.dead and G.trafficReset and G.trafficSkins and G.trafficSkins[k.model] and G.trafficSkins[k.model].bent then G.trafficReset(k.model) end
             if G.trafficDoor then G.trafficDoor(k.model,"L",0) G.trafficDoor(k.model,"R",0) end
             if not quiet and not k.siren then k.siren=c.sound(1,8,.9,k.model.PrimaryPart or k.model:FindFirstChildWhichIsA("BasePart"),true) end
         end,
@@ -1430,6 +1431,7 @@ function Chase.client(c)
                     local d={v.front or 0,v.front or 0,v.damage[3] or 0,v.damage[4] or 0,v.rear or 0,v.rear or 0}
                     local fwd=V(sin(v.yaw),0,-cos(v.yaw))
                     pcall(G.wreckTraffic,k.model,d,fwd*v.speed*.4,clamp((v.hit and v.hit.force or .5),.2,1),V(v.x,v.y+2,v.z)+fwd*(v.hit and v.hit.f or 1)*7)
+                    if v.hit and G.trafficCrush and not k.dead then pcall(G.trafficCrush,k.model,d,{power=v.hit.power,x=v.hit.x,f=v.hit.f,side=v.hit.side,kind=v.hit.kind,vel=fwd*v.speed}) end -- R119: patrol cars crumple like the rest of the street
                 end
                 if k.guns and k.guns.flatAt~=k.flatSeen then k.flatSeen=k.guns.flatAt k.px=nil end
                 if v.tumble and not v.tumble.dead then k.px=nil end -- R80: it rolls (Dynamics.rolling)
