@@ -63,12 +63,12 @@
     "assetId": "106300204668653",
     "type": "Audio"
   },
-  "audio/r122_air.ogg": {
-    "assetId": "81096570520600",
-    "type": "Audio"
-  },
   "audio/r106_surf.ogg": {
     "assetId": "115486439223280",
+    "type": "Audio"
+  },
+  "audio/r122_air.ogg": {
+    "assetId": "81096570520600",
     "type": "Audio"
   },
   "audio/r68_load.wav": {
@@ -2673,6 +2673,14 @@
   },
   "textures/r120_map_all.png": {
     "assetId": "95192895332568",
+    "type": "Image"
+  },
+  "textures/r124_asphalt_c.png": {
+    "assetId": "75428990192334",
+    "type": "Image"
+  },
+  "textures/r124_asphalt_r.png": {
+    "assetId": "71538535320148",
     "type": "Image"
   },
   "textures/r63_gothic_relic_ivory.png": {
