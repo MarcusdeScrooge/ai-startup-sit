@@ -12,9 +12,9 @@ Skies.LOOKS={
 {h=4.4,  lat=48, bri=1.35, amb=0x4C4F62,out=0x7D88AC,eds=.62,sun=0xA9B6DC,soft=.3, exp=.74, tint=0xFFF6EA,con=.03,sat=.1, air=0x4A4C5C,dec=0x1E2230,den=.29,glare=0,  haze=1.2,off=.10, bloom=.34,thr=1.18,size=28,rays=0,   cov=.38,cden=.42,ccol=0x4A4C5A},
 {h=5.45, lat=34, bri=1.2, amb=0x55597A,out=0x858FB4,eds=.55,sun=0x8E8AB0,soft=.45,exp=.66, tint=0xF8F3FA,con=.04,sat=.11, air=0xA99CBC,dec=0x5C6690,den=.330,glare=0,  haze=1.70,off=.12, bloom=.44,thr=1.10,size=28,rays=.02, cov=.45,cden=.40,ccol=0xD8A8AE},
 {h=6.5,  lat=26, bri=1.15,amb=0x55525A,out=0x8890A8,eds=.38,sun=0xFFCB98,soft=.30,exp=.8, tint=0xFFF5E6,con=.055,sat=.15, air=0xF0C8A6,dec=0x8E8CA8,den=.325,glare=.55,haze=1.75,off=.10, bloom=.40,thr=1.45,size=30,rays=.11, cov=.46,cden=.36,ccol=0xFFD9BA},
-{h=8.3,  lat=70, bri=1.95,amb=0x5C5B60,out=0x9AA3B4,eds=.33,sun=0xFFD2A2,soft=.24,exp=.55, tint=0xFFF7EA,con=.06,sat=.15, air=0xEAD8C6,dec=0x98A2B8,den=.300,glare=.40,haze=1.40,off=.12, bloom=.36,thr=1.66,size=30,rays=.10, cov=.50,cden=.36,ccol=0xFFEBD6},
-{h=12.4, lat=84, bri=2.5, amb=0x605F62,out=0xA0A8B8,eds=.34,sun=0xFFDDB6,soft=.20,exp=.50, tint=0xFFF9EE,con=.06,sat=.16, air=0xDCD9D6,dec=0x90A0B8,den=.280,glare=.30,haze=1.15,off=.14, bloom=.33,thr=1.78,size=28,rays=.08, cov=.54,cden=.36,ccol=0xFFF6EA},
-{h=15.0, lat=72, bri=2.2, amb=0x5E5C5E,out=0x9CA4B4,eds=.33,sun=0xFFD5A4,soft=.22,exp=.52, tint=0xFFF7E8,con=.06,sat=.17, air=0xE8DAC8,dec=0x929CB4,den=.292,glare=.38,haze=1.30,off=.12, bloom=.36,thr=1.66,size=30,rays=.10, cov=.52,cden=.36,ccol=0xFFEFDA},
+{h=8.3,  lat=70, bri=1.95,amb=0x5C5B60,out=0x9AA3B4,eds=.33,sun=0xFFDDB8,soft=.24,exp=.55, tint=0xFFF7EA,con=.06,sat=.15, air=0xE4DAD0,dec=0x98A2B8,den=.300,glare=.40,haze=1.40,off=.12, bloom=.36,thr=1.66,size=30,rays=.10, cov=.50,cden=.36,ccol=0xFFEBD6},
+{h=12.4, lat=84, bri=2.5, amb=0x605F62,out=0xA0A8B8,eds=.34,sun=0xFFE9CE,soft=.20,exp=.50, tint=0xFFF9EE,con=.06,sat=.16, air=0xD8DADC,dec=0x90A0B8,den=.280,glare=.30,haze=1.15,off=.14, bloom=.33,thr=1.78,size=28,rays=.08, cov=.54,cden=.36,ccol=0xFFF6EA},
+{h=15.0, lat=72, bri=2.2, amb=0x5E5C5E,out=0x9CA4B4,eds=.33,sun=0xFFDFBA,soft=.22,exp=.52, tint=0xFFF7E8,con=.06,sat=.17, air=0xE2DAD0,dec=0x929CB4,den=.292,glare=.38,haze=1.30,off=.12, bloom=.36,thr=1.66,size=30,rays=.10, cov=.52,cden=.36,ccol=0xFFEFDA},
 {h=16.8, lat=27, bri=1.2,amb=0x565258,out=0x868CA6,eds=.36,sun=0xFFCB92,soft=.28,exp=.8, tint=0xFFF1D0,con=.055,sat=.17, air=0xF2CDA8,dec=0x8790B4,den=.315,glare=.55,haze=1.65,off=.10, bloom=.42,thr=1.40,size=32,rays=.13, cov=.46,cden=.36,ccol=0xFFDCB0},
 {h=17.75,lat=23.5,bri=1.15,amb=0x5A5872,out=0x8A8FB6,eds=.42,sun=0xFFB27A,soft=.36,exp=.88,tint=0xFFEFD0,con=.04,sat=.16, air=0xE8B09C,dec=0x6C73A8,den=.315,glare=.6,haze=1.7,off=.08, bloom=.48,thr=1.25,size=34,rays=.16, cov=.50,cden=.36,ccol=0xFFBE90},
 {h=18.4, lat=26, bri=1.2, amb=0x565A7E,out=0x8B94BE,eds=.52,sun=0xC8A2B4,soft=.45,exp=.8, tint=0xFBF0F4,con=.035,sat=.15, air=0xB79AB8,dec=0x585F96,den=.305,glare=.2, haze=1.5,off=.10, bloom=.50,thr=1.12,size=32,rays=.04, cov=.50,cden=.38,ccol=0xE0949C},
@@ -41,7 +41,7 @@ function Skies.weather(day,h)
         wet=(h>a+.15 and h<b+1.1) and 1 or 0
     end
     -- R124: on about two days in five the sky is closed from morning to evening: heavy grey clouds, no shadows, streets damp and full of reflections
-    if day>0 and chance(day,6)<.4 then local g=.8*smooth(5.6,7.6,h)*(1-smooth(17.2,19,h)) over=max(over,g) if g>.3 or h>17 and h<22 then wet=1 end end
+    if day>0 and chance(day,6)<.5 then local g=.8*smooth(5.6,7.6,h)*(1-smooth(17.2,19,h)) over=max(over,g) if g>.3 or h>17 and h<22 then wet=1 end end
     return mist,over,rain,wet
 end
 function Skies.at(h)
@@ -59,7 +59,7 @@ local function grey(c,k,cool) -- the same light without its colour
     local l=(c.R*.2126+c.G*.7152+c.B*.0722)*k
     return Color3.new(clamp(l*(1-cool),0,1),clamp(l,0,1),clamp(l*(1+cool),0,1))
 end
-Skies.NOON={exp=.40,sat=.08,con=.075,eds=.28,den=.10,haze=.42,lift=.012,spec=.82}
+Skies.NOON={exp=.42,sat=.05,con=.095,eds=.28,den=.10,haze=.42,lift=.012,spec=.82}
 function Skies.noon(h) return smooth(6.6,8.4,h)*(1-smooth(15.3,17.3,h)) end
 function Skies.new(G,player)
     local lighting=game:GetService("Lighting")
@@ -170,7 +170,7 @@ function Skies.new(G,player)
         -- R119: the day the owner called cloying: two and a half times too much light burnt the grass to lime and the sand to white, the blue
         -- sky painted every shade. Measured on his video against his own examples: the day has now the exposure of the evening he likes,
         -- hardly any added colour, more contrast, shade without blue and a thin haze at the horizon. Evening and night stay as they were.
-        do local k=Skies.noon(h)*(1-.75*over) if k>0 then local N=Skies.NOON
+        do local k=Skies.noon(h)*(1-.75*over) t.sat-=.13*over*daylight t.con+=.05*over*daylight if k>0 then local N=Skies.NOON
             t.exp-=N.exp*k t.sat+=(N.sat-t.sat)*k t.con+=N.con*k t.eds*=1-N.eds*k t.den*=1+N.den*k t.haze*=1+N.haze*k t.lift=N.lift*k
             t.out=t.out:Lerp(grey(t.out,1.1,.012),k*.8) t.amb=t.amb:Lerp(grey(t.amb,1,.01),k*.7) t.sun=t.sun:Lerp(Color3.new(1,.92,.80),k*.35)
             t.air=t.air:Lerp(grey(t.air,1,.015),k*.3) t.dec=t.dec:Lerp(grey(t.dec,1,.06),k*.6) t.tint=t.tint:Lerp(Color3.new(1,.99,.965),k*.4) end end

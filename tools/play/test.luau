@@ -6795,10 +6795,11 @@ do
       assert(#workspace:GetPartBoundsInBox(site.frame*CFrame.new(0,4,0),Vector3.new(9,8,7),params)==0,"cornice obstructs entry")
     end
     local function materialChecks()
-      for _,t in ipairs(glass) do assert(t.Parent and t.Parent.Material==Enum.Material.Glass and t.Texture=="rbxassetid://78487523748071" and t.Transparency>=.139 and t.Transparency<=.261,"glass-only authored atlas/material changed") end
+      for _,t in ipairs(glass) do assert(t.Parent and t.Parent.Material==Enum.Material.Glass and t.Texture=="rbxassetid://"..NY.FACADES[3] and t.Transparency>=.139 and t.Transparency<=.261,"glass-only authored atlas/material changed") end
       for _,t in ipairs(arcades) do assert(t.Parent and t.Parent.Material==Enum.Material.Glass and t.Texture=="rbxassetid://78487523748071" and math.abs(t.Transparency-.14)<.001 and t.StudsPerTileV==128,"ordinary arcade atlas changed beyond finish") end
       for _,t in ipairs(masonry) do assert(t.Parent and t.Parent.Material~=Enum.Material.Glass and t.Name~="NYDAvenueGlass" and t.Transparency>=.039 and t.Transparency<=.181,"masonry transparency altered") end
     end
+    do local kinds={} for _,t in ipairs(masonry) do kinds[t.Texture]=(kinds[t.Texture] or 0)+1 end local n,l=0,{} for k,c in pairs(kinds) do n+=1 l[#l+1]=k:match("%d+").."="..c assert(table.find(NY.FACADES,k:match("%d+")),"a facade of no list "..k) end report("facades in use",n,table.concat(l," ")) assert(n>=4,"the walls all look the same") end
     local old,automatic=G.quality,G.automatic G.automatic=false
     for q=1,4 do G.quality=q frames(2) materialChecks() for _,p in pairs(cornices) do assert(p.Parent and p.Anchored,"quality changed static cornice") end end
     G.quality,G.automatic=old,automatic
@@ -7992,6 +7993,20 @@ do
     put(300,-3100,1,0,0) for i=1,200 do frames(2,1/30) task.wait(.03) if G.hills.wood and #G.hills.wood>10 then break end end local tree for _,e in ipairs(G.hills.wood or {}) do if e.h>14 then local d=(e.x-300)^2+(e.z+3100)^2 local gx,gz=slope(e.x,e.z) if math.abs(gx)+math.abs(gz)<.5 and (not tree or d<tree.d) then tree={x=e.x,z=e.z,d=d} end end end
     if tree then put(tree.x-26,tree.z,1,0,90) local s0=v.serial for i=1,60 do frames(1,1/60) end report("GRAVITY tree: blows",v.serial-s0,"speed left",math.floor(v.speed),"passed",v.x-X>tree.x+4) assert(v.serial>s0,"through the tree") else report("GRAVITY no tree") end
     flow.enabled=true report("GRAVITY124 PASS")
+  end)
+  guard("eye124",function() -- R124: the street as numbers (tools/eye): every part round some places, drawn outside the engine
+    local X=R.origin local out={} local seen={} local tex={} flow.enabled=true G.quality=4 flow.quality=4
+    for k,q in ipairs({{-635,2500,math.pi},{170,1500,0},{-300,-2350,.6}}) do
+      place({x=X+q[1],y=0,z=q[2],yaw=q[3]}) if q[2]<-2160 then v.y=module("Hills").height(q[1],q[2]) end v.speed=0 for i=1,150 do frames(2,1/30) task.wait(.04) end
+      local n=0 out[#out+1]="V "..k.." "..table.concat({q[1],v.y,q[2],q[3]}," ")
+      for _,p in ipairs(workspace:GetDescendants()) do if p:IsA("BasePart") and not p:IsA("Terrain") and p.Transparency<.97 and not p:IsDescendantOf(player.Character) then
+        local d=p.Position-Vector3.new(v.x,v.y,v.z) local size=p.Size.Magnitude if d.Magnitude<220+size*9 and d.Magnitude<2600 then
+          local c={p.CFrame:GetComponents()} for i=1,3 do c[i]=string.format("%.2f",c[i]-(i==1 and X or 0)) end for i=4,12 do c[i]=string.format("%.3f",c[i]) end
+          local sh=p:IsA("MeshPart") and "M" or p:IsA("WedgePart") and "W" or p.ClassName=="Part" and p.Shape.Name:sub(1,1) or "B" local t={}
+          for _,w in ipairs(p:GetChildren()) do if w:IsA("Texture") and w.Transparency<.9 then t[#t+1]=w.Face.Value..":"..(w.Texture:match("%d+") or "0")..":"..string.format("%.1f:%.1f",w.StudsPerTileU,w.StudsPerTileV) elseif w:IsA("Decal") and w.Transparency<.9 then t[#t+1]=w.Face.Value..":"..(w.Texture:match("%d+") or "0")..":0:0" end end
+          out[#out+1]=table.concat({sh,p.Name:gsub("[%s,;]","_"):sub(1,14),table.concat(c,","),string.format("%.2f,%.2f,%.2f",p.Size.X,p.Size.Y,p.Size.Z),p.Color:ToHex(),p.Material.Value,string.format("%.2f,%.2f",p.Transparency,p.Reflectance),p:IsA("MeshPart") and p.MeshId:match("%d+") or "",p.CastShadow and 1 or 0,table.concat(t,"|")},";") n+=1 end end end
+      report("EYE",k,n) end
+    _G.DUMP=table.concat(out,"\n")
   end)
   guard("lap120",function() -- R120: the circuit in place of the rides: the way in, a lap, the clock, the money
     local V=Vector3.new local L,Luna=G.luna,module("Luna") local X=R.origin local S=H.atelier.luna assert(L and S and not Luna.RIDES,"no circuit") local pr=H.profile[me] flow.enabled=false player:SetAttribute("Wanted",0) local P=Luna.LAP
