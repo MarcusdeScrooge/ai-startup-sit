@@ -21235,7 +21235,30 @@ function Posts.install(G,R,o) -- o: knock(at,power,kind), eye() -> camera CFrame
             end
         end
     end
+    -- R126: a light thing tumbles over the pavement and comes to lie on its side
+    local function tumble(q)
+        local s=1-math.exp(-1.9*q.t)
+        q.slip=q.reach*s q.a=q.whole*math.min(1,s*1.12)
+        local y=math.max(0,q.hop*q.t-34*q.t*q.t)
+        local sn,cs=math.sin(q.a),math.cos(q.a)
+        return C(q.foot+q.dir*q.slip+(q.push or V())+V(0,y+math.abs(sn)*q.r-math.min(0,cs*q.tall),0))*CFrame.fromAxisAngle(q.axis,q.a)*C(-q.foot)
+    end
+    -- a hydrant that was torn off: a fountain for half a minute
+    local spouts=0
+    local function spout(at)
+        if spouts>=2 then return end spouts+=1
+        local k=({.35,.6,.85,1})[G.quality or 2] or .6
+        local p=Instance.new("Part") p.Name="Spout" p.Anchored=true p.CanCollide=false p.CanTouch=false p.CanQuery=false p.CastShadow=false p.Transparency=1 p.Size=V(.8,.2,.8) p.CFrame=C(at+V(0,.3,0)) p.Parent=workspace
+        local function water(rate,speed,life,size0,size1,spread,clear,down)
+            local e=Instance.new("ParticleEmitter") e.Texture="rbxasset://textures/particles/smoke_main.dds" e.EmissionDirection=Enum.NormalId.Top e.Rate=rate*k e.Speed=speed e.Lifetime=life e.SpreadAngle=Vector2.new(spread,spread)
+            e.Acceleration=V(0,down,0) e.Rotation=NumberRange.new(0,360) e.LightInfluence=1 e.Color=ColorSequence.new(Color3.fromRGB(226,238,246))
+            e.Size=NumberSequence.new({NumberSequenceKeypoint.new(0,size0),NumberSequenceKeypoint.new(1,size1)}) e.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,clear),NumberSequenceKeypoint.new(.7,clear+.2),NumberSequenceKeypoint.new(1,1)}) e.Parent=p return e
+        end
+        local a,b=water(120,NumberRange.new(44,52),NumberRange.new(1.4,1.7),.7,3.4,4,.3,-58),water(26,NumberRange.new(5,14),NumberRange.new(.8,1.4),1.4,5.5,70,.62,-8)
+        task.delay(24,function() a.Enabled=false b.Enabled=false task.wait(2.2) p:Destroy() spouts-=1 end)
+    end
     local function place(q)
+        if q.light then local f=tumble(q) for _,k in ipairs(q.parts) do if k.p.Parent then k.p.CFrame=f*k.cf end end return end
         local e=1-(1-math.min(1,q.t/.45))^2
         local f=C(q.foot+q.dir*(q.slip*e)+(q.push or V()))*CFrame.fromAxisAngle(q.axis,q.a)*C(-q.foot)
         for _,k in ipairs(q.parts) do if k.p.Parent then k.p.CFrame=f*k.cf end end
@@ -21261,6 +21284,7 @@ function Posts.install(G,R,o) -- o: knock(at,power,kind), eye() -> camera CFrame
         local q={o=b,parts=parts,set={},t=0,a=0,rest=0,still=nil}
         for _,p in ipairs(b.post or {}) do
             if p.Parent then
+                if b.tree and G.fell then G.fell(p) end
                 parts[#parts+1]={p=p,cf=p.CFrame,solid=p.CanCollide,clear=p.Transparency} q.set[p]=true
                 p.CanCollide=false
             end
@@ -21277,7 +21301,13 @@ function Posts.install(G,R,o) -- o: knock(at,power,kind), eye() -> camera CFrame
         q.axis=UP:Cross(q.dir)
         q.foot=V(b.x,b.base,b.z)
         q.w=.7+math.min(1.1,pace*.007) q.slip=math.min(5.5,pace*.036)
-        q.top=limit(q)
+        q.top=b.tree and 1.44 or limit(q)
+        if b.light then
+            local s=b.size q.light=true q.r=math.max(s[1],s[3])*.5 q.tall=s[2] q.hop=7+math.min(16,pace*.13)
+            local far=math.min(34,4+pace*.24) local to=space.clip(q.foot+V(0,1.6,0),q.foot+V(0,1.6,0)+q.dir*far) -- not through a wall
+            q.reach=math.max(1,(to-q.foot-V(0,1.6,0)).Magnitude-1) q.whole=math.pi*(.5+(s[2]<6 and math.floor(math.min(pace,150)/55) or 0))
+        end
+        if b.hydrant then spout(q.foot) end
         lamps(q,true)
         list[#list+1]=q
         o.knock(q.foot+V(0,2,0),math.clamp(pace/130,.3,1),nil)
@@ -21287,7 +21317,7 @@ function Posts.install(G,R,o) -- o: knock(at,power,kind), eye() -> camera CFrame
         for _,k in ipairs(q.parts) do
             local p=k.p
             if p.Parent then
-                p.CFrame=k.cf p.CanCollide=k.solid p.Transparency=k.clear
+                p.CFrame=k.cf p.CanCollide=k.solid p.Transparency=k.clear if q.o.tree and G.fell then G.fell(p,true) end
                 for _,s in ipairs(p:GetChildren()) do if s:IsA("SurfaceGui") then s.Enabled=true end end
             end
         end
@@ -21322,7 +21352,9 @@ function Posts.install(G,R,o) -- o: knock(at,power,kind), eye() -> camera CFrame
             local d=q.foot-eye.Position
             local flat=math.sqrt(d.X*d.X+d.Z*d.Z)
             if q.still and (flat>420 or q.gone and flat>150 and d:Dot(eye.LookVector)<0) then stand(q) table.remove(list,i) continue end
-            if not q.still then
+            if q.light and not q.still then
+                place(q) if q.t>2.6 then q.still=q.t q.a=1.56 end
+            elseif not q.still then
                 q.w+=(2.9*math.sin(q.a)+.25)*dt
                 q.a+=q.w*dt
                 if q.a>=q.top then
@@ -28913,6 +28945,128 @@ return Garage
 ]]></ProtectedString>
         </Properties>
       </Item>
+      <Item class="ModuleScript" referent="NYD_Kerb">
+        <Properties>
+          <string name="Name">Kerb</string>
+          <ProtectedString name="Source"><![CDATA[-- R126. The kerb: street trees in their pits, hydrants, litter baskets, meters, letter boxes, newspaper boxes, signs, bicycles.
+-- The avenues had a lamp every 85 studs and nothing else: empty to look at, and at speed nothing flew past. The things are made by
+-- tools/street/street.py (one mesh each, one picture for all). Everything here gives way: what is light flies off, a hydrant leaves
+-- a fountain, a tree breaks at the foot (Region: snap, Posts: the fall).
+local Kerb={}
+local C,V,A=CFrame.new,Vector3.new,CFrame.Angles
+local pi,abs,floor,min,max=math.pi,math.abs,math.floor,math.min,math.max
+Kerb.ASSETS={{"r126_street",120420279550000}}
+-- width across the pavement, height, length along it; light: flies off at any speed; o: how far behind the kerb its middle stands
+Kerb.THINGS={
+    hydrant={1.0,2.7,1.0,o=1.9,hydrant=true},basket={1.9,2.9,1.9,o=2.0,light=true},meter={.9,6,1.1,o=1.9},
+    mailbox={1.9,4.4,1.9,o=2.1,light=true},papers={1.4,4.1,2.1,o=2.0,light=true},stand={.4,11,.4,o=1.5,light=true},
+    bus={.4,11,.4,o=2.2,light=true},limit={.4,10.5,.4,o=1.5,light=true},rack={1.2,3,2.1,o=2.2,light=true},barrel={2.0,3.4,2.0,o=2.0,light=true}}
+local ORDER={{"hydrant",.16},{"basket",.40},{"meter",.54},{"stand",.64},{"limit",.71},{"papers",.80},{"mailbox",.86},{"rack",.93},{"bus",.97}}
+function Kerb.pick(r) for _,e in ipairs(ORDER) do if r<e[2] then return e[1] end end end
+function Kerb.new(G,R)
+    local K={waiting={},count={}}
+    local X=R.origin
+    -- how much room there is between a point of the pavement and the nearest house
+    local bins={}
+    for _,b in ipairs(R.walls or {}) do if (b[5] or 0)<8 then
+        for i=floor((b[1]-b[3]/2-26)/160),floor((b[1]+b[3]/2+26)/160) do for j=floor((b[2]-b[4]/2-26)/160),floor((b[2]+b[4]/2+26)/160) do
+            local k=i*1000+j local l=bins[k] if not l then l={} bins[k]=l end l[#l+1]=b
+        end end
+    end end
+    function K.room(p)
+        local x,z=p.X-X,p.Z local best=26
+        for _,b in ipairs(bins[floor(x/160)*1000+floor(z/160)] or {}) do
+            local dx,dz=max(0,abs(x-b[1])-b[3]/2),max(0,abs(z-b[2])-b[4]/2)
+            best=min(best,math.sqrt(dx*dx+dz*dz))
+        end
+        return best
+    end
+    -- only where there is pavement: never on a bridge or over the water
+    function K.paved(p)
+        local x,z=p.X-X,p.Z
+        for _,b in ipairs(R.blocks) do if x>b[1]+.5 and x<b[3]-.5 and z>b[2]+.5 and z<b[4]-.5 then return true end end
+        return false
+    end
+    local kit
+    local function load()
+        if kit then return kit end
+        local shelf=game:GetService("ReplicatedStorage"):FindFirstChild("NYDAssets") local m=shelf and shelf:FindFirstChild("r126_street") if not m then return end
+        local want=m:GetAttribute("MeshParts") local n,ref=0,nil
+        for _,p in ipairs(m:GetDescendants()) do if p:IsA("MeshPart") then n+=1 if p.Name=="REF" then ref=p end end end
+        if not ref or type(want)~="number" or n<want then return end
+        local k=.2/ref.Size.X local inv=ref.CFrame:Inverse() local turn=A(0,pi,0) local t={}
+        for _,p in ipairs(m:GetDescendants()) do if p:IsA("MeshPart") and p~=ref then
+            local r=inv*p.CFrame local c=p:Clone()
+            c.Anchored=true c.CanCollide=false c.CanTouch=false c.CanQuery=false c.Material=Enum.Material.SmoothPlastic c.Color=Color3.new(1,1,1)
+            c.Size=p.Size*k c.CastShadow=false
+            t[p.Name]={part=c,cf=turn*C(r.Position*k)*r.Rotation}
+        end end
+        kit=t K.kit=t return t
+    end
+    local function stand(m,name,f,post)
+        local e=kit[name] if not e then return end
+        local p=e.part:Clone() p.Name="Kerb" p.CFrame=f*e.cf
+        p.CastShadow=(G.quality or 2)>=3 and (name=="mailbox" or name=="papers" or name=="meter" or name=="basket")
+        p.CanCollide=Kerb.THINGS[name]~=nil and post~=nil p.Parent=m G.count+=1 K.count[name]=(K.count[name] or 0)+1
+        if post then post[#post+1]=p end
+        return p
+    end
+    -- what stands already when the models arrive is filled in, a few a frame
+    function K.tick()
+        if kit or not load() then return kit~=nil end
+        local list=K.waiting K.waiting={}
+        task.spawn(function() for i,w in ipairs(list) do if w[1].Parent then stand(w[1],w[2],w[3],w[4]) end if i%14==0 then task.wait() end end end)
+        return true
+    end
+    function K.put(m,name,f)
+        local s=Kerb.THINGS[name] local post
+        if s then
+            post={}
+            if G.capture and G.capture.add(f*C(0,s[2]/2,0),V(s[1],s[2],s[3]),Enum.Material.Metal,nil,G.batch,true) then
+                local o=G.capture.last o.post=post o.light=s.light o.hydrant=s.hydrant o.size=s
+            end
+        end
+        if load() then stand(m,name,f,post) else K.waiting[#K.waiting+1]={m,name,f,post} end
+    end
+    -- a tree in its pit; the crown keeps off the houses
+    function K.tree(m,f,id,q)
+        local h=min(19.5,14.4+(K.room(f.Position)-8)*.55+(id%5)*.5)
+        local post={}
+        if G.capture and G.capture.add(f*C(0,5,0),V(.9,10,.9),Enum.Material.Wood,nil,G.batch,true) then local o=G.capture.last o.post=post o.tree=true end
+        G.tree(m,f*C(0,.2,0),h,id,q,post)
+        if q>=2 then K.put(m,"guard",f) end
+    end
+    -- both kerbs of a stretch of street: t its middle (z along it), h its length, curb from the middle to the kerb
+    function K.line(m,t,h,curb,q,clear,noise)
+        local STEP=85/6
+        for _,side in ipairs({1,-1}) do
+            for base=-h/2+42-85,h/2-42+.1,85 do for s=1,5 do
+                local z=base+s*STEP
+                if abs(z)<h/2 then
+                    local tree=s==2 or s==4
+                    local at=t*C(side*(curb+2.3),.16,z) local p=at.Position
+                    if not K.paved(p) then continue end
+                    local n=noise(p.X,p.Z,s) local id=floor(n*997)
+                    if tree then
+                        if (q>1 or s==2) and clear(p,7) and K.room(p)>8 then K.tree(m,at*(side==1 and C() or A(0,pi,0)),id,q) end
+                    elseif q>=3 or s==3 or s==5 and q==2 then
+                        local name=Kerb.pick(q==1 and n*.8 or n)
+                        if name then
+                            local o=Kerb.THINGS[name].o
+                            local f=t*C(side*(curb+o),.16,z)
+                            if clear(f.Position,1.4) and K.room(f.Position)>4.4 then K.put(m,name,f*(side==1 and C() or A(0,pi,0))) end
+                        end
+                    end
+                end
+            end end
+        end
+    end
+    return K
+end
+return Kerb
+]]></ProtectedString>
+        </Properties>
+      </Item>
       <Item class="ModuleScript" referent="RBX12">
         <Properties>
           <string name="Name">Motors</string>
@@ -29775,7 +29929,7 @@ function R.world()
                 end
             end
         end
-        if by and vx and thin(by) and vx*vx+vz*vz>W.SNAP^2 then snap(by,vx,vz) return 0,0,0,x,z end
+        if by and vx and thin(by) and vx*vx+vz*vz>(by.light and 9 or W.SNAP)^2 then snap(by,vx,vz) return 0,0,0,x,z end
         return push,wx,wz,x+sn*at,z-cs*at,by
     end
     function W.resolve(v,D,h,x0,z0,s)
@@ -29811,7 +29965,10 @@ function R.world()
         if hit and thin(hit) then
             local vx,vz=sin(v.travel)*v.speed+(v.kx or 0),-cos(v.travel)*v.speed+(v.kz or 0)
             local pace=sqrt(vx*vx+vz*vz)
-            if pace>W.SNAP and -(vx*wx+vz*wz)>W.SNAP*.35 then
+            if hit.light and pace>9 then -- R126: a bin, a sign, a letter box: it flies, the car hardly feels it
+                v.speed*=1-min(.05,2.2/pace)*1550/(v.mass or 1550)
+                snap(hit,vx,vz) hit=nil
+            elseif pace>W.SNAP and -(vx*wx+vz*wz)>W.SNAP*.35 then
                 local heavy=1550/(v.mass or 1550)
                 local lost=clamp(pace*.15,8,26)*heavy
                 local x,z=(hit.x-v.x)*cs+(hit.z-v.z)*sn,(hit.x-v.x)*sn-(hit.z-v.z)*cs
@@ -31041,7 +31198,7 @@ function G.treeKit(winter) -- answers true when all of them are here
     end
     shoots=t
     -- what stands already is exchanged in place, a dozen a frame; the streets themselves are not built again
-    task.spawn(function() local n=0 for _,w in ipairs(waiting) do if w[1].Parent then local m=w[1].Parent w[1]:Destroy() G.shoot(m,w[2],w[3],w[4],w[5]) n+=1 if n%12==0 then task.wait() end end end table.clear(waiting) G.grown=n end)
+    task.spawn(function() local n=0 for _,w in ipairs(waiting) do if w[1].Parent then local m=w[1].Parent w[1]:Destroy() G.shoot(m,w[2],w[3],w[4],w[5],w[6]) n+=1 if n%12==0 then task.wait() end end end table.clear(waiting) G.grown=n end)
     return true
 end
 -- R95: leaves are holes in a picture, and a phone pays for each of them. The city stands with the light meshes; only the trees round
@@ -31049,15 +31206,18 @@ end
 local grove,free,bush={},{},nil
 local NEAR={0,8,15,24}
 local function dress(p,k,lod,h,t,id) local s=TREES[k][lod] p.Size=V(s[4],s[5],s[6])*h p.CFrame=t*CFrame.Angles(0,id*2.39,0)*C(-s[1]*h,s[2]*h,-s[3]*h) end -- the import turns a model by half a turn
-function G.shoot(m,t,h,id,q)
+function G.shoot(m,t,h,id,q,post)
     local k=h<14 and (G.winter and "fir" or "linden") or (id%7==3 or G.winter and id%5==1) and "fir" or LEAFY[1+id%#LEAFY]
     h*=k=="fir" and (h<14 and 1.05 or .98) or h<14 and 1.12 or .92+.08*math.sin(id*7)
     local p=shoots[k][2]:Clone() dress(p,k,2,h,t,id)
     p.CastShadow=false p.Parent=m G.count+=1
     grove[#grove+1]={p=p,k=k,h=h,t=t,id=id,x=t.Position.X,z=t.Position.Z}
+    if post then post[1]=p end -- R126: it can be knocked over (Posts)
     return p
 end
 local function back(e) if e.near then e.near.CFrame=C(0,-900,0) table.insert(free[e.k],e.near) e.near=nil if e.p.Parent then e.p.Transparency=0 end end end
+-- R126: a tree that falls is the light mesh again until it stands
+function G.fell(p,up) for _,e in ipairs(grove) do if e.p==p then e.down=not up or nil if e.down then back(e) end return end end end
 local woodAt,choice=0,{}
 function G.woods(at,now) -- every frame; works five times a second
     if not shoots or now<woodAt then return end woodAt=now+.2
@@ -31068,7 +31228,7 @@ function G.woods(at,now) -- every frame; works five times a second
         if not e.p.Parent then back(e) grove[i]=grove[#grove] grove[#grove]=nil
         else
             local d=(e.x-at.X)^2+(e.z-at.Z)^2 local r=(34+e.h*2.9)*(e.near and 1.14 or 1)
-            if d<r*r and math.abs(e.p.Position.Y-at.Y)<170 then e.d=d/(r*r) choice[#choice+1]=e elseif e.near then back(e) end
+            if d<r*r and not e.down and math.abs(e.p.Position.Y-at.Y)<170 then e.d=d/(r*r) choice[#choice+1]=e elseif e.near then back(e) end
         end
     end
     if #choice>most then table.sort(choice,function(a,b) return a.d<b.d end) for i=most+1,#choice do back(choice[i]) end end
@@ -31081,9 +31241,9 @@ function G.woods(at,now) -- every frame; works five times a second
     end
     G.woodNear,G.woodAll=math.min(most,#choice),#grove
 end
-function G.tree(m,t,h,id,q)
-    if shoots then return G.shoot(m,t,h,id,q) end
-    do local old=Instance.new("Model") old.Name="Crown" old.Parent=m waiting[#waiting+1]={old,t,h,id,q} m=old end
+function G.tree(m,t,h,id,q,post)
+    if shoots then return G.shoot(m,t,h,id,q,post) end
+    do local old=Instance.new("Model") old.Name="Crown" old.Parent=m waiting[#waiting+1]={old,t,h,id,q,post} m=old end
     local A,s,c=CFrame.Angles,math.sin,math.cos
     local sp=cultivars[1+id%#cultivars]
     local spread=sp[1]*(1+.17*s(19*id))
@@ -40149,10 +40309,7 @@ function NY.build(G,R,folder,progress)
                 panel(m,b*C(0,6.4,-10),8,12,({"BUS","EAST","LOCAL","NYC","WEST"})[j%5+1],0x15527A)
                 P(m,b*C(0,12.45,0),1,.19,20,white,glow)
             else
-                local h=f*C(-1,1.7,16)
-                G.part(m,h*A(0,0,pi/2),V(3,1.5,1.5),0xAF3927,steel,Enum.PartType.Cylinder)
-                G.part(m,h*C(0,1.51,0),V(1.66,1.1,1.66),0xAC3928,steel,Enum.PartType.Ball)
-                P(m,h*C(0,.42,0),2.42,.84,.86,0x80362C,steel)
+                NY.kerb.put(m,"hydrant",f*C(-1,.2,16)) -- R126
             end
             if q>=3 and w~=38 then
                 -- Scored curb, drains and staggered asphalt seams. Keep the junction clear.
@@ -40244,6 +40401,7 @@ function NY.build(G,R,folder,progress)
         end
         if j%34==0 then progress(.47+.43*j/#loop.segs) task.wait() end
     end
+    NY.kerb=require(script.Parent.Kerb).new(G,R) G.kerb=NY.kerb
     for i,link in ipairs(R.links) do
         if link.airport then continue end
         local e=link
@@ -40297,6 +40455,8 @@ function NY.build(G,R,folder,progress)
                     P(folder,t*C(side*(curb-1),.03,mid),.36,.035,len,0xCBC7B8)
                 end
             end
+            -- R126: trees, hydrants, baskets, signs along both kerbs (module Kerb)
+            cell(t,380,function(m,q) NY.kerb.line(m,t,h,curb,q,offRoad,noise) end)
             cell(t,520,function(m,q)
                 for j=1,n do if open[j] and j%2==0 then for _,side in ipairs({1,-1}) do
                     P(m,t*C(side*lane,.036,(j-.5-n/2)*h/n),.38,.032,8,0xD5D4CA)
@@ -40709,7 +40869,7 @@ function NY.build(G,R,folder,progress)
         local q=G.quality or 3
         ax,az=ax or x,az or z
 
-        waves(x,z,q)
+        waves(x,z,q) NY.kerb.tick()
         local shelf=q>=3 and not kit and replicated:FindFirstChild("MidtownKit")
         if shelf and not kit and #shelf:GetChildren()>=math.max(1,shelf:GetAttribute("Modules") or #kitNames) then kit=shelf end
         if q>=3 and not G.requested and G.prepareLeaves then
@@ -46680,6 +46840,7 @@ end
 local Force=require(store:WaitForChild("Force"))
 for _,a in ipairs(Force.assets) do CAR_ASSETS[#CAR_ASSETS+1]=a end
 CAR_ASSETS[#CAR_ASSETS+1]={"r69_jet",136758512464517}
+for _,a in ipairs(require(store:WaitForChild("Kerb")).ASSETS) do CAR_ASSETS[#CAR_ASSETS+1]=a end -- R126
 for _,a in ipairs(require(store:WaitForChild("Luna")).ASSETS) do CAR_ASSETS[#CAR_ASSETS+1]=a end -- R97
 CAR_ASSETS[#CAR_ASSETS+1]={"hills_roads",require(store:WaitForChild("Hills")).ROADS} CAR_ASSETS[#CAR_ASSETS+1]={"house_far",require(store:WaitForChild("Hills")).FAR} -- R107
 for _,a in ipairs(require(store:WaitForChild("Copter")).assets) do CAR_ASSETS[#CAR_ASSETS+1]=a end
@@ -51380,6 +51541,8 @@ print("[NYD] Ready",#R.edges,"road segments",#Motors,"cars")
       </Item>
     </Item>
   </Item>
+
+
 
 
 

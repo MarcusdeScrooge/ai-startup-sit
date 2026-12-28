@@ -298,7 +298,7 @@ function G.treeKit(winter) -- answers true when all of them are here
     end
     shoots=t
     -- what stands already is exchanged in place, a dozen a frame; the streets themselves are not built again
-    task.spawn(function() local n=0 for _,w in ipairs(waiting) do if w[1].Parent then local m=w[1].Parent w[1]:Destroy() G.shoot(m,w[2],w[3],w[4],w[5]) n+=1 if n%12==0 then task.wait() end end end table.clear(waiting) G.grown=n end)
+    task.spawn(function() local n=0 for _,w in ipairs(waiting) do if w[1].Parent then local m=w[1].Parent w[1]:Destroy() G.shoot(m,w[2],w[3],w[4],w[5],w[6]) n+=1 if n%12==0 then task.wait() end end end table.clear(waiting) G.grown=n end)
     return true
 end
 -- R95: leaves are holes in a picture, and a phone pays for each of them. The city stands with the light meshes; only the trees round
@@ -306,15 +306,18 @@ end
 local grove,free,bush={},{},nil
 local NEAR={0,8,15,24}
 local function dress(p,k,lod,h,t,id) local s=TREES[k][lod] p.Size=V(s[4],s[5],s[6])*h p.CFrame=t*CFrame.Angles(0,id*2.39,0)*C(-s[1]*h,s[2]*h,-s[3]*h) end -- the import turns a model by half a turn
-function G.shoot(m,t,h,id,q)
+function G.shoot(m,t,h,id,q,post)
     local k=h<14 and (G.winter and "fir" or "linden") or (id%7==3 or G.winter and id%5==1) and "fir" or LEAFY[1+id%#LEAFY]
     h*=k=="fir" and (h<14 and 1.05 or .98) or h<14 and 1.12 or .92+.08*math.sin(id*7)
     local p=shoots[k][2]:Clone() dress(p,k,2,h,t,id)
     p.CastShadow=false p.Parent=m G.count+=1
     grove[#grove+1]={p=p,k=k,h=h,t=t,id=id,x=t.Position.X,z=t.Position.Z}
+    if post then post[1]=p end -- R126: it can be knocked over (Posts)
     return p
 end
 local function back(e) if e.near then e.near.CFrame=C(0,-900,0) table.insert(free[e.k],e.near) e.near=nil if e.p.Parent then e.p.Transparency=0 end end end
+-- R126: a tree that falls is the light mesh again until it stands
+function G.fell(p,up) for _,e in ipairs(grove) do if e.p==p then e.down=not up or nil if e.down then back(e) end return end end end
 local woodAt,choice=0,{}
 function G.woods(at,now) -- every frame; works five times a second
     if not shoots or now<woodAt then return end woodAt=now+.2
@@ -325,7 +328,7 @@ function G.woods(at,now) -- every frame; works five times a second
         if not e.p.Parent then back(e) grove[i]=grove[#grove] grove[#grove]=nil
         else
             local d=(e.x-at.X)^2+(e.z-at.Z)^2 local r=(34+e.h*2.9)*(e.near and 1.14 or 1)
-            if d<r*r and math.abs(e.p.Position.Y-at.Y)<170 then e.d=d/(r*r) choice[#choice+1]=e elseif e.near then back(e) end
+            if d<r*r and not e.down and math.abs(e.p.Position.Y-at.Y)<170 then e.d=d/(r*r) choice[#choice+1]=e elseif e.near then back(e) end
         end
     end
     if #choice>most then table.sort(choice,function(a,b) return a.d<b.d end) for i=most+1,#choice do back(choice[i]) end end
@@ -338,9 +341,9 @@ function G.woods(at,now) -- every frame; works five times a second
     end
     G.woodNear,G.woodAll=math.min(most,#choice),#grove
 end
-function G.tree(m,t,h,id,q)
-    if shoots then return G.shoot(m,t,h,id,q) end
-    do local old=Instance.new("Model") old.Name="Crown" old.Parent=m waiting[#waiting+1]={old,t,h,id,q} m=old end
+function G.tree(m,t,h,id,q,post)
+    if shoots then return G.shoot(m,t,h,id,q,post) end
+    do local old=Instance.new("Model") old.Name="Crown" old.Parent=m waiting[#waiting+1]={old,t,h,id,q,post} m=old end
     local A,s,c=CFrame.Angles,math.sin,math.cos
     local sp=cultivars[1+id%#cultivars]
     local spread=sp[1]*(1+.17*s(19*id))

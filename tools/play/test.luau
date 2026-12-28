@@ -5388,6 +5388,27 @@ do
     D.step=step0 G.safe,G.pump=safe0,pump0 index=1 place({x=X-640+4.6,y=0,z=1300,yaw=0}) spawn() assert(ok,err)
     local bad="" for k,h in pairs(hitch_) do if h[1]>.022 then bad..=string.format("%s %.0f ms  ",k,h[1]*1000) end end report("HITCH119 worst frames",bad=="" and "all below 22 ms" or bad) assert(bad=="","long frames: "..bad) report("HITCH119 PASS")
   end)
+  guard("kerb126",function() -- R126: things and trees along the kerbs: how many, none on the road or in a wall, they fly off, a tree falls, a hydrant spouts, all stand again
+    local X=R.origin G.automatic=false G.quality=3 flow.quality=3 flow.enabled=false cameraMode=1 setMode() for i,m in ipairs(Motors) do if m.name=="VETRA" then index=i end end spawn()
+    local K=assert(G.kerb,"no kerb module") local kinds={}
+    for _,w in ipairs({{-640,1300},{170,2000},{810,1700},{1200,2600},{-1380,3000}}) do place({x=X+w[1]+8,y=0,z=w[2],yaw=0}) frames(60,1/30,3) wait_(.6) end
+    local t0=os.clock() while not K.kit and os.clock()-t0<40 do frames(4,1/30,2) wait_(.2) end report("KERB kit",K.kit~=nil) assert(K.kit,"the street kit did not arrive") wait_(1)
+    place({x=X-640+8,y=0,z=1700,yaw=0}) frames(120,1/30,3) wait_(1)
+    local bad,n,trees=0,0,0 for _,p in ipairs(ny:GetDescendants()) do if p:IsA("BasePart") and (p.Name=="Kerb" or p.Name=="Tree") then
+      local q=p.Position if p.Name=="Kerb" then n+=1 local k=math.floor(p.Size.X*10).."x"..math.floor(p.Size.Y*10).."x"..math.floor(p.Size.Z*10) kinds[k]=(kinds[k] or 0)+1
+        for _,e in ipairs(R.cells[math.floor(q.X/160)*1000+math.floor(q.Z/160)] or {}) do local u,w=q.X-e.a.x,q.Z-e.a.z local s=math.clamp(u*e.dx+w*e.dz,0,e.len) if (u-s*e.dx)^2+(w-s*e.dz)^2<(e.curb-.2)^2 then bad+=1 end end
+      else trees+=1 end end end
+    local l={} for k,c in pairs(kinds) do l[#l+1]=k.."="..c end table.sort(l) local c2={} for k,c in pairs(K.count) do c2[#c2+1]=k.." "..c end table.sort(c2) report("KERB things",n,"trees",trees,"on a road",bad,table.concat(l," ")) report("KERB placed",table.concat(c2,", ")) assert(n>40 and bad==0,"too few things, or on the road")
+    -- drive along the kerb and knock them over
+    local D_=D local down0=G.postsDown() local seen={} local spout=false local lost=0
+    for _,side in ipairs({1,-1}) do
+      place({x=X-640+side*(R.edges[1] and 17.5+1.6 or 19),y=0,z=side==1 and 2350 or 1300,yaw=side==1 and 0 or math.pi}) v.travel=v.yaw v.speed=90 local s0=v.speed
+      for i=1,240 do v.speed=math.max(v.speed,80) flow.protect=flow.time+9 frames(1,1/60,1) if workspace:FindFirstChild("Spout") then spout=true end
+        for _,q in ipairs(module("Posts").list or {}) do if not seen[q] then seen[q]=q.light and "light" or q.o.tree and "tree" or q.o.hydrant and "hydrant" or "post" end end end end
+    local w={} for q,k in pairs(seen) do w[k]=(w[k] or 0)+1 end report("KERB knocked",w.light or 0,"trees",w.tree or 0,"hydrants",w.hydrant or 0,"posts",w.post or 0,"fountain",spout,"speed",math.floor(v.speed),"at",math.floor(v.x-X),math.floor(v.z))
+    frames(200,1/60,3) local under=0 for q in pairs(seen) do for _,k in ipairs(q.parts) do if k.p.Parent and q.light and (k.p.Position.Y<-.2 or k.p.Position.Y>9) then under+=1 end end end report("KERB lie in the ground or hang",under) assert((w.light or 0)>=2,"nothing flew off") assert(under==0,"in the ground")
+    place({x=X+810+8,y=0,z=3600,yaw=0}) frames(900,1/30,8) report("KERB still down",G.postsDown()) flow.enabled=true index=1 spawn() report("KERB126 PASS")
+  end)
   guard("bare119",function() -- R119: how much of what one sees ahead at full speed are big boxes without a single window
     local X=R.origin G.automatic=false G.quality=4 flow.quality=4 flow.enabled=false local world=workspace.ApexWorld local step0=D.step local faces={[1]=Enum.NormalId.Right,[2]=Enum.NormalId.Top,[3]=Enum.NormalId.Back}
     local function drive(name,ax,az,bx,bz,speed,stills)

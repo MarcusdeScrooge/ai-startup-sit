@@ -566,7 +566,7 @@ function R.world()
                 end
             end
         end
-        if by and vx and thin(by) and vx*vx+vz*vz>W.SNAP^2 then snap(by,vx,vz) return 0,0,0,x,z end
+        if by and vx and thin(by) and vx*vx+vz*vz>(by.light and 9 or W.SNAP)^2 then snap(by,vx,vz) return 0,0,0,x,z end
         return push,wx,wz,x+sn*at,z-cs*at,by
     end
     function W.resolve(v,D,h,x0,z0,s)
@@ -602,7 +602,10 @@ function R.world()
         if hit and thin(hit) then
             local vx,vz=sin(v.travel)*v.speed+(v.kx or 0),-cos(v.travel)*v.speed+(v.kz or 0)
             local pace=sqrt(vx*vx+vz*vz)
-            if pace>W.SNAP and -(vx*wx+vz*wz)>W.SNAP*.35 then
+            if hit.light and pace>9 then -- R126: a bin, a sign, a letter box: it flies, the car hardly feels it
+                v.speed*=1-min(.05,2.2/pace)*1550/(v.mass or 1550)
+                snap(hit,vx,vz) hit=nil
+            elseif pace>W.SNAP and -(vx*wx+vz*wz)>W.SNAP*.35 then
                 local heavy=1550/(v.mass or 1550)
                 local lost=clamp(pace*.15,8,26)*heavy
                 local x,z=(hit.x-v.x)*cs+(hit.z-v.z)*sn,(hit.x-v.x)*sn-(hit.z-v.z)*cs

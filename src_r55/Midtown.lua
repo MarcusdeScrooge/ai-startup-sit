@@ -2126,10 +2126,7 @@ function NY.build(G,R,folder,progress)
                 panel(m,b*C(0,6.4,-10),8,12,({"BUS","EAST","LOCAL","NYC","WEST"})[j%5+1],0x15527A)
                 P(m,b*C(0,12.45,0),1,.19,20,white,glow)
             else
-                local h=f*C(-1,1.7,16)
-                G.part(m,h*A(0,0,pi/2),V(3,1.5,1.5),0xAF3927,steel,Enum.PartType.Cylinder)
-                G.part(m,h*C(0,1.51,0),V(1.66,1.1,1.66),0xAC3928,steel,Enum.PartType.Ball)
-                P(m,h*C(0,.42,0),2.42,.84,.86,0x80362C,steel)
+                NY.kerb.put(m,"hydrant",f*C(-1,.2,16)) -- R126
             end
             if q>=3 and w~=38 then
                 -- Scored curb, drains and staggered asphalt seams. Keep the junction clear.
@@ -2221,6 +2218,7 @@ function NY.build(G,R,folder,progress)
         end
         if j%34==0 then progress(.47+.43*j/#loop.segs) task.wait() end
     end
+    NY.kerb=require(script.Parent.Kerb).new(G,R) G.kerb=NY.kerb
     for i,link in ipairs(R.links) do
         if link.airport then continue end
         local e=link
@@ -2274,6 +2272,8 @@ function NY.build(G,R,folder,progress)
                     P(folder,t*C(side*(curb-1),.03,mid),.36,.035,len,0xCBC7B8)
                 end
             end
+            -- R126: trees, hydrants, baskets, signs along both kerbs (module Kerb)
+            cell(t,380,function(m,q) NY.kerb.line(m,t,h,curb,q,offRoad,noise) end)
             cell(t,520,function(m,q)
                 for j=1,n do if open[j] and j%2==0 then for _,side in ipairs({1,-1}) do
                     P(m,t*C(side*lane,.036,(j-.5-n/2)*h/n),.38,.032,8,0xD5D4CA)
@@ -2686,7 +2686,7 @@ function NY.build(G,R,folder,progress)
         local q=G.quality or 3
         ax,az=ax or x,az or z
 
-        waves(x,z,q)
+        waves(x,z,q) NY.kerb.tick()
         local shelf=q>=3 and not kit and replicated:FindFirstChild("MidtownKit")
         if shelf and not kit and #shelf:GetChildren()>=math.max(1,shelf:GetAttribute("Modules") or #kitNames) then kit=shelf end
         if q>=3 and not G.requested and G.prepareLeaves then
