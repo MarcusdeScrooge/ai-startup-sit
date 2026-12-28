@@ -792,7 +792,7 @@ local function bust(p,kind,who)
     p:SetAttribute("Getaway",nil) p:SetAttribute("NYDOwnDriving",nil)
     local cash=Economy.get(p)
     local fine=kind=="blown" and 0 or math.floor(cash*.1) -- blown up by somebody: no fine
-    local officer=Atelier.swat~=nil and Atelier.swat.on[p]~=nil if officer then fine=0 end -- R104: the squad pays for its own
+    local officer=Atelier.swat~=nil and Atelier.swat.on[p]~=nil local soft=Atelier.start~=nil and Atelier.start.caught(p) if officer or soft then fine=0 end officer=officer or soft -- R104: the squad pays for its own
     if Atelier.swat and Atelier.jail and not officer then local ok,sec,why,by=pcall(Atelier.swat.term,p,kind) if ok and sec then Atelier.jail.sentence(p,sec,why,by) end end
     if fine>0 then Economy.spend(p,fine,kind) end
     setStars(p,0)
@@ -1587,6 +1587,16 @@ do
             escape=function(p,sum,cf) local net=store:FindFirstChild("ShopVisit") if not net or not teller.hide then return end local spot=teller.hide(cf*Vector3.new(0,0,24)) if teller.escape then teller.escape(p,sum,spot) end net:FireClient(p,"paid",sum,spot,"all") end})
     end)
     if not ok then warn("[NYD] gold: "..tostring(err)) end
+    -- R105: the first two minutes of somebody new, and what Roblox's own statistics are told about them
+    local Analytics=game:GetService("AnalyticsService") function Atelier.funnel(p,n,name) pcall(function() Analytics:LogOnboardingFunnelStepEvent(p,n,name) end) end
+    function Atelier.count(p,name,value) pcall(function() Analytics:LogCustomEvent(p,name,value or 1) end) end
+    ok,err=pcall(function()
+        Atelier.start=require(store:WaitForChild("Start")).server({R=R,store=store,fresh=function(p) return Atelier.career~=nil and not (profile[p] and profile[p].readOnly) and Atelier.career.fresh(p) end,mark=function(p,done) Atelier.career.begun(p,done) end,carAt=carAt,rootOf=rootOf,
+            give=function(p,id,pos,yaw) return Atelier.estate and Atelier.estate.give(p,id,pos,yaw) end,park=function(p) Atelier.estate.enter(p,p:GetAttribute("Home") or "studio","park") end,home=function(p) Atelier.estate.arrive(p) end,
+            gate=function(p) local E=require(store:WaitForChild("Estate")) local id=p:GetAttribute("Home") or "studio" for _,f in ipairs(R.flats) do if f.id==id then return (E.curb(R,E.gate(f),f)) end end end,
+            pay=function(p,sum,why) return Economy.add(p,sum,why) end,setStars=setStars,funnel=Atelier.funnel})
+    end)
+    if not ok then warn("[NYD] start: "..tostring(err)) end
 end
 -- R55: the device sends where it aims; what is hit, how often, how far, with which ammunition is decided here.
 Atelier.lastKind,Atelier.lastShot=setmetatable({},{__mode="k"}),setmetatable({},{__mode="k"})
@@ -1779,7 +1789,7 @@ do
     end)
     if not ok then warn("[NYD] auction: "..tostring(err)) end
     ok,err=pcall(function()
-        Atelier.estate=require(store:WaitForChild("Estate")).server({R=R,belong=function(p) return Atelier.jail and Atelier.jail.arrive(p) or Atelier.swat and Atelier.swat.arrive(p) end,copter=function() return Atelier.copter end,Motors=require(store:WaitForChild("Motors")),Economy=Economy,PRICES=PRICES,profile=profile,
+        Atelier.estate=require(store:WaitForChild("Estate")).server({R=R,belong=function(p) return Atelier.jail and Atelier.jail.arrive(p) or Atelier.swat and Atelier.swat.arrive(p) or Atelier.start and Atelier.start.arrive(p) end,copter=function() return Atelier.copter end,Motors=require(store:WaitForChild("Motors")),Economy=Economy,PRICES=PRICES,profile=profile,
             store=store,foot=footRemote,stars=stars,rootOf=rootOf,toCar=toCar,carAt=carAt,auction=Atelier.auction,Market=require(store:WaitForChild("Market")),players=function() return Players:GetPlayers() end,
             showcaseParking=function(p) return Atelier.showcaseParking[p],Atelier.showcaseIndex[p],carStamp[p] end,
             hustle=function() return Atelier.hustle end,career=Atelier.career,

@@ -251,6 +251,7 @@ function UI.create(G,player,input,R,palette,action)
     local status=label(logo,0,83,302,22,"ПОДГОТОВКА ТРАССЫ",14,sub,center)
     local ui={toastUntil=0,scale=1,touch=touch,gui=gui,portrait=false,width=1280,height=720,w=1280,h=720}
     function ui:hopButton(on,mode,text) if hopBtn.Visible~=on then hopBtn.Visible=on ui.hopOn=on if ui.onHop then ui.onHop() end end local t=text or mode==1 and "ПОДВЕСКА: ПРЫГАЕТ" or mode==2 and "ПОДВЕСКА: ТАНЦУЕТ" or "ПОДВЕСКА" if hopBtn.Text~=t then hopBtn.Text=t end end
+    function ui:lean(on) controls.Visible=not on ui.leanOn=on end -- R105: somebody new sees the wheel, the pedals and the way, nothing else
     function ui:plate(on) if head.Visible~=on then head.Visible=on end end -- the score steps aside for a line of the chase
     function ui:dutyRow(on,words) if ui.dutyOn~=on then ui.dutyOn=on for _,b in ipairs(duty) do b.Visible=on end end if on then for i,b in ipairs(duty) do if b.Text~=words[i] then b.Text=words[i] end end end end
     ui.menuFrame=menu

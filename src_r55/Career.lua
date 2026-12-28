@@ -741,6 +741,8 @@ function Career.server(c)
             end
         end
     end
+    K.fresh=function(p) local s=book(p) return s~=nil and s.welcome=="pending" and not s.seen.arrival and not s.seen.quick and #s.log<=1 end -- R105: really new (module Start)
+    K.begun=function(p,done) local s=book(p) if not s then return end s.seen.quick=done and 2 or 1 if done and s.step<4 and not s.run then s.step=4 end hold(p) end
     K.event=function(p,...) local ok,err=pcall(event,p,...) if not ok then warn("[NYD] career: "..tostring(err)) end end
     -- A prize won again on the same day at the same place pays less (the first one is always full).
     function K.fade(p,id,sum)
@@ -837,7 +839,7 @@ function Career.server(c)
         q.ui=false q.pushed=os.clock()
         badge(p)
         local t=table.clone(s) for k,x in pairs(t) do if type(x)=="table" then t[k]=table.clone(x) end end
-        t.arrival=s.welcome=="pending" and not s.seen.arrival or nil -- somebody new, who has not seen the arrival yet
+        t.arrival=s.welcome=="pending" and not s.seen.arrival and not s.seen.quick or nil -- somebody new, who has not seen the arrival yet
         t.fade=nil t.seen=nil t.since=q.since and os.clock()-q.since or nil
         net:FireClient(p,"state",t)
     end

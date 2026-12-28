@@ -27,14 +27,14 @@ def only(t):  # tests that are not asked for are left out of the script
         if not skip: o.append(l)
         if skip and re0.match(r'  end\)\s*$',l): skip=False
     return '\n'.join(o)
-MODS=['Airport','Copter','Guards','Convoy','Atlas','Heist','Showroom','Yard','Market','Gang','Perks','Aurora','Winter','Luna','LunaPark','LunaData','Shells','Bodies','Panels','Swat','Jail','Gold','Trade','Armour','Liberty','Story','Motors','Region','Dynamics','Geometry','Coachwork','CoachMesh','Peds','Venues','Midtown','Shell','Wreck','Scenery','Traffic','Mix','Display','Force','Cops','Teller','Life','Hustle','Shine','Villa','Estate','Radio','Guns','Boom','Lamps','Roll','Posts','Dents','Lock','Ride','Boutique','Arms','Skies','Motion','Photo','Opening','Moments','Water','Prompts','Radar','CabinData','Cabin','Chase','Rivals','Career','Phone','Rise','Works','Auction','RoomsData','Rooms']
+MODS=['Airport','Copter','Guards','Convoy','Atlas','Heist','Showroom','Yard','Market','Gang','Perks','Aurora','Winter','Luna','LunaPark','LunaData','Shells','Bodies','Panels','Swat','Jail','Gold','Start','Trade','Armour','Liberty','Story','Motors','Region','Dynamics','Geometry','Coachwork','CoachMesh','Peds','Venues','Midtown','Shell','Wreck','Scenery','Traffic','Mix','Display','Force','Cops','Teller','Life','Hustle','Shine','Villa','Estate','Radio','Guns','Boom','Lamps','Roll','Posts','Dents','Lock','Ride','Boutique','Arms','Skies','Motion','Photo','Opening','Moments','Water','Prompts','Radar','CabinData','Cabin','Chase','Rivals','Career','Phone','Rise','Works','Auction','RoomsData','Rooms']
 def modules(big={}):
     # the modules travel packed (zstd + base64) and become real ModuleScripts in the engine: a script may have 1 MB at most
     import subprocess,json,tempfile
     src={}
     for m in MODS:
         if not os.path.exists(R+m+'.lua'): continue
-        src[m]=f'''return function(game,script,require,typeof,_G,SRV,FIRE,FIREALL,TRIG,BIND,BRIDGE,invokes) return (function()\n{bridge(rdmod(m)).replace("workspace.CurrentCamera","_G.NYDCAM()") if m in ("Aurora","Luna","LunaPark","Winter","Perks","Copter","Guards","Convoy","Ride","Heist","Showroom","Liberty","Force","Cops","Teller","Peds","Hustle","Estate","Radio","Villa","Career","Works","Boutique","Auction","Market","Gang","Trade","Swat","Jail","Gold") else rdmod(m).replace("workspace.CurrentCamera","_G.NYDCAM()") if m in ("Chase","Life","Shine","Skies","Motion","Photo","Opening","Moments","Prompts","Phone","Rise","Lock") else rdmod(m)}\nend)() end'''
+        src[m]=f'''return function(game,script,require,typeof,_G,SRV,FIRE,FIREALL,TRIG,BIND,BRIDGE,invokes) return (function()\n{bridge(rdmod(m)).replace("workspace.CurrentCamera","_G.NYDCAM()") if m in ("Aurora","Luna","LunaPark","Winter","Perks","Copter","Guards","Convoy","Ride","Heist","Showroom","Liberty","Force","Cops","Teller","Peds","Hustle","Estate","Radio","Villa","Career","Works","Boutique","Auction","Market","Gang","Trade","Swat","Jail","Gold","Start") else rdmod(m).replace("workspace.CurrentCamera","_G.NYDCAM()") if m in ("Chase","Life","Shine","Skies","Motion","Photo","Opening","Moments","Prompts","Phone","Rise","Lock") else rdmod(m)}\nend)() end'''
     src.update(big)
     assert max(len(x) for x in src.values())<199990,{k:len(x) for k,x in src.items() if len(x)>150000}
     names=list(src); raw=''.join(src[n] for n in names).encode(); t=tempfile.NamedTemporaryFile().name; open(t+'.txt','wb').write(raw)
@@ -73,7 +73,7 @@ def bridge(t):
     t=re.sub(r'[\w\.:\(\)"]+:WaitForChild\("(NYD_(?:Economy|Wanted|Shot))"\)',r'BRIDGE("\1")',t)
     t=t.replace('shotEvent:Fire(','BRIDGE("NYD_Shot").Event:Fire(')
     return re.sub(r'([\w\.\[\]]+)\.Triggered:Connect\(',r'TRIG(\1):Connect(',t)
-srv=bridge(rd(R+'Server.lua')); mid=bridge(rd(R+'MidtownService.lua')); cli=rd(R+'Client.lua').replace('workspace.CurrentCamera','CAM()'); test=squeeze(only(open(D+'test.luau').read())).replace('CABIN_FAKE()','(function() '+squeeze(open(D+'cabin_fake.luau').read())+' end)()')
+srv=bridge(rd(R+'Server.lua')).replace('Atelier.career.fresh(p)end','(_G.NYDSTART==true and Atelier.career.fresh(p))end'); mid=bridge(rd(R+'MidtownService.lua')); cli=rd(R+'Client.lua').replace('workspace.CurrentCamera','CAM()'); test=squeeze(only(open(D+'test.luau').read())).replace('CABIN_FAKE()','(function() '+squeeze(open(D+'cabin_fake.luau').read())+' end)()')
 if PARTS_ and 'ab68' in PARTS_:
     import subprocess
     # Pin the reviewed R67 sources, even when run after the PR has been merged.
