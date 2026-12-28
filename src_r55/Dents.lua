@@ -7,6 +7,7 @@
 -- The body stays closed: nothing is torn off it but a door (R96: it goes with its lining and leaves the real cabin open). The end that was hit is pressed flat, the bonnet rises in a fold, the wings go
 -- out, the wheels move with their arches, the cell in the middle keeps its shape. Same formulas as tools/cars/crush/f3.py.
 local Dents={}
+local Panels=require(script.Parent:WaitForChild("Panels"))
 local V=Vector3.new
 local sin,exp,abs,max,min,clamp,sqrt=math.sin,math.exp,math.abs,math.max,math.min,math.clamp,math.sqrt
 local DOWN=70
@@ -220,12 +221,12 @@ function Dents.install(G)
         local a,b=set.parts[set.cur],set.parts[state]
         if not b and state~="gone" then return false end
         if b then
-            b.CFrame=a and a.CFrame or m:GetPivot()*set.cf
+            b.CFrame=a and a.CFrame or m:GetPivot()*(set.turn and set.turn*set.cf or set.cf)
             if a and b.LocalTransparencyModifier~=a.LocalTransparencyModifier then b.LocalTransparencyModifier=a.LocalTransparencyModifier end
         end
         if a then a.CFrame=a.CFrame-V(0,DOWN,0) end
         set.cur=state
-        G.glideSwap(m,a,b,set.cf)
+        G.glideSwap(m,a,b,set.turn and set.turn*set.cf or set.cf)
         return true
     end
     -- the spare pieces straight below, however the car lies (it may be on its roof)
@@ -295,9 +296,10 @@ function Dents.install(G)
         thrown+=1 task.delay(LIFE,function() thrown-=1 end)
         G.throw(parts,at,size,vel,push,LIFE,lay,turn)
     end
+    G.toss=throw -- R103: module Panels throws the real bonnets and bumpers
     local DARK,STEEL=Color3.fromRGB(24,25,28),Color3.fromRGB(118,121,126)
     -- frame: the car, t: the dent, power: 0..160
-    function G.loosen(frame,meta,t,paint,velocity,power)
+    function G.loosen(frame,meta,t,paint,velocity,power,real) -- real: the bumper of that end is a piece of its own (R103)
         if not workspace or G.effects==false or (G.quality or 2)<1 or power<30 then return end
         local W,H,F,B=meta.dims.width/2,meta.dims.height,meta.dims.front,meta.dims.rear
         local q=G.quality or 2
@@ -320,7 +322,7 @@ function Dents.install(G)
         local z=nose and F or B
         local out=frame:VectorToWorldSpace(V(t.x*.5,.55,f))
         local x=t.x*W*.4
-        if power>44 then -- the bumper skin with its foam: three folds
+        if power>44 and not real then -- the bumper skin with its foam: three folds
             local at=frame*C(x,H*.2,z+f*.35)
             local w=W*(.55+.3*rnd()) local parts={}
             for i=-1,1 do
@@ -346,6 +348,18 @@ function Dents.install(G)
             local p=piece(V(2.6,.3,.3),at*A(0,math.pi/2,0),STEEL,Enum.Material.Metal) p.Shape=Enum.PartType.Cylinder
             throw({p},at,V(.4,.4,2.6),velocity*.4,out*(8+12*strong),nil,spin(8))
         end
+    end
+    function G.wheelFlies(obj,key,push) -- a copy of that wheel rolls away, the wheel itself is put below by wheelPush
+        local w=G.rolling and G.rolling[obj] if not w or not workspace or G.effects==false then return end
+        local out,at={},nil
+        for _,q in ipairs(w.list) do
+            local p=(q.home or q.hub).Position
+            if (p.Z<0 and "F" or "R")..(p.X<0 and "L" or "R")==key and q.part.Parent==obj and not q.fixed then
+                local c=q.part:Clone() c.Anchored=true c.CanCollide=false c.CanQuery=false c.CanTouch=false c.CastShadow=false for _,d in ipairs(c:GetChildren()) do if not d:IsA("SurfaceAppearance") and not d:IsA("SpecialMesh") then d:Destroy() end end
+                out[#out+1]=c at=at or obj:GetPivot()*(q.home or q.hub)
+            end
+        end
+        if at then throw(out,at,V(.9,w.rad*2,w.rad*2),V(),push,A(0,0,math.pi/2),V(rnd()*4-2,0,0)+obj:GetPivot():VectorToWorldSpace(V(-9,0,2))) end
     end
     -- a blow into the side: 0 the door holds, "hang" it springs open, "off" it flies. t: the new dent with all blows added up
     local function doorState(meta,t,power,old)
@@ -387,7 +401,16 @@ function Dents.install(G)
                 if what=="off" then doorFlies(skin.doors[side],frame,meta,side,vel,body) skin.torn["D"..side]=true skin.hang[side]=0
                 else skin.hang[side]=max(skin.hang[side],angle) end
             end
-            G.loosen(frame,meta,fresh,skin.paint,vel,power)
+            local P=skin.panels
+            if P then
+                fresh.power=power
+                for _,code in ipairs(G.panelsHit(P,fresh,v.speed or 0)) do
+                    local f=(code=="BF" or code=="HD") and -1 or 1 local up=code=="HD" and 26 or code=="TK" and 20 or 8
+                    G.panelFlies(P,code,body,frame,meta,vel*(f<0 and .5 or .25),frame:VectorToWorldSpace(V((fresh.x or 0)*4+(rnd()-.5)*8,up+power*.05,f*(7+power*.06))),frame:VectorToWorldSpace(V((rnd()*3+2)*-f,(rnd()-.5)*4,(rnd()-.5)*4)))
+                    if G.panelSound then G.panelSound(frame.Position,code=="HD" and "tear" or "drop") end
+                end
+            end
+            G.loosen(frame,meta,fresh,skin.paint,vel,power,P and P[fresh.kind=="nose" and "BF" or "BR"]~=nil)
             if fresh.kind=="nose" and skin.lastDent.depth>1.05 and G.leak and (skin.leaks or 0)<4 then -- what ran out of the radiator and the sump stays on the road where the car stops
                 skin.leaks=(skin.leaks or 0)+1
                 task.spawn(function()
@@ -406,6 +429,12 @@ function Dents.install(G)
         if not meta.doorStatic then
             skin.fit=skin.fit or {}
             for _,side in ipairs({"L","R"}) do if #skin.doors[side]>0 then skin.fit[side]=hangDoor(meta,F,side,skin.roof) skin:poseDoor(side) end end
+        end
+        if skin.panels then
+            G.panelsPlace(skin.panels,body,frame,meta,F,skin.dents)
+            for code,s in pairs(skin.panels.s) do -- the damage list has had these words since R44
+                if s.off then skin.torn[code]=true skin.dmg.hangP[code]=nil else skin.dmg.hangP[code]=s.a end
+            end
         end
         local velocity=frame.LookVector*(v.speed or 0)
         local power=clamp(v.hit and v.hit.force or .4,0,1.5)
@@ -454,9 +483,17 @@ function Dents.install(G)
                     if what=="off" then doorFlies(rec.doors[side],pivot,meta,side,vel,obj) rec.lost[side]=true
                     else rec.sprung[side]=max(rec.sprung[side] or 0,angle) rec.angle=rec.angle or {} rec.angle[side]=max(rec.angle[side] or 0,angle) end
                 end
-                G.loosen(pivot,meta,fresh,rec.paint or Color3.fromRGB(150,152,156),vel,hit.power or 40)
-            end
-        elseif d then rec.dents=G.dentsOf(meta,d) end
+                local P=rec.panels
+                if P then
+                    fresh.power=hit.power or 40
+                    for _,code in ipairs(G.panelsHit(P,fresh,vel.Magnitude)) do
+                        local f=(code=="BF" or code=="HD") and -1 or 1 local up=code=="HD" and 24 or code=="TK" and 18 or 7
+                        G.panelFlies(P,code,obj,pivot,meta,vel*.4,pivot:VectorToWorldSpace(V((fresh.x or 0)*4+(rnd()-.5)*8,up+fresh.power*.05,f*(6+fresh.power*.06))),pivot:VectorToWorldSpace(V((rnd()*3+2)*-f,(rnd()-.5)*4,(rnd()-.5)*4)))
+                    end
+                end
+                G.loosen(pivot,meta,fresh,rec.paint or Color3.fromRGB(150,152,156),vel,hit.power or 40,P and P[fresh.kind=="nose" and "BF" or "BR"]~=nil)
+            elseif rec.panels then fresh.power=hit.power or 40 G.panelsHit(rec.panels,fresh,0) end
+        elseif d then rec.dents=G.dentsOf(meta,d) if rec.panels then G.panelsFrom(rec.panels,d) end end
         local roof=rec.roof or 0
         local F,I=G.crushField(meta,rec.dents,roof),G.crushField(meta,rec.dents,roof,true)
         local frame=obj:GetPivot()
@@ -466,7 +503,26 @@ function Dents.install(G)
             rec.fit={L=hangDoor(meta,F,"L",roof),R=hangDoor(meta,F,"R",roof)}
             for _,side in ipairs({"L","R"}) do if rec.fit[side] then G.trafficDoor(obj,side,rec.angle and rec.angle[side] or 0) end end
         end
-        G.wheelPush(obj,function(p) local q=G.fieldAt(meta,F,p) return V(q.X*.8,0,clamp(q.Z,-1.5,1.5)) end)
+        if rec.panels then G.panelsPlace(rec.panels,obj,frame,meta,F,rec.dents) end
+        -- R103: the wheel of a struck corner stands askew; a very hard blow into a corner takes it away
+        if hit and rec.dents[1] then
+            local t=G.dentFromHit(meta,hit)
+            if t.kind~="side" and abs(t.x)>.12 and not Panels.HEAVY[(obj:GetAttribute("Kit") or ""):match("^(%w-)_") or ""] then
+                local key=(t.kind=="nose" and "F" or "R")..(t.x<0 and "L" or "R")
+                rec.askew=rec.askew or {} rec.askew[key]=max(rec.askew[key] or 0,clamp(((hit.power or 40)-46)/90,0,1))
+                if (hit.power or 0)>124 and G.wheelFlies and rec.askew[key]~=2 then
+                    local near=G.lodEye and (G.lodEye.x-frame.X)^2+(G.lodEye.z-frame.Z)^2<150^2
+                    if near then G.wheelFlies(obj,key,(hit.vel or V())*.6+frame:VectorToWorldSpace(V((t.x<0 and -1 or 1)*13,11,t.kind=="nose" and -9 or 9))) end
+                    rec.askew[key]=2
+                end
+            end
+        end
+        G.wheelPush(obj,function(p)
+            local q=G.fieldAt(meta,F,p) local k=rec.askew and rec.askew[(p.Z<0 and "F" or "R")..(p.X<0 and "L" or "R")] or 0
+            if k==2 then return V(0,-70,0) end
+            local s=p.X<0 and -1 or 1
+            return V(q.X*.8+s*k*.18,k*.10,clamp(q.Z,-1.5,1.5)),k>0 and A(0,-s*k*(p.Z<0 and .42 or .2),0)*A(0,0,s*k*.24) or nil
+        end)
         if d then
             putOut(rec.sets,d,obj)
             local zones={max(d[1] or 0,d[2] or 0),d[3] or 0,d[4] or 0,max(d[5] or 0,d[6] or 0)}
@@ -495,7 +551,8 @@ function Dents.install(G)
             G.unbendBones(rec.bones) G.unbendBones(rec.inner)
             G.wheelPush(obj,nil)
         end
-        rec.dents={} rec.roof=nil rec.bent=nil rec.fit=nil rec.angle=nil rec.lost=nil rec.sprung=nil rec.field=nil
+        if G.panelsReset then G.panelsReset(rec.panels,obj,frame) end
+        rec.dents={} rec.roof=nil rec.bent=nil rec.fit=nil rec.angle=nil rec.lost=nil rec.sprung=nil rec.field=nil rec.askew=nil
         for _,side in ipairs({"L","R"}) do for _,k in ipairs(rec.doors[side]) do if k.part.Parent==obj then k.part.CFrame=frame*k.cf end end end
         for _,set in ipairs(rec.sets) do
             set.dead=nil

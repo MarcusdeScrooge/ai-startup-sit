@@ -5274,6 +5274,43 @@ do
     report("INSIDE82 kits",kits,"without an inside",#noin,table.concat(noin," "))
     assert(rows>40 and bad==0,"inside") report("INSIDE82 PASS")
   end)
+  guard("panels103",function() -- R103: bonnets fold and spring open, bumpers hang and fall, the bay has walls; nothing changes its look in the street
+    local X=R.origin local V=Vector3.new G.quality=3 flow.quality=3 G.automatic=false G.effects=true flow.enabled=false
+    local function pick(name) for i,m in ipairs(Motors) do if m.name==name then return i end end end
+    local function straight(speed,x,z,yaw) place({x=x,y=0,z=z,yaw=yaw}) flow.protect=flow.time+30 v.kx=nil v.kz=nil v.twist=0 v.speed=0 keys={} down={} frames(3) v.speed=speed v.travel=v.yaw v.cool=0 end
+    local function words(P) local o={} for _,c_ in ipairs({"BF","HD","BR","TK"}) do local q=P.s[c_] o[#o+1]=c_.."="..(q and (q.off and "off" or string.format("%.2f",q.a)) or P[c_] and "-" or "none") end return table.concat(o," ") end
+    local seen={}
+    for _,name in ipairs({"SOVEREIGN","VETRA","GELANDE","ORBIT","CORSA"}) do local k=pick(name) if k then for _,speed in ipairs({36,62,95,170}) do
+      index=k spawn() straight(0,X-640+4,1500,math.pi/2) local P=rig.skin.panels if not P then report("PANELS none",name) break end
+      local looks=0 for _,p in ipairs(rig.body:GetDescendants()) do if p:IsA("MeshPart") then for _,q in ipairs({"Color","Material","Transparency","Size"}) do p:GetPropertyChangedSignal(q):Connect(function() looks+=1 end) end end end
+      v.speed=speed local s0=v.serial local t0=os.clock() local worst_=0 for i=1,70 do local a=os.clock() frames(1,1/60) worst_=math.max(worst_,os.clock()-a) end
+      local n,parts=G.innardsCount() seen[words(P)]=true
+      local frame=rig.body.PrimaryPart.CFrame local out,low=0,9
+      for _,c_ in ipairs({"HD","BF"}) do local st=P.s[c_] if st and not st.off then for _,q in ipairs(P[c_].list) do local p=q.set and q.set.parts[q.set.cur] or q.part local at=frame:PointToObjectSpace(p.Position) out=math.max(out,(at-q.cf.Position).Magnitude) low=math.min(low,at.Y) end end end
+      report("PANELS",name,speed,"force",v.hit and math.floor(v.hit.power),words(P),"bays",n,"parts",parts,"moved at most",string.format("%.1f",out),"looks",looks,"worst frame",string.format("%.0f ms",worst_*1000))
+      assert(v.serial>s0,"no crash") assert(looks==0,"a piece changed its look") assert(out<4.2 and low>-.3,"a piece hangs far from the car")
+      if v.hit and v.hit.power>70 and v.hit.kind~="side" then assert(P.s.BF and P.s.BF.off or not P.BF,"the bumper holds everything") assert(n>=1,"no bay behind it") end
+      for c_,st in pairs(P.s) do for _,q in ipairs(P[c_].list) do local p=q.set and q.set.parts[q.set.cur] or q.part local y=frame:PointToObjectSpace(p.Position).Y if st.off then assert(y<-40,"a lost piece is still there "..p.Name) else assert(y>-5,"a hanging piece is gone "..p.Name) end end end
+    end end end
+    local kinds=0 for _ in pairs(seen) do kinds+=1 end assert(kinds>=4,"always the same damage")
+    -- the wind takes an open bonnet, a dragging bumper is lost
+    index=pick("SOVEREIGN") spawn() straight(0,X-640+4.6,1200,math.pi) local P=rig.skin.panels
+    for c_,a in pairs({HD=.35,BF=.2}) do P.s[c_]={side=1,a=a} end rig.skin.field=G.crushField(rig.skin.meta,{},0) G.panelsPlace(P,rig.body,rig.body.PrimaryPart.CFrame,rig.skin.meta,rig.skin.field,{}) G.glideForget(rig.body)
+    local t=0 while t<9 and not (P.s.HD.off and P.s.BF.off) do if v.z>3300 then place({x=X-640+4.6,y=0,z=1200,yaw=math.pi}) end v.speed=110 v.crashComplete=false frames(1,1/60) t+=1/60 end
+    report("PANELS wind",words(P),string.format("after %.1f s",t)) assert(P.s.HD.off and P.s.BF.off,"they hold for ever")
+    local flying=0 for _,p in ipairs(workspace:GetDescendants()) do if p.Name=="NYDThrown" then flying+=1 end end report("PANELS flying",flying) assert(flying>=1,"nothing flies")
+    -- a street car: struck, mended, blown up
+    local kit="corolla_t3" local obj=G.trafficModel3(kit,0xB3261E,true) assert(obj,"no body") obj.Parent=workspace obj:PivotTo(CFrame.new(X-640,0,1700)) G.lodEye={x=X-640,z=1700,lx=0,lz=1,n=0}
+    local rec=G.trafficSkins[obj] assert(rec.panels,"no ends")
+    G.trafficCrush(obj,{.6,.6,0,0,0,0},{power=80,x=.1,f=1,kind="traffic",vel=V(0,0,-20)}) report("PANELS street",words(rec.panels),"bays",G.innardsCount()) assert(rec.panels.s.BF.off and rec.panels.s.HD)
+    G.trafficCrush(obj,{0,0,0,0,.6,.6},{power=60,x=.1,f=-1,kind="traffic",vel=V(0,0,-20)}) report("PANELS street",words(rec.panels))
+    G.trafficCrush(obj,{1,.4,0,0,0,0},{power=140,x=-.7,f=1,kind="traffic",vel=V(0,0,-20)}) local low,skew=0,0 for _,q in ipairs(G.rolling[obj].list) do local p=obj:GetPivot():ToObjectSpace(q.part.CFrame).Position if p.Y<-40 then low+=1 end end report("PANELS wheel lost, parts",low,words(rec.panels)) assert(low>0,"the wheel holds")
+    G.trafficReset(obj) for _,q in ipairs(G.rolling[obj].list) do assert(obj:GetPivot():ToObjectSpace(q.part.CFrame).Position.Y>0,"the wheel is not mended") end local off=0 for _,q in ipairs(rec.ends) do local p=q.set and q.set.parts[q.set.cur] or q.part off=math.max(off,(obj:GetPivot():ToObjectSpace(p.CFrame).Position-q.cf.Position).Magnitude) end report("PANELS mended, off by",string.format("%.3f",off),"state",next(rec.panels.s)) assert(off<.02 and not next(rec.panels.s))
+    G.explodeCar(obj,{power=1}) report("PANELS blown",words(rec.panels)) assert(rec.panels.s.HD.off and rec.panels.s.BR.off) obj:Destroy() G.innardsTick() for i=1,3 do frames(2) end
+    -- the six figures of another player
+    local P2=G.panelsOf(rec.ends,kit) G.panelsFrom(P2,{.3,.1,0,0,0,0}) assert(P2.s.BF and not P2.s.BF.off and P2.s.BF.side==-1) G.panelsFrom(P2,{1,1,0,0,0,0}) assert(P2.s.BF.off and P2.s.HD.off)
+    flow.enabled=true index=1 spawn() frames(4) report("PANELS bays left",G.innardsCount()) report("PANELS103 PASS")
+  end)
   guard("crash81",function() -- R81: weight, no nose stand, posts and parked cars give way, no piece of a body changes its look in the street
     local X=R.origin local function pick(name) for i,m in ipairs(Motors) do if m.name==name then return i end end end
     local PROPS={"Color","Material","MaterialVariant","Transparency","Reflectance","DoubleSided","Size","CastShadow","LocalTransparencyModifier"}
@@ -5294,7 +5331,7 @@ do
       report("CRASH81 wall",name,speed,"force",v.hit and math.floor(v.hit.power),v.hit and v.hit.kind,string.format("nose down %.1f deg, body up to %.2f, tail jumped %.1f deg, shorter by %.2f, wheels lost %d, failed %s, left speed %.0f, dents %d, looks changed %d %s",math.deg(math.asin(math.min(1,tilt))),high,math.deg(hop),v.cutF or 0,v.limp,tostring(v.failed),v.speed,#rig.skin.dents,n,what))
       do local far=0 for _,w in ipairs(rig.wheels) do if w.push then far=math.max(far,w.push.Magnitude) end end report("CRASH81 the hubs moved by",string.format("%.2f",far)) assert(far<2.3,"a wheel outside the arch") end
       assert(v.serial>s0,"no crash") assert(not gone and tilt<.26,"it stood on its nose") assert(n==0,"a piece of the body changed its look: "..what)
-      local moved=0 for _,b in ipairs(rig.skin.bones) do if b.bone.Transform.Position.Magnitude>.2 then moved+=1 end end do local g=rig.skin.meta.grid local F=rig.skin.field local off=0 for k=1,#rig.skin.bones,37 do local b=rig.skin.bones[k] local rest=Vector3.new(g.x[b.ix],g.y[b.iy],g.z[b.iz]) local at=rig.body:GetPivot():PointToObjectSpace(b.bone.TransformedWorldCFrame.Position) if at.Y>-40 then off=math.max(off,(at-rest-F[b.ix][b.iy][b.iz].d).Magnitude) end end assert(off<.03,"a joint stands beside its place by "..off) end assert(speed<60 or moved>20,"the sheet did not bend")
+      local moved=0 for _,b in ipairs(rig.skin.bones) do if b.bone.Transform.Position.Magnitude>.2 then moved+=1 end end do local g=rig.skin.meta.grid local F=rig.skin.field local off=0 local own={} for _,c_ in ipairs({"HD","TK","BF","BR"}) do local P=rig.skin.panels if P and P.s[c_] then for _,q in ipairs(P[c_].list) do for _,b in ipairs(q.bones) do own[b]=true end end end end for k=1,#rig.skin.bones,37 do local b=rig.skin.bones[k] if own[b] then continue end local rest=Vector3.new(g.x[b.ix],g.y[b.iy],g.z[b.iz]) local at=rig.body:GetPivot():PointToObjectSpace(b.bone.TransformedWorldCFrame.Position) if at.Y>-40 then off=math.max(off,(at-rest-F[b.ix][b.iy][b.iz].d).Magnitude) end end assert(off<.03,"a joint stands beside its place by "..off) end assert(speed<60 or moved>20,"the sheet did not bend")
     end end
     -- lamps and brakes while driving
     index=pick("SOVEREIGN") spawn() straight(80,X-640+4.6,2300,0) local w=watch(rig.body:GetDescendants()) light.filter={hour=22} applyDay(true) local seen={} for i=1,200 do keys={} down={} if i%40<15 then down[Enum.KeyCode.S]=true else down[Enum.KeyCode.W]=true end flow.protect=flow.time+9 frames(1,1/60) for _,q in ipairs(rig.skin.sets) do if q.kind=="lamp" then seen[q.cur]=true end end if i==100 then light.filter={hour=12} applyDay(true) end end down={}
