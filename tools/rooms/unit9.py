@@ -93,7 +93,7 @@ for x in (-5,0,5): r.box(DS.at(x,3.06,.5),1.9,.12,.7,.03,'poly','1a1c20',dens=1.
 # ---- front desk
 D=O.at(-31.5,.33,12.5); r.box(D.at(0,1.75,0),12,3.5,2.6,.1,'poly','1b2027',tex=STL,dens=.9); r.box(D.at(0,3.62,0),12.8,.26,3.3,.06,'wood','6b4a30',tex='ph:Wood067:6:0:.35',dens=1.1); r.neon.append(dict(p=[-31.5,round(.33+.35,3),round(12.5+1.36,3)],r=np.eye(3).ravel().tolist(),s=[11.6,.1,.06],c='3f8cff')); r.letters(D.at(0,1.5,1.31),'UNIT 9','Oswald:bold',1.25,.06,'poly',WHI,dens=1.2); r.solid(D.at(0,1.9,0),12.6,3.8,2.9)
 r.box(D.at(-3.6,4.2,-.2,RY(.3)),2.,1.3,.14,.03,'steel','0e0f11',dens=1.); r.box(D.at(3.8,3.9,.2),1.2,.4,.9,.05,'poly','2a2d32',dens=1.2); r.mark('desk',(-31.5,.33,9.6),0); r.mark('join',(-31.5,3.4,15.4),pi)
-r.mark('arms',(-17,3.4,-13.6),0); r.mark('locker',(-39.6,3.4,-4),pi/2); r.mark('spawn',(-17,3.4,13),0); r.mark('bay1',(X1+12,.4,-2),pi); r.mark('bay2',(X1+32,.4,-2),pi); r.mark('garage',(X1+22,3.4,8),0); r.mark('pad',(-17,H+1.7,0),0); r.mark('jail',(4,3.4,-13),pi)
+r.mark('arms',(-17,3.4,-13.6),0); r.mark('locker',(-36.8,3.4,-4),pi/2); r.mark('spawn',(-17,3.4,13),0); r.mark('bay1',(X1+12,.4,-2),pi); r.mark('bay2',(X1+32,.4,-2),pi); r.mark('garage',(X1+22,3.4,8),0); r.mark('pad',(-17,H+1.7,0),0); r.mark('jail',(4,3.4,-13),pi)
 # ranks on the back wall of the hall, right of the arms
 RK=O.at(6.6,.33,-Z+.32); r.block(RK.at(0,7.,.1),9.4,10.,.2,'poly','161a1f',skip='k',dens=.6)
 for i,(n,c) in enumerate((('КОМАНДИР','f2c14a'),('КАПИТАН','d9dde2'),('ЛЕЙТЕНАНТ','d9dde2'),('СЕРЖАНТ','9fb4c8'),('СТАРШИЙ БОЕЦ','9fb4c8'),('БОЕЦ','7d8c9c'),('СТАЖЁР','7d8c9c'))): shield(RK.at(-3.6,11.0-i*1.33,.22),.2,.05,c); r.letters(RK.at(-2.7,10.75-i*1.33,.21),n,'Oswald:bold',.62,.03,'poly',c,centre=False,dens=1.)

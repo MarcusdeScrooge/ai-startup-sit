@@ -236,6 +236,8 @@ function Jail.client(c)
         part(top,O*C(x0,2,z0+s*(hz+2.1)),V(hx*2+4,4,.3),0x6F6D65,M.Concrete) part(top,O*C(x0,H+.3,z0+s*hz),V(hx*2+5,.6,5),0x7C7A71,M.Concrete)
         part(top,O*C(x0+s*(hx+2.1),2,z0-(hz-1+8-hz)/2-hz/2+1),V(.3,4,hz+8-Jail.GAP/2),0x6F6D65,M.Concrete) part(top,O*C(x0+s*hx,H+.3,z0),V(5,.6,hz*2+5),0x7C7A71,M.Concrete)
     end
+    for i=-5,5 do for _,s in ipairs({-1,1}) do if s<0 or abs(i)>1 then part(top,O*C(x0+i*21.5,H/2,z0+s*(hz+2.3)),V(2.6,H,.9),0x88857A,M.Concrete) end part(top,O*C(x0+i*21.5,H/2,z0+s*(hz-2.3)),V(2.6,H,.9),0x88857A,M.Concrete) end end -- ribs of the walls
+    for _,i in ipairs({-4,-3,-2,-1,2,3,4}) do for _,s in ipairs({-1,1}) do for _,q in ipairs({-1,1}) do part(top,O*C(x0+s*(hx+q*2.3),H/2,z0+i*21.5),V(.9,H,2.6),0x88857A,M.Concrete) end end end
     for x=Jail.LAND[4]+16,846,40 do part(top,O*C(Jail.BRIDGE,.04,x),V(.5,.05,18),0xF5C265) end -- the middle line of the bridge
     for z=Jail.LAND[4]+30,840,74 do for _,s in ipairs({-1,1}) do part(top,O*C(Jail.BRIDGE+s*13.4,-11,z),V(4,20,5),0x74797C,M.Concrete) part(top,O*C(Jail.BRIDGE+s*14.6,8,z),V(.5,16,.5),0x2F3338,M.Metal) local l=part(top,O*C(Jail.BRIDGE+s*13,16,z),V(3.4,.3,.9),0xFFE3A8,M.Neon) if s==1 then local q=Instance.new("PointLight") q.Color=rgb(0xFFDFA6) q.Range=30 q.Brightness=1 q.Shadows=false q.Enabled=false q.Parent=l game:GetService("CollectionService"):AddTag(q,"NYDNight") end end end
     -- the gate: two steel wings in the south wall, the name over it
@@ -269,7 +271,7 @@ function Jail.client(c)
             part(near,f*C(k*2.05,2,0),V(.1,3.4,8),0xC8BFA6,M.Concrete,{alpha=.75}).Name="Crack"..(k<0 and 1 or 2) end
         -- stones at the shore
         local rnd=Random.new(7) local L=Jail.LAND for i=1,q>=3 and 84 or q==2 and 46 or 24 do local side=i%4 local a=rnd:NextNumber() local x=side==0 and L[1] or side==1 and L[3] or L[1]+(L[3]-L[1])*a local z=side==2 and L[2] or side==3 and L[4] or L[2]+(L[4]-L[2])*a
-            if not (side==3 and abs(x-Jail.BRIDGE)<26) and not (side==2 and abs(x+4300)<22) then local s=rnd:NextNumber(9,24) part(near,O*C(x,rnd:NextNumber(-7,-2),z)*A(rnd:NextNumber()*3,rnd:NextNumber()*6,rnd:NextNumber()*3),V(s,s*rnd:NextNumber(.6,.95),s*rnd:NextNumber(.6,1)),snow and i%3==0 and 0xC9D1D8 or ({0x5E625F,0x6B6E68,0x525652})[i%3+1],M.Slate) end end
+            if not (side==3 and abs(x-Jail.BRIDGE)<26) and not (side==2 and abs(x+4300)<22) then local s=rnd:NextNumber(12,30) local h=s*rnd:NextNumber(.34,.5) part(near,O*C(x,rnd:NextNumber(.6,2.6)-h/2,z)*A(rnd:NextNumber(-.3,.3),rnd:NextNumber()*6,rnd:NextNumber(-.3,.3)),V(s,h,s*rnd:NextNumber(.55,.9)),snow and i%3==0 and 0xC9D1D8 or ({0x5E625F,0x6B6E68,0x525652})[i%3+1],M.Slate) end end
         -- the drain and the old car beside it
         local d=O*Jail.DRAIN part(near,d*C(0,-.6,4.6)*A(0,pi/2,0),V(10,7,7),0x6E6C64,M.Concrete,{shape=Enum.PartType.Cylinder}) part(near,d*C(0,-.6,-.5)*A(0,pi/2,0),V(.2,5.8,5.8),0x0E1012,nil,{shape=Enum.PartType.Cylinder})
         if G.trafficModel3 then local ok,m=pcall(G.trafficModel3,"sialia_t3",0x7A5A3C) if ok and m then m.Name="JailCarLook" m:PivotTo(O*C(-4309,.06,73)*A(0,pi/2,0)) m.Parent=near end end
@@ -329,7 +331,7 @@ function Jail.client(c)
         if slow<=0 then slow=.25
             K.paint()
             if not near and far2<1500^2 then build() end if near then local s=far2<1700^2 if (near.Parent~=nil)~=s then near.Parent=s and top or nil end end
-            block=block or workspace:FindFirstChild("NYDJail") and workspace.NYDJail:FindFirstChild("Room_jail_block")
+            block=block or workspace:FindFirstChild("NYDJail") and workspace.NYDJail:FindFirstChild("Room_jail_block") K.block=block
             if block then local s=far2<(K.shown and 820 or 700)^2 or player:GetAttribute("Jail")~=nil if s~=K.shown then K.shown=s block.Parent=s and workspace.NYDJail or nil far.Parent=not (s and block:GetAttribute("Baked")) and top or nil elseif s and far.Parent and block:GetAttribute("Baked") then far.Parent=nil end elseif not far.Parent then far.Parent=top end
             local jail=workspace:FindFirstChild("NYDJail") if jail and near then for n=1,2 do local w=jail:FindFirstChild("JailWeak"..n) local open=w~=nil and w.Transparency>.5 if K["open"..n]~=open then K["open"..n]=open for _,q in ipairs(near:GetChildren()) do if q.Name=="Crack"..n then q.Transparency=open and 1 or q.Size.Z>1 and .75 or 0 end end end
                 local fuse=w and w:GetAttribute("Fuse") if fuse and far2<700^2 then local s_=max(0,fuse-workspace:GetServerTimeNow()) if K.beep~=ceil(s_*2) then K.beep=ceil(s_*2) local b=Instance.new("Sound") b.SoundId="rbxasset://sounds/electronicpingshort.wav" b.Volume=.7 b.RollOffMaxDistance=320 b.PlaybackSpeed=s_<3 and 1.5 or 1 b.PlayOnRemove=true b.Parent=w b:Destroy() end end end end

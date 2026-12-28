@@ -109,7 +109,7 @@ big={}
 test=test.replace('phase=name','PHASE(name)')
 seen=lambda t:re.sub(r'(?<![\w."])VIEW\b','_G.NYDVIEW',t.replace('local VIEW=','VIEW=')) # the size of the screen is written by the tests
 test=seen(test); midway=seen(rd(D+'mid.luau'))
-one=boxed('BIGsrv',frame,'REAL:GetService("ServerScriptService").Apex.Server',srv+'\nHOOK({copter=Atelier.copter,liberty=Atelier.liberty,convoy=Atelier.convoy,heist=Atelier.heist,guards=Atelier.guards,pick=Atelier.pick,force=Force,giveWeapon=giveWeapon,profile=profile,WEAPONS=WEAPONS,loadWallet=loadWallet,saveWallet=saveWallet,dirty=dirty,job=game.JobId,career=Atelier.career,auction=Atelier.auction,economy=Economy,boutique=Boutique,estate=Atelier.estate,atelier=Atelier})','serverOK','serverErr')
+one=boxed('BIGsrv',frame,'REAL:GetService("ServerScriptService").Apex.Server',srv+'\nHOOK({copter=Atelier.copter,liberty=Atelier.liberty,convoy=Atelier.convoy,heist=Atelier.heist,guards=Atelier.guards,pick=Atelier.pick,force=Force,giveWeapon=giveWeapon,profile=profile,WEAPONS=WEAPONS,loadWallet=loadWallet,saveWallet=saveWallet,dirty=dirty,job=game.JobId,career=Atelier.career,auction=Atelier.auction,economy=Economy,boutique=Boutique,estate=Atelier.estate,atelier=Atelier,wanted=Wanted,carAt=carAt})','serverOK','serverErr')
 two=boxed('BIGcli',frame+'\n'+midway,'REAL:GetService("StarterPlayer").StarterPlayerScripts.Client',cli+'\n'+test,'clientOK','clientErr')
 part=sys.argv[2] if len(sys.argv)>2 else ''
 out='local PART='+('{'+','.join(x+'=true' for x in part.split(','))+'}' if part else 'nil')+'\n'+frame+modules(big)+'phase="server"\n'
