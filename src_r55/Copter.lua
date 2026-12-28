@@ -582,7 +582,7 @@ function Copter.client(c)
     local up=button(gui,1,1,-34,-128,104,88,"▲",30) local dn=button(gui,1,1,-34,-30,104,88,"▼",30)
     local out=button(gui,1,1,-152,-30,116,64,"ВЫЙТИ",16,rgb(0x24303C),.1)
     -- R98: the bike: rockets and turbo, a ring on what the rocket will follow
-    local shoot=button(gui,1,1,-152,-108,116,110,"РАКЕТА",17,rgb(0xB23A2E),.05) local turbo=button(gui,1,1,-284,-30,116,72,"ТУРБО",17,rgb(0x2C6FB2),.1) shoot.Visible=false turbo.Visible=false
+    local shoot=button(gui,1,1,-152,-108,116,110,"РАКЕТА",17,rgb(0xB23A2E),.05) local turbo=button(gui,1,1,-152,-30,116,72,"ТУРБО",17,rgb(0x2C6FB2),.1) shoot.Visible=false turbo.Visible=false
     local pips={} for i=1,Copter.TUBES do local d=Instance.new("Frame") d.AnchorPoint=Vector2.new(.5,1) d.Position=UDim2.new(0,58+(i-(Copter.TUBES+1)/2)*20,1,-12) d.Size=UDim2.fromOffset(14,8) d.BackgroundColor3=white d.BorderSizePixel=0 d.Parent=shoot local u=Instance.new("UICorner") u.CornerRadius=UDim.new(0,3) u.Parent=d pips[i]=d end
     local gas=Instance.new("Frame") gas.AnchorPoint=Vector2.new(0,1) gas.Position=UDim2.new(0,14,1,-10) gas.Size=UDim2.fromOffset(88,6) gas.BackgroundColor3=mint gas.BorderSizePixel=0 gas.Parent=turbo
     local ring=Instance.new("Frame") ring.AnchorPoint=Vector2.new(.5,.5) ring.Size=UDim2.fromOffset(44,44) ring.BackgroundTransparency=1 ring.Visible=false ring.Parent=gui do local u=Instance.new("UICorner") u.CornerRadius=UDim.new(1,0) u.Parent=ring local e=Instance.new("UIStroke") e.Name="Edge" e.Thickness=2.5 e.Color=amber e.Parent=ring end
