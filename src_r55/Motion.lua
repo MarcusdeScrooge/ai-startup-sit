@@ -285,7 +285,7 @@ function Motion.new(c)
         local dims=rig and rig.skin and rig.skin.meta and rig.skin.meta.dims
         screen(dt,fx and on and not M.sweepAt,vel,inside)
         focus(dt,fx and not M.sweepAt or false,vel)
-        local shine=fx and (G.motion or 1)==2 and G.lightsOn and vel>.28 and (G.quality or 2)>=2 and dims~=nil and cf~=nil or false
+        local shine=fx and (G.motion or 1)>=1 and G.lightsOn and vel>.28 and (G.quality or 2)>=2 and dims~=nil and cf~=nil or false
         if shine or trails then light(shine,cf,dims) end
         leaves(dt,fx and vel>.24 and v.serial==0 and cf~=nil or false,v,cf,dims)
         wheels(rig,fx,v,vel)

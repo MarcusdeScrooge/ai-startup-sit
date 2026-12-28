@@ -21,8 +21,29 @@ Luna.RAMPS={ -- x, z of the foot, turn, width, length, angle: the big jump, its 
     {x=-3830,z=2640,turn=0,w=30,l=46,a=.2},{x=-3830,z=2469.8,turn=2,w=30,l=46,a=.2},
 }
 Luna.TABLE={x=-3830,z=2554.9,w=30,l=80.2,y=9.14} -- the flat top between the last two
+-- R120: the owner asked what the amusement park was for. Its rides are gone (RIDES brings them back): in their place lies a circuit against
+-- the clock. Luna.LAP: the middle of the track every 24 studs, starts at the line, clockwise round the island from the straight at the tower.
+Luna.RIDES=false
+Luna.TRACKW=38
+do
+    local P={{-3690,1660},{-3690,1420},{-3690,1180},{-3740,1010},{-3890,955},{-4020,1030},{-4010,1170},{-3890,1255},{-3850,1370},{-3930,1470},{-4070,1440},{-4120,1290},{-4120,1110},{-4190,975},{-4290,1010},{-4312,1150},{-4312,1420},{-4300,1610},{-4215,1720},{-4070,1735},{-3900,1735},{-3770,1745}}
+    local n=#P local raw,len={},0 local function at(i) return P[(i-1)%n+1] end
+    for i=1,n do local a,b,c_,d=at(i-1),at(i),at(i+1),at(i+2) for k=0,31 do local t=k/32 local o={} for q=1,2 do o[q]=.5*(2*b[q]+(c_[q]-a[q])*t+(2*a[q]-5*b[q]+4*c_[q]-d[q])*t*t+(3*b[q]-a[q]-3*c_[q]+d[q])*t^3) end raw[#raw+1]=o end end
+    raw[#raw+1]=raw[1] local far={0} for i=2,#raw do len+=math.sqrt((raw[i][1]-raw[i-1][1])^2+(raw[i][2]-raw[i-1][2])^2) far[i]=len end
+    local m=floor(len/24+.5) local L,j={},1 for i=0,m-1 do local w=i*len/m while far[j+1]<w do j+=1 end local u=(w-far[j])/max(1e-4,far[j+1]-far[j]) L[#L+1]={x=raw[j][1]+(raw[j+1][1]-raw[j][1])*u,z=raw[j][2]+(raw[j+1][2]-raw[j][2])*u} end
+    for i,p in ipairs(L) do local a,b=L[(i-2)%m+1],L[i%m+1] local dx,dz=b.x-a.x,b.z-a.z local l=math.sqrt(dx*dx+dz*dz) p.fx,p.fz=dx/l,dz/l end
+    for i,p in ipairs(L) do local b=L[i%m+1] p.bend=math.atan2(p.fx*b.fz-p.fz*b.fx,p.fx*b.fx+p.fz*b.fz) end
+    Luna.LAP,Luna.LONG=L,len
+end
+Luna.GATES={} for i=0,9 do Luna.GATES[i+1]=1+floor(i*#Luna.LAP/10) end -- the first one is the line
+Luna.MEDALS={{"ЗОЛОТО",27,4000},{"СЕРЕБРО",32,2500},{"БРОНЗА",40,1200}} Luna.LAPPAY=300
+function Luna.through(i,ax,az,bx,bz) -- does the way from a to b go through gate i
+    local p=Luna.LAP[Luna.GATES[i]] local sa,sb=(ax-p.x)*p.fx+(az-p.z)*p.fz,(bx-p.x)*p.fx+(bz-p.z)*p.fz if sa>0 or sb<=0 or sb-sa>60 then return false end
+    local t=sa/(sa-sb) local x,z=ax+(bx-ax)*t-p.x,az+(bz-az)*t-p.z return abs(x*-p.fz+z*p.fx)<Luna.TRACKW/2+7
+end
 Luna.HOOP={x=-4010,z=2482,y=28}
 Luna.ASSETS={{"r97_wheel",71907364598521},{"r97_track1",114069024798604},{"r97_track2",95874192705873},{"r97_track3",121410036871702},{"r97_track4",70552450233050},{"r97_train",126277944727571},{"r97_tower",114609283091158},{"r97_swing",106665519075158},{"r97_gate",91413372717432},{"r97_kiosk",107098579769693},{"r97_lamp",77895589063631},{"r97_garland",78405072288855},{"r97_duck",80794566310411},{"r97_ring",101655665895800},{"r99_tide",109444661716366},{"r99_isle",98868611021767},{"r99_palm",107446987899524},{"r99_terminal",125117012352463}}
+if not Luna.RIDES then local rides={r97_wheel=1,r97_track1=1,r97_track2=1,r97_track3=1,r97_track4=1,r97_train=1,r97_tower=1,r97_swing=1,r97_gate=1,r97_garland=1,r97_duck=1} for i=#Luna.ASSETS,1,-1 do if rides[Luna.ASSETS[i][1]] then table.remove(Luna.ASSETS,i) end end end -- R120: eleven models less to load
 Luna.NAMES={coaster="LUNA EXPRESS",tower="СВОБОДНОЕ ПАДЕНИЕ",swing="ЦЕПОЧНАЯ КАРУСЕЛЬ",wheel="КОЛЕСО ОБОЗРЕНИЯ"}
 -- the ladder of the strip: beat one rival to meet the next. et: his time over 402 metres
 Luna.RIVALS={{name="ТИМ",car="corolla_t3",paint=0xD8DBDD,et=16.2,prize=1200},{name="МЭЙ",car="funfer_t3",paint=0x274566,et=13.9,prize=2500},{name="РЭЙ",car="evo30_t3",paint=0xB3261E,et=12.2,prize=4500},{name="НИКО",car="sek_t3",paint=0x1C1F23,et=10.9,prize=8000},{name="ВЕРА",car="bolide_t3",paint=0xE2B65A,et=9.8,prize=14000}}
@@ -50,6 +71,10 @@ function Luna.deck(emit) -- kinds: Ground, Road (asphalt), Sand, Rail (a wall)
     emit("Road",C(-4010,-.95,2510),V(620,2,900)) emit("Road",C(-3960,-.955,1965),V(70,2,200)) -- the arena and its gate
     emit("Road",C(-3530,-.95,1950),V(150,2,120)) -- the car park
     emit("Sand",C(-3530,-.6,2560),V(240,1.4,1060))
+    if not Luna.RIDES then -- R120: the circuit and the way to it from the avenue
+        local L=Luna.LAP for i,p in ipairs(L) do local q=L[i%#L+1] local a,b=V(p.x,0,p.z),V(q.x,0,q.z) emit("Track",CFrame.lookAt((a+b)/2,b)*C(0,-.93+i%2*.004,0),V(Luna.TRACKW,2,(b-a).Magnitude+math.abs(p.bend)*Luna.TRACKW*.5+.6)) end
+        emit("Road",C(-3985,-.945,1790),V(60,2,84))
+    end
     emit("Rail",C(-4460.3,1.5,L[2]+1),V(119.4,4,2)) emit("Rail",C(-3885.7,1.5,L[2]+1),V(971.4,4,2)) --[[R104: the way to BLACKROCK]] emit("Rail",C(-3960,1.5,L[4]-1),V(1120,4,2)) emit("Rail",C(L[1]+1,1.5,1990),V(2,4,2258))
     emit("Rail",C(L[3]-1,1.5,1340),V(2,4,956)) emit("Rail",C(L[3]-1,1.5,1985),V(2,4,206))
     emit("Rail",C(Luna.STRIP.wall,1.4,1958),V(1.4,3,1930))
@@ -62,13 +87,15 @@ function Luna.deck(emit) -- kinds: Ground, Road (asphalt), Sand, Rail (a wall)
     end
     emit("Rail",C(-4010,3.6,2478.5),V(34,7.2,96)) -- the row of containers one jumps over
     local t=Luna.TABLE emit("Road",C(t.x,t.y-1.02,t.z),V(t.w,2,t.l))
+    if Luna.RIDES then
     -- people walk round the rides, not through them
     local w=Luna.WHEEL for _,s in ipairs({-1,1}) do for _,q in ipairs({-1,1}) do emit("Rail",C(w.x+s*15,3,w.z+q*36),V(8,6,8)) end end
     emit("Rail",C(Luna.TOWER.x,5,Luna.TOWER.z),V(8,10,8)) emit("Rail",C(Luna.SWING.x,8,Luna.SWING.z),V(8,16,8))
-    for _,s in ipairs({-1,1}) do emit("Rail",C(-3424,15,Luna.GATE+s*38),V(12,30,12)) end
-    for i=1,#Data.POSTS,2 do emit("Rail",C(Luna.COASTER.x+Data.POSTS[i],3.5,Luna.COASTER.z+Data.POSTS[i+1]),V(3.1,7,3.1)) end
+    end
+    for _,s in ipairs({-1,1}) do emit("Rail",C(-3424,15,Luna.GATE+s*(Luna.RIDES and 38 or 27.5)),Luna.RIDES and V(12,30,12) or V(3,30,3)) end
+    if Luna.RIDES then for i=1,#Data.POSTS,2 do emit("Rail",C(Luna.COASTER.x+Data.POSTS[i],3.5,Luna.COASTER.z+Data.POSTS[i+1]),V(3.1,7,3.1)) end end
     for i,k in ipairs(Luna.KIOSKS) do emit("Rail",C(k.x,6,k.z),V(16,12,10)) end
-    emit("Rail",C(Luna.TIR.x,7,Luna.TIR.z-9),V(38,14,16))
+    if Luna.RIDES then emit("Rail",C(Luna.TIR.x,7,Luna.TIR.z-9),V(38,14,16)) end
     -- R99: the tower: solid round its two open storeys (flats of R.flats), the ways to the gates of the car parks, the terminal
     local t=C(Luna.TIDE.x,0,Luna.TIDE.z) local function core(x0,x1,y0,y1,z0,z1) emit("Core",t*C((x0+x1)/2,(y0+y1)/2,(z0+z1)/2),V(x1-x0,y1-y0,z1-z0)) end
     core(-48,48,0,130.4,-48,48) core(-48,48,130.4,148.5,-4.4,48) core(-48,-34.6,130.4,148.5,-48,-4.4) core(34.6,48,130.4,148.5,-48,-4.4)
@@ -82,7 +109,7 @@ function Luna.deck(emit) -- kinds: Ground, Road (asphalt), Sand, Rail (a wall)
         emit("Shore",f*C(r,.2,0)*A(0,0,-.183)*C(15.4,-2,0),V(31,4,w)) emit("Shore",f*C(r+30,-5.5,0)*A(0,0,-.245)*C(11.5,-2,0),V(23,4,w))
     end
     -- platforms where one gets on: walked on by people, too high for a car
-    local s=Luna.COASTER emit("Step",C(s.x-14,3.6,s.z+309),V(64,7.2,12)) for i=1,6 do emit("Step",C(s.x+18+i*1.8,3.6-i*.55,s.z+309),V(1.8,max(.6,7.2-i*1.1),12)) end
+    if not Luna.RIDES then return end local w=Luna.WHEEL local s=Luna.COASTER emit("Step",C(s.x-14,3.6,s.z+309),V(64,7.2,12)) for i=1,6 do emit("Step",C(s.x+18+i*1.8,3.6-i*.55,s.z+309),V(1.8,max(.6,7.2-i*1.1),12)) end
     emit("Step",C(w.x,1.6,w.z),V(12,3.2,24)) for i=1,3 do emit("Step",C(w.x+6+i*1.4,1.6-i*.45,w.z),V(1.4,3.2-i*.9,14)) end
 end
 Luna.KIOSKS={
@@ -91,6 +118,7 @@ Luna.KIOSKS={
     {x=-3650,z=1800,name="ПОПКОРН",tint=0xE8486B,item="Попкорн",cost=9},{x=-3780,z=1800,name="ПИЦЦА",tint=0x3E9B5F,item="Кусок пиццы",cost=14},{x=-3810,z=1800,name="ВАФЛИ",tint=0xF2B632,item="Вафля",cost=11},
 }
 Luna.TIR={x=-3880,z=1802}
+if not Luna.RIDES then for i=#Luna.KIOSKS,3,-1 do Luna.KIOSKS[i]=nil end end
 -- ------------------------------------------------------------------------------------------------ where the seats are
 local NP=#Data.P/3
 local STEP=2607/NP
@@ -160,7 +188,7 @@ Luna.BOARD={coaster={-4060,8.2,1597,12},tower={-3690,2.5,1093,9},swing={-3700,2.
 -- ------------------------------------------------------------------------------------------------ the server
 -- c: R,store,players(),rootOf(p),profile,touch(p),earn(p,sum,reason),spend(p,sum),note(p,text),carAt,now()
 function Luna.server(c)
-    local X=c.R.origin local S={seat={},runs={},last={},carAt=c.carAt}
+    local X=c.R.origin local S={seat={},runs={},laps=setmetatable({},{__mode="k"}),last={},carAt=c.carAt}
     local clock=c.now or function() return workspace:GetServerTimeNow() end
     local ground=Instance.new("Folder") ground.Name="NYDLunaGround"
     Luna.deck(function(kind,cf,size)
@@ -212,7 +240,7 @@ function Luna.server(c)
         end
         for _,ride in ipairs({"coaster","tower","swing"}) do local t=dep(ride) if t and now-t>Luna.TIME[ride]+1 then workspace:SetAttribute("Luna_"..ride,nil) end end
     end
-    for ride,b in pairs(Luna.BOARD) do spot(b[1],b[2],b[3],"LunaRide_"..ride,"Прокатиться",Luna.NAMES[ride],b[4]).Triggered:Connect(function(p) S.board(p,ride) end) end
+    if Luna.RIDES then for ride,b in pairs(Luna.BOARD) do spot(b[1],b[2],b[3],"LunaRide_"..ride,"Прокатиться",Luna.NAMES[ride],b[4]).Triggered:Connect(function(p) S.board(p,ride) end) end end
     -- ===== the stalls
     for i,k in ipairs(Luna.KIOSKS) do
         spot(k.x,3.4,k.z+7.6,"LunaFood_"..i,k.item.."  •  $"..k.cost,k.name,8).Triggered:Connect(function(p)
@@ -222,7 +250,7 @@ function Luna.server(c)
             h.Health=min(h.MaxHealth,h.Health+45) c.note(p,k.item:upper().."  •  ЗДОРОВЬЕ +45")
         end)
     end
-    spot(Luna.TIR.x,3.4,Luna.TIR.z+4,"LunaTir","Стрелять по уткам","ТИР  •  30 секунд, бесплатно",9).Triggered:Connect(function(p) if near(p,Luna.TIR.x,Luna.TIR.z+4,18) and not S.seat[p] then S.last[p]=S.last[p] or {} S.last[p].tir=clock() net:FireClient(p,"tir") end end)
+    if Luna.RIDES then spot(Luna.TIR.x,3.4,Luna.TIR.z+4,"LunaTir","Стрелять по уткам","ТИР  •  30 секунд, бесплатно",9).Triggered:Connect(function(p) if near(p,Luna.TIR.x,Luna.TIR.z+4,18) and not S.seat[p] then S.last[p]=S.last[p] or {} S.last[p].tir=clock() net:FireClient(p,"tir") end end) end
     -- ===== what the devices report: a score of the gallery, a flight through the hoop, a run on the strip
     local function pay(p,sum,text) c.earn(p,sum,"luna") net:FireClient(p,"won",sum,text) end
     function S.report(p,what,a)
@@ -236,6 +264,17 @@ function Luna.server(c)
         elseif what=="hoop" then
             local at=c.carAt[p] local h=Luna.HOOP if not at or p:GetAttribute("OnFoot") or (at.X-X-h.x)^2+(at.Z-h.z)^2>170^2 or now-(l.hoop or 0)<30 then return end
             l.hoop=now st.hoops=(st.hoops or 0)+1 pay(p,250,"СКВОЗЬ КОЛЬЦО") c.touch(p)
+        elseif what=="lap" then -- R120: he crossed the line; "half": he passed the far side
+            local at=c.carAt[p] local g=Luna.LAP[1] if at and not p:GetAttribute("OnFoot") and (at.X-X-g.x)^2+(at.Z-g.z)^2<190^2 then S.laps[p]={t=now} else S.laps[p]=nil end
+        elseif what=="half" then
+            local q=S.laps[p] local at=c.carAt[p] local g=Luna.LAP[Luna.GATES[6]] if q and at and (at.X-X-g.x)^2+(at.Z-g.z)^2<190^2 then q.half=now end
+        elseif what=="lapped" then
+            local q=S.laps[p] S.laps[p]=nil local at=c.carAt[p] local g=Luna.LAP[1]
+            if not q or not q.half or not at or type(a)~="number" or a~=a or a<Luna.LONG/240 or a>240 or abs(now-q.t-a)>1.5 or q.half-q.t<a*.2 or (at.X-X-g.x)^2+(at.Z-g.z)^2>190^2 or p:GetAttribute("OnFoot") then return end
+            a=floor(a*1000+.5)/1000 local old=st.lap local best=a<(old or 999) if best then st.lap=a end
+            local sum,words=Luna.LAPPAY,string.format("КРУГ %.2f С",a) for i,m in ipairs(Luna.MEDALS) do if a<=m[2] and (st.medal or 9)>i then st.medal=i sum+=m[3] words=m[1].."  •  "..words break end end
+            local top=workspace:GetAttribute("LunaTop") if a<(top or 999) then workspace:SetAttribute("LunaTop",a) workspace:SetAttribute("LunaTopName",p.DisplayName) if top then words..="  •  РЕКОРД СЕРВЕРА" end end
+            pay(p,sum,words..(best and old and "  •  ВАШ РЕКОРД" or "")) c.touch(p) S.tell(p)
         elseif what=="stage" then -- the lights are green for him
             local at=c.carAt[p] local s=Luna.STRIP if at and not p:GetAttribute("OnFoot") and abs(at.X-X-s.x)<26 and abs(at.Z-s.start)<40 then S.runs[p]=now else S.runs[p]=nil end
         elseif what=="finish" then
@@ -249,7 +288,7 @@ function Luna.server(c)
             c.touch(p) S.tell(p)
         end
     end
-    function S.tell(p) local st=state(p) if st then p:SetAttribute("LunaStep",st.step or 0) p:SetAttribute("LunaBest",st.best) end end
+    function S.tell(p) local st=state(p) if st then p:SetAttribute("LunaStep",st.step or 0) p:SetAttribute("LunaBest",st.best) p:SetAttribute("LunaLap",st.lap) end end
     net.OnServerEvent:Connect(function(p,what,a) if what=="hello" then S.tell(p) return end S.report(p,what,a) end)
     if not c.still then task.spawn(function() while true do task.wait(.4) local ok,err=pcall(S.tick) if not ok then warn("[NYD] luna: "..tostring(err)) task.wait(5) end end end) end
     return S

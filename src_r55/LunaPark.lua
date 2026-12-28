@@ -65,11 +65,11 @@ function Park.client(c)
     local clock=c.now or function() return workspace:GetServerTimeNow() end
     local function rich() return (G.quality or 2)>=3 end
     -- ===== the ground: solid for cars at once, its look too
-    local LOOK={Ground={0x6B7650,M.Grass},Road={0x3A3E44,M.Asphalt},Sand={0xD9C49A,M.Sand},Rail={0xB9B6AC,M.Concrete},Step={0xB98A5A,M.WoodPlanks},Core={0x34505E,M.Glass}}
+    local LOOK={Ground={0x6B7650,M.Grass},Road={0x3A3E44,M.Asphalt},Track={0x2F3135,M.Asphalt},Sand={0xD9C49A,M.Sand},Rail={0xB9B6AC,M.Concrete},Step={0xB98A5A,M.WoodPlanks},Core={0x34505E,M.Glass}}
     local base=Instance.new("Folder") base.Name="NYDLunaBase" base.Parent=top K.base=base
     Luna.deck(function(kind,cf,size)
         if kind=="Isle" or kind=="Shore" then R.space.add(O*cf,size,kind=="Isle" and M.Grass or M.Sand,nil,nil,false) return end -- R99: SOLITUDE is drawn by its model
-        local floor_=kind=="Ground" or kind=="Road" or kind=="Sand"
+        local floor_=kind=="Ground" or kind=="Road" or kind=="Sand" or kind=="Track"
         local w=O*cf local q=LOOK[kind]
         if kind~="Step" then R.space.add(w,size,floor_ and q[2] or M.Concrete,nil,nil,not floor_) end
         local low=kind=="Rail" and (size.Y>5.9 or size.X==size.Z or size.Y<5 and size.X<34 and size.X>20 and size.Z<9) -- the hearts of posts, stalls and ramps are only felt
@@ -88,6 +88,7 @@ function Park.client(c)
     -- ===== far silhouettes: as soon as the models have come
     local wheel,cars,ring_,canopy,chairs
     local function silhouettes()
+        if Luna.RIDES then
         local w=Luna.WHEEL local at=O*C(w.x,0,w.z)
         raise("r97_wheel",at,base,{only=set("legs"),shadow=true})
         wheel={rim=raise("r97_wheel",at*C(0,w.y,0),base,{only=set("rim led ledb")}),tubs={}}
@@ -98,7 +99,9 @@ function Park.client(c)
         local s=O*C(Luna.SWING.x,0,Luna.SWING.z) raise("r97_swing",s,base,{only=set("mast gold"),shadow=true}) canopy=raise("r97_swing",s,base,{only=set("canA canB bulb"),shadow=true})
         chairs={} for i=1,16 do chairs[i]=raise("r97_swing",s,base,{only=set("chair chain"),tint={chair=({0x3FA7D6,0xE8486B,0xFFC24A,0x7A5CFF})[(i-1)%4+1]}}) end
         raise("r97_gate",O*C(-3424,0,Luna.GATE)*A(0,pi/2,0),base,{shadow=true})
-        for _,k in ipairs({-1,1}) do local b=part(base,O*C(-3424+k*2.3,36,Luna.GATE),V(.6,8,46),0x1B1E33) text(b,k>0 and N.Right or N.Left,"LUNA SHORE",0xFFE08A,Enum.Font.FredokaOne,{ppu=20,far=1500}) part(base,O*C(-3424+k*2.4,31.6,Luna.GATE),V(.5,.5,46),0xFF4FA3,M.Neon) end
+        end
+        if not Luna.RIDES then for _,s in ipairs({-1,1}) do part(base,O*C(-3424,17,Luna.GATE+s*27.5),V(2.2,34,2.2),0x23262B,M.Metal,{shadow=true}) end end
+        for _,k in ipairs({-1,1}) do local b=part(base,O*C(-3424+k*2.3,36,Luna.GATE),V(.6,8,46),0x1B1E33) text(b,k>0 and N.Right or N.Left,"APEX ISLAND",0xF4F6F8,Enum.Font.GothamBlack,{ppu=20,far=1500}) part(base,O*C(-3424+k*2.4,31.6,Luna.GATE),V(.5,.5,46),0xFF4FA3,M.Neon) end
         -- R99: TIDE TOWER, the terminal of SOLITUDE and the island itself
         raise("r99_tide",O*C(Luna.TIDE.x,0,Luna.TIDE.z),base,{skip=set("rail lit"),shadow=true}) K.lit=raise("r99_tide",O*C(Luna.TIDE.x,0,Luna.TIDE.z),base,{only=set("lit")}) for _,q in ipairs(K.lit) do q.p.Transparency=1 end
         raise("r99_terminal",O*C(Luna.TERMINAL.x,0,Luna.TERMINAL.z),base,{shadow=true})
@@ -143,6 +146,7 @@ function Park.client(c)
         for k=0,7 do local a2=.7+k*.62 local p=o*A(0,-a2,0)*C(Luna.shore(a2)-3,0,0) part(f,p*C(0,1.9,0),V(.35,3.8,.35),0x2B2F36,M.Metal) part(f,p*C(0,4,0),V(.7,.7,.7),0xFFC46A,M.Neon,{light=k%2==0 and 24 or nil,power=1}) end
     end
     function BUILD.park(f)
+        if not Luna.RIDES then return BUILD.circuit(f) end
         local paving=G.winter and 0xC9CDD2 or 0xC9BFAE
         part(f,O*C(-3780,.05,1802),V(740,.14,50),paving,M.Pavement) part(f,O*C(-3560,.06,1480),V(110,.12,600),paving,M.Pavement) part(f,O*C(-3700,.07,1420),V(190,.12,440),paving,M.Pavement)
         part(f,O*C(-4060,.05,1690),V(330,.14,190),paving,M.Pavement) part(f,O*C(-3780,.05,1897),V(740,.14,46),paving,M.Pavement)
@@ -188,6 +192,43 @@ function Park.client(c)
         local m=part(f,O*C(-3700,16,1850),V(1,1,1),0,nil,{alpha=1}) local snd=Instance.new("Sound") snd.Name="LunaMusic" local list={122920514853213,125586394550795,140486290054589,133998356068434} snd.SoundId="rbxassetid://"..string.format("%d",list[floor(os.time()/300)%#list+1])
         snd.Volume=G.muted and 0 or .3 snd.RollOffMode=Enum.RollOffMode.InverseTapered snd.RollOffMinDistance=90 snd.RollOffMaxDistance=520 snd.Looped=true snd.Parent=m pcall(function() snd:Play() end) K.music=snd
     end
+    -- R120: the circuit: edges, kerbs in the bends, the line with its bridge and the board, tyres, lamps, a stand, a few people
+    function BUILD.circuit(f)
+        local L=Luna.LAP local n=#L local W=Luna.TRACKW/2 local q=G.quality or 2
+        local function mid(i,side,y) local a,b=L[i],L[i%n+1] local p,r=V(a.x-a.fz*side,y,a.z+a.fx*side),V(b.x-b.fz*side,y,b.z+b.fx*side) return CFrame.lookAt(O*((p+r)/2),O*r),(r-p).Magnitude end
+        for i=1,n do
+            local bend=L[i].bend+L[(i-2)%n+1].bend
+            for _,s in ipairs({-1,1}) do
+                local cf,l=mid(i,s*(W-1.1),.1) part(f,cf,V(.55,.05,l+.25),0xE9ECEE)
+                if abs(bend)>.13 then -- kerbs, four blocks a piece
+                    local k,len=mid(i,s*(W+1),.09) for j=0,3 do part(f,k*C(0,0,len*((j+.5)/4-.5)),V(2.2,.16,len/4+.03),j%2==0 and 0xC4322B or 0xEDEDEA) end
+                    if s*bend<0 and i%2==0 then local t,_=mid(i,s*(W+11),0) for k2=0,1 do for j=-1,1 do part(f,t*C(0,1+k2*1.3,j*7.6)*A(0,0,pi/2),V(1.3,3.4,3.4),j==0 and k2==1 and 0xE9ECEE or 0x1C1D20,nil,{shape=Enum.PartType.Cylinder}) end end end -- tyres on the outside
+                end
+            end
+            if i%25==0 then pause() end
+        end
+        -- the line: a chequered band, a bridge with the board
+        local a=L[1] local g=CFrame.lookAt(O*V(a.x,0,a.z),O*V(a.x+a.fx,0,a.z+a.fz))
+        for i=0,18 do for k=0,1 do part(f,g*C(-W+1+i*2,.12,k*2-1),V(2,.05,2),(i+k)%2==0 and 0xF1F3F4 or 0x17181A) end end
+        for _,s in ipairs({-1,1}) do part(f,g*C(s*(W+3),11,0),V(1.8,22,1.8),0x23262B,M.Metal,{shadow=true}) end part(f,g*C(0,20.5,0),V(W*2+8,5.4,1.6),0x14171C,nil,{shadow=true}) part(f,g*C(0,17.5,0),V(W*2+8,.35,1.8),0xFFB03A,M.Neon)
+        K.boards={} for _,s in ipairs({0,pi}) do local p=part(f,g*A(0,s,0)*C(0,20.5,.95),V(W*2+6,4.8,.2),0x14171C) K.boards[#K.boards+1]=text(p,N.Back,"APEX ISLAND  •  КРУГ НА ВРЕМЯ",0xF4F6F8,Enum.Font.GothamBold,{far=700}) end K.boardAt=nil
+        -- where to turn in from the avenue
+        for _,s in ipairs({-1,1}) do part(f,O*C(-3985+s*33,5,1822),V(.6,10,.6),0x23262B,M.Metal) end local h=part(f,O*C(-3985,11,1822),V(66,4,.5),0x14171C) text(h,N.Back,"ТРЕК  •  КРУГ НА ВРЕМЯ",0xFFB03A,Enum.Font.GothamBold) text(h,N.Front,"ТРЕК  •  КРУГ НА ВРЕМЯ",0xFFB03A,Enum.Font.GothamBold)
+        for x=-3440,-4370,-40 do part(f,O*C(x,.09,Luna.GATE),V(20,.05,.5),0xF5C265) end pause()
+        raise("r99_tide",O*C(Luna.TIDE.x,0,Luna.TIDE.z),f,{only=set("rail")}) part(f,O*C(-3490,.08,1722),V(96,.14,68),G.winter and 0xC9CDD2 or 0xB4AEA2,M.Pavement)
+        for i,k in ipairs(Luna.KIOSKS) do
+            raise("r97_kiosk",O*C(k.x,0,k.z),f,{tint={aw1=k.tint},shadow=true})
+            local b=part(f,O*C(k.x,15,k.z+3.4),V(15,3.6,.5),0x14171C) text(b,N.Back,k.name,0xF4F6F8,Enum.Font.GothamBold) part(f,O*C(k.x,10.6,k.z),V(.4,.4,.4),0xFFE3A8,nil,{alpha=1,light=22,power=1.2})
+        end
+        -- a stand along the straight, white light of the masts over the track
+        for j=0,3 do part(f,O*C(-3650+j*3.4,1.2+j*2,1540),V(3.4,.5,150),0x5B616A,M.Metal,{shadow=j==3}) part(f,O*C(-3650+j*3.4,.6+j,1540),V(.6,1.2+j*2,148),0x3A3F46,M.Metal) end
+        for i=1,n,q>=3 and 10 or 15 do local p=L[i] local s=p.bend>=0 and -1 or 1 local at=O*C(p.x-p.fz*s*(W+15),0,p.z+p.fx*s*(W+15)) part(f,at*C(0,13,0),V(.8,26,.8),0x23262B,M.Metal) part(f,at*C(0,26,0),V(3.4,.5,3.4),0xF2F6FF,M.Neon,{light=46,power=1.5,tone=0xF2F6FF}) end
+        for i=0,6 do lampPost(f,-3500-i*130,1822,i%2==0) lampPost(f,-3500-i*130,1878,i%2==1) end pause()
+        if G.tree then local r=Random.new(12) local set_=0 for i=1,90 do local x,z=r:NextNumber(-4300,-3630),r:NextNumber(900,1790) local near=1e9 for _,p in ipairs(L) do near=min(near,(p.x-x)^2+(p.z-z)^2) end
+            if near>(W+20)^2 and not (x>-4030 and x<-3940 and z>1700) and not (x>-3660 and z>1440) then set_+=1 G.tree(f,O*C(x,0,z),(i%4==0 and 9 or 20)+r:NextNumber()*9,i*13+3) if set_%5==0 then pause() end if set_>=({10,18,28,36})[q] then break end end end end
+        K.guests={} for i,p in ipairs({{-3500,1812,pi,"idle"},{-3533,1813,pi+.2,"phone"},{-3647,1500,pi/2,"idle"},{-3647,1512,pi/2,"talk"},{-3643,1570,pi/2,"idle"},{-3640,1590,pi/2,"phone"}}) do
+            if i<=(({2,3,5,6})[q]) then local ok,m=pcall(c.Peds.actor,f,90+i,O*C(p[1],i>2 and 1.6 or .1,p[2])*A(0,p[3]+pi,0),p[4]) if ok and m then K.guests[#K.guests+1]=m end pause() end end
+    end
     function BUILD.south(f) -- the arena, the strip, the beach
         local function line(x,z,w,d,color) part(f,O*C(x,.11,z),V(w,.05,d),color or 0xF4F6F8) end
         -- arena: edges, arrows before the ramps, stripes on them, burnt cars between them, tyres round the edge
@@ -228,7 +269,7 @@ function Park.client(c)
             local f=Instance.new("Folder") f.Name="NYDLuna_"..name K.zones[name]={f=f} f.Parent=top
             task.spawn(function() local ok,err=pcall(BUILD[name],f) if not ok and f.Parent then warn("[NYD] luna "..name..": "..tostring(err)) end if K.zones[name] and K.zones[name].f==f then K.zones[name].done=true end end)
         elseif not on and z and z.done then
-            z.f:Destroy() K.zones[name]=nil if name=="park" then K.ducks=nil K.guests=nil K.music=nil elseif name=="south" then K.lamps=nil K.board=nil K.flame=nil end
+            z.f:Destroy() K.zones[name]=nil if name=="park" then K.boards=nil K.ducks=nil K.guests=nil K.music=nil elseif name=="south" then K.lamps=nil K.board=nil K.flame=nil end
         end
     end
     -- ===== moving parts
@@ -238,11 +279,12 @@ function Park.client(c)
     local slow,hue=0,0
     local function rides(now,far2,frame)
         table.clear(parts) table.clear(frames)
+        if not Luna.RIDES then return end
         if wheel and (far2<900^2 or frame%3==0) then
             local w=Luna.WHEEL local _,a=Luna.gondola(1,now)
             push(wheel.rim,O*C(w.x,w.y,w.z)*A(-a,0,0)) for i,t in ipairs(wheel.tubs) do push(t,O*(Luna.gondola(i,now))) end
         end
-        if far2<1500^2 then
+        if Luna.RIDES and far2<1500^2 then
             local t=since("coaster",now) if t~=K.wasC or t>0 then K.wasC=t for i=1,4 do push(cars[i],O*Luna.car(i,t)) end end
             t=since("tower",now) local y=Luna.towerY(t) if y~=K.wasT then K.wasT=y push(ring_,O*C(Luna.TOWER.x,y,Luna.TOWER.z)) end
             t=since("swing",now) if t~=K.wasS then K.wasS=t local q=Luna.spin(t) push(canopy,O*C(Luna.SWING.x,Luna.lift(t)+.6,Luna.SWING.z)*A(0,-q,0)) for i=1,16 do push(chairs[i],O*Luna.chair(i,t)) end end
@@ -354,6 +396,23 @@ function Park.client(c)
             if t>40 or (drag.done and t>drag.done+3.5 and (not drag.r or t>drag.r.et+2.5)) or street.on or not inside and not drag.done then drag.state="off" drag.last=now drag.done=nil drag.still=nil lights(0) rival(false) end
         end
     end
+    -- ===== R120: a lap against the clock: over the line it begins, ten gates, over the line it ends and begins again
+    local lap={i=0} K.lap=lap
+    local function clockText(t) return string.format("%d:%05.2f",floor(t/60),t%60) end
+    local function circuit(now)
+        local v=c.car() if not v or street.on then lap.x=nil lap.i=0 lap.t=nil return end
+        local x,z=v.x-X,v.z local ax,az=lap.x,lap.z lap.x,lap.z=x,z if not ax or abs(x-ax)+abs(z-az)>70 then lap.i=0 lap.t=nil return end
+        if Luna.through(1,ax,az,x,z) then
+            if lap.t and lap.i==#Luna.GATES then
+                local t=now-lap.t local best=player:GetAttribute("LunaLap") c.net:FireServer("lapped",t) c.chime() lap.last=t lap.show=now+5 lap.delta=best and t-best or nil
+                task.delay(.35,function() if lap.t then c.net:FireServer("lap",now) end end) -- the next one starts at once, after the server has counted this one
+            else c.net:FireServer("lap") if not lap.t then lap.show=nil end end
+            lap.t,lap.i=now,1 return
+        end
+        if not lap.t then return end
+        local g=Luna.GATES[lap.i+1] if g and Luna.through(lap.i+1,ax,az,x,z) then lap.i+=1 if lap.i==6 then c.net:FireServer("half") end end
+        local p=Luna.LAP[g or 1] if (p.x-x)^2+(p.z-z)^2>620^2 or now-lap.t>180 then lap.t=nil lap.i=0 end
+    end
     -- through the burning hoop: the way of the car since the last frame crosses its plane
     local lastZ,hoopAt=nil,-99
     local function hoop(now)
@@ -378,7 +437,7 @@ function Park.client(c)
             K.active=far2<700^2
             local ix,iz=x-Luna.ISLE.x,z-Luna.ISLE.z local isle2=ix*ix+iz*iz zone("isle",isle2<(K.zones.isle and 1000 or 860)^2)
             local hh=G.light and G.light.hour and G.light.hour() or 12 local dark=hh>=17.6 or hh<6.2 if dark~=K.dark then K.dark=dark for _,q in ipairs(K.lit or {}) do q.p.Transparency=dark and 0 or 1 end for _,r in ipairs(K.rays or {}) do r.Enabled=dark end end
-            hue=(hue+.02)%1 if far2<2600^2 and frame%30==0 then for _,q in ipairs(wheel.rim) do if q.name=="led" then q.p.Color=Color3.fromHSV(hue,.62,1) elseif q.name=="ledb" then q.p.Color=Color3.fromHSV((hue+.45)%1,.55,1) end end end
+            hue=(hue+.02)%1 if far2<2600^2 and frame%30==0 and wheel then for _,q in ipairs(wheel.rim) do if q.name=="led" then q.p.Color=Color3.fromHSV(hue,.62,1) elseif q.name=="ledb" then q.p.Color=Color3.fromHSV((hue+.45)%1,.55,1) end end end
             if K.music then local v=G.muted and 0 or .3 if K.music.Volume~=v then K.music.Volume=v end end
             local h=G.light and G.light.hour and G.light.hour() -- a salute over the water every evening
             if h and h>=21 and h<21.35 and far2<2600^2 then if not salute and G.rise and G.rise.salute then salute=true G.rise.salute({mid=O*C(-3350,0,1500),y=40}) task.delay(3,function() G.rise.salute({mid=O*C(-3340,0,2100),y=60}) end) end elseif h and h>22 then salute=nil end
@@ -394,9 +453,14 @@ function Park.client(c)
         elseif ride then
             local t=ride~="wheel" and since(ride,now) or 1 head.Text=t<0 and "ПОЕХАЛИ ЧЕРЕЗ "..math.ceil(-t) or ""
         end
-        local show=(ride or K.tir)~=nil if gui.Enabled~=show then gui.Enabled=show end
-        if show then local s=workspace.CurrentCamera.ViewportSize scale.Scale=math.clamp(min(s.X/900,s.Y/520),.6,1.25) view.Visible=ride~=nil and ride~="wheel" out.Text=K.tir and "ЗАКОНЧИТЬ" or "СОЙТИ" out.Position=UDim2.new(.5,view.Visible and 94 or 0,1,-34) head.Visible=head.Text~="" end
-        if far2<1 then strip(now) hoop(now) elseif drag.state~="off" then drag.state="off" rival(false) end
+        if far2<1 and lap.t and not K.tir and not ride then
+            local best=player:GetAttribute("LunaLap") head.Text=lap.show and now<lap.show and "КРУГ  "..clockText(lap.last)..(lap.delta and string.format("   %+.2f",lap.delta) or "") or clockText(now-lap.t)..(best and "   ЛУЧШИЙ  "..clockText(best) or "   ДО ЛИНИИ")
+        end
+        if K.boards and frame%30==0 then local t=workspace:GetAttribute("LunaTop") local words=t and "РЕКОРД  "..clockText(t).."  "..tostring(workspace:GetAttribute("LunaTopName") or "") or "APEX ISLAND  •  КРУГ НА ВРЕМЯ" if words~=K.boardAt then K.boardAt=words for _,b in ipairs(K.boards) do b.Text=words end end end
+        local laps=far2<1 and lap.t~=nil and ride==nil and K.tir==nil if K.lapY~=laps then K.lapY=laps head.Position=UDim2.new(.5,0,0,laps and 150 or 70) end
+        local show=(ride or K.tir)~=nil or laps if gui.Enabled~=show then gui.Enabled=show end
+        if show then local s=workspace.CurrentCamera.ViewportSize scale.Scale=math.clamp(min(s.X/900,s.Y/520),.6,1.25) out.Visible=not laps or ride~=nil or K.tir~=nil view.Visible=ride~=nil and ride~="wheel" out.Text=K.tir and "ЗАКОНЧИТЬ" or "СОЙТИ" out.Position=UDim2.new(.5,view.Visible and 94 or 0,1,-34) head.Visible=head.Text~="" end
+        if far2<1 then strip(now) hoop(now) if not Luna.RIDES then circuit(now) end elseif drag.state~="off" then drag.state="off" rival(false) end
     end
     return K
 end

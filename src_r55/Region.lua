@@ -161,7 +161,7 @@ do
     for i=city+1,#R.links do R.links[i].airport=true end
 end
 do -- R97: 42nd Street runs on west over the causeway to LUNA SHORE (module Luna draws it)
-    road(-2760,1850,-4400,1850,"LUNA SHORE",22) local e=R.links[#R.links] e.airport=true e.luna=true
+    road(-2760,1850,-4400,1850,"APEX ISLAND",22) local e=R.links[#R.links] e.airport=true e.luna=true
     road(-4386,1866,-4386,104,"BLACKROCK ROAD",13) e=R.links[#R.links] e.airport=true e.jail=true -- R104: from there north to the prison (module Jail)
 end
 do -- R106: CORAL BAY in the East River (module Coral draws it): the boulevard on the beach, the street at the lagoon and three ways between them
@@ -319,7 +319,7 @@ end
 boutique(47,198,814,1,"relic","STERLING SAINTS",104,{44,17.5,30})
 boutique(48,198,950,1,"time","CORONEX",76,{42,13.5,28})
 pinNY("Coral Bay","ИСТ-РИВЕР","Пляж, отели, гидроциклы и автосходка",3560,890,90)
-pinNY("Luna Shore","ГУДЗОН","Остров-парк: колесо, горки, стант-арена и драг-полоса",-3470,1850,270)
+pinNY("Apex Island","ГУДЗОН","Автодром: круг на время, стант-арена и драг-полоса",-3470,1850,270)
 R.salons[3]={lot=145,boutique="palisade",name="PALISADE",front=CFrame.new(-10256,0,1127.4)*TURN,room=CFrame.new(-10287,63,1172)*TURN,inner={38,13,27}}
 
 -- R49 apartments. Every flat is a real storey of a real building: Midtown leaves that storey of the tower open and the
@@ -365,13 +365,13 @@ walkable(31,"cedar","CEDAR HOUSE",520000,{gx=31,dx=1,dz=18.6,garage={18.5,-11.5,
 walkable(30,"manor","WHITE MANOR",1150000,{gx=35.6,dx=0,dz=17.4,garage={26.5,-7.5,44.5,15},tall=28,look="white",leaf=0x27433C,shutter=0xD8D2C4,desc="Белый загородный дом: зал с лестницей и галереей, гостиная с камином, кабинет, столовая, кухня, три спальни, балкон над крыльцом, фонтан в саду и гараж на две машины"})
 -- R99: homes of LUNA SHORE (module Luna, tools/rooms/shore.py, board.py): the better the place, the view and the rooms, the higher the price.
 -- porch: the entrance of a smaller class; under: the car park beside the axis of the house (two flats in one tower); outer: the house comes as a baked model
-flat("salt","salt","SALT STUDIO",48000,-3530,2064,2,92,48,26,at(-3530,2039.1,0),{room="room_salt",tall=12,wide=38,look="white",gate=at(-3557,2039.4,0),outer="house_salt",desc="LUNA SHORE, прямо на пляже: белая студия с досками для сёрфинга, море под балконом"})
-flat("carousel","carousel","CAROUSEL",340000,-3500,1640,0,96,96,132,at(-3510,1688.4,2),{room="room_carousel",look="oak",gate=at(-3466,1688.4,2),porch=4,desc="LUNA SHORE, башня TIDE, 10 этаж: лошадь с карусели посреди гостиной, за окном огни парка"})
-flat("horizon","horizon","HORIZON PENTHOUSE",1800000,-3500,1640,3,96,96,300,at(-3451.6,1624,3),{room="room_horizon",tall=31,look="white",gate=at(-3451.6,1658,3),porch=4,start={-3428,1658,math.pi},under=CFrame.new(0,0,200),desc="LUNA SHORE, верх башни TIDE: два этажа, бассейн у стекла, стена-аквариум, весь Манхэттен в окне и своя площадка на крыше"})
+flat("salt","salt","SALT STUDIO",48000,-3530,2064,2,92,48,26,at(-3530,2039.1,0),{room="room_salt",tall=12,wide=38,look="white",gate=at(-3557,2039.4,0),outer="house_salt",desc="APEX ISLAND, прямо на пляже: белая студия с досками для сёрфинга, море под балконом"})
+flat("carousel","carousel","CAROUSEL",340000,-3500,1640,0,96,96,132,at(-3510,1688.4,2),{room="room_carousel",look="oak",gate=at(-3466,1688.4,2),porch=4,desc="APEX ISLAND, башня TIDE, 10 этаж: лошадь с карусели посреди гостиной, за окном огни парка"})
+flat("horizon","horizon","HORIZON PENTHOUSE",1800000,-3500,1640,3,96,96,300,at(-3451.6,1624,3),{room="room_horizon",tall=31,look="white",gate=at(-3451.6,1658,3),porch=4,start={-3428,1658,math.pi},under=CFrame.new(0,0,200),desc="APEX ISLAND, верх башни TIDE: два этажа, бассейн у стекла, стена-аквариум, весь Манхэттен в окне и своя площадка на крыше"})
 do -- SOLITUDE: base = the middle of the hall, its glass looks north at the lights of LUNA SHORE and Manhattan; gate = the private terminal on LUNA SHORE
     local base=at(-4060,4270,0)*CFrame.new(0,1,0)
     R.flats[#R.flats+1]={key="isle",id="isle",title="SOLITUDE",price=4500000,house=true,walk=true,isle=true,leaf=0x3A2416,base=base,mid=base,bw=84,bd=48,y=1,wide=82,deep=44,tall=24,room="room_isle2",outer="house_isle2",look="white",
-        desc="Частный остров в открытом море. Дом с маяком, бассейн, пляж. Попасть можно только на вертолёте: площадка у терминала на LUNA SHORE",
+        desc="Частный остров в открытом море. Дом с маяком, бассейн, пляж. Попасть можно только на вертолёте: площадка у терминала на APEX ISLAND",
         door=base*CFrame.new(2.4,-.9,23.6)*CFrame.Angles(0,math.pi,0),gate=at(-3447.4,931.6,3),start={-3428,940,math.pi}} R.flatBy.isle=R.flats[#R.flats]
 end
 -- R106: homes of CORAL BAY (tools/rooms/azur.py, coral.py). PELICAN SUITE: the top floor of the hotel, its glass looks at the sea; face: the front of the house model looks the same way.

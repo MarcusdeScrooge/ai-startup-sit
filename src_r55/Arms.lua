@@ -1592,7 +1592,7 @@ function A.tick(dt,outside)
     do -- first person without a weapon is the camera of Roblox at its shortest distance
         local near=set.fp==1 and not held and not street.scripted and cam.CameraType==Enum.CameraType.Custom
         local loose=near and A.mode~="touch" and (street.menu or A.strip~=nil or player:GetAttribute("InStore")~=nil and player:GetAttribute("InStore")~=false or input:IsKeyDown(Enum.KeyCode.LeftAlt)) or false if loose~=A.modal.Visible then A.modal.Visible=loose end -- the mouse is free in menus, in shops and with Alt
-        if near~=(S.near or false) then S.near=near if near then player.CameraMinZoomDistance=.5 player.CameraMaxZoomDistance=.5 else player.CameraMaxZoomDistance=26 player.CameraMinZoomDistance=6 hum.CameraOffset=V3() end end
+        if near~=(S.near or false) or near and player.CameraMaxZoomDistance>1 then --[[R120: a new start sets the zoom back, the view of the eyes was lost until the next change]] S.near=near if near then player.CameraMinZoomDistance=.5 player.CameraMaxZoomDistance=.5 else player.CameraMaxZoomDistance=26 player.CameraMinZoomDistance=6 hum.CameraOffset=V3() end end
         if near then hum.CameraOffset=V3(0,A.step_(dt),0) end
     end
     if held then if A.modal.Visible then A.modal.Visible=false end

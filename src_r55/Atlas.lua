@@ -4,12 +4,12 @@ local Atlas={}
 local U,V2=UDim2.fromOffset,Vector2.new
 local floor,ceil,min,max,clamp,sqrt=math.floor,math.ceil,math.min,math.max,math.clamp,math.sqrt
 local function id(n) return "rbxassetid://"..string.format("%.0f",n) end
-Atlas.X0,Atlas.Z0,Atlas.W,Atlas.H=-3100,-1650,10300,6300 -- what the picture shows, in studs from the city's zero point
+Atlas.X0,Atlas.Z0,Atlas.W,Atlas.H=-4800,-4600,12000,9250 -- what the picture shows, in studs from the city's zero point
 Atlas.WATER=0x173A52
 Atlas.ICONS=95412304926220
-Atlas.ALL=107659307256922
-Atlas.TILES={["11"]=127429679792188,["12"]=94856073368332,["13"]=118084101761057,["21"]=139797979117811,["22"]=101490151606517,["23"]=85846748531438,["31"]=116407725075251,["32"]=88572908060387,["33"]=99173603486449,["41"]=137938548586022,["42"]=116848008253679,["43"]=76694492369525,["52"]=93349382480465,["53"]=105922452093097}
-Atlas.COLS,Atlas.ROWS=5,3
+Atlas.ALL=95192895332568
+Atlas.TILES={["12"]=105287000995272,["13"]=120807424632939,["14"]=132258585396192,["15"]=87016252355652,["21"]=82817348634747,["22"]=76123432100365,["23"]=106543571629456,["24"]=85845755620943,["25"]=100807071658135,["31"]=93363599129498,["32"]=115179974491091,["33"]=111297669701147,["34"]=113521713234900,["35"]=88817691687920,["41"]=100433632736266,["42"]=125458457037094,["43"]=87593225953135,["44"]=124239508489763,["45"]=104814953283930,["53"]=113699320144457,["54"]=78729557340559,["55"]=92559155978424,["63"]=92623948916487,["64"]=85755286324911,["65"]=116485466033232}
+Atlas.COLS,Atlas.ROWS=6,5
 local names="home dealer arms style bank market coffee burger gems pharmacy fuel bakery shop fence race radar drift jump fish taxi parcel airport heli frame patrol guest cash hide heist market2 mark mycar friend star police eye eyeoff plus minus locate close gear route skull laptop drill bag users lock unlock bomb mask van phone bolt clock check cart chevron down list yacht camera info"
 Atlas.CELL={} do local i=0 for n in names:gmatch("%S+") do Atlas.CELL[n]=i i+=1 end end
 local function rgb(h) return Color3.fromRGB(floor(h/65536)%256,floor(h/256)%256,h%256) end
@@ -18,7 +18,7 @@ Atlas.KINDS={
     {"home","Дома","home",0x62DC92,"ДОМА"},
     {"heist","Дела","heist",0xFF5E7A,"УГОН"},{"black","Чёрный рынок","market2",0xC9A2FF,"УГОН"},{"burgle","Дома для ограбления","mask",0xFFA24A,"УГОН",true},
     {"bank","Банки","bank",0xF7CB52,"ГОРОД"},{"arms","Оружие","arms",0xFF7A5C,"ГОРОД"},{"dealer","Автосалоны","dealer",0xFFB03A,"ГОРОД"},{"heli","Вертолёты","heli",0x7FDDEC,"ГОРОД"},
-    {"airport","Аэропорт","airport",0x7FDDEC,"ГОРОД"},{"park","LUNA SHORE","star",0xFF7FB0,"ГОРОД"},{"food","Рестораны","coffee",0xFFD479,"ГОРОД"},{"style","Одежда и часы","style",0xBE97FF,"ГОРОД"},{"store","Магазины","market",0x57D0A8,"МАГАЗИНЫ"},
+    {"airport","Аэропорт","airport",0x7FDDEC,"ГОРОД"},{"park","Автодром","race",0xFF7FB0,"ГОРОД"},{"food","Рестораны","coffee",0xFFD479,"ГОРОД"},{"style","Одежда и часы","style",0xBE97FF,"ГОРОД"},{"store","Магазины","market",0x57D0A8,"МАГАЗИНЫ"},
     {"shop","Мастерские","shop",0x66B8FF,"УГОН"},{"fence","Скупка машин","fence",0xFF8E62,"УГОН"},
     {"taxi","Такси","taxi",0xFFD04A,"ПОДРАБОТКИ",true},{"parcel","Посылки","parcel",0x5FD3C6,"ПОДРАБОТКИ",true},
     {"race","Гонки","race",0xF2F6FA,"АКТИВНОСТИ"},{"jump","Прыжки с парашютом","jump",0x74DAFF,"АКТИВНОСТИ"},{"drift","Дрифт","drift",0xD998FF,"АКТИВНОСТИ",true},{"radar","Радары","radar",0xFFE06A,"АКТИВНОСТИ",true},{"fish","Рыбалка","fish",0x8CC4FF,"АКТИВНОСТИ",true},
@@ -69,33 +69,9 @@ function Atlas.picture(sheet,K,x0,z0,z)
     end
     return P
 end
--- R97: LUNA SHORE lies west of the picture: drawn with frames in the colours of the map
-Atlas.WEST=1650
-Atlas.NORTH=2830 Atlas.HILLS={75601527009654,86803495322357} -- R107: the land north of the park: two pictures (tools/map/hills.py), x -2320..0..2320, z -4460..-1570
-function Atlas.shore(sheet,K,x0,z0,z)
-    local layer=Instance.new("Frame") layer.Name="LunaShore" layer.BackgroundTransparency=1 layer.Size=UDim2.fromScale(1,1) layer.ZIndex=z layer.Parent=sheet
-    local function f(ax,az,bx,bz,color,round,order,turn)
-        local i=Instance.new("Frame") i.BorderSizePixel=0 i.AnchorPoint=V2(.5,.5) i.Position=U(((ax+bx)/2-x0)*K,((az+bz)/2-z0)*K) i.Size=U((bx-ax)*K,(bz-az)*K) i.BackgroundColor3=rgb(color) i.ZIndex=z+(order or 0) i.Rotation=turn or 0
-        if round then local u=Instance.new("UICorner") u.CornerRadius=UDim.new(0,round*K) u.Parent=i end i.Parent=layer return i
-    end
-    f(-4545,835,-3375,3145,0xD9C9A0,90) f(-4520,860,-3400,3120,0x86B878,70) f(-3650,2030,-3412,3090,0xE6D3A0,40,1)
-    f(-3410,1826,-2930,1874,0xF7F8F9,nil,1) f(-4400,1827,-3400,1873,0xF7F8F9,10,1) f(-4320,2060,-3700,2960,0xC9CDD4,30,1) f(-4463,880,-4417,2980,0x9AA3AF,8,1) f(-4400,900,-4372,3010,0xE4E7EA,8,1)
-    local w=f(-3632,1258,-3488,1402,0xF4B6D0,80,2) f(-3622,1268,-3498,1392,0x86B878,70,3) f(-3568,1258,-3552,1402,0xE8486B,nil,4) f(-3632,1322,-3488,1338,0xE8486B,nil,4)
-    for i=0,3 do f(-4030,2240+i*120,-3990,2300+i*120,0xFFC24A,6,2) end
-    -- R99: the tower, the beach house, the terminal, and SOLITUDE in the sea
-    f(-3548,1592,-3452,1688,0xE9ECF0,14,3) f(-3576,2040,-3484,2088,0xE99A86,4,3) f(-3491,916,-3445,944,0xE9ECF0,4,3) f(-3564,931,-3506,989,0x8E98A5,29,2)
-    f(-4060-150,4270-156,-4060+150,4270+178,0xE6D3A0,140) f(-4060-112,4270-118,-4060+112,4270+142,0x86B878,105,1) f(-4102,4246,-4018,4294,0xF4F0E6,4,2) f(-4097,4206,-4035,4221,0x4FC3D9,4,2) f(-4087,4337,-4028,4396,0x8E98A5,30,2)
-    -- R106: CORAL BAY: the causeway, the beach, the streets, the houses, the villa, the slalom
-    f(2935,880,3500,920,0xF7F8F9,nil,1) f(3465,525,5575,1180,0xE6D3A0,60) f(3480,540,5560,956,0xE9DCC6,30,1) f(3480,880,5520,920,0xF7F8F9,10,3) f(3620,672,5320,708,0xF7F8F9,10,3) for _,x in ipairs({3640,4470,5300}) do f(x-17,690,x+17,900,0xF7F8F9,nil,2) end
-    f(3540,556,5520,664,0xA9CE8E,20,2) f(3664,716,4444,800,0xA9CE8E,10,2) f(4870,716,5278,864,0xA9CE8E,16,2) for i,x in ipairs({3724,3856,3990,4122,4254,4386}) do f(x-31,814,x+31,858,({0xF2C48E,0xF2DE9E,0x9FD8C4,0xF2A9AE,0xA9CBE8,0xBFA9E2})[i],8,3) end
-    f(4510,720,4850,860,0x5B616A,10,3) f(5322,935,5450,1064,0xA9CE8E,16,2) f(5346,987,5422,1033,0xF4F0E6,12,3) f(5366,1040,5414,1058,0x4FC3D9,8,3) f(5483,976,5541,1034,0x8E98A5,29,3) f(4462,955,4478,1307,0xB98D5E,nil,2) f(4438,1263,4502,1307,0xB98D5E,4,2) for _,x in ipairs({3800,3960,4120}) do f(x-4,442,x+4,545,0xB98D5E,nil,2) f(x+7,470,x+19,516,0xF4F6F8,6,2) end
-    -- R104: the bridge and the walls of BLACKROCK
-    f(-4399,460,-4373,900,0xF7F8F9,nil,1) f(-4480,40,-3980,470,0xA9AE9C,60) f(-4399,94,-4061,386,0xF7F8F9,16,1) f(-4373,120,-4087,360,0xA9AE9C,8,2) f(-4354,136,-4106,344,0x5B616A,4,3) f(-4346,144,-4114,336,0xB9BDBE,2,4) f(-4272,148,-4188,184,0x6E757E,2,5)
-    -- R107: the hills
-    for i,a in ipairs(Atlas.HILLS) do if a>0 then local p=Instance.new("ImageLabel") p.Name="Hills"..i p.BackgroundTransparency=1 p.BorderSizePixel=0 p.Image=id(a) p.ScaleType=Enum.ScaleType.Stretch p.Position=U((-4640+i*2320-x0)*K,(-4460-z0)*K) p.Size=U(2320*K+.4,2890*K+.4) p.ZIndex=z p.Parent=layer end end
-    f(-657,-1574,-623,-1284,0x93A0AD,nil,1) f(883,-1574,917,-1384,0x93A0AD,nil,1)
-    return layer
-end
+-- R120: one picture of the whole land (tools/map/whole.py): the city, the hills, the islands. It used to end at the river, what came later was
+-- laid over it as coloured frames.
+Atlas.WEST,Atlas.NORTH=0,0
 -- a round sign with a drawing
 function Atlas.sign(parent,name,color,size,class)
     local b=Instance.new(class or "Frame") b.BorderSizePixel=0 b.AnchorPoint=V2(.5,.5) b.Size=U(size,size) b.BackgroundColor3=rgb(color)
@@ -131,10 +107,10 @@ function Atlas.open(c)
     local view=box(root,0,0,W,viewH,Atlas.WATER,0) view.Name="MapView" view.ClipsDescendants=true view.Active=true
     local sheet=box(view,0,0,Atlas.W*K,Atlas.H*K,Atlas.WATER,1) sheet.Name="MapSheet"
     local zoomer=Instance.new("UIScale") zoomer.Parent=sheet
-    local pic=Atlas.picture(sheet,K,Atlas.X0,Atlas.Z0,1) pic.soft=G.quality<=2 Atlas.shore(sheet,K,Atlas.X0,Atlas.Z0,1)
+    local pic=Atlas.picture(sheet,K,Atlas.X0,Atlas.Z0,1) pic.soft=G.quality<=2
     -- names of the quarters, the same size at every zoom
     local quarters={}
-    for _,n in ipairs({{"ЦЕНТРАЛЬНЫЙ ПАРК",-500,-700},{"МИДТАУН",-240,1480},{"ВЕСТ-САЙД",-2380,1480},{"LUNA SHORE",-3960,1500},{"MAPLE HILLS",380,-1980},{"SKYLINE DRIVE",-1000,-3080},{"BLACKROCK",-4230,560},{"CORAL BAY",4490,800},{"ИСТ-САЙД",2280,2230},{"ТАЙМС-СКВЕР",-1010,2230},{"ПЛЯЖ",3230,1090},{"LIBERTY FIELD",5600,3480},{"ИСТ-РИВЕР",3620,2350}}) do
+    for _,n in ipairs({{"ЦЕНТРАЛЬНЫЙ ПАРК",-500,-700},{"МИДТАУН",-240,1480},{"ВЕСТ-САЙД",-2380,1480},{"APEX ISLAND",-3960,1960},{"MAPLE HILLS",380,-1980},{"SKYLINE DRIVE",-1000,-3080},{"BLACKROCK",-4230,560},{"CORAL BAY",4490,800},{"ИСТ-САЙД",2280,2230},{"ТАЙМС-СКВЕР",-1010,2230},{"ПЛЯЖ",3230,1090},{"LIBERTY FIELD",5600,3480},{"ИСТ-РИВЕР",3620,2350}}) do
         local a,b=(n[2]-Atlas.X0)*K,(n[3]-Atlas.Z0)*K
         local t=text(sheet,a,b,260,24,n[1],max(13,ceil(12/q)),0xEAF2F8,mid,black) t.AnchorPoint=V2(.5,.5) t.ZIndex=3 t.TextTransparency=.12 t.TextTruncate=Enum.TextTruncate.None
         local s=Instance.new("UIStroke") s.Color=rgb(0x16202B) s.Thickness=2 s.Transparency=.35 s.Parent=t
