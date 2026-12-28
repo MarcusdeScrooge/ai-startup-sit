@@ -311,7 +311,7 @@ local function flat(key,id,title,price,x,z,turn,bw,bd,y,door,o)
     local wide=o and (o.wide or o.wing and 113.5) or 66
     local shift=o and o.wing and -24 or 0
     local f={key=key,id=id,title=title,price=price,bw=bw,bd=bd,y=y,wide=wide,mid=mid,
-        base=mid*CFrame.new(shift,0,-bd/2+21.4),door=door,wing=o and o.wing,look=o and o.look,gate=o and o.gate,room=o and o.room,tall=o and o.tall or 15,perk=o and o.perk} -- gate: the car park, where the road is near
+        base=mid*CFrame.new(shift,0,-bd/2+21.4),door=door,wing=o and o.wing,look=o and o.look,gate=o and o.gate,room=o and o.room,tall=o and o.tall or 15,perk=o and o.perk,porch=o and o.porch,under=o and o.under,start=o and o.start,outer=o and o.outer,desc=o and o.desc} -- gate: the car park, where the road is near
     R.flats[#R.flats+1]=f R.flatBy[key]=f
 end
 local function at(x,z,turn) return CFrame.new(R.origin+x,0,z)*CFrame.Angles(0,turn*math.pi/2,0) end
@@ -336,6 +336,17 @@ local function villa(lot,id,title,price,turn,ox,oz,gate,look)
 end
 villa(31,"cedar","CEDAR HOUSE",520000,2,0,-24,{34.5,-5.2},"oak")
 villa(30,"manor","WHITE MANOR",1150000,2,0,-24,{35.4,11.3},"white")
+-- R99: homes of LUNA SHORE (module Luna, tools/rooms/shore.py, board.py): the better the place, the view and the rooms, the higher the price.
+-- porch: the entrance of a smaller class; under: the car park beside the axis of the house (two flats in one tower); outer: the house comes as a baked model
+flat("salt","salt","SALT STUDIO",48000,-3530,2064,2,92,48,26,at(-3530,2039.1,0),{room="room_salt",tall=12,wide=38,look="white",gate=at(-3557,2039.4,0),outer="house_salt",desc="LUNA SHORE, прямо на пляже: белая студия с досками для сёрфинга, море под балконом"})
+flat("carousel","carousel","CAROUSEL",340000,-3500,1640,0,96,96,132,at(-3510,1688.4,2),{room="room_carousel",look="oak",gate=at(-3466,1688.4,2),porch=4,desc="LUNA SHORE, башня TIDE, 10 этаж: лошадь с карусели посреди гостиной, за окном огни парка"})
+flat("horizon","horizon","HORIZON PENTHOUSE",1800000,-3500,1640,3,96,96,300,at(-3451.6,1624,3),{room="room_horizon",tall=31,look="white",gate=at(-3451.6,1658,3),porch=4,start={-3428,1658,math.pi},under=CFrame.new(0,0,200),desc="LUNA SHORE, верх башни TIDE: два этажа, бассейн у стекла, стена-аквариум, весь Манхэттен в окне и своя площадка на крыше"})
+do -- SOLITUDE: base = the middle of the hall, its glass looks north at the lights of LUNA SHORE and Manhattan; gate = the private terminal on LUNA SHORE
+    local base=at(-4060,4270,0)*CFrame.new(0,1,0)
+    R.flats[#R.flats+1]={key="isle",id="isle",title="SOLITUDE",price=4500000,villa=true,isle=true,base=base,mid=base,bw=84,bd=48,y=1,wide=82,deep=44,tall=24,room="room_isle",outer="house_isle",look="white",
+        desc="Частный остров в открытом море. Дом с маяком, бассейн, пляж. Попасть можно только на вертолёте: площадка у терминала на LUNA SHORE",
+        door=base*CFrame.new(2.4,-.9,23.6)*CFrame.Angles(0,math.pi,0),gate=at(-3447.4,931.6,3),start={-3428,940,math.pi}} R.flatBy.isle=R.flats[#R.flats]
+end
 -- R92: AURORA, the restaurant in a tower of the same street as the first homes: a storey open to the city like a flat, but nobody's
 R.aurora={key="lot148",id="aurora",title="AURORA",bw=106,bd=94,y=180,wide=66,tall=15,mid=at(593,1176,0)+Vector3.new(0,180,0),base=at(593,1176,0)*CFrame.new(0,180,-47+21.4),door=at(593,1127.4,0),room="room_aurora"}
 R.flatBy.lot148=R.aurora

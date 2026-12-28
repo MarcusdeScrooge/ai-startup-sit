@@ -5,7 +5,7 @@ local C,V,A=CFrame.new,Vector3.new,CFrame.Angles
 local M=Enum.Material
 local pi,sin,cos,abs,min,max,floor=math.pi,math.sin,math.cos,math.abs,math.min,math.max,math.floor
 local function rgb(h) return Color3.fromRGB(floor(h/65536)%256,floor(h/256)%256,h%256) end
-local MATS={neon=M.Neon,smooth=M.SmoothPlastic,metal=M.SmoothPlastic,wood=M.WoodPlanks,fabric=M.Fabric}
+local MATS={neon=M.Neon,smooth=M.SmoothPlastic,metal=M.SmoothPlastic,wood=M.WoodPlanks,fabric=M.Fabric,glass=M.Glass,grass=M.Grass,sand=M.Sand,rock=M.Rock}
 -- ------------------------------------------------------------------------------------------------ models of tools/luna
 local kits={}
 local function kit(name)
@@ -25,7 +25,7 @@ Park.kit=kit
 local function clone(e,cf,parent,color,shadow)
     local p=e.part:Clone() for _,d in ipairs(p:GetChildren()) do d:Destroy() end
     p.Name=e.name p.Anchored=true p.CanCollide=false p.CanTouch=false p.CanQuery=false p.CastShadow=shadow==true
-    p.TextureID="" p.Color=color or e.color p.Material=MATS[e.mat] or M.SmoothPlastic if e.mat=="metal" then p.Reflectance=.06 end
+    p.TextureID="" p.Color=color or e.color p.Material=MATS[e.mat] or M.SmoothPlastic if e.mat=="metal" then p.Reflectance=.06 elseif e.mat=="glass" then p.Transparency=.5 p.Reflectance=.1 end
     p.Size=e.size p.CFrame=cf*e.cf p.Parent=parent return p
 end
 -- all pieces of a model; only/skip: names; tint: {name=colour}. Answers a list {part, place in the model}
@@ -64,18 +64,19 @@ function Park.client(c)
     local clock=c.now or function() return workspace:GetServerTimeNow() end
     local function rich() return (G.quality or 2)>=3 end
     -- ===== the ground: solid for cars at once, its look too
-    local LOOK={Ground={0x6F8F62,M.Grass},Road={0x3A3E44,M.Asphalt},Sand={0xD9C49A,M.Sand},Rail={0xB9B6AC,M.Concrete},Step={0xB98A5A,M.WoodPlanks}}
+    local LOOK={Ground={0x6F8F62,M.Grass},Road={0x3A3E44,M.Asphalt},Sand={0xD9C49A,M.Sand},Rail={0xB9B6AC,M.Concrete},Step={0xB98A5A,M.WoodPlanks},Core={0x34505E,M.Glass}}
     local base=Instance.new("Folder") base.Name="NYDLunaBase" base.Parent=top K.base=base
     Luna.deck(function(kind,cf,size)
+        if kind=="Isle" or kind=="Shore" then R.space.add(O*cf,size,kind=="Isle" and M.Grass or M.Sand,nil,nil,false) return end -- R99: SOLITUDE is drawn by its model
         local floor_=kind=="Ground" or kind=="Road" or kind=="Sand"
         local w=O*cf local q=LOOK[kind]
         if kind~="Step" then R.space.add(w,size,floor_ and q[2] or M.Concrete,nil,nil,not floor_) end
         local low=kind=="Rail" and (size.Y>5.9 or size.X==size.Z or size.Y<5 and size.X<34 and size.X>20 and size.Z<9) -- the hearts of posts, stalls and ramps are only felt
         if low then return end
         local color=q[1] if G.winter then if kind=="Ground" then color=0xD6DEE6 elseif kind=="Sand" then color=0xCFC8B8 end end
-        part(base,w,size,color,G.winter and kind=="Ground" and M.Snow or q[2]).Name="LS_"..kind
+        local p=part(base,w,size,color,G.winter and kind=="Ground" and M.Snow or q[2]) p.Name="LS_"..kind if kind=="Core" then p.Reflectance=.16 end
     end)
-    part(base,O*C(-4300,-16.4,1990),V(2900,4,4200),0x16323B) -- the dark bed of the river
+    part(base,O*C(-4300,-16.4,2690),V(2900,4,5600),0x16323B) -- the dark bed of the river
     -- the causeway: white lines, lamps
     for x=-2950,-3390,-40 do part(base,O*C(x,.03,Luna.GATE),V(20,.05,.5),0xF5C265) end
     for _,s in ipairs({-1,1}) do part(base,O*C(-3168,.03,Luna.GATE+s*28),V(464,.05,.5),0xD5D4C9) part(base,O*C(-3168,-7,Luna.GATE+s*20),V(464,8,5),0x6F7478,M.Concrete) end
@@ -97,18 +98,55 @@ function Park.client(c)
         chairs={} for i=1,16 do chairs[i]=raise("r97_swing",s,base,{only=set("chair chain"),tint={chair=({0x3FA7D6,0xE8486B,0xFFC24A,0x7A5CFF})[(i-1)%4+1]}}) end
         raise("r97_gate",O*C(-3424,0,Luna.GATE)*A(0,pi/2,0),base,{shadow=true})
         for _,k in ipairs({-1,1}) do local b=part(base,O*C(-3424+k*2.3,36,Luna.GATE),V(.6,8,46),0x1B1E33) text(b,k>0 and N.Right or N.Left,"LUNA SHORE",0xFFE08A,Enum.Font.FredokaOne,{ppu=20,far=1500}) part(base,O*C(-3424+k*2.4,31.6,Luna.GATE),V(.5,.5,46),0xFF4FA3,M.Neon) end
+        -- R99: TIDE TOWER, the terminal of SOLITUDE and the island itself
+        raise("r99_tide",O*C(Luna.TIDE.x,0,Luna.TIDE.z),base,{skip=set("rail lit"),shadow=true}) K.lit=raise("r99_tide",O*C(Luna.TIDE.x,0,Luna.TIDE.z),base,{only=set("lit")}) for _,q in ipairs(K.lit) do q.p.Transparency=1 end
+        raise("r99_terminal",O*C(Luna.TERMINAL.x,0,Luna.TERMINAL.z),base,{shadow=true})
+        local list=raise("r99_isle",O*C(Luna.ISLE.x,0,Luna.ISLE.z),base) if G.winter then for _,q in ipairs(list) do if q.name=="lawn" then q.p.Color=rgb(0xDDE4EA) q.p.Material=M.Snow end end end
+        local sign=part(base,O*C(-3468,15.6,944.4),V(26,3,.4),0x1B1E33) text(sign,N.Back,"SOLITUDE  •  ТЕРМИНАЛ",0xFFE08A,Enum.Font.GothamBlack) local sign2=part(base,O*C(Luna.TIDE.x,20.4,Luna.TIDE.z+58.4),V(30,4,.6),0x1B1E33) text(sign2,N.Back,"TIDE TOWER",0xFFF4E2,Enum.Font.GothamBlack)
+        local top_=O*C(Luna.ISLE.x+59,81.9,Luna.ISLE.z+6) K.beacon=part(base,top_,V(3.2,3.2,3.2),0xFFF0C8,M.Neon,{shape=Enum.PartType.Ball})
+        local h=part(base,top_,V(.2,.2,.2),0,nil,{alpha=1}) K.lantern=h K.rays={}
+        for i=0,1 do
+            local u,w=Instance.new("Attachment"),Instance.new("Attachment") u.Parent=h w.Position=A(0,i*pi,0)*V(0,-14,-460) w.Parent=h
+            local r=Instance.new("Beam") r.Attachment0=u r.Attachment1=w r.Width0=2.6 r.Width1=54 r.FaceCamera=true r.LightEmission=1 r.LightInfluence=0 r.Color=ColorSequence.new(rgb(0xFFEBC0)) r.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,.42),NumberSequenceKeypoint.new(.25,.8),NumberSequenceKeypoint.new(1,1)}) r.Segments=1 r.Enabled=false r.Parent=h K.rays[#K.rays+1]=r
+        end
         K.ready=true
+    end
+    -- R99: far away a handful of boxes stands for a house with thousands of triangles (called by Estate)
+    local stand={}
+    function G.farHouse(id,on)
+        local f=stand[id]
+        if on and not f then
+            f=Instance.new("Folder") f.Name="LS_Far_"..id stand[id]=f
+            if id=="isle" then
+                local o=O*C(Luna.ISLE.x,1,Luna.ISLE.z) local function mast(y0,y1,r,color) part(f,o*C(59,(y0+y1)/2,6)*A(0,0,pi/2),V(y1-y0,r*2,r*2),color,nil,{shape=Enum.PartType.Cylinder}) end
+                mast(-1,26,6.8,0xF3EFE6) mast(26,40,6.2,0x1F4A40) mast(40,54,5.7,0xF3EFE6) mast(54,66,5.3,0x1F4A40) mast(66,77,4.9,0xF3EFE6) mast(77,86,3.4,0xCFE6EE) mast(86,90,3.6,0x4F8A7A)
+                part(f,o*C(0,12,0),V(83,25,47),0xD9CCB4) part(f,o*C(0,25.1,-3),V(98,1.3,66),0xFFFFFF) part(f,o*C(-16,32.4,-3),V(46,13.4,32),0x6A4630) part(f,o*C(-16,40,-3),V(51,1,37),0xFFFFFF) part(f,o*C(-6,-.2,-56.6),V(62,.6,15),0x35B4C8) part(f,o*C(0,-.4,-35.5),V(104,.7,27),0xD9CCB4)
+            else
+                local o=O*C(Luna.BOARDWALK.x,0,Luna.BOARDWALK.z) for i,color in ipairs({0xF6F3EA,0xA9D3C6,0xE99A86}) do part(f,o*C(0,-6.5+i*13,0),V(92,13,48),color) end
+                for _,q in ipairs({0,pi}) do part(f,o*A(0,q,0)*C(0,46,-13.4),V(98,13,27),0x2F7F86,nil,{wedge=true}) end part(f,o*C(43,34,21)*A(0,0,pi/2),V(68,14,14),0xF6F3EA,nil,{shape=Enum.PartType.Cylinder})
+            end
+        end
+        if f and (f.Parent~=nil)~=on then f.Parent=on and base or nil end
     end
     -- ===== the park near by
     local function lampPost(f,x,z,lit) raise("r97_lamp",O*C(x,0,z),f) if lit then part(f,O*C(x,14.4,z),V(.3,.3,.3),0xFFE9BE,nil,{alpha=1,light=30,power=1.2}) end end
     local BUILD={}
     local function pause() c.breathe() end
+    function BUILD.isle(f) -- SOLITUDE near by: palms round the lawn, a landing stage, torches
+        local n=({7,11,16,20})[G.quality or 2] or 11 local o=O*C(Luna.ISLE.x,0,Luna.ISLE.z)
+        for i=0,n-1 do
+            local a=.62+i/n*4.35 local r=Luna.shore(a)+((i%3==0) and 7 or -7-(i%2)*5) local at=o*A(0,-a,0)*C(r,(i%3==0) and -1.4 or .2,0)
+            if ((at.Position-(O*C(Luna.ISLE.pad[1],0,Luna.ISLE.pad[2])).Position)*V(1,0,1)).Magnitude>39 then raise("r99_palm",at*A(0,i*2.4,0),f,{shadow=true}) end if i%4==3 then pause() end
+        end
+        local a=3.3 local q=o*A(0,-a,0)*C(Luna.shore(a),0,0) part(f,q*C(38,-3.4,0),V(64,.6,8),0x9A7B58,M.WoodPlanks) for k=0,5 do for _,s in ipairs({-1,1}) do part(f,q*C(10+k*11.6,-5.6,s*3.9),V(.9,6.6,.9),0x6B4A2C,M.Wood) end end
+        for k=0,7 do local a2=.7+k*.62 local p=o*A(0,-a2,0)*C(Luna.shore(a2)-3,0,0) part(f,p*C(0,1.9,0),V(.35,3.8,.35),0x2B2F36,M.Metal) part(f,p*C(0,4,0),V(.7,.7,.7),0xFFC46A,M.Neon,{light=k%2==0 and 24 or nil,power=1}) end
+    end
     function BUILD.park(f)
         local paving=G.winter and 0xC9CDD2 or 0xC9BFAE
         part(f,O*C(-3780,.05,1802),V(740,.14,50),paving,M.Pavement) part(f,O*C(-3560,.06,1480),V(110,.12,600),paving,M.Pavement) part(f,O*C(-3700,.07,1420),V(190,.12,440),paving,M.Pavement)
         part(f,O*C(-4060,.05,1690),V(330,.14,190),paving,M.Pavement) part(f,O*C(-3780,.05,1897),V(740,.14,46),paving,M.Pavement)
         for x=-3440,-4370,-40 do part(f,O*C(x,.09,Luna.GATE),V(20,.05,.5),0xF5C265) end
-        pause()
+        raise("r99_tide",O*C(Luna.TIDE.x,0,Luna.TIDE.z),f,{only=set("rail")}) part(f,O*C(-3490,.08,1722),V(96,.14,68),paving,M.Pavement) pause()
         for i,k in ipairs(Luna.KIOSKS) do
             raise("r97_kiosk",O*C(k.x,0,k.z),f,{tint={aw1=k.tint},shadow=true})
             local b=part(f,O*C(k.x,15,k.z+3.4),V(15,3.6,.5),0x1B1E33) text(b,N.Back,k.name,0xFFF4E2,Enum.Font.FredokaOne) part(f,O*C(k.x,13,k.z+3.4),V(15,.3,.6),k.tint,M.Neon)
@@ -140,7 +178,7 @@ function Park.client(c)
         pause()
         -- benches, tubs, trees
         for i=0,8 do local x=-3490-i*62 for _,z in ipairs({1829,1871}) do part(f,O*C(x,1.6,z),V(8,.4,2.2),0x9A6236,M.WoodPlanks) part(f,O*C(x,.8,z),V(6,1.6,1),0x2B2F48,M.Metal) end end
-        if G.tree then local n=0 for _,q in ipairs({{-3440,1000},{-3440,1090},{-3450,1180},{-3440,1500},{-3440,1590},{-3450,1690},{-3600,900},{-3700,910},{-3800,900},{-3900,900},{-4000,910},{-4100,900},{-4200,905},{-4300,900},{-4340,1000},{-4345,1700},{-3800,1010},{-3790,1700},{-4180,1740},{-4240,1745},{-4300,1740}}) do n+=1 if rich() or n%2==0 then G.tree(f,O*C(q[1],0,q[2]),24+n%4*3,n*13) end if n%5==0 then pause() end end end
+        if G.tree then local n=0 for _,q in ipairs({{-3470,1010},{-3470,1090},{-3470,1180},{-3600,900},{-3700,910},{-3800,900},{-3900,900},{-4000,910},{-4100,900},{-4200,905},{-4300,900},{-4340,1000},{-4345,1700},{-3800,1010},{-3790,1700},{-4180,1740},{-4240,1745},{-4300,1740}}) do n+=1 if rich() or n%2==0 then G.tree(f,O*C(q[1],0,q[2]),24+n%4*3,n*13) end if n%5==0 then pause() end end end
         -- guests: they stand at the stalls and look up at the wheel
         K.guests={} for i,q in ipairs({{-3500,1812,pi,"idle"},{-3533,1813,pi+.2,"phone"},{-3556,1811,pi,"talk"},{-3623,1812,pi,"idle"},{-3655,1813,pi-.2,"phone"},{-3590,1440,.4,"idle"},{-3585,1444,2.4,"talk"},{-3720,1590,0,"phone"},{-3876,1812,pi,"idle"},{-4050,1620,0,"talk"}}) do
             if i<=(({3,5,8,10})[G.quality or 2]) then local ok,a=pcall(c.Peds.actor,f,90+i,O*C(q[1],.1,q[2])*A(0,q[3]+pi,0),q[4]) if ok and a then K.guests[#K.guests+1]=a end pause() end
@@ -181,6 +219,7 @@ function Park.client(c)
         for i=0,5 do lampPost(f,-3650,2130+i*170,i%2==0) end for _,z in ipairs({2080,2960}) do lampPost(f,-4330,z,true) lampPost(f,-3690,z,true) end
         if G.tree then for i=0,9 do G.tree(f,O*C(-3664,0,2170+i*88),25+i%3*3,i*17+5) if i%4==3 then pause() end end end
         for i=0,8 do line(-3590+i*15,1950,.4,40) end
+        for i,q in ipairs({{-3592,2100},{-3468,2104},{-3596,2048},{-3464,2052},{-3560,2126},{-3500,2128}}) do raise("r99_palm",O*C(q[1],0,q[2])*A(0,i*1.9,0),f,{shadow=true}) end -- R99: round BOARDWALK HOUSE
     end
     local function zone(name,on)
         local z=K.zones[name]
@@ -188,7 +227,7 @@ function Park.client(c)
             local f=Instance.new("Folder") f.Name="NYDLuna_"..name K.zones[name]={f=f} f.Parent=top
             task.spawn(function() local ok,err=pcall(BUILD[name],f) if not ok and f.Parent then warn("[NYD] luna "..name..": "..tostring(err)) end if K.zones[name] and K.zones[name].f==f then K.zones[name].done=true end end)
         elseif not on and z and z.done then
-            z.f:Destroy() K.zones[name]=nil if name=="park" then K.ducks=nil K.guests=nil K.music=nil else K.lamps=nil K.board=nil K.flame=nil end
+            z.f:Destroy() K.zones[name]=nil if name=="park" then K.ducks=nil K.guests=nil K.music=nil elseif name=="south" then K.lamps=nil K.board=nil K.flame=nil end
         end
     end
     -- ===== moving parts
@@ -336,11 +375,14 @@ function Park.client(c)
         if frame%15==0 and K.ready then
             zone("park",far2<(K.zones.park and 760 or 620)^2 and z<2300) zone("south",far2<(K.zones.south and 760 or 620)^2 and z>1500)
             K.active=far2<700^2
+            local ix,iz=x-Luna.ISLE.x,z-Luna.ISLE.z local isle2=ix*ix+iz*iz zone("isle",isle2<(K.zones.isle and 1000 or 860)^2)
+            local hh=G.light and G.light.hour and G.light.hour() or 12 local dark=hh>=17.6 or hh<6.2 if dark~=K.dark then K.dark=dark for _,q in ipairs(K.lit or {}) do q.p.Transparency=dark and 0 or 1 end for _,r in ipairs(K.rays or {}) do r.Enabled=dark end end
             hue=(hue+.02)%1 if far2<2600^2 and frame%30==0 then for _,q in ipairs(wheel.rim) do if q.name=="led" then q.p.Color=Color3.fromHSV(hue,.62,1) elseif q.name=="ledb" then q.p.Color=Color3.fromHSV((hue+.45)%1,.55,1) end end end
             if K.music then local v=G.muted and 0 or .3 if K.music.Volume~=v then K.music.Volume=v end end
             local h=G.light and G.light.hour and G.light.hour() -- a salute over the water every evening
             if h and h>=21 and h<21.35 and far2<2600^2 then if not salute and G.rise and G.rise.salute then salute=true G.rise.salute({mid=O*C(-3350,0,1500),y=40}) task.delay(3,function() G.rise.salute({mid=O*C(-3340,0,2100),y=60}) end) end elseif h and h>22 then salute=nil end
         end
+        if K.dark and K.lantern and (frame%2==0 or (G.quality or 2)>=3) then K.lantern.CFrame=C(K.lantern.Position)*A(0,now*.5%(2*pi),0) end
         local ride=eyes(now)
         if K.ducks and (K.tir or far2<1 and frame%2==0) then
             table.clear(parts) table.clear(frames) for _,d in ipairs(K.ducks) do push(d.list,(duckAt(d,now))) end if #parts>0 then workspace:BulkMoveTo(parts,frames,Enum.BulkMoveMode.FireCFrameChanged) end

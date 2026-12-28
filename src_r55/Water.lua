@@ -110,7 +110,7 @@ function Water.world(R,players,rootOf,tell)
             T:FillBlock(C(X+(x+a)/2,-10,(z+b)/2),V(a-x,8,b-z),M.Water)
         end end
     end
-    river(-4664,-2932,-1572,4524) river(-6200,-4664,-200,4200) -- R97: round LUNA SHORE
+    river(-4664,-2932,-1572,5600) river(-6200,-4664,-200,5600) -- R97: round LUNA SHORE, R99: and round SOLITUDE
     river(4664,7652,1000,1500) river(4664,7652,3700,4200) river(6900,7652,1500,3700) -- around LIBERTY FIELD
     local b=R.beach
     if b then -- the land of the beach house stays dry: its ground is a solid slab down to -6.1, only its edges stand in the water
@@ -125,7 +125,7 @@ function Water.world(R,players,rootOf,tell)
         end
     end
     -- who fell off the quay swims, and after a while he is pulled out: the wall is too high to climb
-    local wet={}
+    local wet,home={},{}
     task.spawn(function()
         while true do
             task.wait(.5)
@@ -135,15 +135,17 @@ function Water.world(R,players,rootOf,tell)
                 local x=pos and pos.X-X
                 local inside=pos and h and h.Health>0 and p:GetAttribute("OnFoot") and not root.Anchored and pos.Y<-2.6 and pos.Y>-30 and math.abs(x)>2938
                     and not (b and x>b[1] and x<b[3]+8 and pos.Z>b[2] and pos.Z<b[4])
+                local isle=pos and (x+4060)^2+(pos.Z-4270)^2<270^2 -- R99: at SOLITUDE one bathes as long as one likes
+                if isle and not (h and p:GetAttribute("Flying")) then home[p]=true elseif pos and pos.Y>0 then home[p]=nil end if isle then inside=false end
                 wet[p]=inside and (wet[p] or 0)+.5 or nil
                 if inside and wet[p]>=6 then
                     wet[p]=nil
                     root.AssemblyLinearVelocity=Vector3.zero
-                    root.CFrame=x<-3330 and pos.Z>820 and pos.Z<3160 and C(X-3450,4,math.clamp(pos.Z,2100,2900)) or C(X+(x>0 and 2912 or -2912),4,math.clamp(pos.Z,-1500,4440))
-                    tell(p,"ВАС ВЫТАЩИЛИ НА НАБЕРЕЖНУЮ")
+                    root.CFrame=home[p] and C(X-4060,5,4400) or x<-3330 and pos.Z>820 and pos.Z<3160 and C(X-3450,4,math.clamp(pos.Z,2100,2900)) or C(X+(x>0 and 2912 or -2912),4,math.clamp(pos.Z,-1500,4440))
+                    tell(p,home[p] and "ТЕЧЕНИЕ ВЕРНУЛО ВАС НА ОСТРОВ" or "ВАС ВЫТАЩИЛИ НА НАБЕРЕЖНУЮ")
                 end
             end
-            for p in pairs(wet) do if not p.Parent then wet[p]=nil end end
+            for p in pairs(wet) do if not p.Parent then wet[p]=nil end end for p in pairs(home) do if not p.Parent then home[p]=nil end end
         end
     end)
 end

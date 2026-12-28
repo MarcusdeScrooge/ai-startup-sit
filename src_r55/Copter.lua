@@ -27,9 +27,14 @@ Copter.decks={
     studio={-427,203,1181,foot=188},loft={-1025,172,1184,foot=158},penthouse={-110,298,1178,foot=284},hudson={-2370,870,4064,foot=776},
     park432={1420,1060,663,foot=1045},chrysler={1640,632,3102,side={1640,3066}},empire={-71,680,4100,side={-71,4066}},
     parktower={-1015,1205,245,foot=1190},beach={3150,.42,1409,garden=true},
+    horizon={-3500,356,1640,foot=345}, -- R99: TIDE TOWER; SOLITUDE and its terminal on LUNA SHORE: round pads on the ground
+    isle={-4057.6,.42,4366,garden=true,pad=true},terminal={-3535,.42,960,garden=true,pad=true,of="isle"},
     brick={885,162,813,foot=146},kyoto={250,246,2128,foot=230},duplex={-715,302,1978,foot=286}, -- R92 -- R80: the pad in the garden; the platform in the sea is gone
 }
 Copter.DECK=66
+-- R99: the air taxi. SOLITUDE is reached only through the air: who has no machine of his own is flown there and back
+Copter.TAXI={there={to="isle",from="terminal",cost=1500,title="SOLITUDE"},back={to="terminal",from="isle",cost=0,title="LUNA SHORE"}}
+Copter.FLIGHT=15
 Copter.REPAIR=5000
 Copter.center=V(6415,0,2905)
 Copter.stands={V(6270,1.2,2890),V(6415,1.2,2890),V(6560,1.2,2890)}
@@ -126,6 +131,29 @@ function Copter.server(c)
         local here=q and (q.x-X-d[1])^2+(q.z-d[3])^2<40^2
         toHome(p,list[here and at%#list+1 or math.max(at,1)])
     end
+    function S.lend(p,id) -- his own machine comes to another pad that belongs to his home (the terminal of SOLITUDE)
+        local h=shelf(p) local d=Copter.decks[id] if not h or not d or S.fly[p] then return end
+        if not h.on or not h.own[h.on] or h.on==Copter.BIKE.id then tell(p,"note","ВЕРТОЛЁТ МОЖНО КУПИТЬ В SKYLINE HELI, В АЭРОПОРТУ") return end
+        h.at={d[1],d[2]+.05,d[3],0} touch(p) show(p)
+    end
+    S.taxis={}
+    function S.taxi(p,way,free,after)
+        local w=Copter.TAXI[way] local root,hum=c.rootOf(p) if not w or S.taxis[p] or S.fly[p] or not root or not hum or hum.Health<=0 or p:GetAttribute("OnFoot")~=true or p:GetAttribute("InScene") or p:GetAttribute("Ride") then return false end
+        if c.stars(p)>0 then tell(p,"note","С РОЗЫСКОМ АЭРОТАКСИ НЕ ВЗЛЕТИТ. СНАЧАЛА ОТОРВИТЕСЬ ОТ ПОЛИЦИИ") return false end
+        if not free and w.cost>0 and not c.Economy.spend(p,w.cost,"airtaxi") then tell(p,"note","АЭРОТАКСИ СТОИТ $"..w.cost) return false end
+        pcall(function() hum:UnequipTools() end) hum.Sit=false
+        local at=S.lifts[w.to] local flight={way=way,t=os.clock()} S.taxis[p]=flight
+        for _,k in ipairs({"InApartment","InParking"}) do p:SetAttribute(k,false) end
+        root.AssemblyLinearVelocity=Vector3.zero root.Anchored=true root.CFrame=at p:SetAttribute("Taxi",way)
+        function flight.done()
+            if S.taxis[p]~=flight then return end
+            S.taxis[p]=nil if not p.Parent then return end p:SetAttribute("Taxi",nil)
+            local r,h2=c.rootOf(p) if r and h2 and h2.Health>0 then r.CFrame=at r.Anchored=false if after then after(p) end end
+        end
+        task.delay(Copter.FLIGHT,flight.done)
+        return true
+    end
+    function S.skip(p) local f=S.taxis[p] if f and os.clock()-f.t>1.6 then f.done() end end
     local function atCenter(p)
         local root=c.rootOf(p)
         return p:GetAttribute("OnFoot")==true and root and (root.Position-V(X+6415,0,2960)).Magnitude<330
@@ -171,7 +199,7 @@ function Copter.server(c)
         local t=os.clock() local dt=t-f.t
         if dt<.04 then return end
         local b={x=x,y=y,z=z}
-        if y<-8 or y>Copter.CEILING+25 or x<X-4900 or x>X+8000 or z<-3300 or z>6300 or not Copter.legal(f.m,f,b,min(dt,2)) then
+        if y<-8 or y>Copter.CEILING+25 or x<X-5150 or x>X+8000 or z<-3300 or z>6300 or not Copter.legal(f.m,f,b,min(dt,2)) then
             f.bad+=1
             if f.bad>=6 then f.bad=0 f.t=t tell(p,"back",f.x,f.y,f.z,f.yaw) end
             return
@@ -242,6 +270,7 @@ function Copter.server(c)
         elseif op=="land" then S.land(p,a,b,d,e)
         elseif op=="crash" then S.crash(p)
         elseif op=="rocket" then S.rocket(p,a)
+        elseif op=="skip" then S.skip(p)
         elseif op=="ready" then show(p) end
     end)
     -- ---------- the decks themselves: real parts, so that a machine, its pilot and his guests stand on them
@@ -261,11 +290,26 @@ function Copter.server(c)
             return r
         end
         if d.garden then -- the pad is part of the garden (module Villa): only a post to call the machine to
-            local post=at*C(-29,0,8)
+            if d.pad then -- R99: a round pad of its own: rim, circle, letter, lamps, a sock for the wind
+                local function disc(y,r,h,x,color,mat,ghost) part(at*C(0,y,0)*A(0,0,pi/2),h,r*2,r*2,color,mat,ghost).Shape=Enum.PartType.Cylinder end
+                disc(-.62,29,1.2,0,0xE8B820,M.Metal) disc(-.6,28.2,1.24,0,0x3A4047,M.Concrete)
+                for k=0,31 do local a=k*pi/16 part(at*A(0,a,0)*C(0,.05,-21.5),4.3,.06,1.2,0xF4F6F8,M.SmoothPlastic,true) end
+                for _,q in ipairs({-1,1}) do part(at*C(q*5.4,.05,0),2.4,.06,17,0xF4F6F8,M.SmoothPlastic,true) end part(at*C(0,.05,0),9,.06,2.4,0xF4F6F8,M.SmoothPlastic,true)
+                for k=0,9 do local a=k*pi/5 local p=part(at*A(0,a,0)*C(0,.3,-28.6),.8,.6,.8,0x62F0A0,M.Neon,true) if k%2==0 then local l=Instance.new("PointLight") l.Color=Color3.fromRGB(120,255,190) l.Range=18 l.Brightness=.9 l.Shadows=false l.Parent=p end end
+                local pole=at*C(26,0,-26) part(pole*C(0,6,0),.4,12,.4,0xD8DCE0,M.Metal,true) for k=0,2 do part(pole*C(1.4+k*1.7,11.4,0),1.7,1.7-k*.35,1.7-k*.35,k%2==0 and 0xE8642A or 0xF4F6F8,M.Fabric,true) end
+            end
+            local post=at*C(d.pad and -33 or -29,0,8)
             part(post*C(0,2,0),1.1,4,1.1,0x23282E,M.Metal) part(post*C(0,4.15,0),1.5,.3,1.5,0xE8B820,M.Metal,true)
             local eye=part(post*C(-.58,3,0),.1,.7,.7,0x62F0A0,M.Neon,true) eye.Name="PadLamp"
             S.lifts[id]=post*C(-4,3.4,0)
-            prompt(post*C(-1.5,3,0),"Поставить мой вертолёт","Площадка в саду",Enum.KeyCode.R).Triggered:Connect(function(p) if S.home(p)==id then S.swap(p) else tell(p,"note","ВАШ ВЕРТОЛЁТ ЖДЁТ У ВАШЕГО ДОМА") end end)
+            local home=d.of or id
+            prompt(post*C(-1.5,3,0),"Поставить мой вертолёт",d.pad and "Площадка SOLITUDE" or "Площадка в саду",Enum.KeyCode.R).Triggered:Connect(function(p)
+                if S.home(p)~=home then tell(p,"note","ВАШ ВЕРТОЛЁТ ЖДЁТ У ВАШЕГО ДОМА") elseif d.of then S.lend(p,id) else S.swap(p) end
+            end)
+            for way,w in pairs(Copter.TAXI) do if w.from==id then
+                local r=prompt(post*C(-1.5,3,-2.4),"Аэротакси  •  "..w.title,w.cost>0 and "$"..w.cost.."  •  хозяину бесплатно" or "Бесплатно",Enum.KeyCode.T,76) r.Name="AirTaxi" r.HoldDuration=.5
+                r.Triggered:Connect(function(p) local root=c.rootOf(p) if root and (root.Position-post.Position).Magnitude<20 then S.taxi(p,way,S.home(p)==home) end end)
+            end end
             continue
         end
         part(at*C(0,-.8,0),D,1.6,D,0x343A41,M.Concrete).Name="Helideck"
@@ -630,7 +674,7 @@ function Copter.client(c)
     input.InputBegan:Connect(function(io,used) if K.flying and not used and (io.UserInputType==Enum.UserInputType.MouseButton1 or io.KeyCode==Enum.KeyCode.ButtonX) then firing=io K.rocket() end end)
     -- what the rocket goes for: police, other players and their machines first, then any car, close to the middle of the picture; else the point one looks at
     function K.aim()
-        local f=K.flying if not f then return end
+        local f=K.flying if not f or f.taxi then return end
         local cam=workspace.CurrentCamera.CFrame local from=V(f.s.x,f.s.y+2.6,f.s.z)
         local nose=A(0,-f.s.yaw,0).LookVector local look=(V(nose.X,0,nose.Z)+V(0,cam.LookVector.Y*.55+.02,0)).Unit
         local best,bk
@@ -721,6 +765,7 @@ function Copter.client(c)
         watched[p]=true
         p:GetAttributeChangedSignal("Copter"):Connect(function() sync(p) end)
         p:GetAttributeChangedSignal("Flying"):Connect(function() flight(p) end)
+        if p==player then p:GetAttributeChangedSignal("Taxi"):Connect(function() local way=p:GetAttribute("Taxi") if way then K.ride(way) end end) end
         p.CharacterAdded:Connect(function(ch) task.wait(.3) if p:GetAttribute("Flying") then hide(ch,true) end end)
         sync(p) flight(p)
     end
@@ -749,14 +794,47 @@ function Copter.client(c)
     end
     function K.finish()
         if not K.flying then return end
+        if K.flying.taxi then if K.flying.u then K.flying.u.model:Destroy() end hide(player.Character,false) out.Text="ВЫЙТИ" end
         K.flying=nil gui.Enabled=false touch=nil lookTouch=nil boosting=nil firing=nil shoot.Visible=false turbo.Visible=false ring.Visible=false
         for _,g in ipairs(K.put or {}) do g.Enabled=true end K.put=nil
         workspace.CurrentCamera.FieldOfView=70
         c.freeze(false)
         if c.street then c.street.menu=false end
     end
+    -- R99: the air taxi: four shots of one flight. The character already stands at the goal, held by the server
+    function K.ride(way)
+        local w=Copter.TAXI[way] if K.flying or not w then return end
+        local m=byId.meridian local u=Copter.visual(m,1,folder,G)
+        local a,b=Copter.decks[w.from],Copter.decks[w.to] local from,to=V(X+a[1],a[2],a[3]),V(X+b[1],b[2],b[3]) local d=to-from
+        K.flying={taxi=way,m=m,u=u,from=from,to=to,yaw=math.atan2(d.X,-d.Z),t=0,s={x=from.X,y=from.Y,z=from.Z,yaw=0,ground=false}}
+        if u then u.rate=.9 u.hull.CanCollide=false u.hull.CanQuery=false end hide(player.Character,true)
+        c.freeze(true) gui.Enabled=true pad.Visible=false up.Visible=false dn.Visible=false keys.Visible=false out.Visible=true out.Text="ПРОПУСТИТЬ" ring.Visible=false
+        K.put={} for _,n in ipairs({"NYDArms","NYDPhotoButton"}) do local g=player.PlayerGui:FindFirstChild(n) if g and g.Enabled then g.Enabled=false K.put[#K.put+1]=g end end
+        dashText.Text="АЭРОТАКСИ     "..w.title
+    end
+    function K.taxiAt(f,t) -- where the machine is
+        local function soft(q) q=clamp(q,0,1) return q*q*(3-2*q) end
+        local k=clamp((t-1.6)/(Copter.FLIGHT-3.4),0,1) k=k<.5 and 2*k*k or 1-2*(1-k)^2
+        local p=f.from:Lerp(f.to,k) local y=p.Y+92*soft((t-.6)/3.6)*(1-soft((t-Copter.FLIGHT+4.4)/4))
+        local tilt=(k>.001 and k<.999) and (t<Copter.FLIGHT*.5 and -.13 or .10)*min(1,(t-1.6)/1.5,(Copter.FLIGHT-1.8-t)/1.5) or 0
+        return C(p.X,y,p.Z)*A(0,-f.yaw,0)*A(tilt,0,sin(t*.7)*.03)
+    end
+    function K.film(f,dt)
+        f.t+=dt local t=f.t
+        if not player:GetAttribute("Taxi") and t>.6 or t>Copter.FLIGHT+4 then K.finish() return end
+        local cf=K.taxiAt(f,min(t,Copter.FLIGHT)) local p=cf.Position f.s.x,f.s.y,f.s.z=p.X,p.Y,p.Z
+        if f.u then f.u.engine(1,dt) f.u.pose(cf) end
+        local cam=workspace.CurrentCamera cam.CameraType=Enum.CameraType.Scriptable local flat=C(p)*A(0,-f.yaw,0) local east=sin(f.yaw)*0+(math.cos(f.yaw)<0 and 1 or -1) -- which side is the sea: the city lies behind the machine
+        local eye,look
+        if t<3.3 then eye=(C(f.from)*A(0,-f.yaw,0)*C(-34,7+t*2,-30)).Position look=p+V(0,5,0)
+        elseif t<8.4 then eye=(flat*C(9,16,46-(t-3.3)*1.5)).Position look=(flat*C(0,0,-60)).Position
+        elseif t<Copter.FLIGHT-3.6 then eye=(flat*C(east*42,6,-14+(t-8.4)*5)).Position look=p+V(0,5,0)
+        else eye=(C(f.to)*A(0,-f.yaw,0)*C(-40,10,-44)).Position look=p+V(0,4,0) end
+        cam.CFrame=CFrame.lookAt(eye,look) cam.Focus=C(p) cam.FieldOfView=62
+    end
     function K.leave()
         local f=K.flying
+        if f and f.taxi then net:FireServer("skip") return end
         if not f or f.sent then return end
         local s=f.s
         if not s.ground then K.say(s.water and "НА ВОДУ САДИТЬСЯ НЕЛЬЗЯ" or "СНАЧАЛА ПРИЗЕМЛИТЕСЬ") return end
@@ -776,6 +854,7 @@ function Copter.client(c)
     function K.frame(dt) -- instead of the walk while he flies
         local f=K.flying
         if not f then return end
+        if f.taxi then K.film(f,dt) return end
         local s,o=f.s,f.o
         f.t+=dt
         if not player:GetAttribute("OnFoot") or f.sent and os.clock()-f.sent>4 then K.finish() return end
@@ -798,7 +877,7 @@ function Copter.client(c)
                 if Copter.step(f.m,s,x,y,l,h,W)=="crash" then K.crash() break end
             end
         end
-        if s.x<X-4300 or s.x>X+7500 or s.z<-2700 or s.z>5700 then -- the edge of the map turns him round
+        if s.x<X-4680 or s.x>X+7500 or s.z<-2700 or s.z>5700 then -- the edge of the map turns him round
             local home=math.atan2(X+1200-s.x,-(1700-s.z)) local d=(home-s.yaw+pi)%(2*pi)-pi s.yaw+=clamp(d,-dt*.9,dt*.9)
             if f.t>(f.edge or 0) then f.edge=f.t+6 K.say("ДАЛЬШЕ ТОЛЬКО ОКЕАН. ПОВОРАЧИВАЕМ К ГОРОДУ") end
         end

@@ -14,14 +14,16 @@ local Water=require(script.Parent:WaitForChild("Water"))
 Estate.Water=Water
 local function hex(h) return typeof(h)=="Color3" and h or Color3.fromRGB(math.floor(h/65536)%256,math.floor(h/256)%256,h%256) end
 Estate.hex=hex
-Estate.tier={studio=1,loft=2,penthouse=3,hudson=4,park432=4,chrysler=5,empire=5,parktower=6,beach=7,brick=2,kyoto=4,duplex=6,cedar=4,manor=5}
+Estate.tier={studio=1,loft=2,penthouse=3,hudson=4,park432=4,chrysler=5,empire=5,parktower=6,beach=7,brick=2,kyoto=4,duplex=6,cedar=4,manor=5,salt=1,carousel=4,horizon=6,isle=7}
+Estate.RENT={every=72000,sum=25000} -- R99: the berths of SOLITUDE
 Estate.STOW={x=-13800,y=0,z=14000,yaw=0} -- where the car object waits while the player has no car in the street
 local W,D=156,76 -- car park, studs
 Estate.size={W=W,D=D}
 function Estate.gate(f) return f.gate or f.door*C(-27,0,0) end
-function Estate.room(f) local p=f.mid.Position return C(p.X,-48,p.Z)*f.mid.Rotation end
+function Estate.room(f) local p=f.mid.Position return C(p.X,-48,p.Z)*f.mid.Rotation*(f.under or C()) end
 -- The place in the street in front of the car park gate, in the lane next to the house, facing the way the traffic goes.
-function Estate.curb(R,gate)
+function Estate.curb(R,gate,f)
+    if f and f.start then return V(R.origin+f.start[1],0,f.start[2]),f.start[3] end -- R99: where the gate looks at a road that runs along the wall
     local g=(gate*C(0,0,-12)).Position
     local e,_,t=R.near(g.X,g.Z)
     local cx,cz=e and e.a.x+e.dx*t or 0,e and e.a.z+e.dz*t or 0
@@ -374,6 +376,24 @@ local PORTAL={
     {w=24,h=18,frame={0x16161A,M.Marble},trim=GOLD,door={0x1A1712,0xFFDFA6},cloth=0x111114,text=0xFFCF6E},
     {w=26,h=21,frame={0xF1ECE2,M.Marble},trim=GOLD,door={0x17130E,0xFFE8B8},cloth=0x0F0E11,text=0xFFD470},
 }
+-- a small brass plate at eye level: name and, if it is for sale, the price
+local function plate(T,cf,f,price)
+    local brass=T.part(cf,1.5,1.9,.1,0xB08C52,M.Metal,{ghost=true}) local p=T.sign(brass,Enum.NormalId.Front,f.title..(price>0 and "\n"..money(price) or ""),0x2A2118,Enum.Font.GothamBold) p.Parent.LightInfluence=1 p.Parent.Brightness=1 p.Parent.MaxDistance=60
+end
+local function carGate(T,g,tier,S) -- the gate of the car park, with the first yards of the way down
+    local part,glow=T.part,T.glow
+    part(g*C(0,6.4,0),18,12.8,.6,S and S.frame[1] or 0xE9E5DC,S and S.frame[2] or M.Concrete)
+    part(g*C(0,5.4,-.36),15,10.8,.2,0x14171A,M.Metal)
+    for k=0,8 do part(g*C(0,.8+k*1.12,-.5),14.2,.9,.16,tier>=5 and 0x8D7440 or 0x59616A,M.Metal,{ghost=true}) end
+    for _,q in ipairs({-1,1}) do
+        for k=0,4 do part(g*C(q*7.5,1+k*2,-.55),.7,1,.24,k%2==0 and 0xFFC428 or 0x181818,M.SmoothPlastic,{ghost=true}) end
+        glow(g*C(q*7.5,11.7,-.7),.7,.5,.4,0xFFE2B4)
+    end
+    local head=part(g*C(0,12.2,-.5),14,1.7,.3,0x0F1418,M.Metal,{ghost=true})
+    T.sign(head,Enum.NormalId.Front,"P   ПАРКИНГ ЖИТЕЛЕЙ",0xFFFFFF)
+    part(g*C(0,.2,-5.4),14,.1,9.6,0x2C2F33,M.Asphalt,{ghost=true,soft=true})
+    for k=-2,2 do part(g*C(k*3,.27,-5.4)*A(0,.5,0),.7,.06,8,0xFFC428,M.SmoothPlastic,{ghost=true,soft=true}) end
+end
 local function buildPortal(f,tier,price)
     local S=PORTAL[tier]
     local model=Instance.new("Model") model.Name="NYDPortal_"..f.id
@@ -439,21 +459,8 @@ local function buildPortal(f,tier,price)
         part(at(0,h+6,-.1),.9,9,.9,S.trim,M.Metal,{ghost=true,refl=.15}) T.night(T.ball(at(0,h+11,-.1),1.7,0xFFE2A6,nil,{ghost=true}),0xFFE2A6)
         local wash=glow(at(0,h+1.4,-1),w-4,.14,.14,0xFFD890) T.face(wash,Enum.NormalId.Top,0xFFCF80,20,2)
     end
-    -- a small brass plate at eye level: name and, if it is for sale, the price
-    local brass=part(at(5.55,5.4,-.62),1.5,1.9,.1,0xB08C52,M.Metal,{ghost=true}) local plate=T.sign(brass,Enum.NormalId.Front,f.title..(price>0 and "\n"..money(price) or ""),0x2A2118,Enum.Font.GothamBold) plate.Parent.LightInfluence=1 plate.Parent.Brightness=1 plate.Parent.MaxDistance=60
-    -- gate of the car park
-    local g=Estate.gate(f)
-    part(g*C(0,6.4,0),18,12.8,.6,S.frame[1],S.frame[2])
-    part(g*C(0,5.4,-.36),15,10.8,.2,0x14171A,M.Metal)
-    for k=0,8 do part(g*C(0,.8+k*1.12,-.5),14.2,.9,.16,tier>=5 and 0x8D7440 or 0x59616A,M.Metal,{ghost=true}) end
-    for _,q in ipairs({-1,1}) do
-        for k=0,4 do part(g*C(q*7.5,1+k*2,-.55),.7,1,.24,k%2==0 and 0xFFC428 or 0x181818,M.SmoothPlastic,{ghost=true}) end
-        glow(g*C(q*7.5,11.7,-.7),.7,.5,.4,0xFFE2B4)
-    end
-    local head=part(g*C(0,12.2,-.5),14,1.7,.3,0x0F1418,M.Metal,{ghost=true})
-    T.sign(head,Enum.NormalId.Front,"P   ПАРКИНГ ЖИТЕЛЕЙ",0xFFFFFF)
-    part(g*C(0,.2,-5.4),14,.1,9.6,0x2C2F33,M.Asphalt,{ghost=true,soft=true})
-    for k=-2,2 do part(g*C(k*3,.27,-5.4)*A(0,.5,0),.7,.06,8,0xFFC428,M.SmoothPlastic,{ghost=true,soft=true}) end
+    plate(T,at(5.55,5.4,-.62),f,price)
+    local g=Estate.gate(f) carGate(T,g,tier,S)
     model.Parent=workspace
     return {door=door,gate=g}
 end
@@ -572,33 +579,47 @@ Estate.TERRACE=30
 -- The shell stands from the first second (players start inside); furniture follows when the kit has arrived.
 -- R92: a home that comes whole from tools/rooms, light and all. Same answer as buildFlat: doors, lift, places to sit
 local function buildSuite(f,tier)
-    local Rooms=require(script.Parent:WaitForChild("Rooms")) local base,H=f.base,f.tall or 15 local W0=f.wide-2
+    local Rooms=require(script.Parent:WaitForChild("Rooms")) local base,H=f.base,f.tall or 15 local W0,DD=f.wide-2,f.deep or 32
     local model=Instance.new("Model") model.Name="NYDApartment_"..f.id model.Parent=workspace local T=tools(model)
     local room=Rooms.raise(f.room,base,{parent=model}) room:SetAttribute("Suite",true)
     -- behind the painted walls stand real ones: they keep the sun and the sky out
-    for _,q in ipairs(f.villa and {{0,H+.55,0,W0+2,.4,34},{0,-.4,0,W0+2,.5,34},{0,H/2,16.5,W0+1,H+1,.4},{-W0/2-.5,H/2,0,.4,H+1,33},{W0/2+.5,H/2,0,.4,H+1,33}}
+    for _,q in ipairs(f.villa and {{0,H+.55,0,W0+2,.4,DD+2},{0,-.4,0,W0+2,.5,DD+2},{0,H/2,DD/2+.5,W0+1,H+1,.4},{-W0/2-.5,H/2,0,.4,H+1,DD+1},{W0/2+.5,H/2,0,.4,H+1,DD+1}}
         or {{0,H+.9,0,W0+3,1,43},{0,-.95,0,W0+3,.9,43},{0,H/2,21.4,W0+3,H+2,.8},{-W0/2-1.4,H/2,0,.8,H+2,43},{W0/2+1.4,H/2,0,.8,H+2,43}}) do local p=T.part(base*C(q[1],q[2],q[3]),q[4],q[5],q[6],0x2A2826,M.Concrete) p.CastShadow=true end
     local function at(key,dx) local cf=Rooms.mark(f.room,base,key) assert(cf,"no place "..key) return cf*C(dx or 0,0,0) end
     local function spot(key,dx) return T.part(at(key,dx),1,1,1,0,nil,{alpha=1,ghost=true,soft=true}) end
     local lift,door=spot("lift"),spot("out")
-    local down=T.prompt(lift,"Спуститься в паркинг","Ваши машины",{key=Enum.KeyCode.E,dist=9})
+    local down=T.prompt(lift,f.isle and "Аэротакси к машинам" or "Спуститься в паркинг",f.isle and "Терминал на LUNA SHORE" or "Ваши машины",{key=Enum.KeyCode.E,dist=9})
     local decks=require(script.Parent:WaitForChild("Copter")).decks
-    local roof=decks[f.id] and T.prompt(spot("lift",.6),"Подняться на крышу","Вертолётная площадка",{key=Enum.KeyCode.R,dist=9,offset=Vector2.new(0,76)}) or nil
+    local roof=decks[f.id] and T.prompt(spot("lift",.6),f.isle and "Выйти к вертолёту" or "Подняться на крышу",f.isle and "Площадка перед домом" or "Вертолётная площадка",{key=Enum.KeyCode.R,dist=9,offset=Vector2.new(0,76)}) or nil
     local leave=T.prompt(door,"Выйти на улицу",f.title,{key=Enum.KeyCode.E,dist=8})
     for i=1,16 do for _,k in ipairs({"seat","stool"}) do local cf=Rooms.mark(f.room,base,k..i) if cf then seat(T,cf) end end end
     local function eye(key) local cf=Rooms.mark(f.room,base,key) return cf and C(cf.Position)*(base-base.Position) end
-    return {model=model,door=door,leave=leave,down=down,roof=roof,inside=eye("in"),byLift=eye("bylift"),furnish=function() end}
+    local vault=f.isle and T.prompt(spot("vault"),"Забрать доход острова","Сейф",{key=Enum.KeyCode.E,dist=9}) or nil
+    return {vault=vault,model=model,door=door,leave=leave,down=down,roof=roof,inside=eye("in"),byLift=eye("bylift"),furnish=function() end}
 end
 Estate.suite=buildSuite
 -- the outside of a house with a garden: the model from tools/rooms/houses.py, its door, the board with the price
 local function buildYard(f,tier,price)
     local Rooms=require(script.Parent:WaitForChild("Rooms")) local model=Instance.new("Model") model.Name="NYDPortal_"..f.id model.Parent=workspace local T=tools(model).outside()
     Rooms.raise(f.outer,f.base,{parent=model})
-    for _,q in ipairs({{0,6.4,0xB7B2A8},{34.8,16.4,0x9D9A92}}) do T.part(f.base*C(q[1],-.86,56),q[2],.5,24,q[3],M.Concrete,{soft=true}) end -- from the gate to the pavement
+    for _,q in ipairs(f.isle and {} or {{0,6.4,0xB7B2A8},{34.8,16.4,0x9D9A92}}) do T.part(f.base*C(q[1],-.86,56),q[2],.5,24,q[3],M.Concrete,{soft=true}) end -- from the gate to the pavement
     local door=T.part(Rooms.mark(f.outer,f.base,"door"),4,6,.6,0,nil,{alpha=1,ghost=true,soft=true})
     local s=Rooms.mark(f.outer,f.base,"sign") T.part(s*C(0,2.4,0),.35,4.8,.35,0x2A2320,M.Wood) T.part(s*C(2.2,4.5,0),4.8,.3,.3,0x2A2320,M.Wood)
     for _,q in ipairs({-1,1}) do T.part(s*C(2.4+q*1.6,4.1,0),.08,.6,.08,0x1A1A1A,M.Metal,{ghost=true}) end
     local board=T.part(s*C(2.4,2.9,0),4.2,2.1,.22,0xF4EFE4,M.Wood) for _,n in ipairs({Enum.NormalId.Front,Enum.NormalId.Back}) do T.sign(board,n,f.title..(price>0 and "\n"..money(price) or ""),0x27433C,Enum.Font.GothamBold) end
+    if not f.isle then return {door=door,gate=f.gate} end
+    for i=1,16 do local cf=Rooms.mark(f.outer,f.base,"bench"..i) if cf then seat(T,cf) end end
+    local fire=T.part(Rooms.mark(f.outer,f.base,"fire"),1,1,1,0,nil,{alpha=1,ghost=true,soft=true}) local flame=Instance.new("Fire") flame.Size=7 flame.Heat=9 flame.Parent=fire
+    local show=T.prompt(fire,"Салют над островом","Для всего города",{key=Enum.KeyCode.G,dist=13})
+    carGate(T,f.gate,4)
+    return {door=door,gate=f.gate,show=show}
+end
+-- R99: a house that comes as a baked model with a flat behind one of its windows: the door, the gate of the car park, the plate with the price
+local function buildFront(f,tier,price)
+    local Rooms=require(script.Parent:WaitForChild("Rooms")) local model=Instance.new("Model") model.Name="NYDPortal_"..f.id model.Parent=workspace local T=tools(model).outside()
+    local at=f.mid*C(0,-f.y,0) Rooms.raise(f.outer,at,{parent=model})
+    local door=T.part(Rooms.mark(f.outer,at,"door"),4,6,.6,0,nil,{alpha=1,ghost=true,soft=true})
+    plate(T,f.door*C(4.9,5.4,-.5),f,price) carGate(T,f.gate,tier)
     return {door=door,gate=f.gate}
 end
 local function buildFlat(f,tier)
@@ -1163,7 +1184,8 @@ function Estate.server(c)
         if not rec or rec.data.house or not root then return end
         local f=rec.data local q=f.base:PointToObjectSpace(root.Position)
         local zmin=rec.tier>=3 and not f.room and -21-Estate.TERRACE or -21
-        if q.X>=-33 and q.X<=(f.wing and 81 or 33) and q.Y>=-1 and q.Y<=(f.tall or 15)+1 and q.Z>=zmin and q.Z<=21 then return root,h end
+        local w=math.max(33,(f.wide or 0)/2) if f.deep then zmin=-f.deep/2-1 end
+        if q.X>=-w and q.X<=(f.wing and 81 or w) and q.Y>=-1 and q.Y<=(f.tall or 15)+1 and q.Z>=zmin and q.Z<=math.max(21,(f.deep or 0)/2) then return root,h end
     end
     local function hostHome(p)
         local id=p:GetAttribute("Home") local root,h=inRoom(p,id)
@@ -1470,8 +1492,8 @@ function Estate.server(c)
             local rec={id=f.id,data=f,tier=tier}
             rec.park=buildParking(f,tier)
             if f.house then rec.room=Villa.build({tools=tools,put=put,seat=seat,money=money},f) rec.portal={door=rec.room.door,gate=f.gate}
-            else rec.room=f.room and buildSuite(f,tier) or buildFlat(f,tier) rec.portal=f.villa and buildYard(f,tier,f.price) or buildPortal(f,tier,f.price) end
-            rec.curb,rec.yaw=Estate.curb(R,rec.portal.gate)
+            else rec.room=f.room and buildSuite(f,tier) or buildFlat(f,tier) rec.portal=f.villa and buildYard(f,tier,f.price) or f.outer and buildFront(f,tier,f.price) or buildPortal(f,f.porch or tier,f.price) end
+            rec.curb,rec.yaw=Estate.curb(R,rec.portal.gate,f)
             flats[f.id]=rec
             local title=f.title..(f.price>0 and "  •  "..money(f.price) or "")
             local outside=c.prompt(rec.portal.door,"Войти",title,Enum.KeyCode.E)
@@ -1500,16 +1522,45 @@ function Estate.server(c)
                     elseif res==true then life(p).home=f.id c.touch(p) share(p) note(p,f.title.."  •  КУПЛЕНО  •  ТЕПЕРЬ ВЫ ЖИВЁТЕ ЗДЕСЬ") end
                 end)
             end
+            if f.isle then -- R99: SOLITUDE: the cars stay on LUNA SHORE, between them and the house flies the air taxi
+                local function fly(p,way,after) local S=c.copter and c.copter() if not S then return end if guests.isGuest(p) or not owns(p,f.id) then note(p,"АЭРОТАКСИ ИЗ ДОМА ТОЛЬКО ДЛЯ ХОЗЯИНА  •  СТОЯНКА У ПЛОЩАДКИ") return end if S.taxi(p,way,true,after) then guests.reset(p) end end
+                rec.room.down.Triggered:Connect(function(p) local root=living(p) if p:GetAttribute("InApartment")==f.id and root and (root.Position-rec.room.down.Parent.Position).Magnitude<=12 then fly(p,"back",function(q) q:SetAttribute("InApartment",f.id) q:SetAttribute("InParking",f.id) walk(q,bayside(f.id)) end) end end)
+                rec.park.toFlat.ActionText="Аэротакси на остров" rec.park.toFlat.ObjectText="SOLITUDE"
+                rec.park.toFlat.Triggered:Connect(function(p) if p:GetAttribute("InParking")==f.id then fly(p,"there",function(q) q:SetAttribute("InApartment",f.id) walk(q,rec.room.byLift) end) end end)
+                if rec.park.toRoof then rec.park.toRoof.ActionText="Выйти к вертолёту" rec.park.toRoof.ObjectText="Площадка терминала" end
+                -- the island earns something every day: the berths are let. The safe is opened by the owner once in twenty hours
+                rec.room.vault.Triggered:Connect(function(p)
+                    local l=life(p) if p:GetAttribute("InApartment")~=f.id or not l then return end
+                    if not owns(p,f.id) then note(p,"СЕЙФ ОТКРЫВАЕТ ТОЛЬКО ХОЗЯИН ОСТРОВА") return end
+                    local t=os.time() local left=(tonumber(l.isle) or 0)+Estate.RENT.every-t
+                    if left>0 then note(p,string.format("СЕЙФ ПУСТ  •  АРЕНДА ПРИЧАЛА ПРИДЁТ ЧЕРЕЗ %d Ч %02d МИН",math.floor(left/3600),math.floor(left%3600/60))) return end
+                    l.isle=t Economy.add(p,Estate.RENT.sum,"isle") c.touch(p) note(p,"АРЕНДА ПРИЧАЛА  •  +"..money(Estate.RENT.sum))
+                end)
+                -- the glass towards the pool opens too
+                local T=tools(rec.room.model) local inner=T.part(f.base*C(14.5,3.4,-20.4),1,1,1,0,nil,{alpha=1,ghost=true,soft=true}) local outer=T.part(f.base*C(14.5,3.4,-24.6),1,1,1,0,nil,{alpha=1,ghost=true,soft=true}) outer.Parent=rec.portal.door.Parent
+                T.prompt(inner,"Выйти на террасу","Бассейн и пляж",{key=Enum.KeyCode.E,dist=8}).Triggered:Connect(function(p) if p:GetAttribute("InApartment")==f.id then away(p) walk(p,f.base*C(14.5,3.4,-28)) end end)
+                T.prompt(outer,"Войти в дом",f.title,{key=Enum.KeyCode.E,dist=8}).Triggered:Connect(function(p)
+                    local root=living(p) if not root or p:GetAttribute("OnFoot")~=true or (root.Position-outer.Position).Magnitude>12 or guests.isGuest(p) then return end
+                    if c.stars(p)>0 then note(p,"СНАЧАЛА ОТОРВИТЕСЬ ОТ ПОЛИЦИИ") return end
+                    p:SetAttribute("InApartment",f.id) p:SetAttribute("InParking",false) walk(p,f.base*C(14.5,3.4,-17.6)*A(0,pi,0))
+                end)
+                local lastShow=-99
+                rec.portal.show.Triggered:Connect(function(p)
+                    if not owns(p,f.id) then note(p,"САЛЮТ ЗАПУСКАЕТ ХОЗЯИН ОСТРОВА") return end
+                    if os.clock()-lastShow<60 then note(p,"МОРТИРЫ ЕЩЁ ОСТЫВАЮТ") return end
+                    lastShow=os.clock() net:FireAllClients("salute",f.id)
+                end)
+            end
             rec.room.leave.Triggered:Connect(function(p) if p:GetAttribute("InApartment")==f.id or f.house and p:GetAttribute("OnFoot") then away(p) walk(p,f.door*C(0,3.6,-7)) end end)
             rec.room.down.Triggered:Connect(function(p)
-                if p:GetAttribute("InApartment")~=f.id then return end
+                if f.isle or p:GetAttribute("InApartment")~=f.id then return end
                 if guests.isGuest(p) or not owns(p,f.id) then note(p,"ПАРКИНГ ТОЛЬКО ДЛЯ ЖИТЕЛЕЙ  •  В ГОСТЯХ НЕДОСТУПЕН") return end
                 local root=living(p) if not root or (root.Position-rec.room.down.Parent.Position).Magnitude>12 then return end
                 guests.reset(p) p:SetAttribute("InParking",f.id) walk(p,bayside(f.id))
             end)
-            rec.park.toFlat.Triggered:Connect(function(p) if p:GetAttribute("InParking")==f.id then p:SetAttribute("InParking",false) walk(p,rec.room.byLift) end end)
+            rec.park.toFlat.Triggered:Connect(function(p) if not f.isle and p:GetAttribute("InParking")==f.id then p:SetAttribute("InParking",false) walk(p,rec.room.byLift) end end)
             local function up(p) -- R72: to the helideck of this house
-                local S=c.copter and c.copter() local spot=S and S.up(p,f.id)
+                local S=c.copter and c.copter() local spot=S and S.up(p,f.isle and p:GetAttribute("InParking") and "terminal" or f.id)
                 if not spot then return end
                 if c.stars(p)>0 then note(p,"СНАЧАЛА ОТОРВИТЕСЬ ОТ ПОЛИЦИИ") return end
                 away(p) walk(p,spot)
@@ -1518,7 +1569,7 @@ function Estate.server(c)
             if rec.room.roof then rec.room.roof.Triggered:Connect(function(p) if p:GetAttribute("InApartment")==f.id then up(p) end end) end
             if f.house then for _,q in ipairs({rec.room.roof or false,rec.park.toRoof or false}) do if q then q.ActionText="Выйти к вертолёту" q.ObjectText="Площадка в саду" end end end
             if rec.park.toRoof then rec.park.toRoof.Triggered:Connect(function(p) if p:GetAttribute("InParking")==f.id then up(p) end end) end
-            rec.park.toStreet.Triggered:Connect(function(p) if p:GetAttribute("InParking")==f.id then away(p) walk(p,f.door*C(0,3.6,-7)) end end)
+            rec.park.toStreet.Triggered:Connect(function(p) if p:GetAttribute("InParking")==f.id then away(p) walk(p,f.isle and f.gate*C(13,3.6,-6) or f.door*C(0,3.6,-7)) end end)
         end)
         if not ok then warn("[NYD] house "..f.id..": "..tostring(err)) end
     end
@@ -1551,7 +1602,7 @@ function Estate.client(c)
     local function read(name) local ok,t=pcall(function() return Http:JSONDecode(player:GetAttribute(name) or "{}") end) return ok and type(t)=="table" and t or {} end
     function E.look(id) local t=read("Paints")[id] local _,m for _,q in ipairs(Motors) do if q.id==id then m=q break end end return m and m.fixedLivery and m.color or t and t[1] or m and m.color or 1,t and t[2] or 1 end
     local gates={}
-    for _,f in ipairs(R.flats) do local gate=Estate.gate(f) local p,yaw=Estate.curb(R,gate) gates[#gates+1]={f=f,p=p,yaw=yaw} end
+    for _,f in ipairs(R.flats) do local gate=Estate.gate(f) local p,yaw=Estate.curb(R,gate,f) gates[#gates+1]={f=f,p=p,yaw=yaw} end
     E.gates=gates
     local function owned(id) local s=player:GetAttribute("Owned") or "" return string.find(s,'"'..id..'"',1,true)~=nil end
     -- ---------- a short black veil over every change of place
@@ -1896,7 +1947,7 @@ function Estate.client(c)
         for _,b in ipairs(big) do
             local must=b.kind=="park" and park==b.id or b.kind=="room" and room==b.id
             local want=E.keep or must or b.kind~="park" and (b.at-pos).Magnitude<far+(b.far or 0)+(b.on and 60 or 0)
-            if want~=b.on and (must or not only) then b.on=want b.m.Parent=want and workspace or nil end
+            if want~=b.on and (must or not only) then b.on=want b.m.Parent=want and (b.home or workspace) or nil end if b.kind=="outer" and G.farHouse then G.farHouse(b.id,not b.on) end
         end
     end
     E.sight=sight
@@ -1925,7 +1976,7 @@ function Estate.client(c)
     E.villa=villa
     task.spawn(function() -- R92: cars do not drive through the houses with gardens, nor through the camps of the districts
         local function solid(m) if m then for _,p in ipairs(m:GetDescendants()) do if p:IsA("BasePart") and p.Name=="Solid" and p.CanCollide and R.space then local top=p.Position.Y+p.Size.Y/2 if top>1.6 and p.Position.Y-p.Size.Y/2<9 then R.space.add(p.CFrame,p.Size,M.Concrete) end end end end end
-        for _,f in ipairs(R.flats) do if f.villa then local m=workspace:WaitForChild("NYDPortal_"..f.id,60) local r=m and m:WaitForChild("Room_"..f.outer,30) if r then task.wait(1) solid(r) end end end
+        for _,f in ipairs(R.flats) do if f.villa and not f.isle or f.outer=="house_salt" then local m=workspace:WaitForChild("NYDPortal_"..f.id,60) local r=m and m:WaitForChild("Room_"..f.outer,30) if r then task.wait(1) solid(r) end end end
         local turf=workspace:WaitForChild("NYDTurf",60) if turf then task.wait(2) for _,m in ipairs(turf:GetDescendants()) do if m:IsA("Model") and m.Name=="Room_camp" then solid(m) end end end
     end)
     task.spawn(function()
@@ -1935,6 +1986,7 @@ function Estate.client(c)
             while room and not room:GetAttribute("Furnished") and os.clock()-t0<40 do task.wait(.5) end
             task.wait(1)
             if room then big[#big+1]={m=room,kind="room",id=f.id,at=(f.house and f.mid or f.base).Position,far=(f.house or f.villa) and 500 or 0,on=true} end
+            if f.outer and not (f.villa and not f.isle) then local m=workspace:WaitForChild("NYDPortal_"..f.id,20) local h=m and m:WaitForChild("Room_"..f.outer,20) if h then big[#big+1]={m=h,home=m,kind="outer",id=f.id,at=V(f.mid.Position.X,0,f.mid.Position.Z),far=f.isle and 420 or 160,on=true} end end -- R99: from afar a few boxes stand for it (module LunaPark)
             local park=workspace:WaitForChild("NYDParking_"..f.id,20)
             if park then big[#big+1]={m=park,kind="park",id=f.id,at=Estate.room(f).Position,on=true} end
         end
@@ -1990,7 +2042,7 @@ function Estate.client(c)
             if s.spin and (G.quality>=2) then s.a+=dt*.22 s.m:PivotTo(s.cf*A(0,s.a,0)) end
         end
     end
-    net.OnClientEvent:Connect(function(op,a) if op=="studio" then c.studio(a) elseif op=="showcase" then showcaseEvent(a) elseif op=="dealer" then if G.showroom then G.showroom.result(a) end else guestEvent(op,a) end end)
+    net.OnClientEvent:Connect(function(op,a) if op=="salute" then for _,f in ipairs(R.flats) do if f.id==a and G.rise and G.rise.salute then task.spawn(function() for i=1,3 do G.rise.salute({mid=f.mid*C(({-60,40,0})[i],0,-120),y=-40}) task.wait(2.4) end end) end end elseif op=="studio" then c.studio(a) elseif op=="showcase" then showcaseEvent(a) elseif op=="dealer" then if G.showroom then G.showroom.result(a) end else guestEvent(op,a) end end)
     local lastRoom=player:GetAttribute("InApartment")
     player:GetAttributeChangedSignal("InApartment"):Connect(function()
         local room=player:GetAttribute("InApartment")

@@ -6,7 +6,7 @@ def ibeam(r, a, b, h=1.1, w=.8, col=STL):
 def neonline(r, F, P, col, w=.09, p=5.):
     P = np.asarray(P, float); q = F(np.c_[P, np.zeros(len(P))]); r.tube(q, w/2, 'poly', col, n=6, round=False, dens=.8); r.P[-1]['em'] = lin(hexc(col))*7+.25; c = q.mean(0); r.globe(c+F.R[:, 2]*.5, col, p, .5)
 def pool(r, F): # the billiard table
-    r.box(F.at(0, 2.55, 0), 9.6, .5, 5.4, .1, 'wood', '3a2114', tex=CED if False else 'ph:Wood067:6:0:.3', dens=1.1); r.block(F.at(0, 2.05, 0), 9., .7, 4.8, 'wood', '2c190f', tex='ph:Wood067:6:0:.3', skip='tb'); r.flat(UP(F.at(0, 2.72, 0)), 8.4, 4.2, 'poly', '1f6a4a', tex='ph:Fabric066:1.5:0:0', dens=1.2)
+    r.box(F.at(0, 2.45, 0), 9.6, .5, 5.4, .1, 'wood', '3a2114', tex=CED if False else 'ph:Wood067:6:0:.3', dens=1.1); r.block(F.at(0, 2.05, 0), 9., .7, 4.8, 'wood', '2c190f', tex='ph:Wood067:6:0:.3', skip='tb'); r.flat(UP(F.at(0, 2.72, 0)), 8.4, 4.2, 'poly', '1f6a4a', tex='ph:Fabric066:1.5:0:0', dens=1.2)
     for s in (-1, 1): r.box(F.at(0, 2.86, s*2.26), 8.7, .24, .3, .08, 'poly', '1a5a3f', dens=.9); r.box(F.at(s*4.36, 2.86, 0), .3, .24, 4.3, .08, 'poly', '1a5a3f', dens=.9)
     for x in (-4.3, 0, 4.3):
         for s in (-1, 1): r.lathe(UPZ(F.at(x*.985, 2.8, s*2.24)), [(0, .19), (.27, .19)], 'poly', '060606', n=14)

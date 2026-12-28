@@ -22,11 +22,21 @@ Luna.RAMPS={ -- x, z of the foot, turn, width, length, angle: the big jump, its 
 }
 Luna.TABLE={x=-3830,z=2554.9,w=30,l=80.2,y=9.14} -- the flat top between the last two
 Luna.HOOP={x=-4010,z=2482,y=28}
-Luna.ASSETS={{"r97_wheel",71907364598521},{"r97_track1",114069024798604},{"r97_track2",95874192705873},{"r97_track3",121410036871702},{"r97_track4",70552450233050},{"r97_train",126277944727571},{"r97_tower",114609283091158},{"r97_swing",106665519075158},{"r97_gate",91413372717432},{"r97_kiosk",107098579769693},{"r97_lamp",77895589063631},{"r97_garland",78405072288855},{"r97_duck",80794566310411},{"r97_ring",101655665895800}}
+Luna.ASSETS={{"r97_wheel",71907364598521},{"r97_track1",114069024798604},{"r97_track2",95874192705873},{"r97_track3",121410036871702},{"r97_track4",70552450233050},{"r97_train",126277944727571},{"r97_tower",114609283091158},{"r97_swing",106665519075158},{"r97_gate",91413372717432},{"r97_kiosk",107098579769693},{"r97_lamp",77895589063631},{"r97_garland",78405072288855},{"r97_duck",80794566310411},{"r97_ring",101655665895800},{"r99_tide",109444661716366},{"r99_isle",98868611021767},{"r99_palm",107446987899524},{"r99_terminal",125117012352463}}
 Luna.NAMES={coaster="LUNA EXPRESS",tower="СВОБОДНОЕ ПАДЕНИЕ",swing="ЦЕПОЧНАЯ КАРУСЕЛЬ",wheel="КОЛЕСО ОБОЗРЕНИЯ"}
 -- the ladder of the strip: beat one rival to meet the next. et: his time over 402 metres
 Luna.RIVALS={{name="ТИМ",car="corolla_t3",paint=0xD8DBDD,et=16.2,prize=1200},{name="МЭЙ",car="funfer_t3",paint=0x274566,et=13.9,prize=2500},{name="РЭЙ",car="evo30_t3",paint=0xB3261E,et=12.2,prize=4500},{name="НИКО",car="sek_t3",paint=0x1C1F23,et=10.9,prize=8000},{name="ВЕРА",car="bolide_t3",paint=0xE2B65A,et=9.8,prize=14000}}
 Luna.AGAIN=300
+-- R99: homes. TIDE TOWER at the gate of the park (96 x 96, two of its storeys are flats), BOARDWALK HOUSE on the beach, the private terminal
+-- of SOLITUDE at the north-east corner, and SOLITUDE itself: an island in the sea south of LUNA SHORE that only a helicopter reaches.
+Luna.TIDE={x=-3500,z=1640,top=345}
+Luna.BOARDWALK={x=-3530,z=2064}
+Luna.TERMINAL={x=-3468,z=930,pad={-3535,960}}
+Luna.ISLE={x=-4060,z=4270,pad={-4057.6,4366}}
+function Luna.shore(a) -- how far the lawn of SOLITUDE goes; the same line as in tools/luna/shore.py. a: 0 east, pi/2 south
+    local c,s=cos(a),sin(a) local rz=s>0 and 142 or 118
+    return 1/math.sqrt((c/112)^2+(s/rz)^2)+5*sin(3*a+.6)+3.5*sin(5*a+2)
+end
 -- ------------------------------------------------------------------------------------------------ the plan of the ground
 local function rampFrame(r) return C(r.x,0,r.z)*A(0,r.turn*pi/2,0) end
 function Luna.deck(emit) -- kinds: Ground, Road (asphalt), Sand, Rail (a wall)
@@ -59,6 +69,18 @@ function Luna.deck(emit) -- kinds: Ground, Road (asphalt), Sand, Rail (a wall)
     for i=1,#Data.POSTS,2 do emit("Rail",C(Luna.COASTER.x+Data.POSTS[i],3.5,Luna.COASTER.z+Data.POSTS[i+1]),V(3.1,7,3.1)) end
     for i,k in ipairs(Luna.KIOSKS) do emit("Rail",C(k.x,6,k.z),V(16,12,10)) end
     emit("Rail",C(Luna.TIR.x,7,Luna.TIR.z-9),V(38,14,16))
+    -- R99: the tower: solid round its two open storeys (flats of R.flats), the ways to the gates of the car parks, the terminal
+    local t=C(Luna.TIDE.x,0,Luna.TIDE.z) local function core(x0,x1,y0,y1,z0,z1) emit("Core",t*C((x0+x1)/2,(y0+y1)/2,(z0+z1)/2),V(x1-x0,y1-y0,z1-z0)) end
+    core(-48,48,0,130.4,-48,48) core(-48,48,130.4,148.5,-4.4,48) core(-48,-34.6,130.4,148.5,-48,-4.4) core(34.6,48,130.4,148.5,-48,-4.4)
+    core(-48,48,148.5,298.4,-48,48) core(-48,4.4,298.4,333,-48,48) core(4.4,48,298.4,333,-48,-34.6) core(4.4,48,298.4,333,34.6,48) core(-48,48,333,Luna.TIDE.top,-48,48)
+    emit("Road",C(-3466,-.93,1757),V(22,2,142)) emit("Road",C(-3444,-.935,1740),V(56,2,24)) emit("Road",C(-3428,-.94,1328),V(24,2,846))
+    local q=Luna.TERMINAL emit("Rail",C(q.x,7,q.z),V(40,14,28))
+    -- SOLITUDE: 24 slices of flat land, under them the beach that runs into the sea
+    local o=C(Luna.ISLE.x,0,Luna.ISLE.z) for i=0,23 do
+        local a=i*pi/12 local r=Luna.shore(a) local f=o*A(0,-a,0)
+        emit("Isle",f*C(r/2,-5.7,0),V(r,12,r*.268+2)) local w=(r+52)*.268+3
+        emit("Shore",f*C(r,.2,0)*A(0,0,-.183)*C(15.4,-2,0),V(31,4,w)) emit("Shore",f*C(r+30,-5.5,0)*A(0,0,-.245)*C(11.5,-2,0),V(23,4,w))
+    end
     -- platforms where one gets on: walked on by people, too high for a car
     local s=Luna.COASTER emit("Step",C(s.x-14,3.6,s.z+309),V(64,7.2,12)) for i=1,6 do emit("Step",C(s.x+18+i*1.8,3.6-i*.55,s.z+309),V(1.8,max(.6,7.2-i*1.1),12)) end
     emit("Step",C(w.x,1.6,w.z),V(12,3.2,24)) for i=1,3 do emit("Step",C(w.x+6+i*1.4,1.6-i*.45,w.z),V(1.4,3.2-i*.9,14)) end
