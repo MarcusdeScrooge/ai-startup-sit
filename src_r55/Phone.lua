@@ -333,11 +333,11 @@ function Phone.client(c)
             local cols,rows=tall and 2 or 3,tall and 3 or 2 local cw=(w-(cols-1)*10)/cols local rh=math.min(tall and 104 or 86,math.floor((h-y-(rows-1)*8)/rows))
             local cards={
                 {"trade","МОЙ БИЗНЕС",T and next(T.own) and "В кассах "..cash(math.floor(T.total())).." и растёт" or "Киоск, кофейня, заправка. Доход, даже пока вас нет.",0xFFD479},
-                {"cargo",T and T.sky and "ГРУЗ: ОТМЕНИТЬ" or "ВОЗДУШНЫЙ ГРУЗ",T and T.sky and (T.sky.phase=="pick" and "Забрать: " or "Сдать: ")..T.sky.name or "С крыши на крышу на своём вертолёте или SKYBEE.",0x7FDDEC},
-                {"work",job and (job.kind=="parcel" and "ТЕКУЩАЯ ДОСТАВКА" or "ТЕКУЩАЯ ПОЕЗДКА") or "ТАКСИ / ДОСТАВКА",job and "Ваш заказ на карте. Маршрут сохраняется." or "Заказы у обочины. Вы выбираете сами, без таймера.",amber},
-                {"frames","ФОТОПРОГУЛКИ","Кадры города. До "..cash(Career.FRAME_CASH*Career.FRAME_MAX).." в день, по желанию.",blue},
-                {"patrol","ПОМОЧЬ ГОРОДУ","Дежурство по желанию. До "..cash(Career.PATROL_CASH*Career.PATROL_MAX).." в день, без арестов.",mint},
-                {"leisure","ГОНКИ И ДОСУГ","Гонки, рыбалка и другие места. Просто карта.",paper},
+                {"cargo",T and T.sky and "ГРУЗ: ОТМЕНИТЬ" or "ВОЗДУШНЫЙ ГРУЗ",T and T.sky and (T.sky.phase=="pick" and "Забрать: " or "Сдать: ")..T.sky.name or "С крыши на крышу по воздуху.",0x7FDDEC},
+                {"work",job and (job.kind=="parcel" and "ТЕКУЩАЯ ДОСТАВКА" or "ТЕКУЩАЯ ПОЕЗДКА") or "ТАКСИ / ДОСТАВКА",job and "Ваш заказ на карте. Маршрут сохраняется." or "Заказы у обочины, без таймера.",amber},
+                {"frames","ФОТОПРОГУЛКИ","Кадры города. До "..cash(Career.FRAME_CASH*Career.FRAME_MAX).." в день.",blue},
+                {"patrol","ПОМОЧЬ ГОРОДУ","Дежурство. До "..cash(Career.PATROL_CASH*Career.PATROL_MAX).." в день.",mint},
+                {"leisure","ГОНКИ И ДОСУГ","Гонки, рыбалка и другие места.",paper},
             }
             for i,t in ipairs(cards) do
                 local r=button(p,(i-1)%cols*(cw+10),y+math.floor((i-1)/cols)*(rh+8),cw,rh,"",13,panel,paper,function() K.openEarning(t[1]) end)

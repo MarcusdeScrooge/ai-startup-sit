@@ -56,6 +56,81 @@ CAR = dict(
  # R91: the ramp on wheels (mitya-petrov, CC BY)
  ramp=dict(add=[(k, .065+q*.52-.075, .065+q*.52+.075, .45, .53, -1.915, -1.86) for q in (-1, 1) for k in ('R',)]+[('L', .065+q*x-.06, .065+q*x+.06, .945, 1.03, -.99, -.90) for q in (-1, 1) for x in (.09, .25)], src='/home/claude/work/cars91/cand/raw_ramp.glb', rules=[(r'^W[FR][LR].*Tire', 'T'), (r'^W[FR][LR]', 'M', 'a9adb2'), (r'^Body_frame', 'K', '1b1d20'), (r'^Volante', 'K', '2a2c30'), (r'Dashboard', 'K', '3a5560'), (r'^Body\|(Body2|Body)$', plates91), (r'^Body', 'K', '22242a')]),
 )
+# ---- R101: eight cars of different classes (all by their own makers, CC BY, see CREDITS)
+C101 = '/home/claude/work/cars101/cand/%s.glb'
+def texcut(j, b, p, T, NN, field, step):
+    """a part whose colours are drawn: triangles are cut along the edge between two colours. field(rgb 0..1) > 0 = first. returns masks as separate soups"""
+    import cv2
+    m = j['materials'][p['mat']]; t = m['pbrMetallicRoughness']['baseColorTexture']; im = texbake.decode(j, b, t['index'])[0][..., :3].astype(np.float32)/255
+    H, W = im.shape[:2]; uv = gltf.acc(j, b, p['p']['attributes']['TEXCOORD_%d' % t.get('texCoord', 0)]).astype(float)[p['f']]
+    F_ = cv2.GaussianBlur(field(im).astype(np.float32), (0, 0), 1.6)
+    def at(u):
+        x = np.mod(u[..., 0], 1)*W-.5; y = np.mod(u[..., 1], 1)*H-.5; x0 = np.floor(x).astype(int); y0 = np.floor(y).astype(int); a, b_ = x-x0, y-y0; g = lambda i, k: F_[np.mod(k, H), np.mod(i, W)]
+        return (g(x0, y0)*(1-a)+g(x0+1, y0)*a)*(1-b_)+(g(x0, y0+1)*(1-a)+g(x0+1, y0+1)*a)*b_
+    X = np.concatenate([T, NN, uv], 2); done = []
+    for it in range(9): # finer only where both colours meet
+        d = at(X[..., 6:8]); mid = at((X[..., 6:8]+np.roll(X[..., 6:8], -1, 1))/2); lo, hi = np.minimum(d.min(1), mid.min(1)), np.maximum(d.max(1), mid.max(1)); L = np.linalg.norm(X[..., :3]-np.roll(X[..., :3], -1, 1), axis=2); big = (lo < 0) & (hi > 0) & (L.max(1) > step)
+        done.append(X[~big]); X = X[big]
+        if not len(X): break
+        # longest edge in two
+        k = np.argmax(L[big], 1); i = np.arange(len(X)); a, bb, c = X[i, k], X[i, (k+1) % 3], X[i, (k+2) % 3]; q = (a+bb)/2; X = np.concatenate([np.stack([a, q, c], 1), np.stack([q, bb, c], 1)])
+    X = np.concatenate(done+[X]); d = at(X[..., 6:8]); s_ = d > 0; k = s_.sum(1); A, B = [X[k == 3]], [X[k == 0]]
+    for one in (1, 2):
+        m_ = k == one; x, e = X[m_], d[m_]
+        if not len(x): continue
+        lone = np.argmax(s_[m_] if one == 1 else ~s_[m_], 1); i = np.arange(len(x)); a, bb, c = lone, (lone+1) % 3, (lone+2) % 3
+        mix = lambda u, w: x[i, u]+(x[i, w]-x[i, u])*(e[i, u]/(e[i, u]-e[i, w]))[:, None]; ab, ac = mix(a, bb), mix(a, c)
+        tri = [np.stack([x[i, a], ab, ac], 1)]; two = [np.stack([ab, x[i, bb], x[i, c]], 1), np.stack([ab, x[i, c], ac], 1)]
+        if one == 1: A += tri; B += two
+        else: A += two; B += tri
+    return np.concatenate(A), np.concatenate(B)
+red_ = lambda q: q[..., 0]-q[..., 1:].max(-1)-.35
+def drawn(*steps): # steps: (class, hex, field), the last (class, hex, None) takes the rest
+    def go(j, b, p, T, NN):
+        out = []; U = None
+        for c, hx, fld in steps:
+            if fld is None: out.append((c, hx, T, NN)); break
+            a, r = texcut(j, b, p, T, NN, fld, .06*go.size) if U is None else cutagain(j, b, p, T, NN, U, fld, .06*go.size)
+            out.append((c, hx, a[..., :3], a[..., 3:6])); T, NN, U = r[..., :3], r[..., 3:6], r[..., 6:8]
+        return out
+    go.drawn = True; go.size = 1.; return go
+def cutagain(j, b, p, T, NN, U, fld, step): # the rest of a cut part has its own places on the picture
+    acc = gltf.acc; q = dict(p, f=np.arange(len(T)*3).reshape(-1, 3))
+    try: gltf.acc = lambda *_a: U.reshape(-1, 2); return texcut(j, b, q, T, NN, fld, step)
+    finally: gltf.acc = acc
+white_ = lambda q: q.min(-1)-.62
+grey_ = lambda q: .06-np.abs(q-.35).max(-1)
+AG = drawn(('P', None, red_), ('X', 'd9dbde', white_), ('K', '15161a', None)); AGG = drawn(('P', None, red_), ('X', 'd9dbde', white_), ('G', None, grey_), ('K', '15161a', None))
+for q_ in (AG, AGG): q_.size = 24. # its unit is a centimetre
+@geo
+def tyre85(v, f): l, T = prep6.comps(v, f); c = v[f].mean(1); cy, cz = (v[f][..., 1].min()+v[f][..., 1].max())/2, (v[f][..., 2].min()+v[f][..., 2].max())/2; r = np.hypot(c[:, 1]-cy, c[:, 2]-cz); return np.where(r > .60*(v[f][..., 1].max()-cy), 'T', 'M')
+def metal85(c, front): return np.where(c.mean(1) > .42, 'C', 'K')
+def lamp85(c, front): r, g, b = c.T; return np.where((c.max(1) < .2) | (b > r*1.15), 'G', lampsplit(c, front))
+@geo
+def star300(v, f): # the maker's sign in the grille, on the boot lid and on the caps goes, the bars stay
+    l, T = prep6.comps(v, f); lo, hi = prep6.boxes(l, T); c = (lo+hi)[l]/2; d = (hi-lo)[l]; q = v[f].mean(1); grille_ = (np.abs(q[:, 0]) < .0865) & (q[:, 2] > 2.05) & (q[:, 1] > .70) & (q[:, 1] < .875) & (c[:, 2] > 2.1); boot = (np.abs(c[:, 0]) < .1) & (c[:, 1] > .92) & (c[:, 1] < .98) & (c[:, 2] < -.54) & (c[:, 2] > -.63); caps = (np.abs(c[:, 0]) > .5) & (d[:, 0] < .02) & (d[:, 1] < .115) & (np.abs(d[:, 1]-d[:, 2]) < .02) & (np.abs(c[:, 1]-.721) < .02); boot |= caps
+    eye = (np.abs(c[:, 0]) > .38) & (c[:, 2] > 2.04) & (c[:, 1] > .84) & (c[:, 1] < .95) & (d.max(1) < .16); return np.where(grille_ | boot, 'Z', np.where(eye, 'L', 'C'))
+@geo
+def cap300(v, f): l, T = prep6.comps(v, f); lo, hi = prep6.boxes(l, T); d = (hi-lo)[l]; return np.where((d[:, 0] < .02) & (d[:, 1] > .10) & (d[:, 1] < .15), 'Z', 'M')
+@geo
+def words(v, f): # raised letters: small, thin, on the nose or on the tail
+    l, T = prep6.comps(v, f); lo, hi = prep6.boxes(l, T); d = (hi-lo)[l]; c = np.abs((lo+hi)[l]/2); return np.where((d[:, 1] < .06) & (d[:, 0] < .08) & (d[:, 2] < .02) & (c[:, 1] > .59) & (c[:, 1] < .83) & (c[:, 2] > 1.7), 'Z', 'C')
+@geo
+def gtr34(v, f): l, T = prep6.comps(v, f); lo, hi = prep6.boxes(l, T); d = (hi-lo)[l]; return np.where((d[:, 0] < .06) & (d[:, 1] < .03) & (d[:, 2] < .012), 'Z', 'C')
+@geo
+def mid66(v, f): l, T = prep6.comps(v, f); lo, hi = prep6.boxes(l, T); z = ((lo+hi)[l]/2)[:, 2]; return np.where((z < 0) & (z > -2.2), 'Z', 'T') # the middle axle: the game puts a twin of the last one there
+@geo
+def rim66(v, f): return np.where(mid66(v, f) == 'Z', 'Z', 'M')
+CAR.update(
+ skyr=dict(src=C101 % 'r34', rules=[(r'Material\.(015|013|032)$', None), (r'Material\.012$', 'M', 'a9adb2'), (r'Material\.010$', 'T'), (r'Material\.005$', 'C', 'c2c5c9'), (r'Material\.004$', gtr34), (r'Material\.00[23]$', 'K', BLK), (r'Material\.011$', 'A'), (r'Material\.006$', 'G'), (r'Material\.008$', 'K', '1b1c1f'), (r'Material\.009$', 'R'), (r'\|Material$', 'J'), (r'Material\.001$', 'P')]),
+ flugel=dict(src=C101 % 'gull', bands=[(r'\|chrome', [(0, .0865), (0, -.0865)], star300)], add=[('C', -.09, .09, .775, .797, 2.13, 2.15)], rules=[(r'\|tire', 'T'), (r'mid-chrome', cap300), (r'main_color', 'P'), (r'\|chrome', star300, CHR), (r'\|black', 'K', BLK), (r'Material\.004$', 'G'), (r'Material\.007$', 'C', '8d9196'), (r'Material\.006$', 'R'), (r'Material\.00[53]$', 'A'), (r'Material\.00[12]$|\|material$', None), (r'\|Material$', 'J')]),
+ gulf=dict(src=C101 % 'wolf', rules=[(r'Licenseplate|Car_chrome\.001|yellow_emis|white_glossy|\|chrome$', None), (r'Matte_black|fabric|plastic_dark\.001', 'I', '2a2c30'), (r'glass', 'G'), (r'wheelrim', 'M', 'b9bdc2'), (r'Car_rubber|Tire_Rubber', 'T'), (r'mirror', 'C', CHR), (r'headlight', 'LL'), (r'red_back', 'R'), (r'white_back', 'X', 'd9dbde'), (r'Orange', 'A'), (r'Car_chrome$', words), (r'mat_zwart|plastic_dark', 'K', BLK), (r'paint', 'P')]),
+ agerra=dict(src=C101 % 'agera', rules=[(r'BrakePad|Diff\b|_Differential', 'M', '55585e'), (r'BrakeCaliper', 'M', '9c1512'), (r'_Rim', 'M', '2a2c30'), (r'_Tire', 'T'), (r'HeadlightCover', 'J'), (r'Headlight', 'L', LMP), (r'RearLight|TailLight', 'R'), (r'CarBottom', 'U', '0c0d0f'), (r'^(Door|Roof)\|', AGG), (r'^(FrontBumper|Hood|BackHalf|Bumper|BackMiddle|FrontSplitter|Frontsplitter_Large)\|', AG), (r'', 'K', '15161a')]),
+ haul85=dict(src=C101 % 'lift85', turnall=[[0, 0, -1.], [0, 1, 0], [1., 0, 0]], rules=[(r'Carbadges|Numberplates', None), (r'RO1a_Tire', tyre85), (r'Interiors', 'I', '3a3b3e'), (r'Bodymat', 'P'), (r'Object_7\|', 'U', '15171a'), (r'UCB_BOTTOM', metal85), (r'Lights_and_Glass', lamp85)]),
+ carib=dict(src=C101 % 'pack55', rules=[(r'Credits|number_plate|packard|buick|gauge|Metallic|taxi_paint|body_0\|tyre|metal\.001|\|rubber', None), (r'tyre_tread', 'T'), (r'hub_bake', 'M', 'c9ccd1'), (r'blue_metallic', 'P'), (r'paint_white', 'X', 'e9e2d2'), (r'\|Glass', 'G'), (r'headlight_glass', 'J'), (r'tail_light', 'AR'), (r'metal\.003|mirror|clipper', 'C', CHR), (r'vinyl|carpet|dash', 'I', 'b59a78'), (r'lorrymetal', 'U', '15161a'), (r'', 'K', BLK)]),
+ bars=dict(src=C101 % 'tiger', rules=[(r'material_0$|Cube\.004_15\|Material\.008|Cylinder\.002_9', None), (r'teker_6', 'K', '15161a'), (r'Cube\.00[35]_1[67]\|teker', 'T'), (r'Cube\.00[35]_1[67]', 'M', '3a3d3a'), (r'Cube_0\|\.001|Cube\.002_10\|\.001', 'G'), (r'Glow_Glass', 'J'), (r'yzky', 'R'), (r'Material\.007', 'A'), (r'Material\.002', 'LX', LMP), (r'Material\.003', 'X', 'd9dbde'), (r'Material\.00[1456]$', 'P'), (r'Cube\.001_7\|Material$', 'P'), (r'demir', 'K', '22241f'), (r'', 'K', '1a1c1a')]),
+ kyber=dict(src=C101 % 'cy66', rules=[(r'^Text|material_13|lambert1', None), (r'Cylinder_8', 'U', '15161a'), (r'rims_shd', rim66, '3a3c40'), (r'tires_shd', mid66), (r'SIEGES', 'I', '6a1d16'), (r'steer_3', 'I', '1c1d20'), (r'VITRES', 'G'), (r'material_6', 'R'), (r'\|material$', 'L', LMP), (r'light_f', 'A'), (r'Carbone', 'K', '1b1d20'), (r'Material\.003', 'K', BLK), (r'Material\.001', 'P'), (r'Material\.004', 'K', '17181b')]),
+)
 def cutplane(T, N, ax, at):
     """triangles (n,3,3) with their normals cut along coordinate ax = at"""
     d = T[..., ax]-at; s = d > 0; k = s.sum(1); ok = (k == 0) | (k == 3); A = [T[ok]]; B = [N[ok]]
@@ -92,6 +167,10 @@ def run(name):
         for q, at, ax, deg in c.get('turn', ()):
             if re.search(q, key): v, n = turned(v, n, np.array(at, float), ax, deg)
         if c.get('flat') and re.search(c['flat'], key): n = None
+        if getattr(cat, 'drawn', None): # colours of a picture
+            for k, hx, T, NN in cat(J, B, p, v[f], (n if n is not None else np.zeros_like(v))[f]):
+                if len(T): out.append((k, np.array(lin(hx or dict(P='8a8d92', G='1a2026').get(k, BLK))), T.reshape(-1, 3), np.arange(len(T)*3).reshape(-1, 3), NN.reshape(-1, 3), key)); cnt[k] = cnt.get(k, 0)+len(T)
+            continue
         for q, planes, pick in c.get('bands', ()):
             if re.search(q, key):
                 T, NN = v[f], (n if n is not None else np.zeros_like(v))[f]
@@ -104,6 +183,7 @@ def run(name):
         elif len(cat) == 2: w = np.where(fz, cat[0], cat[1])
         else: w = np.full(len(f), cat)
         for k in np.unique(w):
+            if k == 'Z': continue
             hx = col or dict(C=CHR, K=BLK, A=AMB, R=RED, L=LMP, J='dfe6ee', G='1a2026', P='8a8d92', T='15161a', M='b4b8bd').get(k, '55585e'); ff = f[w == k]
             for a, b_ in c.get('cut', ()):
                 if a == k and len(ff): l, T = prep6.comps(v, ff); lo, hi = prep6.boxes(l, T); b_ = np.array(b_); kill = (lo >= b_[::2]).all(1) & (hi <= b_[1::2]).all(1); print('  cut', key[:40], int(kill[l].sum())) if kill.any() else None; ff = ff[~kill[l]]
@@ -111,7 +191,7 @@ def run(name):
     for x, y0, y1, z in c.get('block', ()): v = np.array([[-x, y0, z], [x, y0, z], [x, y1, z], [-x, y1, z]], float); out.append(('K', np.array(lin('0a0b0d')), v, np.array([[0, 1, 2], [0, 2, 3]]), None, 'block'))
     for k, x0, x1, y0, y1, z0, z1 in c.get('add', ()): # small boxes: lamps the source has not got
         K_ = np.array([[x, y, z] for x in (x0, x1) for y in (y0, y1) for z in (z0, z1)], float); F_ = np.array([[0, 1, 3], [0, 3, 2], [4, 6, 7], [4, 7, 5], [0, 4, 5], [0, 5, 1], [2, 3, 7], [2, 7, 6], [0, 2, 6], [0, 6, 4], [1, 5, 7], [1, 7, 3]]); T = K_[F_]; b = (np.cross(T[:, 1]-T[:, 0], T[:, 2]-T[:, 0])*(T.mean(1)-K_.mean(0))).sum(1) < 0; F_[b] = F_[b][:, ::-1]
-        out.append((k, np.array(lin(dict(R=RED, L=LMP, A=AMB).get(k, BLK))), K_, F_, None, 'add'))
+        out.append((k, np.array(lin(dict(R=RED, L=LMP, A=AMB, C=CHR).get(k, BLK))), K_, F_, None, 'add'))
     if c.get('flip'): out = [(a, h, v*[-1, 1, -1], f, None if n is None else n*[-1, 1, -1], k) for a, h, v, f, n, k in out]
     if c.get('calm'): calm(out, *c['calm'])
     prep6.write(OUT % name, out); print(name, cnt)

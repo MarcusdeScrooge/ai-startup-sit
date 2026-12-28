@@ -10603,11 +10603,11 @@ function Phone.client(c)
             local cols,rows=tall and 2 or 3,tall and 3 or 2 local cw=(w-(cols-1)*10)/cols local rh=math.min(tall and 104 or 86,math.floor((h-y-(rows-1)*8)/rows))
             local cards={
                 {"trade","МОЙ БИЗНЕС",T and next(T.own) and "В кассах "..cash(math.floor(T.total())).." и растёт" or "Киоск, кофейня, заправка. Доход, даже пока вас нет.",0xFFD479},
-                {"cargo",T and T.sky and "ГРУЗ: ОТМЕНИТЬ" or "ВОЗДУШНЫЙ ГРУЗ",T and T.sky and (T.sky.phase=="pick" and "Забрать: " or "Сдать: ")..T.sky.name or "С крыши на крышу на своём вертолёте или SKYBEE.",0x7FDDEC},
-                {"work",job and (job.kind=="parcel" and "ТЕКУЩАЯ ДОСТАВКА" or "ТЕКУЩАЯ ПОЕЗДКА") or "ТАКСИ / ДОСТАВКА",job and "Ваш заказ на карте. Маршрут сохраняется." or "Заказы у обочины. Вы выбираете сами, без таймера.",amber},
-                {"frames","ФОТОПРОГУЛКИ","Кадры города. До "..cash(Career.FRAME_CASH*Career.FRAME_MAX).." в день, по желанию.",blue},
-                {"patrol","ПОМОЧЬ ГОРОДУ","Дежурство по желанию. До "..cash(Career.PATROL_CASH*Career.PATROL_MAX).." в день, без арестов.",mint},
-                {"leisure","ГОНКИ И ДОСУГ","Гонки, рыбалка и другие места. Просто карта.",paper},
+                {"cargo",T and T.sky and "ГРУЗ: ОТМЕНИТЬ" or "ВОЗДУШНЫЙ ГРУЗ",T and T.sky and (T.sky.phase=="pick" and "Забрать: " or "Сдать: ")..T.sky.name or "С крыши на крышу по воздуху.",0x7FDDEC},
+                {"work",job and (job.kind=="parcel" and "ТЕКУЩАЯ ДОСТАВКА" or "ТЕКУЩАЯ ПОЕЗДКА") or "ТАКСИ / ДОСТАВКА",job and "Ваш заказ на карте. Маршрут сохраняется." or "Заказы у обочины, без таймера.",amber},
+                {"frames","ФОТОПРОГУЛКИ","Кадры города. До "..cash(Career.FRAME_CASH*Career.FRAME_MAX).." в день.",blue},
+                {"patrol","ПОМОЧЬ ГОРОДУ","Дежурство. До "..cash(Career.PATROL_CASH*Career.PATROL_MAX).." в день.",mint},
+                {"leisure","ГОНКИ И ДОСУГ","Гонки, рыбалка и другие места.",paper},
             }
             for i,t in ipairs(cards) do
                 local r=button(p,(i-1)%cols*(cw+10),y+math.floor((i-1)/cols)*(rh+8),cw,rh,"",13,panel,paper,function() K.openEarning(t[1]) end)
@@ -24878,6 +24878,7 @@ return {NY=14,NZ=20,NX=4,
 local Trade={}
 local C,V,A=CFrame.new,Vector3.new,CFrame.Angles
 local floor,min,max,clamp,abs=math.floor,math.min,math.max,math.clamp,math.abs
+local function dots(n) return "$"..(tostring(floor(n)):reverse():gsub("(%d%d%d)","%1,"):reverse():gsub("^,","")) end
 -- ------------------------------------------------------------------------------------------------ businesses
 -- fill: what lies in the till of a new business after FULL seconds; at: where one stands to look after it (from the zero point of the city)
 Trade.FULL=8*3600
@@ -24962,7 +24963,7 @@ function Trade.server(c)
         local b,t=Trade.byId[id],book(p) local q=b and t and t[id] if not good(q) then return end
         if q.l<3 and not near(p,Trade.spot(R,b),46) then c.note(p,"ЗАБРАТЬ КАССУ МОЖНО НА МЕСТЕ  •  С 3 УРОВНЯ ДЕНЬГИ ПРИСЫЛАЕТ УПРАВЛЯЮЩИЙ") return end
         local now=clock() local sum=floor(Trade.till(b,q,now)) if sum<50 then c.note(p,"КАССА ПОКА ПУСТА") return end
-        q.s=0 q.t=now c.touch(p) c.earn(p,sum,"business") c.note(p,b.title.."  •  +$"..sum) S.show(p) return sum
+        q.s=0 q.t=now c.touch(p) c.earn(p,sum,"business") c.note(p,b.title.."  •  +"..dots(sum)) S.show(p) return sum
     end
     -- goods: drive to a store house and back, a third of the till at once
     function S.supply(p,id)
@@ -24979,7 +24980,7 @@ function Trade.server(c)
                 if j.phase=="go" then
                     j.phase="back" j.least=(V(j.x,0,j.z)-j.home).Magnitude/420 j.x,j.z,j.name,j.t=j.home.X,j.home.Z,j.b.title,os.clock() c.note(p,"ТОВАР У ВАС  •  ВЕЗИТЕ В "..j.b.title) S.show(p)
                 elseif os.clock()-j.t>=j.least then
-                    S.jobs[p]=nil local t=book(p) local q=t and t[j.b.id] if good(q) then local now=clock() local b=j.b q.s=min(Trade.cap(b,q.l),Trade.till(b,q,now)+b.fill*Trade.MUL[q.l]*Trade.SUPPLY.share) q.t=now q.w=now+Trade.SUPPLY.wait c.touch(p) c.note(p,"ПОЛКИ ПОЛНЫ  •  КАССА +$"..floor(b.fill*Trade.MUL[q.l]*Trade.SUPPLY.share)) end S.show(p)
+                    S.jobs[p]=nil local t=book(p) local q=t and t[j.b.id] if good(q) then local now=clock() local b=j.b q.s=min(Trade.cap(b,q.l),Trade.till(b,q,now)+b.fill*Trade.MUL[q.l]*Trade.SUPPLY.share) q.t=now q.w=now+Trade.SUPPLY.wait c.touch(p) c.note(p,"ПОЛКИ ПОЛНЫ  •  КАССА +"..dots(b.fill*Trade.MUL[q.l]*Trade.SUPPLY.share)) end S.show(p)
                 end
             end
         end
@@ -24997,11 +24998,11 @@ function Trade.server(c)
         local s=S.sky[p] if not s then return end local q=s.to
         if (q.x-x)^2+(q.z-z)^2>Trade.SKY.reach^2 or abs(q.y-y)>9 then return end
         if s.phase=="pick" then
-            local b=pick(q,900,5200,q) or pick(q,300,9999,q) s.phase="drop" s.from=q s.to=b s.fare=Trade.fare(q,b,s.chain) s.t=os.clock() c.note(p,"ГРУЗ НА БОРТУ  •  "..b.name.."  •  $"..s.fare)
+            local b=pick(q,900,5200,q) or pick(q,300,9999,q) s.phase="drop" s.from=q s.to=b s.fare=Trade.fare(q,b,s.chain) s.t=os.clock() c.note(p,"ГРУЗ НА БОРТУ  •  "..b.name.."  •  "..dots(s.fare))
         else
             if os.clock()-(s.t or 0)<math.sqrt((s.from.x-q.x)^2+(s.from.z-q.z)^2)/480 then return end
             c.earn(p,s.fare,"cargo") c.touch(p) local sum=s.fare s.chain+=1 local b=pick(q,900,5200,q) or pick(q,300,9999,q) s.from=q s.to=b s.fare=Trade.fare(q,b,s.chain) s.t=os.clock()
-            c.note(p,"ДОСТАВЛЕНО  •  +$"..sum.."  •  СЛЕДУЮЩИЙ: "..b.name) S.done=(S.done or 0)+1
+            c.note(p,"ДОСТАВЛЕНО  •  +"..dots(sum).."  •  СЛЕДУЮЩИЙ: "..b.name) S.done=(S.done or 0)+1
         end
         S.show(p) return true
     end
@@ -25051,7 +25052,7 @@ function Trade.client(c)
     local G,R,player,street,Atlas=c.G,c.R,c.player,c.street,c.Atlas local K={own={},acts={}} local net
     local function rgb(h) return Color3.fromRGB(floor(h/65536)%256,floor(h/256)%256,h%256) end
     local bold,heavy,plain=Enum.Font.GothamBold,Enum.Font.GothamBlack,Enum.Font.GothamMedium local gui,view
-    local function dots(n) local s=tostring(floor(n)):reverse():gsub("(%d%d%d)","%1,"):reverse():gsub("^,","") return "$"..s end K.dots=dots
+    K.dots=dots
     local function box(p,n,x,y,w,h,color,class,r) local f=Instance.new(class or "Frame") f.Name=n f.BorderSizePixel=0 f.Position=UDim2.fromOffset(x,y) f.Size=UDim2.fromOffset(w,h) f.BackgroundColor3=rgb(color or 0) if not color then f.BackgroundTransparency=1 end
         if r then local u=Instance.new("UICorner") u.CornerRadius=UDim.new(0,r) u.Parent=f end if f:IsA("TextButton") then f.Selectable=false f.Text="" end f.Parent=p return f end
     local function write(p,n,s,x,y,w,h,color,size,font,wrap) local t=box(p,n,x,y,w,h,nil,"TextLabel") t.Text=s t.TextColor3=rgb(color) t.TextSize=size t.Font=font or plain t.TextXAlignment=Enum.TextXAlignment.Left if wrap then t.TextWrapped=true t.TextYAlignment=Enum.TextYAlignment.Top else t.TextTruncate=Enum.TextTruncate.AtEnd end return t end
@@ -25086,7 +25087,7 @@ function Trade.client(c)
                 local till=write(a,"Till","",12,96,w-24,22,0x8FE8B4,17,heavy) local rail=box(a,"Rail",12,121,w-24,6,0x2C3742,nil,3) local fill=box(rail,"Fill",0,0,1,6,0x8FE8B4,nil,3) K.live[#K.live+1]={b=b,q=q,t=till,f=fill,w=w-24}
                 local half=(w-30)/2 local far=q.l<3
                 button(a,"Collect_"..b.id,far and "ЗАБРАТЬ НА МЕСТЕ" or "ЗАБРАТЬ",10,136,w-20,38,0x35B26E,0xFFFFFF,function() if q.l<3 and not K.near(b) then route(b.title,Trade.spot(R,b)) K.close() c.say("МАРШРУТ  •  "..b.title,3) else send("collect",b.id) end end,14)
-                local price=Trade.price(b,q.l) button(a,"Raise_"..b.id,price and "ВЫШЕ  "..dots(price) or "ВЫСШИЙ УРОВЕНЬ",10,182,half,42,price and 0xFFC94A or 0x2C3742,price and 0x14171B or 0x9AA6B2,price and function() send("raise",b.id) end or nil,12)
+                local price=Trade.price(b,q.l) button(a,"Raise_"..b.id,price and "УЛУЧШИТЬ\n"..dots(price) or "ВЫСШИЙ УРОВЕНЬ",10,182,half,42,price and 0xFFC94A or 0x2C3742,price and 0x14171B or 0x9AA6B2,price and function() send("raise",b.id) end or nil,12)
                 local job=K.job and K.job.id==b.id button(a,"Supply_"..b.id,job and "ОТМЕНИТЬ" or (q.wait or 0)>0 and "СКЛАД: "..math.ceil(q.wait/60).." МИН" or "ЗА ТОВАРОМ",20+half,182,half,42,0x2C3742,0xF3F6F9,function() send("supply",b.id) if not K.job and (q.wait or 0)<=0 then K.go=true K.close() end end,12)
             else
                 write(a,"Rate",dots(b.fill).." за "..floor(Trade.FULL/3600).." часов, даже пока вас нет",12,66,w-24,18,0xC9D2DB,12,bold) write(a,"About","Уровней пять, доход до трёх раз выше. С третьего управляющий сам присылает деньги.",12,88,w-24,50,0x9AA6B2,12,plain,true)
@@ -25115,7 +25116,7 @@ function Trade.client(c)
         if not at then if tag then tag.Enabled=false end return end
         if not tag then tag=Instance.new("ScreenGui") tag.Name="NYDTradeSign" tag.IgnoreGuiInset=true tag.ResetOnSpawn=false tag.DisplayOrder=61 tag.Parent=player:WaitForChild("PlayerGui") sign=box(tag,"Sign",0,0,230,30,0x10151C,"TextLabel",10) sign.BackgroundTransparency=.25 sign.AnchorPoint=Vector2.new(.5,.5) sign.Font=heavy sign.TextSize=13 end
         local cam=workspace.CurrentCamera local vp=cam.ViewportSize local p=cam:WorldToViewportPoint(at) local x,y=p.X,p.Y if p.Z<0 then x=x>vp.X/2 and 0 or vp.X y=vp.Y*.4 end
-        tag.Enabled=true sign.Text=label.."  "..floor((at-cam.CFrame.Position).Magnitude*.28+.5).." м" sign.TextColor3=rgb(color) sign.Position=UDim2.fromOffset(clamp(x,130,max(131,vp.X-130)),clamp(y,vp.Y*.2,vp.Y*.62))
+        tag.Enabled=true sign.Text=label.."  "..floor((at-cam.CFrame.Position).Magnitude*.28+.5).." м" sign.TextColor3=rgb(color) sign.Position=UDim2.fromOffset(clamp(x,130,max(131,vp.X-130)),clamp(y,vp.Y*.22,vp.Y*.5))
     end
     local slow=0
     function K.tick(dt)
@@ -25124,7 +25125,7 @@ function Trade.client(c)
         local s=K.sky if s then K.point() return end hud(nil)
         local case=workspace:GetAttribute("CityCase") if case then local x,z=case:match("(-?%d+);(-?%d+)") mark(V(R.origin+tonumber(x),0,tonumber(z)),0xFFD24A) if K.case~=case then K.case=case end else K.case=nil mark(nil) end
     end
-    function K.point() local s=K.sky local at=V(R.origin+s.x,s.y,s.z) mark(at,s.phase=="pick" and 0xFFC24A or 0x62F0A0) hud(at+V(0,14,0),(s.phase=="pick" and "ЗАБРАТЬ: " or "СДАТЬ: ")..s.name,s.phase=="pick" and 0xFFC24A or 0x8FE8B4) end
+    function K.point() local s=K.sky local at=V(R.origin+s.x,s.y,s.z) mark(at,s.phase=="pick" and 0xFFC24A or 0x62F0A0) if not K.air_ then hud(nil) return end hud(at+V(0,14,0),(s.phase=="pick" and "ЗАБРАТЬ: " or "СДАТЬ: ")..s.name,s.phase=="pick" and 0xFFC24A or 0x8FE8B4) end
     function K.air(dt) K.air_=true K.tick(dt) K.air_=false end -- while he flies
     function K.caseWay() local case=workspace:GetAttribute("CityCase") if not case then return false end local x,z=case:match("(-?%d+);(-?%d+)") route("ЗОЛОТОЙ КЕЙС",V(R.origin+tonumber(x),0,tonumber(z))) return true end
     function K.cargo() send("cargo") end
@@ -46918,6 +46919,7 @@ print("[NYD] Ready",#R.edges,"road segments",#Motors,"cars")
       </Item>
     </Item>
   </Item>
+
 
 
 

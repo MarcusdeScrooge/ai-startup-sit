@@ -158,3 +158,8 @@ for n,L,w in (('btr',22.9,5.6),('btrt',22.9*24.4/22.9,5.6)):
 for n,L,w in (('bolide',17.0,2.5),('ramp',16.4,2.2)):
     cars3_cfg.CARS[n]=dict(length=L,classify=_keep,auto_trim=False,waist=w); CARS[n]=dict(src=OLD%n,tris=30000 if n=='bolide' else 20000,wheel=1700,doors=2,tips='hidden',lod=dict(tris=11000,wheel=700))
 CARS['ramp']['noproc']=True
+# R101: seven cars of different classes (prep88.py cleans the sources)
+for n,L,w,dr,tr in (('haul85',17.4,4.0,2,28000),('carib',19.0,2.75,2,32000),('skyr',16.4,2.75,2,32000),('flugel',16.1,2.7,2,32000),('bars',19.6,5.2,4,28000),('kyber',21.0,3.8,4,26000),('agerra',16.2,2.6,2,34000)):
+    cars3_cfg.CARS[n]=dict(length=L,classify=_keep,auto_trim=False,waist=w); CARS[n]=dict(src=OLD%n,tris=tr,wheel=1900,doors=dr,tips='hidden',lod=dict(tris=11000,wheel=640))
+CARS['flugel'].update(emblem=dict(mark='merzen',front=(0,2.75,.62),rear=(0,3.3,.26),caps=.26),exhaust_src=r'Material\.007')
+CARS['skyr']['exhaust_src']=None
