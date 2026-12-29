@@ -190,6 +190,7 @@ function Life.spots(R)
             end
         end
     end
+    Life.curbs={} for _,s in ipairs(list) do if s.kind=="taxi" or s.kind=="parcel" then Life.curbs[#Life.curbs+1]=s.p end end -- the golden case is laid down at one of these
     for i=#list,1,-1 do if Life.CLOSED[list[i].kind] then table.remove(list,i) end end
     Life.list=list
     return list
