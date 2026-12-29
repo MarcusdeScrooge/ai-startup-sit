@@ -1502,6 +1502,11 @@ function G.kindOf(obj,id)
 end
 -- how: nil = out of the traffic, "quiet" = a lock picked without noise, "police" = one of theirs (R83)
 function street.seize(at,obj,pick,how)
+    -- R130: the stolen car one gets out of for the next one stays in the street
+    if G.stolen and car and rig and v and spec.asset and not spec.police and (v.x-at.x)^2+(v.z-at.z)^2<260^2 and (v.x-at.x)^2+(v.z-at.z)^2>4^2 and not v.tumble then
+        local kit=G.kit3 and (G.kit3(spec.asset.."_t3") and spec.asset.."_t3" or G.kit3(spec.asset.."_v3") and spec.asset.."_v3")
+        if kit then G.safe("left car",flow.leave,flow,{x=v.x,y=v.y,z=v.z,yaw=v.yaw},kit,palette[paint],v.damage) end
+    end
     index=pick
     G.stolen=true G.rims=1
     local nearest=math.huge

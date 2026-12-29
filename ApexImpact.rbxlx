@@ -42279,10 +42279,23 @@ end
         if p.body then p.body.gone=true p.body=nil if p.temp then R.space.clear(p.temp) p.temp=nil end mendCar(p.car,true) end
         if p.box then p.box.off=true end
         local key=p.car:GetAttribute("TrafficStyle") or 0
-        local bin=self.pool[key] or {} self.pool[key]=bin bin[#bin+1]=p.car
-        p.car=nil p.jammed=nil
+        if old[p.car] then old[p.car]=nil if G.raze then G.raze(p.car) else p.car:Destroy() end else local bin=self.pool[key] or {} self.pool[key]=bin bin[#bin+1]=p.car end
+        p.car=nil p.jammed=nil if p.left then p.away=1e12 end
         for i in pairs(activeParking) do if parked[i]==p then activeParking[i]=nil end end
         parkingRevision+=1
+    end
+    -- R130: a stolen car that is left for another one stays where it was left, with its dents, until the player is far away
+    function flow:leave(at,kit,paint,damage)
+        local obj=G.trafficModel3 and G.trafficModel3(kit,paint) if not obj then return nil end
+        obj:SetAttribute("TrafficStyle",0) obj:SetAttribute("Solid",true) solid(obj,false) obj:SetAttribute("TrafficPaint",paint)
+        obj:PivotTo(C(at.x,(at.y or 0)+.055,at.z)*A(0,-at.yaw,0)) obj.Parent=parent
+        local hurt=false for i=1,6 do if damage and (damage[i] or 0)>.1 then hurt=true end end
+        if hurt and G.trafficCrush then G.trafficCrush(obj,damage) end
+        local p={x=at.x,y=(at.y or 0)+.055,z=at.z,yaw=at.yaw,car=obj,away=1e12,left=true}
+        parked[#parked+1]=p local i=#parked old[obj]=true activeParking[i]=true parkingRevision+=1
+        local n=0 for k in pairs(activeParking) do if parked[k].left then n+=1 end end
+        if n>3 then for k,q in ipairs(parked) do if q.left and q.car and q~=p then self:emptied(q) break end end end -- no more than three of them
+        return p
     end
 -- the parked car somebody saws at (module Arms): after a while its door is off the lock
 function flow:sawn(obj,time)
@@ -43964,7 +43977,7 @@ if b.kind~=0 and a.e and b.e==a.e and b.sign~=a.sign and not b.curve and not a.f
     end
     function flow:update(v,dt,garage,D,index,paint)
         if quality~=G.quality then
-            local wide_=self.test or garage
+            local wide_=self.test or garage or self.strict -- strict: for the checks, everything is made anew at once
             for _,a in ipairs(self.cars) do if a.obj then if wide_ or a.kind==9 or (a.x-v.x)^2+(a.z-v.z)^2>425^2 then detach(a) else old[a.obj]=true end end end
 if G.driverPool and wide_ then G.driverPool:clear()end
             for i,p in ipairs(parked) do if p.car and not wide_ and (p.x-v.x)^2+(p.z-v.z)^2<425^2 then old[p.car]=true continue end activeParking[i]=nil if p.car then p.car:Destroy() p.car=nil end if p.body then p.body.gone=true p.body=nil end if p.temp then R.space.clear(p.temp) p.temp=nil end p.solid=nil if p.box then p.box.off=true end end
@@ -50456,6 +50469,11 @@ function G.kindOf(obj,id)
 end
 -- how: nil = out of the traffic, "quiet" = a lock picked without noise, "police" = one of theirs (R83)
 function street.seize(at,obj,pick,how)
+    -- R130: the stolen car one gets out of for the next one stays in the street
+    if G.stolen and car and rig and v and spec.asset and not spec.police and (v.x-at.x)^2+(v.z-at.z)^2<260^2 and (v.x-at.x)^2+(v.z-at.z)^2>4^2 and not v.tumble then
+        local kit=G.kit3 and (G.kit3(spec.asset.."_t3") and spec.asset.."_t3" or G.kit3(spec.asset.."_v3") and spec.asset.."_v3")
+        if kit then G.safe("left car",flow.leave,flow,{x=v.x,y=v.y,z=v.z,yaw=v.yaw},kit,palette[paint],v.damage) end
+    end
     index=pick
     G.stolen=true G.rims=1
     local nearest=math.huge
@@ -51615,6 +51633,7 @@ print("[NYD] Ready",#R.edges,"road segments",#Motors,"cars")
       </Item>
     </Item>
   </Item>
+
 
 
 

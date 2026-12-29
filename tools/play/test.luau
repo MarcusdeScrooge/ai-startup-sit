@@ -1832,7 +1832,7 @@ do
     _G.DUMP=table.concat(pics,"\n")
     report("taxipolish","eight real exit paths, same pooled model, consecutive one retained, no forced wait, low/ultra budget, zero crowd, cancel, replacement, garage, no-actor, no wallet transactions, 3 arrival layouts")
   end)
-  guard("leakpool64",function()
+  guard("leakpool64",function() flow.strict=true -- R130
     local Peds=module("Peds") local oldQ,oldA,oldP,oldEnabled=G.quality,G.automatic,G.pedestrians,flow.enabled
     G.automatic=false G.pedestrians=1 flow.enabled=true flow.protect=flow.time+500 v.speed=0
     assert(flow.parkingIndexCheck,"actual active parking tracker unavailable")
@@ -5353,7 +5353,7 @@ do
       a.obj=old G.fetch(old,old.Parent) obj:Destroy() G.innardsTick() a.free=nil a.wreck=nil a.roll=nil a.hits=nil a.struck=nil a.placed=nil
     end end end
     for _,way in ipairs({"rear","front","side"}) do local p,q,r=deep["taxi_t3"..way..40] or 0,deep["taxi_t3"..way..100] or 0,deep["taxi_t3"..way..170] or 0 report("TRAFCRASH the metal gives way",way,string.format("40: %.2f, 100: %.2f, 170: %.2f studs",p,q,r)) check(q>p*1.2 and r>=q,"no difference between speeds: "..way..string.format(" %.2f %.2f %.2f",p,q,r)) end
-    index=1 spawn() for _,t in ipairs(bad) do report("TRAFCRASH !!",t) end assert(#bad==0,#bad.." complaints") report("TRAFCRASH119 PASS")
+    index=1 spawn() for _,c in ipairs(flow.cars) do c.hidden=nil end for _,t in ipairs(bad) do report("TRAFCRASH !!",t) end assert(#bad==0,#bad.." complaints") report("TRAFCRASH119 PASS")
   end)
   guard("hitch119",function() -- R119: the longest single frame of every part of the game while one drives through the city, over the hills, to CORAL BAY and to the airport
     local X=R.origin G.automatic=false G.quality=4 flow.quality=4 cameraMode=1 setMode() local Hi=module("Hills") for i,m in ipairs(Motors) do if m.name=="VETRA" then index=i end end spawn() wait_(2)
@@ -5855,6 +5855,11 @@ do
     G.quality=3 flow.quality=3 frames(40) still("another quality",7) G.quality=4 flow.quality=4 frames(40) still("the old quality",7)
     v.yaw=math.pi for _=1,60 do frames(30,1/30,10) v.speed=0 end still("a minute with the back to it",7)
     place({x=X-640+13,y=0,z=1580,yaw=math.pi}) frames(120) still("driving off 120 studs",7)
+    -- a stolen car left for the next one stays, too
+    do local pick for i,m in ipairs(Motors) do if m.asset and G.kit3(m.asset.."_t3") and not m.police then pick=i break end end assert(pick,"no street body in the list")
+      local ch=onFoot(Vector3.new(X-640+30,3.4,1700)) local stub=Instance.new("Model") stub:SetAttribute("TrafficPaint",0xB3261E) index=pick spawn() place({x=X-640+13,y=0,z=1700,yaw=0}) G.stolen=true v.damage[1]=.8 local before=#flow:bays()
+      street.seize({x=X-640+13,y=0,z=1660,yaw=0},stub,pick) frames(20) local p=flow:bays()[before+1] check(p~=nil and p.car~=nil and p.car.Parent~=nil and math.abs(p.car:GetPivot().Z-1700)<1,"the stolen car that was left has gone") report("TRAFFIC130 left car",p and p.car and tostring(p.car:GetPivot().Position))
+      player:SetAttribute("OnFoot",false) frames(4) place({x=X-640+13,y=0,z=900,yaw=0}) frames(60) task.wait(.3) check(p==nil or p.car==nil,"the left car is kept for ever") G.stolen=nil end
     index=1 spawn() assert(#bad==0,#bad.." complaints") report("TRAFFIC130 PASS")
   end)
   local function slide(o,x,y) o.Position=Vector3.new(x,y,0) o.UserInputState=Enum.UserInputState.Change Input.TouchMoved:Fire(o) end
@@ -9043,7 +9048,7 @@ local flat=0
     G.quality=oldQuality flow.quality=oldQuality
     report("DRIVERS PASS (LOW; actual passenger plus isolated road fixture)")
   end)
-  guard("trafficepoch64",function()
+  guard("trafficepoch64",function() flow.strict=true -- R130
     -- Pause a fully constructed REAL ambient body in the ordinary background worker
     -- exactly before it decides whether to add it to the pool. Actual quality resets,
     -- normal make/show and old model discard all run unchanged in the native engine.
