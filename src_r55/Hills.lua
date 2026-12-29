@@ -116,7 +116,7 @@ function Hills.soil(x,z,h,steep,d) -- what grows there
 end
 function Hills.pour(X,breathe)
     local T=workspace.Terrain local Water,Air=M.Water,M.Air local L=Hills.LAND local SIZE=128 local N=SIZE/4 local LOW=-32
-    T:SetMaterialColor(M.Grass,Color3.fromRGB(104,102,64)) T:SetMaterialColor(M.LeafyGrass,Color3.fromRGB(88,92,56)) T:SetMaterialColor(M.Ground,Color3.fromRGB(122,106,78)) T:SetMaterialColor(M.Rock,Color3.fromRGB(128,118,106)) T:SetMaterialColor(M.Sand,Color3.fromRGB(204,188,154))
+    T:SetMaterialColor(M.Grass,Color3.fromRGB(82,87,60)) T:SetMaterialColor(M.LeafyGrass,Color3.fromRGB(74,82,55)) T:SetMaterialColor(M.Ground,Color3.fromRGB(106,95,75)) T:SetMaterialColor(M.Rock,Color3.fromRGB(116,111,104)) T:SetMaterialColor(M.Sand,Color3.fromRGB(204,188,154))
     -- the sea round it, from quay to quay
     for x=-4664,4663,1024 do for z=-4728,-1573,512 do local a,b=min(x+1024,4664),min(z+512,-1572) T:FillBlock(C(X+(x+a)/2,-10,(z+b)/2),V(a-x,8,b-z),Water) end end breathe()
     local lawn=Hills.LAWN local H={}
@@ -148,7 +148,7 @@ function Hills.pour(X,breathe)
 end
 function Hills.raise(X)
     local L=Hills.LAWN local n=2
-    for i=0,n-1 do local w=(L[3]-L[1])/n local p=Instance.new("Part") p.Name="HillsLawn" p.Anchored=true p.CanTouch=false p.CastShadow=false p.TopSurface=Enum.SurfaceType.Smooth p.Size=V(w,4,L[4]-L[2]) p.CFrame=C(X+L[1]+w*(i+.5),Hills.TOP-2,(L[2]+L[4])/2) p.Material=M.Grass p.Color=Color3.fromRGB(100,110,64) p.Parent=workspace end
+    for i=0,n-1 do local w=(L[3]-L[1])/n local p=Instance.new("Part") p.Name="HillsLawn" p.Anchored=true p.CanTouch=false p.CastShadow=false p.TopSurface=Enum.SurfaceType.Smooth p.Size=V(w,4,L[4]-L[2]) p.CFrame=C(X+L[1]+w*(i+.5),Hills.TOP-2,(L[2]+L[4])/2) p.Material=M.Grass p.Color=Color3.fromRGB(84,92,62) p.Parent=workspace end
     local clock=os.clock()
     task.spawn(function() Hills.pour(X,function() if os.clock()-clock>.006 then task.wait() clock=os.clock() end end) workspace:SetAttribute("NYDHills",true) end)
 end

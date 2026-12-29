@@ -7996,7 +7996,7 @@ do
   end)
   guard("eye124",function() -- R124: the street as numbers (tools/eye): every part round some places, drawn outside the engine
     local X=R.origin local out={} local seen={} local tex={} flow.enabled=true G.quality=4 flow.quality=4
-    for k,q in ipairs({{-635,2500,math.pi},{170,1500,0},{-300,-2350,.6}}) do
+    for k,q in ipairs({{-635,2500,math.pi},{170,1500,0},{-60,-3262,1.5},{640,-3000,.5}}) do
       place({x=X+q[1],y=0,z=q[2],yaw=q[3]}) if q[2]<-2160 then v.y=module("Hills").height(q[1],q[2]) end v.speed=0 for i=1,150 do frames(2,1/30) task.wait(.04) end
       local n=0 out[#out+1]="V "..k.." "..table.concat({q[1],v.y,q[2],q[3]}," ")
       for _,p in ipairs(workspace:GetDescendants()) do if p:IsA("BasePart") and not p:IsA("Terrain") and p.Transparency<.97 and not p:IsDescendantOf(player.Character) then
@@ -8005,6 +8005,7 @@ do
           local sh=p:IsA("MeshPart") and "M" or p:IsA("WedgePart") and "W" or p.ClassName=="Part" and p.Shape.Name:sub(1,1) or "B" local t={}
           for _,w in ipairs(p:GetChildren()) do if w:IsA("Texture") and w.Transparency<.9 then t[#t+1]=w.Face.Value..":"..(w.Texture:match("%d+") or "0")..":"..string.format("%.1f:%.1f",w.StudsPerTileU,w.StudsPerTileV) elseif w:IsA("Decal") and w.Transparency<.9 then t[#t+1]=w.Face.Value..":"..(w.Texture:match("%d+") or "0")..":0:0" end end
           out[#out+1]=table.concat({sh,p.Name:gsub("[%s,;]","_"):sub(1,14),table.concat(c,","),string.format("%.2f,%.2f,%.2f",p.Size.X,p.Size.Y,p.Size.Z),p.Color:ToHex(),p.Material.Value,string.format("%.2f,%.2f",p.Transparency,p.Reflectance),p:IsA("MeshPart") and p.MeshId:match("%d+") or "",p.CastShadow and 1 or 0,table.concat(t,"|")},";") n+=1 end end end
+      if q[2]<-2160 then local rp=RaycastParams.new() rp.FilterDescendantsInstances={workspace.Terrain} rp.FilterType=Enum.RaycastFilterType.Include rp.IgnoreWater=true for i=-60,60 do local row={} for j=-60,60 do local x,z=q[1]+i*12,q[2]+j*12 local h=workspace:Raycast(Vector3.new(X+x,500,z),Vector3.new(0,-700,0),rp) row[#row+1]=h and string.format("%.1f:%d",h.Position.Y,h.Material.Value) or "n" end out[#out+1]="T "..table.concat(row," ") end end
       report("EYE",k,n) end
     _G.DUMP=table.concat(out,"\n")
   end)
