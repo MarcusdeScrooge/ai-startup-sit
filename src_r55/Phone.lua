@@ -323,7 +323,7 @@ function Phone.client(c)
         y+=72
         -- Today starts with ways to play, not a task list. The original daily tasks remain one tap away.
         local tw=(w-8)/2
-        for i,t in ipairs({{"earn","СВОБОДНЫЙ ЗАРАБОТОК"},{"daily","ЗАДАНИЯ ДНЯ"}}) do
+        for i,t in ipairs({{"earn","ЧЕМ ЗАНЯТЬСЯ"},{"daily","ЗАДАНИЯ ДНЯ"}}) do
             local on=sub.today==t[1]
             button(p,(i-1)*(tw+8),y,tw,44,t[2],12,on and amber or line,on and ink or paper,function() K.todayTab(t[1]) end).Name="TodayTab_"..t[1]
         end
