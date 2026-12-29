@@ -1221,7 +1221,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-18) versionTag.TextSize=9 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R136" versionTag.Parent=hud
+versionTag.Text="NYD R137" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -1242,7 +1242,7 @@ local function character()
 end
 -- R55: everything about weapons on foot (controls, aim, recoil, camera, pose, effects, HUD, robbery line) is module Arms.
 local Guns=module("Guns")
-G.panelSound=function(at,kind) if street.oneShot then street.oneShot(kind=="tear" and 7842407284 or 93748663519982,at,kind=="tear" and 1.5 or 1.1,kind=="tear" and .55 or .7,260) end end -- R103
+G.panelSound=function(at,kind) mix.crash(kind=="tear" and "m" or "d",kind=="tear" and .75 or .55,(kind=="tear" and .92 or .98)+math.random()*.12,at) end -- R103; R137: from the crash bank, the slowed down bullet hit rang like a bell
 module("Boom").client({G=G,camera=function() return camera end,sound=function(...) if street.oneShot then street.oneShot(...) end end,ignore=function() return {player.Character or vehicles,vehicles,scene} end}) -- R59: every explosion of the game
 local arms=module("Arms").client({ownFrame=function() local b=street.on and rig and rig.body and rig.body.PrimaryPart return b and b.CFrame end,Guns=Guns,G=G,R=R,ui=ui,player=player,input=input,run=run,street=street,flow=flow,Peds=Peds,ny=ny,scene=scene,root=root,remote=armsRemote,
     character=character,camera=function() return camera end,car=function() return Vector3.new(v.x,v.y,v.z) end})

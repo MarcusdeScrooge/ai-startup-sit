@@ -152,7 +152,7 @@ function Mixer.create(parent)
     for i,b in ipairs(BANDS) do engine[i]=source("Engine "..b.name,ENGINE,true,{b.at,b.len},i==1 and 3 or 1,0,0,true) end
     warm(engine)
     local tire=source("Tyres",FX,true,CLIPS.tires_loop,-4,0,-2)
-    local scrape=source("Scrape","rbxassetid://90697422186291",true,{34.655,2.4},0,0,0) -- R80: the last piece of the crash bank
+    local scrape=source("Scrape","rbxassetid://81303521669751",true,{34.655,2.4},0,0,0) -- R80: the last piece of the crash bank
     local wind=source("Velocity",ENGINE,true,{7.8,4},-8,-2,-4)
     local road=source("Asphalt","rbxasset://sounds/action_falling.ogg",true,nil,2,-6,-12)
     -- R122: speed is heard: wind that grows and rises, the roar of the tyres on asphalt. Until the bank is there the two old loops play.
@@ -203,7 +203,7 @@ function Mixer.create(parent)
     -- bank that rang like bells: car-crash takes for heavy hits, metal crunches for the body, glass on the hardest.
     local CRASH={7340406573,7340406427,7340406603,7340406550,7340406466,7340406517,7340406496,8125594257}
     local CRUNCH={9116673678,9116673944,9116709512}
-    local KNOCK={7842407959,7842407284,9116709512}
+    local KNOCK={9116709512,9116673944} -- R137: without the two "bullet metal impact", they ring when played slowly
     local GLASS={118987440163311,74769245504800,91763489012023}
     local takes={}
     local function take(id)
@@ -233,7 +233,9 @@ function Mixer.create(parent)
     -- R80: the crashes. One bank of our own: twenty-four takes mixed from recordings (sheet steel, doors, crushed cans, broken panes,
     -- a grinding gate) with a deep thump under them. By the force of the blow light, middle or heavy ones, glass and falling
     -- pieces on top of them, and never the same take twice running. The older single recordings stay as a reserve while it loads.
-    local CRASHES="rbxassetid://90697422186291"
+    -- R137, the owner: "bells ring in a crash". They were in our own bank: rolling over and falling pieces had clean tones, the scrape was made
+    -- of nothing else. tools/sound/crash_bank.py takes them out and tells how (old bank: 90697422186291).
+    local CRASHES="rbxassetid://81303521669751"
     local TAKES={l={{.1,.666},{.986,.291},{1.497,.366},{2.084,.577}},m={{2.881,1.024},{4.125,1.175},{5.519,1.162},{6.901,1.114},{8.235,1.108}},
         h={{9.563,2.203},{11.986,2.332},{14.539,1.9},{16.658,2.077},{18.956,2.163}},r={{21.338,1.344},{22.903,1.269},{24.392,1.506}},
         g={{26.118,.919},{27.257,1.036},{28.513,1.041}},d={{29.774,1.334},{31.328,1.273},{32.821,1.614}},s={{34.655,2.4}}}
