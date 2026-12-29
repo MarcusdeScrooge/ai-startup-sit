@@ -5798,6 +5798,47 @@ do
   local function dummy(at,police) local m=player.Character:Clone() for _,t in ipairs(m:GetDescendants()) do if t:IsA("Tool") or t:IsA("IKControl") then t:Destroy() end end m.Name="TestTarget" m:SetAttribute("Police",police) m.HumanoidRootPart.Anchored=true m:PivotTo(CFrame.new(at)) m.Parent=workspace:FindFirstChild("MidtownPatrol") or workspace return m end
   local function live_(s) local t=os.clock() while os.clock()-t<s do frames(1,1/60) task.wait() end end
   local function finger(x,y,processed) local o={Position=Vector3.new(x,y,0),UserInputType=Enum.UserInputType.Touch,UserInputState=Enum.UserInputState.Begin,KeyCode=Enum.KeyCode.Unknown} Input.TouchStarted:Fire(o,processed==true) return o end
+  guard("traffic130",function() -- R130: the cars of the street turn evenly in every frame, and nobody disappears beside the player after a crash
+    local X=R.origin G.automatic=false G.quality=4 flow.quality=4 G.effects=true flow.enabled=true local Hi=module("Hills") local bad={} local function check(ok,text) if not ok then bad[#bad+1]=text report("TRAFFIC130 !!",text) end end
+    index=1 spawn() local function turn(d) return (d+math.pi)%(2*math.pi)-math.pi end
+    local P=Hi.path local h=P[math.floor(#P*.35)]
+    for _,s in ipairs({{"crossing",X-640+34,0,1500-34},{"crossing two",X+640+34,0,2100},{"ring",X+300,0,3345},{"hills",X+h.x+20*(-h.fz),(h.y or h[3] or 0)+1,h.z+20*h.fx},{"coral",X+4490,0,930}}) do
+      local ch=onFoot(Vector3.new(s[2],s[3]+4,s[4])) ch.HumanoidRootPart.Anchored=true flow.fill=flow.time+6 wait_(3)
+      local mem,frames_,turns,stale,jerk,where,hops,far=({}),0,0,0,0,"",0,0 local each={} local cars_={}
+      for k=1,1800 do
+        if k%300==1 then local c_=ch.HumanoidRootPart.Position camera.CFrame=CFrame.lookAt(c_,c_+Vector3.new(math.cos(k/600*2.4),0,math.sin(k/600*2.4))) if street.yaw then street.yaw=k/600*2.4 end end frames(1,1/60,4)
+        for _,a in ipairs(flow.cars) do local obj=a.obj if obj and obj.Parent and not a.free and not a.roll and a.kind~=9 then
+          local at=obj:GetPivot() local look=at.LookVector local yaw=math.atan2(look.X,-look.Z) local E_=G.lodEye local dx,dz=at.X-ch.HumanoidRootPart.Position.X,at.Z-ch.HumanoidRootPart.Position.Z local far_=math.sqrt(dx*dx+dz*dz) local seen=far_<400 and dx*E_.lx+dz*E_.lz>.3*far_
+          local m=mem[a] if m and m.obj==obj and m.k==k-1 then
+            local step=math.sqrt((at.X-m.x)^2+(at.Z-m.z)^2) local dy=turn(yaw-m.yaw)
+            m.saw=seen and (m.saw or 0)+1 or 0 if m.saw>4 and a.velocity>5 then frames_+=1 cars_[a]=true
+              if step<.02 then stale+=1 end if step>a.velocity/60*2.2+.15 then hops+=1 report('TRAFFIC130 hop',string.format('%d,%d far %.0f v %.0f moved %.2f, turned %.1f, curve %s u %.1f way %s stuck %s',at.X-X,at.Z,far_,a.velocity,step,math.deg(dy),tostring(a.curve~=nil),a.u or -1,tostring(a.way),tostring(a.stuck))) end
+              if math.abs(dy)>.002 then turns+=1 if m.dy then local j=math.deg(math.abs(dy-m.dy)) each[#each+1]=j if j>jerk then jerk=j where=string.format("%d,%d v %.0f curve %s u %.1f far %.0f, %.1f after %.1f deg, spin %s, moved %.2f",at.X-X,at.Z,a.velocity,tostring(a.curve~=nil),a.u or -1,far_,math.deg(dy),math.deg(m.dy),tostring(a.spinYaw),step) end end end
+            end m.dy=dy
+          else m={obj=obj} mem[a]=m end
+          m.x,m.z,m.yaw,m.k=at.X,at.Z,yaw,k
+        end end
+      end
+      table.sort(each) local n=0 for _ in pairs(cars_) do n+=1 end
+      report("TRAFFIC130",s[1],"eye",math.floor((G.lodEye.x or 0)-X),math.floor(G.lodEye.z or 0),"cars",n,"frames",frames_,"of them turning",turns,string.format("left standing %.1f %%, hops %d | change of the turn from frame to frame: usual %.3f, 99 of 100 %.3f, worst %.2f deg at %s",stale/math.max(1,frames_)*100,hops,each[math.max(1,#each//2)] or 0,each[math.max(1,math.floor(#each*.99))] or 0,jerk,where))
+      check(frames_>300,s[1].." no cars to look at") check(stale/math.max(1,frames_)<.03,s[1].." cars stand still in every other frame") check(jerk<1.6 and (each[math.max(1,math.floor(#each*.99))] or 0)<.45,s[1].." turns in jerks") check(hops<=2,s[1].." cars jump")
+      if s[1]=="coral" then local rp=RaycastParams.new() rp.FilterType=Enum.RaycastFilterType.Exclude for _,a in ipairs(flow.cars) do if a.obj and math.abs(a.z-900)<40 then rp.FilterDescendantsInstances={a.obj,player.Character} local low=1e9 for _,p in ipairs(a.obj:GetDescendants()) do if p:IsA("BasePart") and p.Transparency<1 and p.Position.Y>-30 then local c,z=p.CFrame,p.Size/2 low=math.min(low,c.Y-math.abs(c.RightVector.Y)*z.X-math.abs(c.UpVector.Y)*z.Y-math.abs(c.LookVector.Y)*z.Z) end end
+        local hit=workspace:Raycast(Vector3.new(a.x,9,a.z),Vector3.new(0,-30,0),rp) report("TRAFFIC130 height at the bay",string.format("%d,%d",a.x-X,a.z),"car stands at",a.obj:GetPivot().Y,"lowest piece",low,"road",hit and hit.Position.Y,hit and hit.Instance.Name) break end end end
+      ch.HumanoidRootPart.Anchored=false
+    end
+    -- the crash: the same car is still there after everything a player does next to it
+    player:SetAttribute("OnFoot",false) frames(4) place({x=X-640+13,y=0,z=1700,yaw=0}) flow.fill=flow.time+6 wait_(2)
+    local a for _=1,80 do for _,c in ipairs(flow.cars) do if c.obj and c.kind~=9 and c.extra==0 and not c.cash then a=c break end end if a then break end frames(6) task.wait(.05) end assert(a,"no car")
+    for _,c in ipairs(flow.cars) do if c~=a and c.x and (c.x-v.x)^2+(c.z-v.z)^2<60^2 then c.hidden=flow.time+3 end end
+    a.velocity=0 a.free={x=v.x-10,z=v.z-6,yaw=.7,vx=0,vz=0,w=0,rest=0,t=0} a.x,a.z,a.yaw=v.x-10,v.z-6,.7 a.wreck=true a.wreckUntil=flow.time+20 frames(20)
+    local obj,x0,z0=a.obj,a.x,a.z local function still(what,moved) local ok=a.obj==obj and obj.Parent~=nil and obj:GetPivot().Y>-20 and (a.x-x0)^2+(a.z-z0)^2<(moved or 4)^2 report("TRAFFIC130 after",what,ok and "still there" or "GONE",a.obj==obj,string.format("moved %.1f",math.sqrt((a.x-x0)^2+(a.z-z0)^2))) check(ok,"the car is gone after "..what) x0,z0=a.x,a.z end
+    still("the crash") player.Character:PivotTo(CFrame.new(v.x+7,3.4,v.z)) player:SetAttribute("OnFoot",true) frames(40) task.wait(.1) still("getting out") live_(1.5) still("a walk")
+    player:SetAttribute("OnFoot",false) frames(60) task.wait(.1) still("getting in",7) recover() frames(60) still("the repair",7) G.freeze(true) frames(10) G.freeze(false) frames(40) still("a menu",7)
+    G.quality=3 flow.quality=3 frames(40) still("another quality",7) G.quality=4 flow.quality=4 frames(40) still("the old quality",7)
+    v.yaw=math.pi for _=1,60 do frames(30,1/30,10) v.speed=0 end still("a minute with the back to it",7)
+    place({x=X-640+13,y=0,z=1580,yaw=math.pi}) frames(120) still("driving off 120 studs",7)
+    index=1 spawn() assert(#bad==0,#bad.." complaints") report("TRAFFIC130 PASS")
+  end)
   local function slide(o,x,y) o.Position=Vector3.new(x,y,0) o.UserInputState=Enum.UserInputState.Change Input.TouchMoved:Fire(o) end
   local function up(o,silent) o.UserInputState=Enum.UserInputState.End if not silent then Input.TouchEnded:Fire(o) Input.InputEnded:Fire(o) end end
   -- Keep this after the local onFoot helper; a guard declared above it resolves nil.

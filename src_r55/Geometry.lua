@@ -1655,7 +1655,7 @@ function G.glideSwap(m,a,b,rel)
     end end end
     if b and rel then l.parts[#l.parts+1]=b l.rel[#l.parts]=rel l.cfs=nil end
 end
-function G.glide(m,cf,now)
+function G.glide(m,cf,now,all) -- all: in every frame (a car in a turn); false: this frame was left out
     local l=lists[m]
     if not l then
         l={parts={},rel={}}
@@ -1678,10 +1678,12 @@ function G.glide(m,cf,now)
     local e=G.lodEye
     if e then
         local dx,dz=cf.X-e.x,cf.Z-e.z local d=dx*dx+dz*dz
-        local k=d>400^2 and 3 or d>240^2 and 2 or 1 if d>50^2 and dx*e.lx+dz*e.lz<-.2*math.sqrt(d) then k=3 end
-        if k>1 then
-            l.seed=l.seed or (math.floor(math.abs(cf.X*7+cf.Z*13))%6) if (e.n+l.seed)%k~=0 and l.at and (l.at.X-cf.X)^2+(l.at.Z-cf.Z)^2<20^2 then return end
-        end
+        local fine=(G.quality or 2)>=3 and 420 or 260
+        local k=(d<fine*fine or all and d<620^2) and 1 or d<700^2 and 2 or 3 if d>50^2 and dx*e.lx+dz*e.lz<-.2*math.sqrt(d) then k=3 end
+        -- R130: counted for every car by itself. The common beat could fall out of step with the caller's: then a far car stood still
+        -- and jumped on by twenty studs, and came round a corner in three or four pictures
+        if k>1 and l.at then l.idle=(l.idle or 0)+1 if l.idle<k then return false end end
+        l.idle=0
         l.at=cf.Position
     end
     local n=moveN

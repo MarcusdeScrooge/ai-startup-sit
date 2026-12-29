@@ -169,6 +169,7 @@ function Flow.new(G,R,parent,net,userId,graph)
             q.PlaybackSpeed=.88+(a.id%7)*.04 q:Play()
         end
     end
+    local old=setmetatable({},{__mode="k"}) -- bodies made for another quality of the picture
     local flow={quality=G.quality,time=0,cars={},pool={},remote={},enabled=true,send=0,looks=0}
     flow.lineAt=G.lineAt
     local roam,clear,looking,move
@@ -356,7 +357,7 @@ end
                 if b then b.gone=true p.body=nil if p.temp then R.space.clear(p.temp) p.temp=nil end mendCar(p.car,true) end
                 if p.box then p.box.off=true end
                 local key=p.car:GetAttribute("TrafficStyle") or 0
-                local bin=flow.pool[key] or {} flow.pool[key]=bin bin[#bin+1]=p.car
+                if old[p.car] then old[p.car]=nil if G.raze then G.raze(p.car) else p.car:Destroy() end else local bin=flow.pool[key] or {} flow.pool[key]=bin bin[#bin+1]=p.car end
                 p.car=nil activeParking[i]=nil parkingRevision+=1
             elseif p.car then -- somebody on foot cannot walk through it
                 local near=flow.footMode==true and dist<90^2
@@ -457,8 +458,24 @@ table.insert(flow.cars,{id=id,style=style,driver=Flow.driver(id,style),driverSta
         return road.seg[1].half>30 and {8,22} or {4.6,13}
     end
     local chance=Random.new(607)
+    -- R130: a road of short straight pieces (the hills) gave one heading for eleven studs and then the next one: the cars turned
+    -- in jerks. Here the heading and the slope go evenly from joint to joint.
+    local function along(road,s)
+        local seg=road.seg
+        if not road.eased then road.eased=true
+            for i,p in ipairs(seg) do local o=seg[i-1] or p local dx,dz=o.dx+p.dx,o.dz+p.dz local l=math.sqrt(dx*dx+dz*dz) p.jx,p.jz,p.jg=dx/l,dz/l,((o.g or 0)+(p.g or 0))*.5 end
+        end
+        s=math.clamp(s,0,road.len)
+        local lo,hi=1,#seg
+        while lo<hi do local m=math.floor((lo+hi+1)/2) if seg[m].s<=s then lo=m else hi=m-1 end end
+        local p,q=seg[lo],seg[lo+1] local t=s-p.s local k=math.clamp(t/p.len,0,1)
+        local dx,dz=p.jx+((q and q.jx or p.dx)-p.jx)*k,p.jz+((q and q.jz or p.dz)-p.jz)*k local l=math.sqrt(dx*dx+dz*dz)
+        return p.x+p.dx*t,p.z+p.dz*t,dx/l,dz/l,(p.y or 0)+(p.g or 0)*t,p.jg+((q and q.jg or p.g or 0)-p.jg)*k
+    end
+    local function reachOut(a) return a.way and a.way>0 and not a.on and 7.5 or 4.5 end -- how far before and behind the crossing road the curve goes on; to the right it needs more room
     local function spot(road,s,offset) -- offset: to the right of the direction of growing s
         if road.closed then local x,_,z,yaw=R.sample(R.roads[3],s%road.len,offset) return x,z,yaw end
+        if road.path then local x,z,dx,dz=along(road,s) return x-dz*offset,z+dx*offset,math.atan2(dx,-dz) end
         local x,z,dx,dz=graph.at(road,s)
         return x-dz*offset,z+dx*offset,math.atan2(dx,-dz)
     end
@@ -511,7 +528,7 @@ table.insert(flow.cars,{id=id,style=style,driver=Flow.driver(id,style),driverSta
         local f,t=a.from,a.to
         local i=math.abs(a.lane-a.lanes[1])<math.abs(a.lane-a.lanes[2]) and 1 or 2
         local lane=a.on and a.lane or a.exitLane or lanesOf(t.road)[a.way==0 and i or a.way>0 and 2 or 1]
-        local din,out=f.reach+4.5,t.reach+4.5
+        local din,out=f.reach+reachOut(a),t.reach+reachOut(a)
         local o={x={},z={},yaw={},s={},lane=lane,din=din,out=out}
         local function put(x,z,yaw) local k=#o.x o.s[k+1]=k>0 and o.s[k]+math.sqrt((x-o.x[k])^2+(z-o.z[k])^2) or 0 o.x[k+1],o.z[k+1],o.yaw[k+1]=x,z,yaw end
         if a.on then
@@ -550,8 +567,8 @@ table.insert(flow.cars,{id=id,style=style,driver=Flow.driver(id,style),driverSta
         a.s+=d*a.sign
         local left=ahead(a)
         if a.on then if left<=0 then enter(a,a.to.e,a.to.out,-left) end
-        elseif left<=a.from.reach+4.5 then
-            local c=path(a) a.curve=c a.u=math.min(c.len*.5,math.max(0,a.from.reach+4.5-left))
+        elseif left<=a.from.reach+reachOut(a) then
+            local c=path(a) a.curve=c a.u=math.min(c.len*.5,math.max(0,a.from.reach+reachOut(a)-left))
         end
     end
 local function coastUnavailable(a,d)
@@ -561,7 +578,7 @@ local left=math.max(0,a.curve.len-a.u-.01)
 a.u+=math.min(left,d)
 if d>=left then a.velocity=0 end
 else
-local left=math.max(0,ahead(a)-(a.on and .01 or a.from.reach+4.51))
+local left=math.max(0,ahead(a)-(a.on and .01 or a.from.reach+reachOut(a)+.01))
 a.s+=math.min(left,d)*a.sign
 if d>=left then a.velocity=0 end
 end
@@ -618,7 +635,7 @@ a.driverState="alive"a.spilled=nil a.driverEpoch=(a.driverEpoch or 0)+1 a.driver
             a.x,a.z,a.yaw,a.y,a.grade=x,z,yaw+(q<0 and pi or 0),0,0
             if x>R.origin+2850 and x<R.origin+4410 and math.abs(z-2600)<36 then -- on the bridge
                 local y,g=R.viaduct(x) a.y=y a.grade=g*math.sin(a.yaw)
-            elseif a.road.path then local _,_,_,_,_,y,g=graph.at(a.road,a.s) a.y=y a.grade=g*q -- R107
+            elseif a.road.path then local _,_,_,_,y,g=along(a.road,a.s) a.y=y a.grade=g*q -- R107
             end
             return
         end
@@ -807,13 +824,14 @@ if unavailable(a)then a.desired=a.lane a.goal=0 end
             if a.spilled and G.trafficDoor then G.trafficDoor(a.obj,"L",0) G.trafficDoor(a.obj,"R",0) end
             if a.solid then solid(a.solid,false) a.solid=nil end
             local key=a.obj:GetAttribute("TrafficStyle") or a.style
-            local bin=flow.pool[key] or {} flow.pool[key]=bin bin[#bin+1]=a.obj
+            if old[a.obj] then old[a.obj]=nil if G.raze then G.raze(a.obj) else a.obj:Destroy() end
+            else local bin=flow.pool[key] or {} flow.pool[key]=bin bin[#bin+1]=a.obj end
             a.obj=nil
         end
     end
 local function retireDriver(self,a,v,dist,seen)
 if self.test or self.preview or not unavailable(a)or self.time<(a.driverRetireAt or 0)
-or self.time<(a.driverSince or 0)+24 or a.velocity>=1 then return false end
+or self.time<(a.driverSince or 0)+(dist<190^2 and 150 or 24) or a.velocity>=1 then return false end
 if a.free and((a.free.vx or 0)^2+(a.free.vz or 0)^2>=1 or math.abs(a.free.w or 0)>=.12)then return false end
 a.driverRetireAt=self.time+1
 if dist<=math.max(425,seen*1.12)^2 then
@@ -1300,7 +1318,7 @@ end
             else other=a.lane>14 and 8 or 20 end
             local left=a.curve and 0 or ahead(a)
             local voluntary=not a.curve and not a.pass and left>150 and (driver.name=="hurry" or driver.name=="calm" or driver.name=="taxi")
-            local bend=a.way~=0 and (a.way>0 and 15 or 23) or a.on and 1e3 or 34
+            local bend=a.way~=0 and (a.way>0 and 19 or 27) or a.on and 1e3 or 34
             if a.curve then target=math.min(target,bend)
                 local c=a.curve
                 if (a.stuck or 0)>2.5 and not c.moved and a.to and c.len-a.u>7 then -- the player's car stands where the curve ends: out of it into the lane beside
@@ -1322,7 +1340,7 @@ end
                 end
             elseif left<230 then
                 local n,f=a.node,a.from
-                if not a.on then target=math.min(target,math.sqrt(bend*bend+56*math.max(0,left-f.reach-4.5))) end
+                if not a.on then target=math.min(target,math.sqrt(bend*bend+56*math.max(0,left-f.reach-reachOut(a)))) end
                 if a.pass and a.pass.n~=n then settle(a) end
                 if a.way~=0 and not a.pass and left<f.reach+34 and math.abs(a.lane-a.lanes[a.way>0 and 2 or 1])>4.2 then onward(a) end
                 if not a.pass then
@@ -1900,7 +1918,7 @@ if b.kind~=0 and a.e and b.e==a.e and b.sign~=a.sign and not b.curve and not a.f
                 else a.s+=((x-a.x)*math.sin(a.yaw)-(z-a.z)*math.cos(a.yaw))*a.sign end
                 position(a)
                 a.slideOff=(x-a.x)*math.cos(a.yaw)+(z-a.z)*math.sin(a.yaw)
-                a.spinYaw=D.turn(yaw-a.yaw)
+                a.spinYaw=D.turn(yaw-a.yaw) a.nose=nil
                 a.velocity=math.max(0,f.vx*math.sin(a.yaw)-f.vz*math.cos(a.yaw))
                 a.x,a.z,a.yaw=x,z,yaw
                 if a.kind==9 then
@@ -1967,10 +1985,11 @@ if b.kind~=0 and a.e and b.e==a.e and b.sign~=a.sign and not b.curve and not a.f
     end
     function flow:update(v,dt,garage,D,index,paint)
         if quality~=G.quality then
-            for _,a in ipairs(self.cars) do detach(a) end
-if G.driverPool then G.driverPool:clear()end
-            for _,p in ipairs(parked) do if p.car then p.car:Destroy() p.car=nil end if p.body then p.body.gone=true p.body=nil end if p.temp then R.space.clear(p.temp) p.temp=nil end p.solid=nil if p.box then p.box.off=true end end
-            table.clear(activeParking) parkingRevision+=1
+            local wide_=self.test or garage
+            for _,a in ipairs(self.cars) do if a.obj then if wide_ or a.kind==9 or (a.x-v.x)^2+(a.z-v.z)^2>425^2 then detach(a) else old[a.obj]=true end end end
+if G.driverPool and wide_ then G.driverPool:clear()end
+            for i,p in ipairs(parked) do if p.car and not wide_ and (p.x-v.x)^2+(p.z-v.z)^2<425^2 then old[p.car]=true continue end activeParking[i]=nil if p.car then p.car:Destroy() p.car=nil end if p.body then p.body.gone=true p.body=nil end if p.temp then R.space.clear(p.temp) p.temp=nil end p.solid=nil if p.box then p.box.off=true end end
+            parkingRevision+=1
             for _,bin in pairs(self.pool) do for _,obj in ipairs(bin) do obj:Destroy() end end
             self.pool={} generated=0 generation+=1 quality=G.quality self.fill=self.time+4
         end
@@ -2016,7 +2035,6 @@ pilotX,pilotZ=v.x,v.z
         if generated<limit() and self.time<40 then self.fill=math.max(self.fill or 0,self.time+.2) end
         self.reach=self.reach or 1
         if self.short then self.short=nil self.reach=math.max(.62,self.reach-.02) elseif self.reach<1 then self.reach=math.min(1,self.reach+dt*.01) end
-        self.turn=0 self.beat=((self.beat or 0)+1)%2
         -- An unrendered neighbour included in the expanded planner also needs a fresh
         -- logical position. Beyond that envelope the original coarse updates remain.
         local fineRadius2=math.max(990,self.planRadius or 800)^2
@@ -2061,13 +2079,21 @@ if a.free then elseif a.e then if unavailable(a)then coastUnavailable(a,a.veloci
             elseif not wasFar or self.time>=(a.refresh or 0) then
                 position(a)
                 a.refresh=self.time+.28
+                -- R130: a car does not turn on the spot with the line it follows: the back wheels come after the front ones, so the
+                -- nose comes round over a few studs of way, evenly in every frame
+                local way=a.yaw
+                if a.obj then
+                    local n=a.nose
+                    if n then local d=D.turn(way-n) if math.abs(d)<1.5 then n+=d*(1-math.exp(-math.abs(a.velocity)*dt/(5.2+(a.extra or 0)*.5))) else n=way end else n=way end
+                    a.nose=n a.yaw=n a.swings=a.curve~=nil or math.abs(D.turn(way-n))>.004 or a.road~=nil and a.road.path~=nil
+                else a.nose=nil end
                 -- a car that was pushed out of its lane steers back into it while it drives, never while it stands
                 if a.spinYaw then
 local roll=unavailable(a)and 0 or math.min(1,a.velocity/22)*(a.kind==9 and 2.4 or 1)
                     a.spinYaw=a.spinYaw*math.max(0,1-dt*1.5*roll)
                     a.slideOff=a.slideOff*math.max(0,1-dt*.8*roll)
-                    a.x=a.x+math.cos(a.yaw)*a.slideOff
-                    a.z=a.z+math.sin(a.yaw)*a.slideOff
+                    a.x=a.x+math.cos(way)*a.slideOff
+                    a.z=a.z+math.sin(way)*a.slideOff
                     a.yaw=a.yaw+a.spinYaw
                     if math.abs(a.spinYaw)<.004 and math.abs(a.slideOff)<.03 then a.spinYaw=nil a.slideOff=nil end
                 end
@@ -2086,8 +2112,8 @@ local roll=unavailable(a)and 0 or math.min(1,a.velocity/22)*(a.kind==9 and 2.4 o
             seen*=self.reach
             local fill=self.time<(self.fill or 0) or garage
 if retireDriver(self,a,v,dist,seen)then dist=1e12
-elseif a.kind~=9 and a.wreck and not unavailable(a)and self.time>(a.wreckUntil or 0)and(dist>seen*seen or looking(self,a,dist)==false)then detach(a)move(self,a,v,seen)dist=1e12 end
-if a.obj and a.e and(a.idle or 0)>38 and not obstruction(a)and not garage and looking(self,a,dist)==false then detach(a)move(self,a,v,seen)dist=1e12 end 
+elseif a.kind~=9 and a.wreck and not unavailable(a)and self.time>(a.wreckUntil or 0)+(dist<190^2 and 150 or 0)and(dist>seen*seen or looking(self,a,dist)==false)then detach(a)move(self,a,v,seen)dist=1e12 end
+if a.obj and a.e and(a.idle or 0)>(dist<190^2 and 150 or 38) and not obstruction(a)and not garage and looking(self,a,dist)==false then detach(a)move(self,a,v,seen)dist=1e12 end 
             local on=a.obj~=nil
             if not on and a.kind~=9 and not self.test and self.enabled and dist<seen*seen then
                 -- R60: a car never appears or vanishes in front of one's eyes: it comes in at the far end of the street, from behind
@@ -2108,7 +2134,7 @@ if look==false then on=true elseif look and not unavailable(a)then move(self,a,v
                     if looking(self,a,dist)==false then on=false end
                 end
             end
-            if self.test or (not self.enabled) or a.kind~=9 and not on or dist>1e11 or garage and dist<140^2 or self.time<(self.protect or 0) and dist<29^2 then
+            if self.test or (not self.enabled) or a.kind~=9 and not on or dist>1e11 or garage and dist<140^2 or self.time<(self.protect or 0) and self.time<(self.arrivalUntil or 0) and dist<29^2 then
                 if a.obj or a.kind==9 or a.wreck or a.hits or a.guns or a.free then detach(a) end
             elseif show(a,a.kind==9 or fill and dist<82^2) then
                 if not garage and not self.footMode and dist<64^2 and self.time>(self.protect or 0) then
@@ -2158,9 +2184,7 @@ if not side and not unavailable(a)and a.e and a.way~=0 and(a.curve or ahead(a)<1
                     end
                 end
                 local lean=a.lean
-                -- R50: a waiting car is not moved again, and a car more than 170 studs away moves every other frame (half the
-                -- cost of the street on phones, not visible at that distance).
-                self.turn=((self.turn or 0)+1)%1048576
+                -- R50: a waiting car is not moved again; how often a far one is moved is decided in one place only (G.glide, R130)
                 local fresh=a.placed~=a.obj
 local moved=false
                 if a.roll then
@@ -2169,13 +2193,13 @@ local moved=false
                         local at=Roll.frame(a.roll)*C(0,.055,0)
                         G.glideForget(a.obj) a.obj:PivotTo(at) a.driverFrame=at moved=true
                     end
-                elseif fresh or dist<(G.quality>=3 and 300 or 115)^2 or (self.turn+(self.beat or 0))%2==0 then
+                else
                     local px,py,pz,pw=a.x,a.y,a.z,a.yaw+(a.slant or 0)+(lean and (lean.r+lean.p)*.5 or 0)+(a.guns and a.guns.flatAt and a.guns.flatAt%1 or 0)
                     if fresh or math.abs(px-a.px)+math.abs(pz-a.pz)+math.abs(py-a.py)+math.abs(pw-a.pw)>.002 then
                         a.placed,a.px,a.py,a.pz,a.pw=a.obj,px,py,pz,pw
                         local fp,fr,fy=0,0,0 if a.guns and a.guns.flat then fp,fr,fy=G.flatPose(a.guns.flat) end
                         local at=C(a.x,a.y+.055+(lean and lean.y or 0)+fy,a.z)*A(0,-a.yaw-(a.slant or 0),0)*A(math.atan(a.grade)+(lean and lean.p or 0)+fp,0,(lean and lean.r or 0)+fr)
-                        if dents[a.obj] or a.guns or a.hits or a.kind==9 and a.wreck then G.glideForget(a.obj) a.obj:PivotTo(at) else G.glide(a.obj,at) end
+                        if dents[a.obj] or a.guns or a.hits or a.kind==9 and a.wreck then G.glideForget(a.obj) a.obj:PivotTo(at) elseif G.glide(a.obj,at,nil,a.swings)==false then a.px=1e9 end
 a.driverFrame=at moved=true
                     end
                 end
