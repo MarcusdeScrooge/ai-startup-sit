@@ -8522,7 +8522,7 @@ local flat=0
     pr.cash=cash0 pr.life.hills=life0 S.tick=tick0 S.race[me]=nil flow.enabled=true report("HILLS107 PASS")
   end)
   guard("hillcops107",function() -- the police follows up the hills, the traffic drives there too
-    local V=Vector3.new local X=R.origin local H_=module("Hills") local P=H_.path index=1 spawn() player:SetAttribute("OnFoot",false) player:SetAttribute("NoCar",false) player:SetAttribute("InApartment",false) player:SetAttribute("Peace",nil) player:SetAttribute("Wanted",3)
+    local V=Vector3.new local X=R.origin local H_=module("Hills") local P=H_.path G.limbo=false index=1 spawn() player:SetAttribute("OnFoot",false) player:SetAttribute("NoCar",false) player:SetAttribute("InApartment",false) player:SetAttribute("Peace",nil) player:SetAttribute("Wanted",3)
     local k=150 local p=P[k] place({x=X+p.x,y=p.y,z=p.z,yaw=math.atan2(p.fx,-p.fz)}) v.y=p.y v.speed=0 street.stars=3 local best,by,bad,seen=1e9,0,0,0
     for i=1,60*75 do flow.protect=flow.time+9 v.failed=false local a=P[math.min(#P,k+3)] while k<560 and (v.x-X-P[k].x)*P[k].fx+(v.z-P[k].z)*P[k].fz>0 do k+=1 end v.speed=math.min(66,v.speed+1) v.yaw=math.atan2(a.x-(v.x-X),-(a.z-v.z)) v.travel=v.yaw frames(1,1/60) if i%60==0 then task.wait() player:SetAttribute("Wanted",3) for _,q in ipairs(street.cops) do local cv=q.v if cv and cv.z<-2300 then seen+=1 local h=(R.space.sample(cv.x,cv.z)) if math.abs(cv.y-h)>4 then bad+=1 end local d=math.sqrt((cv.x-v.x)^2+(cv.z-v.z)^2) if d<best then best,by=d,cv.y-v.y end end end end end
     report("HILLCOPS107 cops",#street.cops,"seen on the hills",seen,"off the ground",bad,"nearest",string.format("%.0f (height %.1f)",best,by),"he is at",k) player:SetAttribute("Wanted",0) street.stars=0
