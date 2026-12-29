@@ -1219,7 +1219,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-18) versionTag.TextSize=9 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R133" versionTag.Parent=hud
+versionTag.Text="NYD R134" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -2197,8 +2197,14 @@ local function render(delta)
         if garage and (rig.air or was) then rig.stand=nil end
     end
     if G.blown then
-        if G.blown.car~=car then G.blown=nil
-        else v.speed=0 cf=cf*module("Boom").toss(os.clock()-G.blown.t,G.blown.seed,1.1) end
+        local b,BM=G.blown,module("Boom") local t,power=os.clock()-b.t,1.1*BM.LIFT
+        if b.car~=car or t>5 then G.blown=nil
+        else -- R134: up, and gone in the air; after two seconds the server takes the driver out of it
+            v.speed=0
+            local up=cf*BM.toss(min(t,BM.flight(b.seed,power)),b.seed,power)
+            if t<BM.flight(b.seed,power) then cf=up
+            else if not b.gone then b.gone=true G.safe("gone",G.boom.gone,nil,up) end cf=CFrame.new(cf.X,-380,cf.Z) end
+        end
     end
     local body=rig.bodyCF
     if not garage or not body or rig.stand~=v then
@@ -2258,7 +2264,7 @@ local function render(delta)
         end
         G.debugModel:PivotTo(cf*C(0,6,0))
     end
-    view(dt,v.tumble and cameraMode~=4 and roadFrame or cf,body)
+    view(dt,(v.tumble and cameraMode~=4 or G.blown) and roadFrame or cf,G.blown and G.blown.gone and roadFrame or body)
     if G.shine and rig.skin then G.shine.tick(dt,body or cf,rig.skin.meta and rig.skin.meta.dims,flow.cars,not (garage and G.studio) and cameraMode~=3) end
     if G.panelsDrive then G.safe("panels",G.panelsDrive,rig.skin,rig,v,dt) G.safe("innards",G.innardsTick) end -- R103
     motion.tick(dt,not garage and cameraMode<=2,v,rig,body or cf,not garage and (cameraMode==3 or cameraMode==5))

@@ -3094,13 +3094,61 @@ do
     end end
     assert(n>=3) index=old cameraMode=mode spawn() setMode() report("CARS70 PASS")
   end)
+  guard("blast134",function() -- R134: whatever is blown up flies, bursts in the air and is gone; only pieces are left. Shots and crashes leave the car where it is
+    local X=R.origin local V=Vector3.new G.quality=4 flow.quality=4 flow.enabled=true index=1 spawn() player:SetAttribute("OnFoot",false) place({x=X-640+13,y=0,z=1700,yaw=0}) v.speed=0
+    local function deep(o) return not o.Parent or o:GetPivot().Position.Y<-200 end
+    local function run(s_,look_) local t=os.clock() while os.clock()-t<s_ do flow.protect=flow.time+3 v.speed=0 frames(1,1/30) G.boom.tick(1/30) if look_ then look_(os.clock()-t) end task.wait() end end
+    local function lying() local n=0 for b in pairs(G.boom.live) do n+=1 end return n end
+    local function fly(name,obj) -- height, moment, pieces
+      local y0,top,gone=obj:GetPivot().Position.Y,0,nil
+      run(1.6,function(t) if gone then return end if deep(obj) then gone=t else top=math.max(top,obj:GetPivot().Position.Y-y0) end end)
+      report("BLAST134",name,"flew",string.format("%.1f studs",top),"gone after",gone and string.format("%.2f s",gone) or "NEVER","pieces",lying()) assert(gone and gone<1.2,name.." stays") assert(top>5,name.." does not fly") assert(lying()>=4,name.." leaves nothing") return gone
+    end
+    flow.fill=flow.time+6 wait_(2)
+    local function near(skip) for _=1,120 do local best,bd for _,c in ipairs(flow.cars) do if c.obj and c.kind~=9 and not c.cash and not c.wreck and c~=skip then local d=(c.x-v.x)^2+(c.z-v.z)^2 if d>30^2 and (not bd or d<bd) then best,bd=c,d end end end if best then return best end frames(4) task.wait(.05) end end
+    -- shot, not blown up: it stays, with its marks
+    local a=near() assert(a,"no street car") a.velocity=0 a.cruise=0 local obj=a.obj local root=obj.PrimaryPart
+    a.guns={hp=16} for _=1,4 do flow:shot(root,root.Position,1,root.CFrame.RightVector,-root.CFrame.RightVector) end run(1.5) report("BLAST134 shot four times: hp",a.guns and a.guns.hp,"still there",a.obj==obj and not deep(obj)) assert(a.obj==obj and not deep(obj) and not a.guns.burnt,"a shot car is gone")
+    -- crushed in an accident: it stays
+    G.wreckTraffic(obj,{.9,.9,.4,.4,.2,.2},V(0,0,20),1,obj:GetPivot().Position+V(0,2,0)) run(1.5) assert(a.obj==obj and not deep(obj),"a crashed car is gone")
+    -- shot until it goes up
+    a.guns.hp=.5 local x,z=a.x,a.z local _,boom=flow:shot(root,root.Position,2,root.CFrame.RightVector,-root.CFrame.RightVector) assert(boom,"no blast") fly("street car",obj) assert(a.obj~=obj,"the street still has it") report("BLAST134 the car drives again elsewhere",a.obj==nil or not a.guns,"moved",math.floor(math.sqrt((a.x-x)^2+(a.z-z)^2)))
+    assert(not obj:FindFirstChild("WreckSmoke",true),"the spare car still burns") local black=0 for _,p in ipairs(obj:GetDescendants()) do if p:IsA("BasePart") and p:GetAttribute("Paint0")~=nil then black+=1 end end assert(black==0,"the spare car is still black")
+    -- a grenade between two cars
+    a=near() assert(a) obj=a.obj a.velocity=0 a.guns=nil G.wave(obj:GetPivot().Position+V(3,1,0),20,60,true,0) fly("street car, grenade",obj)
+    -- at the kerb
+    local bay for _,p in ipairs(flow:bays()) do if p.car then bay=p break end end
+    if bay then local car=bay.car G.explodeCar(car,{power=1}) fly("parked car",car) assert(bay.car==nil,"the bay keeps it") else report("BLAST134 no parked car near") end
+    -- the police
+    chase.clear() player:SetAttribute("Wanted",3) local k_ for _=1,900 do flow.protect=flow.time+3 frames(1,1/30,10) for _,k in ipairs(street.cops) do if k.model and k.model.Parent and not k.leave and (k.v.x-v.x)^2+(k.v.z-v.z)^2<170^2 then k_=k end end if k_ then break end end
+    if k_ then local m=k_.model k_.guns={hp=1} G.wave(m:GetPivot().Position+V(3,1,0),18,60,true,0) assert(k_.dead,"the patrol car stands it") fly("patrol car",m) run(.4) assert(not table.find(street.cops,k_),"the patrol car is still in the list") else report("BLAST134 no patrol car") end
+    player:SetAttribute("Wanted",0) chase.clear()
+    -- a cash truck is armoured: it stops
+    local t_=flow:cash(v,module("Convoy").PAINT,module("Convoy").LINES) if t_ then for _=1,300 do if t_.obj then break end place({x=t_.x-math.sin(t_.yaw)*60,y=0,z=t_.z+math.cos(t_.yaw)*60,yaw=t_.yaw}) flow.fill=flow.time+3 frames(2) task.wait(.02) end end
+    if t_ and t_.obj then local o=t_.obj G.wave(o:GetPivot().Position+V(3,1,0),20,90,true,0) run(1) report("BLAST134 cash truck: hit",t_.cash and t_.cash.hit,"burst",t_.guns and t_.guns.burnt) assert(not deep(o) or not t_.cash,"the truck burst") flow:uncash(t_,v) else report("BLAST134 no truck") end
+    -- the own car: up, away, the picture stays above the ground, and it is whole when it comes back
+    index=1 spawn() place({x=X-640+13,y=0,z=1700,yaw=0}) v.speed=0 run(.3) for mode=1,3,2 do
+      cameraMode=mode setMode() run(.2) local y0=rig.body.PrimaryPart.Position.Y local top,gone,low=0,nil,1e9 G.ownBoom(V(v.x,v.y,v.z))
+      run(1.9,function(t) local y=rig.body.PrimaryPart.Position.Y if y<-200 then gone=gone or t elseif not gone then top=math.max(top,y-y0) end low=math.min(low,camera.CFrame.Position.Y) end)
+      report("BLAST134 own car, camera",mode,"flew",string.format("%.1f",top),"gone after",gone or "NEVER","lowest camera",string.format("%.1f",low),"pieces",lying()) assert(gone and top>5 and low>0,"own car")
+      spawn() place({x=X-640+13,y=0,z=1700,yaw=0}) run(.4) assert(not G.blown and rig.body.PrimaryPart.Position.Y>-5,"the new car is not there")
+    end cameraMode=1 setMode()
+    do -- the carrier of the army: hit for the last time, and what the server still sends of it
+      local m=street.force local at=V(v.x+30,0,v.z+60) local d={"tank",at,V(0,0,-1),at+V(0,3,-50),true,false} m.event("move",d) run(.3) assert(m.tank,"no carrier") local model=m.tank.model
+      m.event("down","tank") for _=1,8 do run(.1) m.event("move",d) end report("BLAST134 carrier: gone",m.tank==nil and not model.Parent,"pieces",lying()) assert(m.tank==nil and not model.Parent,"the carrier stays")
+      m.event("drop","tank") m.event("move",d) run(.1) assert(m.tank,"the next carrier does not come") m.event("drop","tank") assert(m.tank==nil)
+    end
+    -- pieces go away by themselves
+    run(14) report("BLAST134 pieces after 14 s",lying()) assert(lying()==0,"pieces for ever")
+    report("BLAST134 PASS")
+  end)
   guard("fix69",function() -- R69: the owner's list: wrecks in the air, wheels beside the car, stolen copies of the own car, sliding lane changes
     local V=Vector3.new
     -- a second blast reaches the car while it is in the air
     local a_ for _=1,40 do for _,a in ipairs(flow.cars) do if a.obj and not a.wreck then a_=a break end end if a_ then break end frames(5) task.wait(.05) end
     assert(a_,"no street car") local obj=a_.obj a_.wreck=true a_.wreckUntil=flow.time+60 a_.velocity=0
     local y0=obj:GetPivot().Position.Y local top=0
-    G.explodeCar(obj,{power=1.1})
+    G.boom.throw(obj,{power=1.1}) -- R134: a car that blows up is gone (blast134); one that is only thrown up still has to come down
     for i=1,150 do G.boom.tick(1/30) task.wait(.03) top=math.max(top,obj:GetPivot().Position.Y-y0) if i==9 or i==20 then G.boom.throw(obj,{power=1,seed=.4}) end end
     local rest=obj:GetPivot().Position.Y-y0
     report("FIX69 blast: flew",string.format("%.1f",top),"rests at",string.format("%.2f",rest)) assert(top>2 and math.abs(rest)<.6,"wreck hangs in the air")
@@ -8988,9 +9036,9 @@ local flat=0
     local target for _=1,200 do frames(2,1/30) for _,a in ipairs(flow.cars) do if a.obj and not a.wreck then local d=(a.obj:GetPivot().Position-hrp.Position) if d.Magnitude>30 and d.Magnitude<130 then local r=RaycastParams.new() r.FilterDescendantsInstances={ch,ny,a.obj} if not workspace:Raycast(hrp.Position+Vector3.new(0,1.5,0),d-Vector3.new(0,0,0),r) then target=a break end end end end if target then break end end
     if target then
       local t=hold_("rocket") pr.ammo.rocket.clip=1 t:SetAttribute("Rounds",1) t:SetAttribute("LoadingUntil",nil) target.velocity=0 target.cruise=0 target.goal=0 target.desired=target.lane
-      live_(1.4) local n0=kinds() look(target.obj:GetPivot().Position+Vector3.new(0,2,0)) street.shotAt=0 report("rocket fired",street.fire(),"distance",math.floor((target.obj:GetPivot().Position-hrp.Position).Magnitude))
+      live_(1.4) local body_=target.obj local n0=kinds() look(target.obj:GetPivot().Position+Vector3.new(0,2,0)) street.shotAt=0 report("rocket fired",street.fire(),"distance",math.floor((target.obj:GetPivot().Position-hrp.Position).Magnitude))
       local t0=os.clock() local first repeat live_(.05) if kinds()>n0 and not first then first=os.clock()-t0 end until os.clock()-t0>2.5
-      local tilt=target.obj:GetPivot().UpVector.Y report("street cars blown up",kinds()-n0,first and string.format("after %.2f s",first) or "NEVER","target burnt",target.guns and target.guns.burnt,"rockets left in the air",next(AR.air)~=nil,"stars",player:GetAttribute("Wanted"),"lies with tilt",string.format("%.2f",tilt))
+      local tilt=target.obj and target.obj:GetPivot().UpVector.Y or 9 report("street cars blown up",kinds()-n0,"this one is gone",target.obj~=body_ or body_:GetPivot().Position.Y<-200,first and string.format("after %.2f s",first) or "NEVER","target burnt",target.guns and target.guns.burnt,"rockets left in the air",next(AR.air)~=nil,"stars",player:GetAttribute("Wanted"),"lies with tilt",string.format("%.2f",tilt))
     else report("NO TARGET CAR") end
     player:SetAttribute("Wanted",0) ch.Humanoid.Health=100
     local P_=module("Peds") local ped for q=0,40 do frames(2,1/30) for _,m in ipairs(P_.near(hrp.Position,150)) do ped=m break end if ped then break end end

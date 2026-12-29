@@ -1585,7 +1585,7 @@ if b.kind~=0 and a.e and b.e==a.e and b.sign~=a.sign and not b.curve and not a.f
         for _,a in ipairs(self.cars) do
             if a.obj and part:IsDescendantOf(a.obj) then
                 a.cool=math.max(a.cool,self.time+1.2)
-                a.guns=a.guns or {hp=a.cash and 160 or nil}
+                a.guns=a.guns or {hp=(a.cash or a.kind==9) and 1e9 or nil} -- R134: an armoured truck stops, it does not burst; nor does a rival in a race
                 if a.cash then a.cash.hit=true end
                 local boom,what,out=G.carShot(a.obj,part,pos,a.guns,harm,dir,normal)
                 -- R67: a bullet that goes on through the glass or the door meets the driver
@@ -2016,6 +2016,13 @@ if b.kind~=0 and a.e and b.e==a.e and b.sign~=a.sign and not b.curve and not a.f
         detach(a)
         move(self,a,self.realCar or {x=a.x,z=a.z},620)
     end
+    -- R134: the car that was blown up is gone: its place on the street or at the kerb is free. true: it was one of these
+    function flow:vanished(obj)
+        for _,a in ipairs(self.cars) do if a.obj==obj then self:take(a) return true end end
+        for i in pairs(activeParking) do local p=parked[i] if p.car==obj then self:emptied(p) p.away=math.max(p.away or 0,self.time+120) return true end end
+        for _,a in pairs(self.remote) do if a.obj==obj then a.boomed=a.boomed or self.time obj:PivotTo(C(0,-380,0)) return true end end
+        return false
+    end
     function flow:update(v,dt,garage,D,index,paint)
         if quality~=G.quality then
             local wide_=self.test or garage or self.strict -- strict: for the checks, everything is made anew at once
@@ -2249,7 +2256,7 @@ if G.driverPool and a.driverFrame then G.driverPool:pose(a,a.driverFrame,dt,G.qu
             net:FireServer(at and at.X or car.x,at and at.Y or car.y,at and at.Z or car.z,car.yaw,tilt and 0 or car.grade,index,paint,damage,tilt)
         end
         for uid,a in pairs(self.remote) do
-            if a.boomed and self.time-a.boomed<14 and a.obj and a.obj.Parent and not self.test and not garage then -- R59: blown up, it burns where it stands
+            if a.boomed and self.time-a.boomed<4 and a.obj and a.obj.Parent and not self.test and not garage then -- R59: blown up; R134: gone in the air, its driver has another one in the car park
             elseif a.boomed or self.time-a.stamp>1.8 or self.test or garage or (a.x-v.x)^2+(a.z-v.z)^2>760^2 then
                 if a.obj then a.obj:Destroy() end
                 self.remote[uid]=nil

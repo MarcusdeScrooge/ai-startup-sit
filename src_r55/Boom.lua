@@ -24,6 +24,9 @@ function Boom.toss(t,seed,power)
     local sink=.34*k
     return C(0,max(0,y)+1.9-sink,0)*A(pitch,yaw,roll)*C(0,-1.9,0),t>t1+t2+t3+.7
 end
+-- R134: a car that is blown up flies, bursts just past the top of its flight and is gone; only pieces come down. When it is gone:
+Boom.LIFT=1.6
+function Boom.flight(seed,power) return 2*(26+10*seed)*power/92*.6 end
 function Boom.client(c)
 local G,sound=c.G,c.sound
 local B={live={},quake=0,tossed={},embers={}}
@@ -92,8 +95,8 @@ local function scorch(pos,d,hit)
 end
 -- ---------- burning pieces that fly in an arc and leave a trail
 local bits,bitAt={},0
-local function scrap(pos,floorY,power,wheel)
-    bitAt=bitAt%20+1
+local function scrap(pos,floorY,power,wheel,stay)
+    bitAt=bitAt%48+1
     local b=bits[bitAt]
     if not b then
         b={p=ghost(V(1,1,1),Enum.Material.CorrodedMetal)} b.a=Instance.new("Attachment") b.a.Parent=b.p
@@ -104,10 +107,12 @@ local function scrap(pos,floorY,power,wheel)
     b.p.Shape=wheel and Enum.PartType.Cylinder or Enum.PartType.Block
     b.p.Size=wheel and V(.8,2.3,2.3) or V(.3+rnd()*1.1,.12+rnd()*.3,.4+rnd()*1.3) b.p.Color=wheel and rgb(0x141416) or rgb(rnd()<.5 and 0x26231F or 0x3B352E) b.p.Material=wheel and Enum.Material.SmoothPlastic or Enum.Material.CorrodedMetal
     local a=rnd()*2*pi local out=(16+rnd()*34)*power
-    b.v=V(cos(a)*out,(30+rnd()*38)*power,sin(a)*out) b.w=V(rnd()-.5,rnd()-.5,rnd()-.5)*22 b.at=pos b.r=A(rnd()*6,rnd()*6,0) b.floor=floorY+(wheel and .5 or .12) b.t=os.clock()+2.6+rnd()*1.6 b.hop=0
+    b.v=V(cos(a)*out,(30+rnd()*38)*power,sin(a)*out) b.w=V(rnd()-.5,rnd()-.5,rnd()-.5)*22 b.at=pos b.r=A(rnd()*6,rnd()*6,0) b.floor=floorY+(wheel and .5 or .12) b.t=os.clock()+(stay or 2.6)+rnd()*1.6 b.cold=os.clock()+2.4+rnd()*1.4 b.hop=0 b.p.Transparency=0
     b.f.Rate=(G.quality or 3)>=3 and 26 or 13 b.s.Rate=(G.quality or 3)>=3 and 16 or 6
     B.live[b]=true
 end
+-- how long the pieces of a car lie on the road
+local function STAY() return (G.quality or 3)>=3 and 11 or 6 end
 -- ---------- the blast itself. size: about the radius of the damage; o.car: a car blew up, o.quiet: no sound (a second bang)
 function B.fire(pos,size,o)
     o=o or {}
@@ -131,7 +136,8 @@ function B.fire(pos,size,o)
     end
     s.light.Range=min(60,k*4.2) s.on=os.clock() s.bright=13
     local floorY=hit and hit.Position.Y or pos.Y-30
-    for i=1,floor((o.car and 5 or 3)*q+.5) do scrap(pos+V(0,.8,0),floorY,.75+k*.018,o.car and i<=2) end
+    for i=1,floor((o.car and 5 or 3)*q+.5) do scrap(pos+V(0,.8,0),floorY,.75+k*.018,o.car and i<=2 and not o.whole,o.car and STAY() or nil) end
+    if o.pieces then for i=1,4+floor(5*q+.5) do scrap(pos,floorY,.62,i<=4,STAY()) end end
     -- the picture shakes: near and big more, sound arrives later
     if G.shake~=false then B.quake=max(B.quake,clamp(k/14,.4,1.3)*clamp(1-far/(k*11),0,1)) end
     if not o.quiet and sound then
@@ -174,14 +180,24 @@ function B.throw(obj,o)
     local ground=obj:GetAttribute("BlastGround")
     if ground then at=C(0,ground-at.Position.Y,0)*at else obj:SetAttribute("BlastGround",at.Position.Y) end
     local seed=o and o.seed or (math.abs(at.X*12.9898+at.Z*78.233)*43.7585)%1
-    B.tossed[obj]={at=at,t=os.clock(),seed=seed,power=o and o.power or 1}
+    local power=o and o.power or 1
+    B.tossed[obj]={at=at,t=os.clock(),seed=seed,power=power,gone=o and o.gone and os.clock()+Boom.flight(seed,power) or nil}
+end
+-- R134: the car bursts in the air and nothing of it is left but the pieces. G.vanished tells its owner (street, kerb, police, passenger)
+function B.gone(obj,at)
+    at=at or obj:GetPivot()
+    B.fire(at.Position+V(0,1.2,0),10,{car=true,air=true,pieces=true})
+    if obj then B.tossed[obj]=nil if G.vanished then G.vanished(obj) else obj:PivotTo(FAR) end end
 end
 function B.car(obj,o)
     o=o or {}
     local at=obj and obj:GetPivot() or o.at
     if not at then return end
-    B.fire(at.Position+V(0,2.4,0),o.size or 12,{car=true})
-    if obj and not o.still then B.throw(obj,o) end
+    B.fire(at.Position+V(0,2.4,0),o.size or 12,{car=true,whole=obj~=nil})
+    if obj then
+        if not o.still then B.throw(obj,{seed=o.seed,power=max(.9,o.power or 1)*Boom.LIFT,gone=true}) end
+        return
+    end
     for i,t in ipairs({.42,1.05}) do task.delay(t,function()
         if (c.camera().CFrame.Position-at.Position).Magnitude>420 then return end
         B.fire(at*V(i==1 and 1.2 or -.8,2.6,i==1 and -5 or 5.5),i==1 and 6.5 or 5,{air=true,quiet=i==2})
@@ -217,10 +233,12 @@ function B.tick(dt)
     local now=os.clock()
     for _,s in ipairs(sets) do if s.on then local t=now-s.on s.light.Brightness=t<.7 and s.bright*(1-t/.7)^2 or 0 if t>=.7 then s.on=nil end end end
     for b in pairs(B.live) do
+        if b.cold and now>b.cold then b.cold=nil b.f.Rate=0 b.s.Rate=0 end
         if now>b.t then B.live[b]=nil b.p.CFrame=FAR b.f.Rate=0 b.s.Rate=0
+        elseif now>b.t-.8 then b.p.Transparency=1-(b.t-now)/.8
         elseif b.v then
             b.v-=V(0,74*dt,0) b.at+=b.v*dt
-            if b.at.Y<b.floor then b.at=V(b.at.X,b.floor,b.at.Z) b.hop+=1 if b.hop>2 then b.v=nil b.f.Rate=5 b.s.Rate=3 else b.v=V(b.v.X*.5,-b.v.Y*.36,b.v.Z*.5) b.w*=.6 end end
+            if b.at.Y<b.floor then b.at=V(b.at.X,b.floor,b.at.Z) b.hop+=1 if b.hop>2 then b.v=nil if b.cold then b.f.Rate=5 b.s.Rate=3 end else b.v=V(b.v.X*.5,-b.v.Y*.36,b.v.Z*.5) b.w*=.6 end end
             if b.v then b.r=A(b.w.X*dt,b.w.Y*dt,b.w.Z*dt)*b.r end
             b.p.CFrame=C(b.at)*b.r
         end
@@ -230,7 +248,8 @@ function B.tick(dt)
         else
             local off,done=Boom.toss(now-o.t,o.seed,o.power)
             obj:PivotTo(o.at*off)
-            if done then B.tossed[obj]=nil end
+            if o.gone and now>=o.gone then B.gone(obj)
+            elseif done then B.tossed[obj]=nil end
         end
     end
     for i=#B.embers,1,-1 do

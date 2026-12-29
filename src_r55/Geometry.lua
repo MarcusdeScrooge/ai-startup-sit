@@ -1235,8 +1235,8 @@ function G.mendTraffic(obj)
             local c0=p:GetAttribute("Paint0") if c0~=nil then p.Color=c0 p:SetAttribute("Paint0",nil) end
         end
     end
-    local burn=obj.PrimaryPart and obj.PrimaryPart:FindFirstChild("WreckSmoke")
-    if burn then burn:Destroy() end
+    -- R134: a crash and bullets each leave their own smoke; only the first one was taken away and a new street car went on smoking
+    for _,burn in ipairs(obj.PrimaryPart and obj.PrimaryPart:GetChildren() or {}) do if burn.Name=="WreckSmoke" then burn:Destroy() end end
 local rec=G.trafficSkins and G.trafficSkins[obj]
 if rec and rec.on~=nil and G.trafficLamps then G.trafficLamps(obj,rec.on,rec.brake)end
 end

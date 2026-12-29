@@ -772,6 +772,15 @@ function street.cars_(own_,d,harm)
 end
 -- R59: street cars, police cars and pedestrians live on this device only, so every device lets a blast act on its own ones.
 -- A car that blows up sets off its neighbours a moment later.
+-- R134: a car has burst in the air: whoever it belongs to lets it go
+function G.vanished(obj)
+    if flow:vanished(obj) then return end
+    for _,cop in ipairs(street.cops or {}) do if cop.model==obj then cop.lost=true obj:PivotTo(CF(0,-380,0)) return end end
+    local block=street.block and street.block()
+    if block then for i,b in ipairs(block.cars) do if b.cop and b.cop.model==obj then table.remove(block.cars,i) b.cop.model=nil obj:Destroy() return end end end
+    if G.ride and G.ride.vanished and G.ride.vanished(obj) then return end
+    obj:PivotTo(CF(0,-380,0))
+end
 function A.killCop(cop) cop.dead=true cop.parked=true if cop.v then cop.v.speed=0 end if cop.siren then cop.siren:Stop() end end
 local function wave(origin,radius,force,mine,depth,soft)
     local params=RaycastParams.new() params.FilterType=Enum.RaycastFilterType.Exclude params.FilterDescendantsInstances={player.Character or bag,ny,bag,workspace:FindFirstChild("NYDBoom") or bag}
@@ -792,7 +801,7 @@ local function wave(origin,radius,force,mine,depth,soft)
             if depth<4 then task.delay(.3+math.random()*.35,wave,at,9,15,mine,depth+1) end
         elseif near>.2 and not soft then pcall(G.wreckTraffic,obj,{near*.6,near*.6,near*.5,near*.5,near*.6,near*.6},delta.Unit*18*near,near*.8,origin) end
     end
-    for _,a in ipairs(flow.cars) do if a.obj and not a.racer then a.guns=a.guns or {hp=a.cash and 160 or nil} if a.cash and (a.obj:GetPivot().Position-origin).Magnitude<radius+8 then a.cash.hit=true end hit(a.obj,a.guns,function() a.wreck=true a.wreckUntil=flow.time+40 a.velocity=0 a.free=nil if flow.bail then flow:bail(a) end end) end end
+    for _,a in ipairs(flow.cars) do if a.obj and not a.racer then a.guns=a.guns or {hp=a.cash and 1e9 or nil} if a.cash and (a.obj:GetPivot().Position-origin).Magnitude<radius+8 then a.cash.hit=true end hit(a.obj,a.guns,function() a.wreck=true a.wreckUntil=flow.time+40 a.velocity=0 a.free=nil if flow.bail then flow:bail(a) end end) end end
     for _,cop in ipairs(A.patrols()) do if cop.model and cop.model.Parent then cop.guns=cop.guns or {hp=20} hit(cop.model,cop.guns,function() A.killCop(cop) if mine then remote:FireServer("copcar") end end) end end
     if mine==true and depth==0 and G.ride then G.ride.wave(origin,radius,force) end
     for _,m in ipairs(Peds.near and Peds.near(origin,radius+2) or {}) do

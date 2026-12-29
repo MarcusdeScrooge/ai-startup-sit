@@ -417,7 +417,7 @@ local function unitStep(p,s,u,t,dt,at,h,active)
             local hit=workspace:Raycast(u.pos,fall)
             u.pos+=fall
             if hit or u.pos.Y<0 or t-u.dead>8 then tell(p,"crash",hit and hit.Position or u.pos) return false end
-        elseif mayLeave(p,s,u,t,at,u.dead,18,240) then return false end
+        elseif t-u.dead>.8 then return false end -- R134: a tank that burst is gone
     else
         if u.exit and (not u.pos or mayLeave(p,s,u,t,at,u.exit,3,120)) then return false end
         if isTank(u.kind) then moveTank(p,s,u,t,dt,at,h,active)
@@ -719,11 +719,13 @@ function Force.client(G,street,chase,parent)
     function m.event(op,data)
         if op=="move" then
             local kind,pos,axis,aim,snap,exit=table.unpack(data,1,6)
+            if m.burst and os.clock()-(m.burst[kind] or -9)<3 then return end -- R134
             local u=m[kind] or visual(kind,parent)
             if not u then return end
             m[kind]=u u.goal=CFrame.lookAt(pos,pos+axis) u.aim=aim u.exit=exit
             if snap or not u.frame then u.frame=u.goal end
         elseif op=="drop" then
+            if m.burst then m.burst[data]=nil end
             if m[data] then m[data].model:Destroy() m[data]=nil end
             if isTank(data) then cancel(data) end
         elseif op=="shot" then
@@ -735,6 +737,10 @@ function Force.client(G,street,chase,parent)
             if isTank(data) then cancel(data) end
             local u=m[data]
             if u then u.down=true if G.boom then G.boom.burn(u.Hull,nil,17) end end
+            if u and isTank(data) and G.boom then -- R134: like every other vehicle: a blast, a second one, and only pieces are left
+                G.boom.fire(u.frame and u.frame.Position+V(0,4,0) or u.Hull.Position,14,{car=true,whole=true})
+                task.delay(.55,function() if m[data]~=u then return end m.burst=m.burst or {} m.burst[data]=os.clock() G.boom.gone(nil,u.Hull.CFrame) u.model:Destroy() m[data]=nil end)
+            end
         elseif op=="lock" then cancel(data[2]) m.warn[data[2]]=ring(data[1],parent)
         elseif op=="cancel" then cancel(data) end
     end

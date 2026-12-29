@@ -5461,6 +5461,15 @@ function street.cars_(own_,d,harm)
 end
 -- R59: street cars, police cars and pedestrians live on this device only, so every device lets a blast act on its own ones.
 -- A car that blows up sets off its neighbours a moment later.
+-- R134: a car has burst in the air: whoever it belongs to lets it go
+function G.vanished(obj)
+    if flow:vanished(obj) then return end
+    for _,cop in ipairs(street.cops or {}) do if cop.model==obj then cop.lost=true obj:PivotTo(CF(0,-380,0)) return end end
+    local block=street.block and street.block()
+    if block then for i,b in ipairs(block.cars) do if b.cop and b.cop.model==obj then table.remove(block.cars,i) b.cop.model=nil obj:Destroy() return end end end
+    if G.ride and G.ride.vanished and G.ride.vanished(obj) then return end
+    obj:PivotTo(CF(0,-380,0))
+end
 function A.killCop(cop) cop.dead=true cop.parked=true if cop.v then cop.v.speed=0 end if cop.siren then cop.siren:Stop() end end
 local function wave(origin,radius,force,mine,depth,soft)
     local params=RaycastParams.new() params.FilterType=Enum.RaycastFilterType.Exclude params.FilterDescendantsInstances={player.Character or bag,ny,bag,workspace:FindFirstChild("NYDBoom") or bag}
@@ -5481,7 +5490,7 @@ local function wave(origin,radius,force,mine,depth,soft)
             if depth<4 then task.delay(.3+math.random()*.35,wave,at,9,15,mine,depth+1) end
         elseif near>.2 and not soft then pcall(G.wreckTraffic,obj,{near*.6,near*.6,near*.5,near*.5,near*.6,near*.6},delta.Unit*18*near,near*.8,origin) end
     end
-    for _,a in ipairs(flow.cars) do if a.obj and not a.racer then a.guns=a.guns or {hp=a.cash and 160 or nil} if a.cash and (a.obj:GetPivot().Position-origin).Magnitude<radius+8 then a.cash.hit=true end hit(a.obj,a.guns,function() a.wreck=true a.wreckUntil=flow.time+40 a.velocity=0 a.free=nil if flow.bail then flow:bail(a) end end) end end
+    for _,a in ipairs(flow.cars) do if a.obj and not a.racer then a.guns=a.guns or {hp=a.cash and 1e9 or nil} if a.cash and (a.obj:GetPivot().Position-origin).Magnitude<radius+8 then a.cash.hit=true end hit(a.obj,a.guns,function() a.wreck=true a.wreckUntil=flow.time+40 a.velocity=0 a.free=nil if flow.bail then flow:bail(a) end end) end end
     for _,cop in ipairs(A.patrols()) do if cop.model and cop.model.Parent then cop.guns=cop.guns or {hp=20} hit(cop.model,cop.guns,function() A.killCop(cop) if mine then remote:FireServer("copcar") end end) end end
     if mine==true and depth==0 and G.ride then G.ride.wave(origin,radius,force) end
     for _,m in ipairs(Peds.near and Peds.near(origin,radius+2) or {}) do
@@ -13994,6 +14003,9 @@ function Boom.toss(t,seed,power)
     local sink=.34*k
     return C(0,max(0,y)+1.9-sink,0)*A(pitch,yaw,roll)*C(0,-1.9,0),t>t1+t2+t3+.7
 end
+-- R134: a car that is blown up flies, bursts just past the top of its flight and is gone; only pieces come down. When it is gone:
+Boom.LIFT=1.6
+function Boom.flight(seed,power) return 2*(26+10*seed)*power/92*.6 end
 function Boom.client(c)
 local G,sound=c.G,c.sound
 local B={live={},quake=0,tossed={},embers={}}
@@ -14062,8 +14074,8 @@ local function scorch(pos,d,hit)
 end
 -- ---------- burning pieces that fly in an arc and leave a trail
 local bits,bitAt={},0
-local function scrap(pos,floorY,power,wheel)
-    bitAt=bitAt%20+1
+local function scrap(pos,floorY,power,wheel,stay)
+    bitAt=bitAt%48+1
     local b=bits[bitAt]
     if not b then
         b={p=ghost(V(1,1,1),Enum.Material.CorrodedMetal)} b.a=Instance.new("Attachment") b.a.Parent=b.p
@@ -14074,10 +14086,12 @@ local function scrap(pos,floorY,power,wheel)
     b.p.Shape=wheel and Enum.PartType.Cylinder or Enum.PartType.Block
     b.p.Size=wheel and V(.8,2.3,2.3) or V(.3+rnd()*1.1,.12+rnd()*.3,.4+rnd()*1.3) b.p.Color=wheel and rgb(0x141416) or rgb(rnd()<.5 and 0x26231F or 0x3B352E) b.p.Material=wheel and Enum.Material.SmoothPlastic or Enum.Material.CorrodedMetal
     local a=rnd()*2*pi local out=(16+rnd()*34)*power
-    b.v=V(cos(a)*out,(30+rnd()*38)*power,sin(a)*out) b.w=V(rnd()-.5,rnd()-.5,rnd()-.5)*22 b.at=pos b.r=A(rnd()*6,rnd()*6,0) b.floor=floorY+(wheel and .5 or .12) b.t=os.clock()+2.6+rnd()*1.6 b.hop=0
+    b.v=V(cos(a)*out,(30+rnd()*38)*power,sin(a)*out) b.w=V(rnd()-.5,rnd()-.5,rnd()-.5)*22 b.at=pos b.r=A(rnd()*6,rnd()*6,0) b.floor=floorY+(wheel and .5 or .12) b.t=os.clock()+(stay or 2.6)+rnd()*1.6 b.cold=os.clock()+2.4+rnd()*1.4 b.hop=0 b.p.Transparency=0
     b.f.Rate=(G.quality or 3)>=3 and 26 or 13 b.s.Rate=(G.quality or 3)>=3 and 16 or 6
     B.live[b]=true
 end
+-- how long the pieces of a car lie on the road
+local function STAY() return (G.quality or 3)>=3 and 11 or 6 end
 -- ---------- the blast itself. size: about the radius of the damage; o.car: a car blew up, o.quiet: no sound (a second bang)
 function B.fire(pos,size,o)
     o=o or {}
@@ -14101,7 +14115,8 @@ function B.fire(pos,size,o)
     end
     s.light.Range=min(60,k*4.2) s.on=os.clock() s.bright=13
     local floorY=hit and hit.Position.Y or pos.Y-30
-    for i=1,floor((o.car and 5 or 3)*q+.5) do scrap(pos+V(0,.8,0),floorY,.75+k*.018,o.car and i<=2) end
+    for i=1,floor((o.car and 5 or 3)*q+.5) do scrap(pos+V(0,.8,0),floorY,.75+k*.018,o.car and i<=2 and not o.whole,o.car and STAY() or nil) end
+    if o.pieces then for i=1,4+floor(5*q+.5) do scrap(pos,floorY,.62,i<=4,STAY()) end end
     -- the picture shakes: near and big more, sound arrives later
     if G.shake~=false then B.quake=max(B.quake,clamp(k/14,.4,1.3)*clamp(1-far/(k*11),0,1)) end
     if not o.quiet and sound then
@@ -14144,14 +14159,24 @@ function B.throw(obj,o)
     local ground=obj:GetAttribute("BlastGround")
     if ground then at=C(0,ground-at.Position.Y,0)*at else obj:SetAttribute("BlastGround",at.Position.Y) end
     local seed=o and o.seed or (math.abs(at.X*12.9898+at.Z*78.233)*43.7585)%1
-    B.tossed[obj]={at=at,t=os.clock(),seed=seed,power=o and o.power or 1}
+    local power=o and o.power or 1
+    B.tossed[obj]={at=at,t=os.clock(),seed=seed,power=power,gone=o and o.gone and os.clock()+Boom.flight(seed,power) or nil}
+end
+-- R134: the car bursts in the air and nothing of it is left but the pieces. G.vanished tells its owner (street, kerb, police, passenger)
+function B.gone(obj,at)
+    at=at or obj:GetPivot()
+    B.fire(at.Position+V(0,1.2,0),10,{car=true,air=true,pieces=true})
+    if obj then B.tossed[obj]=nil if G.vanished then G.vanished(obj) else obj:PivotTo(FAR) end end
 end
 function B.car(obj,o)
     o=o or {}
     local at=obj and obj:GetPivot() or o.at
     if not at then return end
-    B.fire(at.Position+V(0,2.4,0),o.size or 12,{car=true})
-    if obj and not o.still then B.throw(obj,o) end
+    B.fire(at.Position+V(0,2.4,0),o.size or 12,{car=true,whole=obj~=nil})
+    if obj then
+        if not o.still then B.throw(obj,{seed=o.seed,power=max(.9,o.power or 1)*Boom.LIFT,gone=true}) end
+        return
+    end
     for i,t in ipairs({.42,1.05}) do task.delay(t,function()
         if (c.camera().CFrame.Position-at.Position).Magnitude>420 then return end
         B.fire(at*V(i==1 and 1.2 or -.8,2.6,i==1 and -5 or 5.5),i==1 and 6.5 or 5,{air=true,quiet=i==2})
@@ -14187,10 +14212,12 @@ function B.tick(dt)
     local now=os.clock()
     for _,s in ipairs(sets) do if s.on then local t=now-s.on s.light.Brightness=t<.7 and s.bright*(1-t/.7)^2 or 0 if t>=.7 then s.on=nil end end end
     for b in pairs(B.live) do
+        if b.cold and now>b.cold then b.cold=nil b.f.Rate=0 b.s.Rate=0 end
         if now>b.t then B.live[b]=nil b.p.CFrame=FAR b.f.Rate=0 b.s.Rate=0
+        elseif now>b.t-.8 then b.p.Transparency=1-(b.t-now)/.8
         elseif b.v then
             b.v-=V(0,74*dt,0) b.at+=b.v*dt
-            if b.at.Y<b.floor then b.at=V(b.at.X,b.floor,b.at.Z) b.hop+=1 if b.hop>2 then b.v=nil b.f.Rate=5 b.s.Rate=3 else b.v=V(b.v.X*.5,-b.v.Y*.36,b.v.Z*.5) b.w*=.6 end end
+            if b.at.Y<b.floor then b.at=V(b.at.X,b.floor,b.at.Z) b.hop+=1 if b.hop>2 then b.v=nil if b.cold then b.f.Rate=5 b.s.Rate=3 end else b.v=V(b.v.X*.5,-b.v.Y*.36,b.v.Z*.5) b.w*=.6 end end
             if b.v then b.r=A(b.w.X*dt,b.w.Y*dt,b.w.Z*dt)*b.r end
             b.p.CFrame=C(b.at)*b.r
         end
@@ -14200,7 +14227,8 @@ function B.tick(dt)
         else
             local off,done=Boom.toss(now-o.t,o.seed,o.power)
             obj:PivotTo(o.at*off)
-            if done then B.tossed[obj]=nil end
+            if o.gone and now>=o.gone then B.gone(obj)
+            elseif done then B.tossed[obj]=nil end
         end
     end
     for i=#B.embers,1,-1 do
@@ -16346,7 +16374,7 @@ local function unitStep(p,s,u,t,dt,at,h,active)
             local hit=workspace:Raycast(u.pos,fall)
             u.pos+=fall
             if hit or u.pos.Y<0 or t-u.dead>8 then tell(p,"crash",hit and hit.Position or u.pos) return false end
-        elseif mayLeave(p,s,u,t,at,u.dead,18,240) then return false end
+        elseif t-u.dead>.8 then return false end -- R134: a tank that burst is gone
     else
         if u.exit and (not u.pos or mayLeave(p,s,u,t,at,u.exit,3,120)) then return false end
         if isTank(u.kind) then moveTank(p,s,u,t,dt,at,h,active)
@@ -16648,11 +16676,13 @@ function Force.client(G,street,chase,parent)
     function m.event(op,data)
         if op=="move" then
             local kind,pos,axis,aim,snap,exit=table.unpack(data,1,6)
+            if m.burst and os.clock()-(m.burst[kind] or -9)<3 then return end -- R134
             local u=m[kind] or visual(kind,parent)
             if not u then return end
             m[kind]=u u.goal=CFrame.lookAt(pos,pos+axis) u.aim=aim u.exit=exit
             if snap or not u.frame then u.frame=u.goal end
         elseif op=="drop" then
+            if m.burst then m.burst[data]=nil end
             if m[data] then m[data].model:Destroy() m[data]=nil end
             if isTank(data) then cancel(data) end
         elseif op=="shot" then
@@ -16664,6 +16694,10 @@ function Force.client(G,street,chase,parent)
             if isTank(data) then cancel(data) end
             local u=m[data]
             if u then u.down=true if G.boom then G.boom.burn(u.Hull,nil,17) end end
+            if u and isTank(data) and G.boom then -- R134: like every other vehicle: a blast, a second one, and only pieces are left
+                G.boom.fire(u.frame and u.frame.Position+V(0,4,0) or u.Hull.Position,14,{car=true,whole=true})
+                task.delay(.55,function() if m[data]~=u then return end m.burst=m.burst or {} m.burst[data]=os.clock() G.boom.gone(nil,u.Hull.CFrame) u.model:Destroy() m[data]=nil end)
+            end
         elseif op=="lock" then cancel(data[2]) m.warn[data[2]]=ring(data[1],parent)
         elseif op=="cancel" then cancel(data) end
     end
@@ -22526,6 +22560,7 @@ function Ride.client(c)
         local bin=spare[o.key] or {} spare[o.key]=bin
         if #bin<3 then bin[#bin+1]=m else m:Destroy() end
     end
+    function M.vanished(obj) for _,o in pairs(M.bodies) do if o.obj==obj then drop(o,true) return true end end return false end -- R134
     local function clear() for id,o in pairs(M.bodies) do drop(o,true) M.bodies[id]=nil end for _,bin in pairs(spare) do for _,m in ipairs(bin) do m:Destroy() end end table.clear(spare) M.count=0 end
     local LIMIT={9,15,22,Ride.MOST} -- how many of them a device draws
     local function build(o)
@@ -22553,6 +22588,7 @@ function Ride.client(c)
             local o=M.bodies[q.id]
             if o and (o.kit~=q.kit or o.color~=q.color) then drop(o) o=nil M.bodies[q.id]=nil end
             if not o then o={kit=q.kit,color=q.color,police=has(q.flags,4),track=Ride.track()} M.bodies[q.id]=o end
+            if o.burnt and not o.obj and not has(q.flags,1) then o=nil o={kit=q.kit,color=q.color,police=has(q.flags,4),track=Ride.track()} M.bodies[q.id]=o end -- R134: another car under the number of one that burst
             o.track.add(s.time,q.cf) o.flags=q.flags o.tyres=q.tyres o.t=t o.rank=i
         end
     end
@@ -22599,7 +22635,7 @@ function Ride.client(c)
             return
         end
         local a=flow.remote[uid]
-        if a and a.obj and a.obj.Parent then
+        if a and a.obj and a.obj.Parent and not a.boomed then
             local rec=G.trafficSkins and G.trafficSkins[a.obj]
             return a.obj:GetPivot(),Motors[a.kind],rec and rec.meta,a.obj
         end
@@ -22640,7 +22676,7 @@ function Ride.client(c)
             for id,o in pairs(M.bodies) do
                 if now-o.t>1.1 then drop(o) M.bodies[id]=nil
                 else
-                    if not o.obj and not built and now>(M.buildAt or 0) and o.rank<=(LIMIT[G.quality or 2] or 15) then built=true M.buildAt=now+.05 build(o) end
+                    if not o.obj and not o.burnt and not built and now>(M.buildAt or 0) and o.rank<=(LIMIT[G.quality or 2] or 15) then built=true M.buildAt=now+.05 build(o) end
                     if o.obj then
                         M.count+=1
                         local cf=o.track.at(t or 0)
@@ -32186,8 +32222,8 @@ function G.mendTraffic(obj)
             local c0=p:GetAttribute("Paint0") if c0~=nil then p.Color=c0 p:SetAttribute("Paint0",nil) end
         end
     end
-    local burn=obj.PrimaryPart and obj.PrimaryPart:FindFirstChild("WreckSmoke")
-    if burn then burn:Destroy() end
+    -- R134: a crash and bullets each leave their own smoke; only the first one was taken away and a new street car went on smoking
+    for _,burn in ipairs(obj.PrimaryPart and obj.PrimaryPart:GetChildren() or {}) do if burn.Name=="WreckSmoke" then burn:Destroy() end end
 local rec=G.trafficSkins and G.trafficSkins[obj]
 if rec and rec.on~=nil and G.trafficLamps then G.trafficLamps(obj,rec.on,rec.brake)end
 end
@@ -43577,7 +43613,7 @@ if b.kind~=0 and a.e and b.e==a.e and b.sign~=a.sign and not b.curve and not a.f
         for _,a in ipairs(self.cars) do
             if a.obj and part:IsDescendantOf(a.obj) then
                 a.cool=math.max(a.cool,self.time+1.2)
-                a.guns=a.guns or {hp=a.cash and 160 or nil}
+                a.guns=a.guns or {hp=(a.cash or a.kind==9) and 1e9 or nil} -- R134: an armoured truck stops, it does not burst; nor does a rival in a race
                 if a.cash then a.cash.hit=true end
                 local boom,what,out=G.carShot(a.obj,part,pos,a.guns,harm,dir,normal)
                 -- R67: a bullet that goes on through the glass or the door meets the driver
@@ -44008,6 +44044,13 @@ if b.kind~=0 and a.e and b.e==a.e and b.sign~=a.sign and not b.curve and not a.f
         detach(a)
         move(self,a,self.realCar or {x=a.x,z=a.z},620)
     end
+    -- R134: the car that was blown up is gone: its place on the street or at the kerb is free. true: it was one of these
+    function flow:vanished(obj)
+        for _,a in ipairs(self.cars) do if a.obj==obj then self:take(a) return true end end
+        for i in pairs(activeParking) do local p=parked[i] if p.car==obj then self:emptied(p) p.away=math.max(p.away or 0,self.time+120) return true end end
+        for _,a in pairs(self.remote) do if a.obj==obj then a.boomed=a.boomed or self.time obj:PivotTo(C(0,-380,0)) return true end end
+        return false
+    end
     function flow:update(v,dt,garage,D,index,paint)
         if quality~=G.quality then
             local wide_=self.test or garage or self.strict -- strict: for the checks, everything is made anew at once
@@ -44241,7 +44284,7 @@ if G.driverPool and a.driverFrame then G.driverPool:pose(a,a.driverFrame,dt,G.qu
             net:FireServer(at and at.X or car.x,at and at.Y or car.y,at and at.Z or car.z,car.yaw,tilt and 0 or car.grade,index,paint,damage,tilt)
         end
         for uid,a in pairs(self.remote) do
-            if a.boomed and self.time-a.boomed<14 and a.obj and a.obj.Parent and not self.test and not garage then -- R59: blown up, it burns where it stands
+            if a.boomed and self.time-a.boomed<4 and a.obj and a.obj.Parent and not self.test and not garage then -- R59: blown up; R134: gone in the air, its driver has another one in the car park
             elseif a.boomed or self.time-a.stamp>1.8 or self.test or garage or (a.x-v.x)^2+(a.z-v.z)^2>760^2 then
                 if a.obj then a.obj:Destroy() end
                 self.remote[uid]=nil
@@ -50219,7 +50262,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-18) versionTag.TextSize=9 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R133" versionTag.Parent=hud
+versionTag.Text="NYD R134" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -51197,8 +51240,14 @@ local function render(delta)
         if garage and (rig.air or was) then rig.stand=nil end
     end
     if G.blown then
-        if G.blown.car~=car then G.blown=nil
-        else v.speed=0 cf=cf*module("Boom").toss(os.clock()-G.blown.t,G.blown.seed,1.1) end
+        local b,BM=G.blown,module("Boom") local t,power=os.clock()-b.t,1.1*BM.LIFT
+        if b.car~=car or t>5 then G.blown=nil
+        else -- R134: up, and gone in the air; after two seconds the server takes the driver out of it
+            v.speed=0
+            local up=cf*BM.toss(min(t,BM.flight(b.seed,power)),b.seed,power)
+            if t<BM.flight(b.seed,power) then cf=up
+            else if not b.gone then b.gone=true G.safe("gone",G.boom.gone,nil,up) end cf=CFrame.new(cf.X,-380,cf.Z) end
+        end
     end
     local body=rig.bodyCF
     if not garage or not body or rig.stand~=v then
@@ -51258,7 +51307,7 @@ local function render(delta)
         end
         G.debugModel:PivotTo(cf*C(0,6,0))
     end
-    view(dt,v.tumble and cameraMode~=4 and roadFrame or cf,body)
+    view(dt,(v.tumble and cameraMode~=4 or G.blown) and roadFrame or cf,G.blown and G.blown.gone and roadFrame or body)
     if G.shine and rig.skin then G.shine.tick(dt,body or cf,rig.skin.meta and rig.skin.meta.dims,flow.cars,not (garage and G.studio) and cameraMode~=3) end
     if G.panelsDrive then G.safe("panels",G.panelsDrive,rig.skin,rig,v,dt) G.safe("innards",G.innardsTick) end -- R103
     motion.tick(dt,not garage and cameraMode<=2,v,rig,body or cf,not garage and (cameraMode==3 or cameraMode==5))
@@ -51666,6 +51715,9 @@ print("[NYD] Ready",#R.edges,"road segments",#Motors,"cars")
       </Item>
     </Item>
   </Item>
+
+
+
 
 
 

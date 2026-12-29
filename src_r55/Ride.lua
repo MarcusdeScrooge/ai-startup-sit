@@ -293,6 +293,7 @@ function Ride.client(c)
         local bin=spare[o.key] or {} spare[o.key]=bin
         if #bin<3 then bin[#bin+1]=m else m:Destroy() end
     end
+    function M.vanished(obj) for _,o in pairs(M.bodies) do if o.obj==obj then drop(o,true) return true end end return false end -- R134
     local function clear() for id,o in pairs(M.bodies) do drop(o,true) M.bodies[id]=nil end for _,bin in pairs(spare) do for _,m in ipairs(bin) do m:Destroy() end end table.clear(spare) M.count=0 end
     local LIMIT={9,15,22,Ride.MOST} -- how many of them a device draws
     local function build(o)
@@ -320,6 +321,7 @@ function Ride.client(c)
             local o=M.bodies[q.id]
             if o and (o.kit~=q.kit or o.color~=q.color) then drop(o) o=nil M.bodies[q.id]=nil end
             if not o then o={kit=q.kit,color=q.color,police=has(q.flags,4),track=Ride.track()} M.bodies[q.id]=o end
+            if o.burnt and not o.obj and not has(q.flags,1) then o=nil o={kit=q.kit,color=q.color,police=has(q.flags,4),track=Ride.track()} M.bodies[q.id]=o end -- R134: another car under the number of one that burst
             o.track.add(s.time,q.cf) o.flags=q.flags o.tyres=q.tyres o.t=t o.rank=i
         end
     end
@@ -366,7 +368,7 @@ function Ride.client(c)
             return
         end
         local a=flow.remote[uid]
-        if a and a.obj and a.obj.Parent then
+        if a and a.obj and a.obj.Parent and not a.boomed then
             local rec=G.trafficSkins and G.trafficSkins[a.obj]
             return a.obj:GetPivot(),Motors[a.kind],rec and rec.meta,a.obj
         end
@@ -407,7 +409,7 @@ function Ride.client(c)
             for id,o in pairs(M.bodies) do
                 if now-o.t>1.1 then drop(o) M.bodies[id]=nil
                 else
-                    if not o.obj and not built and now>(M.buildAt or 0) and o.rank<=(LIMIT[G.quality or 2] or 15) then built=true M.buildAt=now+.05 build(o) end
+                    if not o.obj and not o.burnt and not built and now>(M.buildAt or 0) and o.rank<=(LIMIT[G.quality or 2] or 15) then built=true M.buildAt=now+.05 build(o) end
                     if o.obj then
                         M.count+=1
                         local cf=o.track.at(t or 0)
