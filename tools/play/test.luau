@@ -1663,6 +1663,7 @@ do
   end)
 
   guard("taxipolish",function()
+    if module("Life").CLOSED.taxi then report("taxipolish: fares and parcels are closed since R129") return end
     local LF=module("Life") local L=G.life local lifeNet=remote("LifeNet")
     assert(L and G.taxiExit and G.taxiExitPath and G.taxiBoard and G.taxiReserve,"taxi visual API missing")
     local P=module("Peds")
@@ -1899,6 +1900,7 @@ do
     Peds.actor=oldActor G.quality=oldQ flow.quality=oldQ G.automatic=oldA G.pedestrians=oldP flow.enabled=oldEnabled assert(ok,err)
   end)
   guard("homejob64",function()
+    if module("Life").CLOSED.taxi then report("homejob64: fares and parcels are closed since R129") return end
     local pr=assert(H.profile[me]) local L,E,LF=G.life,G.estate,module("Life")
     assert(L and E,"real phone and home action missing")
     local oldDaily=pr.daily pr.daily=math.floor(os.time()/86400) H.career.leave(me)
@@ -1931,6 +1933,7 @@ do
     report("HOMEJOB64 PASS","real accepted taxi, two home presses no remote/route change, free cancel restores prior, ordinary first route/second actual garage")
   end)
   guard("taxijobs",function()
+    if module("Life").CLOSED.taxi then report("taxijobs: fares and parcels are closed since R129") return end
     local pr=H.profile[me] assert(pr and G.life,"profile/life missing")
     local L,LF=G.life,module("Life")
     local lifeNet,drivers=remote("LifeNet"),remote("Drivers")
@@ -2088,6 +2091,7 @@ do
   end)
 
   guard("parceljobs",function()
+    if module("Life").CLOSED.taxi then report("parceljobs: fares and parcels are closed since R129") return end
     local pr=H.profile[me] assert(pr and G.life,"profile/life missing")
     local L,LF=G.life,module("Life")
     local lifeNet,drivers=remote("LifeNet"),remote("Drivers")
@@ -5406,6 +5410,19 @@ do
     local l={} for w,n in pairs(where) do l[#l+1]={w,n} end table.sort(l,function(a_,b_) return a_[2]>b_[2] end) local t={} for i=1,math.min(5,#l) do t[i]=l[i][1].." x"..l[i][2] end
     report("HILLCOPS cars",all,string.format("stuck %.1f%% within 200 studs %.1f%%",stuck/math.max(1,all)*100,near/math.max(1,all)*100),"where:",table.concat(t,"; ")) assert(all>300,"no police came") assert(stuck/all<.08,"they are stuck") chase.clear() report("HILLCOPS128 PASS")
   end)
+  guard("grass129",function() -- R129: blades grow on Terrain of material Grass: none under any house, room or garage
+    local X=R.origin local t0=os.clock() while not workspace:GetAttribute("NYDHills") and os.clock()-t0<60 do wait_(.5) end report("GRASS hills poured",workspace:GetAttribute("NYDHills")) local Hi=module("Hills") local T=workspace.Terrain local bad,all=0,0
+    local function look(name,cf,w,d,y0,y1) local n,g=0,0 local lo=math.floor((cf.Y+y0)/4)*4 local hi=lo+math.ceil((y1-y0)/4+1)*4
+      for i=-4,4 do for k=-4,4 do local p=cf*Vector3.new(w/2*i/4,0,d/2*k/4) local x,z=math.floor(p.X/4)*4,math.floor(p.Z/4)*4
+        local m,o=T:ReadVoxels(Region3.new(Vector3.new(x,lo,z),Vector3.new(x+4,hi,z+4)),4) for q=1,#m[1] do n+=1 if m[1][q][1]==Enum.Material.Grass and o[1][q][1]>0 then g+=1 end end end end
+      all+=1 if g>0 then bad+=1 report("GRASS under",name,g,"of",n,string.format("%.0f,%.0f,%.0f",cf.X-X,cf.Y,cf.Z)) end end
+    for _,f in ipairs(R.flats) do local b=f.base or f.mid if b then local y=f.y or b.Y look(tostring(f.key or f.title),CFrame.new(b.X,y,b.Z)*b.Rotation,(f.bw or f.wide or 60)+6,(f.bd or f.deep or 40)+6,-26,14) end
+      for k,q in pairs(f) do if typeof(q)=="CFrame" and k~="base" and k~="mid" then look(tostring(f.key).."."..k,q,30,30,-12,12) elseif typeof(q)=="Vector3" then look(tostring(f.key).."."..k,CFrame.new(q),24,24,-12,12) end end end
+    for _,h in ipairs(Hi.HOUSES) do look("maple"..h.id,CFrame.new(X+h.x,h.y,h.z)*CFrame.Angles(0,h.yaw,0),88,72,-12,12) end
+    for _,p in ipairs(ny:GetDescendants()) do if p:IsA("BasePart") and p.Name=="Floor" and p.Position.Z<-2200 then look("floor",p.CFrame,p.Size.X,p.Size.Z,-6,6) end end
+    local g,n=0,0 for i=1,600 do local x,z=-2000+(i*577)%4000,-4300+(i*911)%2000 local h=Hi.height(x,z) if h>2 then local m,o=T:ReadVoxels(Region3.new(Vector3.new(math.floor((X+x)/4)*4,math.floor(h/4)*4-8,math.floor(z/4)*4),Vector3.new(math.floor((X+x)/4)*4+4,math.floor(h/4)*4+8,math.floor(z/4)*4+4)),4) n+=1 for q=1,#m[1] do if m[1][q][1]==Enum.Material.Grass then g+=1 break end end end end
+    report("GRASS places",all,"with grass",bad,"meadow left",string.format("%.0f%%",g/math.max(1,n)*100)) assert(bad==0,"grass in a house") assert(g/n>.2,"no meadow left") report("GRASS129 PASS")
+  end)
   guard("kerb126",function() -- R126: things and trees along the kerbs: how many, none on the road or in a wall, they fly off, a tree falls, a hydrant spouts, all stand again
     local X=R.origin G.automatic=false G.quality=3 flow.quality=3 flow.enabled=false cameraMode=1 setMode() for i,m in ipairs(Motors) do if m.name=="VETRA" then index=i end end spawn()
     local K=assert(G.kerb,"no kerb module") local kinds={}
@@ -7974,15 +7991,15 @@ do
     local V=Vector3.new local A_=G.arms local function prefsNow() return player:GetAttribute("ArmsPrefs") end local old=prefsNow() assert(A_.modal and A_.carView,"no first person")
     local function live_(t) local t0=os.clock() repeat frames(2,1/30) task.wait(.03) until os.clock()-t0>t end
     -- a save from before R117 says nothing about the new choice
-    player:SetAttribute("ArmsPrefs",3311) live_(.2) assert(A_.carView()==1,"the car view of an old save") player:SetAttribute("OnFoot",false) player:SetAttribute("InParking",nil) player:SetAttribute("InApartment",nil) index=1 spawn() place({x=R.origin-1380,y=0,z=2300,yaw=0}) flow.enabled=false cameraMode=1 v.speed=0 frames(6)
+    player:SetAttribute("ArmsPrefs",13315) live_(.2) assert(A_.carView()==2,"R129: a choice from before is asked anew: the car from behind") player:SetAttribute("OnFoot",false) player:SetAttribute("InParking",nil) player:SetAttribute("InApartment",nil) index=1 spawn() place({x=R.origin-1380,y=0,z=2300,yaw=0}) flow.enabled=false cameraMode=1 v.speed=0 frames(6)
     footAction() live_(1.6) report("VIEW117 on foot",street.on,"zoom",player.CameraMinZoomDistance,player.CameraMaxZoomDistance,"type",camera.CameraType.Name,"mouse free",A_.modal.Visible) assert(street.on and player.CameraMaxZoomDistance<=.5,"not from the first person")
     street.menu=true live_(.3) local free=A_.modal.Visible assert(player.CameraMaxZoomDistance<=.5,"a menu throws him out of his eyes") street.menu=false live_(.3) report("VIEW117 the mouse in a menu",A_.mode,free,A_.modal.Visible) assert(not A_.modal.Visible and (A_.mode=="touch" or free),"the mouse is caught in a menu")
-    player:SetAttribute("ArmsPrefs",3315) live_(.3) report("VIEW117 chosen third person",player.CameraMinZoomDistance,player.CameraMaxZoomDistance) assert(player.CameraMaxZoomDistance>=20 and player.CameraMinZoomDistance>=5,"his choice is lost") player:SetAttribute("ArmsPrefs",3317) live_(.3) assert(player.CameraMaxZoomDistance<=.5)
+    player:SetAttribute("ArmsPrefs",63315) live_(.3) report("VIEW117 chosen third person",player.CameraMinZoomDistance,player.CameraMaxZoomDistance) assert(player.CameraMaxZoomDistance>=20 and player.CameraMinZoomDistance>=5,"his choice is lost") player:SetAttribute("ArmsPrefs",63317) live_(.3) assert(player.CameraMaxZoomDistance<=.5)
     -- into the car: the cabin, then the button
-    footAction() live_(1.8) report("VIEW117 in the car",street.on,"mode",cameraMode) assert(not street.on and cameraMode==3,"not in the cabin") for _=1,60 do if rig.cabin and rig.cabin.inside then break end live_(.1) end
+    footAction() live_(1.8) report("VIEW117 in the car",street.on,"mode",cameraMode) assert(not street.on and cameraMode==1,"not behind the car") for _=1,3 do command("view") frames(4) end assert(cameraMode==3,"the button does not reach the cabin") for _=1,60 do if rig.cabin and rig.cabin.inside then break end live_(.1) end
     local p0,l0=camera.CFrame.Position,camera.CFrame.LookVector local here=V(v.x,v.y,v.z) report("VIEW117 eyes",string.format("%.1f from the car, %.1f high",((p0-here)*V(1,0,1)).Magnitude,p0.Y-v.y),"cabin",rig.cabin and rig.cabin.inside) assert(((p0-here)*V(1,0,1)).Magnitude<5 and p0.Y-v.y<7,"the eyes are not in the car")
     motion.orbit.goalYaw=1.2 motion.orbit.hold=9 for _=1,12 do frames(1,1/20) end local a=math.acos(math.clamp(camera.CFrame.LookVector:Dot(l0),-1,1)) report("VIEW117 looks aside",string.format("%.2f",a)) assert(a>.9 and a<1.4 and (camera.CFrame.Position-p0).Magnitude<.4,"the head does not turn") motion.orbit.hold=0 for _=1,60 do frames(1,1/20) end assert(math.acos(math.clamp(camera.CFrame.LookVector:Dot(l0),-1,1))<.12,"the head does not come back")
-    local seen={} for i=1,4 do command("view") frames(4) seen[i]=cameraMode end report("VIEW117 the button",table.concat(seen," "),"kept",A_.carView()) assert(seen[1]==1 and seen[2]==2 and seen[3]==5 and seen[4]==3) command("view") frames(30,1/20) local far=((camera.CFrame.Position-V(v.x,v.y,v.z))).Magnitude assert(far>12,"no third person") live_(1.6) for _=1,30 do if prefsNow()~=3317 then break end live_(.1) end report("VIEW117 saved",prefsNow(),H.profile[me].life.arms) assert(math.floor((prefsNow() or 0)/10000)==2,"the view is not kept")
+    local seen={} for i=1,4 do command("view") frames(4) seen[i]=cameraMode end report("VIEW117 the button",table.concat(seen," "),"kept",A_.carView()) assert(seen[1]==1 and seen[2]==2 and seen[3]==5 and seen[4]==3) command("view") frames(30,1/20) local far=((camera.CFrame.Position-V(v.x,v.y,v.z))).Magnitude assert(far>12,"no third person") live_(1.6) for _=1,30 do if prefsNow()~=63317 and math.floor((prefsNow() or 0)/10000)==6 then break end live_(.1) end report("VIEW117 saved",prefsNow(),H.profile[me].life.arms) assert(math.floor((prefsNow() or 0)/10000)==6 and H.profile[me].life.arms==prefsNow(),"the view is not kept")
     footAction() live_(1.6) footAction() live_(1.8) report("VIEW117 again in the car",cameraMode) assert(cameraMode==1,"his choice for the car is lost") command("inspect") frames(3) assert(cameraMode==4) command("view") frames(3) assert(cameraMode==1)
     A_.carView(2) flow.enabled=true player:SetAttribute("ArmsPrefs",old) report("VIEW117 PASS")
   end)
@@ -9451,9 +9468,9 @@ local flat=0
     for _,q in ipairs({{"phone",Vector2.new(844,390)},{"tablet",Vector2.new(1180,820)},{"portrait",Vector2.new(390,844)}}) do
       VIEW=q[2] frames(4) local r=openToday(true)
       -- Returning player, even with unread correspondence, sees ways to play first.
-      assert(r:FindFirstChild("TodayEarn_work",true) and not r:FindFirstChild("TodayDailyTasks",true),"Returning Today didn't default to free earnings")
+      assert(r:FindFirstChild("TodayEarn_crime",true) and not r:FindFirstChild("TodayDailyTasks",true),"Returning Today didn't default to free earnings")
       assert(K.unread==2 and r:FindFirstChild("StoriesUnread",true),"opening Today silently cleared unread letters")
-      local buttons={named(r,"TodayTab_earn"),named(r,"TodayTab_daily"),named(r,"TodayEarn_work"),named(r,"TodayEarn_frames"),named(r,"TodayEarn_patrol"),named(r,"TodayEarn_leisure"),named(r,"GoalSelect")}
+      local buttons={named(r,"TodayTab_earn"),named(r,"TodayTab_daily"),named(r,"TodayEarn_crime"),named(r,"TodayEarn_rob"),named(r,"TodayEarn_swat"),named(r,"TodayEarn_leisure"),named(r,"GoalSelect")}
       local min=1e9
       for i,f in ipairs(buttons) do local a=rect(f) bound(a,q[1]..":"..f.Name) min=math.min(min,a[4]-a[2]); assert(a[4]-a[2]>=35.8 and a[3]-a[1]>=36,"small Today target"); for j=i+1,#buttons do assert(not overlap(a,rect(buttons[j])),"Today target overlap "..f.Name) end end
       local service=REAL:GetService("TextService")
@@ -9465,7 +9482,7 @@ local flat=0
       report("Today earnings",q[1],"seven targets",math.floor(min),"no overlap; actual free cards visible") shot("today_earn_"..q[1],true)
       K.todayTab("daily") r=root()
       local daily=named(r,"TodayDailyTasks") local footer=named(r,"TodayDailyFooter")
-      assert(not r:FindFirstChild("TodayEarn_work",true),"daily page retained hidden earning cards")
+      assert(not r:FindFirstChild("TodayEarn_crime",true),"daily page retained hidden earning cards")
       bound(rect(daily),q[1]..":daily viewport") local tasks=C.tasks(s.day)
       for i,t in ipairs(tasks) do
         local row=named(r,"TodayDaily_"..i) local amount=s.paid[i]==1 and "ГОТОВО" or "$"..tostring(t.cash):reverse():gsub("(%d%d%d)","%1,"):reverse():gsub("^,","")
@@ -9482,12 +9499,13 @@ local flat=0
     local guardGui=pg:FindFirstChild("NYDLife")
     local function mapRoot() return assert(guardGui:FindFirstChild("CityMap",true),"map shortcut did not open real map") end
     -- Active paid job is a client UI fixture; actual map entry never creates, cancels or settles it.
-    local target=assert(by.taxi2)
-    L.job={id=9901,kind="taxi",phase="ride",pick="taxi1",drop="taxi2",fare=1337} L.jobNav=target L.go(target,false)
-    local r=openToday(false) K.todayTab("earn") K.openEarning("work")
-    assert(not K.isOpen() and L.isOpen() and L.mapFilter=="ПОДРАБОТКИ" and L.nav==target and L.job.id==9901,"work map lost active paid route")
-    local map=mapRoot() assert(map:FindFirstChild("MapIcon_taxi2",true).Visible and not map:FindFirstChild("MapRow_race1",true),"work map category not actual")
-    L.close() L.job,L.jobNav=oldJob,oldJobNav L.go(nil)
+    local target=assert(by.race1) L.go(target,true)
+    local r=openToday(false) K.todayTab("earn") K.openEarning("crime")
+    assert(not K.isOpen() and L.isOpen() and L.mapFilter=="УГОН" and L.nav==target,"crime map lost the route")
+    local map=mapRoot() assert(map:FindFirstChild("MapIcon_black",true).Visible and not map:FindFirstChild("MapRow_race1",true),"crime map category not actual")
+    for _,q in ipairs(map:GetDescendants()) do assert(not q.Name:find("taxi") and not q.Name:find("parcel") and not q.Name:find("fish"),"a closed activity on the map "..q.Name) end
+    L.close() L.go(nil) openToday(false) K.todayTab("earn") K.openEarning("rob") assert(L.isOpen() and L.mapFilter=="МАГАЗИНЫ","tills not on the map") L.close()
+    openToday(false) K.todayTab("earn") K.openEarning("swat") assert(K.isOpen(),"no page of UNIT 9") K.close()
     local custom={kind="frame",name="MANUAL FRAME",icon="📷",p=Vector3.new(R.origin+2930,0,365)} L.go(custom,true)
     openToday(false) K.todayTab("earn") K.openEarning("leisure")
     assert(not K.isOpen() and L.isOpen() and L.mapFilter=="АКТИВНОСТИ" and L.nav==custom,"leisure map overwrote existing custom route")
@@ -9506,11 +9524,11 @@ local flat=0
     -- Both new modes coexist with the redesigned phone. Pending still shows the explicit welcome; a freely
     -- exploring player defaults to earnings; an explicitly active story still opens its original guide page.
     s.welcome="free" s.step=1 s.skip=true sync() r=openToday(true)
-    assert(r:FindFirstChild("TodayEarn_work",true) and not r:FindFirstChild("Welcome_free",true),"fresh free mode not earning default") K.close()
-    s.welcome="pending" s.skip=true sync() r=openToday(true) assert(r:FindFirstChild("Welcome_free",true) and not r:FindFirstChild("TodayEarn_work",true),"pending first-session choice overwritten") K.close()
+    assert(r:FindFirstChild("TodayEarn_crime",true) and not r:FindFirstChild("Welcome_free",true),"fresh free mode not earning default") K.close()
+    s.welcome="pending" s.skip=true sync() r=openToday(true) assert(r:FindFirstChild("Welcome_free",true) and not r:FindFirstChild("TodayEarn_crime",true),"pending first-session choice overwritten") K.close()
     player:SetAttribute("OnFoot",true) player:SetAttribute("InApartment","studio") player:SetAttribute("NoCar",true) player:SetAttribute("InParking",false)
     s.welcome="story" s.step=4 s.skip=nil sync() r=openToday(true)
-    assert(not r:FindFirstChild("TodayEarn_work",true) and hasText(r,"ПЕРВЫЕ СУТКИ   4 / "..#C.first.steps),"explicit active story no longer opens guide") K.close()
+    assert(not r:FindFirstChild("TodayEarn_crime",true) and hasText(r,"ПЕРВЫЕ СУТКИ   4 / "..#C.first.steps),"explicit active story no longer opens guide") K.close()
     s.welcome=nil s.step=#C.first.steps+1 s.skip=true s.finds,s.been=oldFinds,oldBeen pr.daily=oldDaily
     L.mapFilter=oldFilter L.job,L.jobNav=oldJob,oldJobNav L.go(oldNav,oldManual)
     -- This UI guard intentionally mocked the apartment/foot flags for the story screen.
@@ -9616,10 +9634,10 @@ local flat=0
     assert(pr.cash==initial and #storyWrites==writes0,"free choice awarded cash/story")
     net:FireServer("welcome","story") task.wait(.12) assert(s.welcome=="free" and s.skip,"duplicate welcome changed choice")
     K.test.page("today") root=K.test.view().box
-    local work=root:FindFirstChild("TodayEarn_work",true) or root:FindFirstChild("QuickWork",true) local gselect=root:FindFirstChild("GoalSelect",true)
+    local work=root:FindFirstChild("TodayEarn_crime",true) or root:FindFirstChild("QuickWork",true) local gselect=root:FindFirstChild("GoalSelect",true)
     assert(work and gselect and not root:FindFirstChild("Welcome_free",true),"chosen player's quick actions missing")
     local gate=G.estate.homeGate() local nearest,best
-    for _,spot in ipairs(LF.spots(R)) do if spot.kind=="taxi" or spot.kind=="parcel" then local dist=(spot.p-gate.p).Magnitude if not best or dist<best then best=dist nearest=spot end end end
+    for _,spot in ipairs(LF.spots(R)) do if spot.kind=="race" then local dist=(spot.p-gate.p).Magnitude if not best or dist<best then best=dist nearest=spot end end end
     assert(nearest,"no actual work stop near home")
     local r=player.Character.HumanoidRootPart local before=r.Position
     K.quickWork() task.wait(.12)
@@ -9652,6 +9670,7 @@ local flat=0
     report("welcome64","fresh-only validated, free/stories optional, physical parking retained, real goal/work, no duplicate/temporary/choice payouts, returning unchanged, three layouts")
   end)
   guard("maprouteaudit64",function()
+    if module("Life").CLOSED.taxi then report("maprouteaudit64: fares and parcels are closed since R129") return end
     local L=assert(G.life) local graph=R.graph assert(graph and L.trace,"actual map graph unavailable")
     local spots=R.extra local total,pairs_,wrongPairs,bad,big,worst=0,0,0,0,0,0 local examples={}
     local function scan(a,b,label)
@@ -12047,7 +12066,7 @@ local flat=0
     report("radar stars",n1,"drift stars",n2,"cash",cash0,"->",player:GetAttribute("Cash"))
     -- fishing
     local s for _,q in ipairs(R.extra) do if q.kind=="fish" then s=q break end end
-    place({x=s.p.X-30,y=0,z=s.p.Z,yaw=0}) v.speed=0 wait_(1) footAction() wait_(1) near(s.p+Vector3.new(0,1,0)) wait_(.6)
+    if s then place({x=s.p.X-30,y=0,z=s.p.Z,yaw=0}) v.speed=0 wait_(1) footAction() wait_(1) near(s.p+Vector3.new(0,1,0)) wait_(.6)
     report("at the pier on foot",street.on,"action",L.action~=nil)
     for k=1,3 do
       if L.action then L.action() end
@@ -12056,6 +12075,7 @@ local flat=0
       local before=player:GetAttribute("Cash") if L.action then L.action() end wait_(.8) report("fish",k,"cash",before,"->",player:GetAttribute("Cash"))
       wait_(1.6)
     end
+    else report("fishing is closed since R129") end
     -- parachute
     for id=1,2 do
       local j for _,q in ipairs(R.extra) do if q.id=="jump"..id then j=q end end

@@ -172,8 +172,8 @@ local now,score,nextDetail,accum=0,0,0,0
 local trial={active=false}
 local best={}
 local v=D.start(R.routes[route].start)
-local cameraMode=3 local VIEWS={3,1,2,5} -- R117: from the eyes of the driver; the button goes on to the chase, the panorama, the bonnet
-local function ownView() local i=G.arms and G.arms.carView and G.arms.carView() or 1 return VIEWS[i] or 3 end
+local cameraMode=1 local VIEWS={3,1,2,5} -- R117: from the eyes of the driver; the button goes on to the chase, the panorama, the bonnet
+local function ownView() local i=G.arms and G.arms.carView and G.arms.carView() or 2 return VIEWS[i] or 1 end
 local motion=module("Motion").new({G=G,R=R,D=D,player=player,ui=ui,mix=mix,spec=function() return spec end,busy=function() return ui:key("gas") or ui:key("brake") end,
     lens=light.blur,photo=function() return G.photo and G.photo.active end,lensBack=function()
         local b=light.blur b.FarIntensity=.245 b.NearIntensity=.047 b.InFocusRadius=16 b.FocusDistance=28 b.Enabled=G.lensGarage~=nil and G.lensGarage()
@@ -1219,7 +1219,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-18) versionTag.TextSize=9 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R128" versionTag.Parent=hud
+versionTag.Text="NYD R129" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -1350,7 +1350,7 @@ local function setFoot(on)
         camera.CameraType=Enum.CameraType.Scriptable
         ui:visit(false)
         table.clear(down) flow.protect=flow.time+1.2 cameraMode=ownView() setMode() motion.orbitCancel()
-        if not G.toldView then G.toldView=true task.delay(6,function() if not street.on and cameraMode==3 then ui:message("КНОПКА «КАМЕРА»: ВИД ОТ ТРЕТЬЕГО ЛИЦА",4,now) end end) end
+        if not G.toldView then G.toldView=true task.delay(6,function() if not street.on and cameraMode==1 then ui:message("КНОПКА «КАМЕРА»: ВИД ИЗ САЛОНА",4,now) end end) end
     end
 end
 local function footAction()

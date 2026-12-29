@@ -1,4 +1,4 @@
--- R105. The first two minutes of somebody new: he sits in his car at once, has a parcel to bring, gets his first money within a minute,
+-- R105. The first two minutes of somebody new: he sits in his car at once, fetches a debt from Vince, gets his first money within a minute,
 -- then the police want him and his own car park is the way out. After that the whole city is open. No film, no lift, no menus before it.
 local Start={}
 local V,C=Vector3.new,CFrame.new
@@ -59,11 +59,11 @@ function Start.client(c)
     skip.Activated:Connect(function() if K.sure and os.clock()-K.sure<4 then if net then net:FireServer("skip") end else K.sure=os.clock() end end)
     function K.goal(at)
         if not K.on() or not K.at then return end local d=((K.at-at)*V(1,0,1)).Magnitude local far=tostring(floor(d*.28+.5)).." м"
-        if player:GetAttribute("Start")==1 then return "ОТВЕЗИТЕ ПАКЕТ ВИНСУ","ЗА ЭТО "..cash(Start.PAY[1]),far,K.at,nil,AMBER end return "ПОЛИЦИЯ! К СЕБЕ В ПАРКИНГ","ТАМ ВАС НЕ НАЙДУТ: "..cash(Start.PAY[2]),far,K.at,nil,RED
+        if player:GetAttribute("Start")==1 then return "ЗАБЕРИТЕ СВОЮ ДОЛЮ У ВИНСА","ВАША ДОЛЯ "..cash(Start.PAY[1]),far,K.at,nil,AMBER end return "ПОЛИЦИЯ! К СЕБЕ В ПАРКИНГ","ТАМ ВАС НЕ НАЙДУТ: "..cash(Start.PAY[2]),far,K.at,nil,RED
     end
     local on={} K.words=on
     function on.step(n,at) K.at=typeof(at)=="Vector3" and at or nil K.since=os.clock() if K.at then c.go({kind="mark",icon="●",name=n==1 and "ВИНС" or "ВАШ ПАРКИНГ",p=K.at}) end end
-    function on.money(sum) c.chime() c.say("ПЕРВЫЕ ДЕНЬГИ: +"..cash(sum),"ПАКЕТ БЫЛ НЕ ПРОСТОЙ  •  ЗА ВАМИ ПОЛИЦИЯ",5,GREEN) end
+    function on.money(sum) c.chime() c.say("ПЕРВЫЕ ДЕНЬГИ: +"..cash(sum),"КУПЮРЫ МЕЧЕНЫЕ  •  ЗА ВАМИ ПОЛИЦИЯ",5,GREEN) end
     local function free() c.go(nil) K.at=nil end
     function on.done(sum) free() c.chime() c.say("УШЛИ!  +"..cash(sum),"ЭТО ВАШ ПАРКИНГ, НАВЕРХУ ВАША КВАРТИРА",6,GREEN)
         task.delay(9,function() c.say("ГОРОД ОТКРЫТ","МАШИНЫ У ДЯДЮШКИ МО ОТ $9,000  •  ВСЁ НА КАРТЕ",6,AMBER) end)

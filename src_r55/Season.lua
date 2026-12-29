@@ -137,7 +137,7 @@ function Season.client(c)
         if #list==0 then para(sc,4,4,cwide-40,40,K.top and "Пока никого. Первые очки, и первое место ваше." or "Загружаю таблицу…",12,dim) end
         for i,e in ipairs(list) do local me=e[1]==player.UserId if me then box(sc,0,(i-1)*24,cwide-26,23,0x1D3B2A,0,7) end text(sc,4,(i-1)*24,30,23,tostring(i),12,i<=3 and amber or dim,mid,heavy) text(sc,40,(i-1)*24,cwide-140,23,e[2],12,me and mint or paper,left) text(sc,cwide-104,(i-1)*24,72,23,tostring(e[3]),12,dim,right,heavy) end
         local x2,y2,w2,h2=tall and 0 or cwide+12,tall and y+th+10 or y,tall and w or w-cwide-12,0 h2=h-y2 local d=box(p,x2,y2,w2,h2,panel,0,16)
-        text(d,14,8,w2-28,18,"ОТКУДА ОЧКИ",12,amber,left,heavy) para(d,14,28,w2-28,h2-28-50,"Гонки, такси, дела, аресты: больше платят, больше очков. Задание дня: +75 и больше. Сотня лучших в конце сезона получит до "..dollars(Season.PRIZE[1][2])..".",tall and 13 or 11,dim)
+        text(d,14,8,w2-28,18,"ОТКУДА ОЧКИ",12,amber,left,heavy) para(d,14,28,w2-28,h2-28-50,"Гонки, угоны, дела, аресты: больше платят, больше очков. Задание дня: +75 и больше. Сотня лучших в конце сезона получит до "..dollars(Season.PRIZE[1][2])..".",tall and 13 or 11,dim)
         local wait_,sal=K.waiting(),player:GetAttribute("Salutes") or 0 local bw=(w2-32)/2
         local all=button(d,12,h2-46,bw,38,wait_>0 and "ЗАБРАТЬ  •  "..wait_ or "ВСЁ ЗАБРАНО",11,wait_>0 and amber or line,wait_>0 and ink or dim,function() if K.waiting()>0 then c.net():FireServer("claim",0) end end) all.Name="SeasonAll"
         button(d,20+bw,h2-46,bw,38,"ФЕЙЕРВЕРК  •  "..sal,11,line,sal>0 and paper or dim,function() if (player:GetAttribute("Salutes") or 0)>0 then c.net():FireServer("fire") c.close() end end).Name="SeasonFire"

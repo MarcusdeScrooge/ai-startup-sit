@@ -83,6 +83,8 @@ local KIND={ -- icon, colour, group
     burgle={"🎭",0xFFA24A,"УГОН"},jump={"🪂",0x7FE3FF,"АКТИВНОСТИ"},fish={"🎣",0x8FD0FF,"АКТИВНОСТИ"},taxi={"🚕",0xFFD476,"ПОДРАБОТКИ"},parcel={"📦",0x80DFD5,"ПОДРАБОТКИ"},
 }
 Life.KIND=KIND
+-- R129 (the owner: fewer things, clearer): fares, parcels and fishing are closed: no sign, no prompt, no task. The code stays; empty this table and they are back
+Life.CLOSED={taxi=true,parcel=true,fish=true}
 function Life.spots(R)
     if Life.list then return Life.list end
     local list={}
@@ -188,6 +190,7 @@ function Life.spots(R)
             end
         end
     end
+    for i=#list,1,-1 do if Life.CLOSED[list[i].kind] then table.remove(list,i) end end
     Life.list=list
     return list
 end
@@ -367,7 +370,7 @@ function Life.client(c)
         local x,z=where() local best,bd
         -- The phone can choose the nearest real stop from an apartment's public entry, not its off-map interior.
         if typeof(at)=="Vector3" then x,z=at.X,at.Z end
-        for _,s in ipairs(spots) do if s.kind=="taxi" or s.kind=="parcel" then
+        for _,s in ipairs(spots) do if s.kind=="taxi" or s.kind=="parcel" or Life.CLOSED.taxi and s.kind=="race" then
             local d=(s.p.X-x)^2+(s.p.Z-z)^2
             if not bd or d<bd then best,bd=s,d end
         end end
