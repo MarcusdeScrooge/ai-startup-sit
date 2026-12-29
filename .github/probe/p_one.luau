@@ -4,4 +4,4 @@ for _,id in ipairs({90697422186291,7340406573,7340406427,7340406603,7340406550,7
   local ok,i=pcall(function() return M:GetProductInfo(id) end) local s=Instance.new("Sound") s.SoundId="rbxassetid://"..string.format("%.0f",id) s.Parent=workspace local st="?" pcall(function() CP:PreloadAsync({s},function(_,x) st=tostring(x) end) end)
   print(string.format("%.0f | %s | by %s | %.1f s | %s",id,ok and i.Name or tostring(i):sub(1,60),ok and i.Creator and i.Creator.Name or "?",s.TimeLength,st)) end
 return "ok"
--- 1798585493
+-- 1798585830
