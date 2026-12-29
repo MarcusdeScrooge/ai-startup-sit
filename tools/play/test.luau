@@ -12151,6 +12151,24 @@ local flat=0
       wait_(8.5)
     end
   end)
+  guard("press0",function() -- R132: every prompt of the game, one after another, a third of them each time
+    G.limbo=false index=1 spawn() place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi}) v.speed=0 wait_(.8) footAction() wait_(1) local pr=H.profile[me] pr.cash=700000
+    local L={} for prompt,f in pairs(prompts) do local at=prompt.Parent and (prompt.Parent:IsA("Attachment") and prompt.Parent.WorldPosition or prompt.Parent:IsA("BasePart") and prompt.Parent.Position) if at then L[#L+1]={k=(prompt.ActionText or "").."/"..(prompt.ObjectText or "")..string.format(" %.0f %.0f",at.X,at.Z),f=f,at=at} end end table.sort(L,function(a,b) return a.k<b.k end)
+    local t0=os.clock() local used,slow=0,{} for i=1,#L,3 do local q=L[i] near(q.at+Vector3.new(2,0,2)) local t1=os.clock() task.spawn(function() local ok,e=pcall(q.f,me) if not ok then note("PRESS "..q.k.." "..tostring(e)) end end) local d=os.clock()-t1 if d>.05 then slow[#slow+1]=string.format("%s %.0f ms",q.k,d*1000) end used+=1 t1=os.clock() frames(2) task.wait(.05) d=os.clock()-t1 if d>.6 then slow[#slow+1]=string.format("after %s %.0f ms",q.k,d*1000) end if os.clock()-t0>75 then report("PRESS time limit") break end end
+    report("PRESS0 of",#L,"used",used,"slow",#slow,table.concat(slow," ; "):sub(1,900)) report("PRESS0 PASS")
+  end)
+  guard("press1",function() -- R132: every prompt of the game, one after another, a third of them each time
+    G.limbo=false index=1 spawn() place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi}) v.speed=0 wait_(.8) footAction() wait_(1) local pr=H.profile[me] pr.cash=700000
+    local L={} for prompt,f in pairs(prompts) do local at=prompt.Parent and (prompt.Parent:IsA("Attachment") and prompt.Parent.WorldPosition or prompt.Parent:IsA("BasePart") and prompt.Parent.Position) if at then L[#L+1]={k=(prompt.ActionText or "").."/"..(prompt.ObjectText or "")..string.format(" %.0f %.0f",at.X,at.Z),f=f,at=at} end end table.sort(L,function(a,b) return a.k<b.k end)
+    local t0=os.clock() local used,slow=0,{} for i=2,#L,3 do local q=L[i] near(q.at+Vector3.new(2,0,2)) local t1=os.clock() task.spawn(function() local ok,e=pcall(q.f,me) if not ok then note("PRESS "..q.k.." "..tostring(e)) end end) local d=os.clock()-t1 if d>.05 then slow[#slow+1]=string.format("%s %.0f ms",q.k,d*1000) end used+=1 t1=os.clock() frames(2) task.wait(.05) d=os.clock()-t1 if d>.6 then slow[#slow+1]=string.format("after %s %.0f ms",q.k,d*1000) end if os.clock()-t0>75 then report("PRESS time limit") break end end
+    report("PRESS1 of",#L,"used",used,"slow",#slow,table.concat(slow," ; "):sub(1,900)) report("PRESS1 PASS")
+  end)
+  guard("press2",function() -- R132: every prompt of the game, one after another, a third of them each time
+    G.limbo=false index=1 spawn() place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi}) v.speed=0 wait_(.8) footAction() wait_(1) local pr=H.profile[me] pr.cash=700000
+    local L={} for prompt,f in pairs(prompts) do local at=prompt.Parent and (prompt.Parent:IsA("Attachment") and prompt.Parent.WorldPosition or prompt.Parent:IsA("BasePart") and prompt.Parent.Position) if at then L[#L+1]={k=(prompt.ActionText or "").."/"..(prompt.ObjectText or "")..string.format(" %.0f %.0f",at.X,at.Z),f=f,at=at} end end table.sort(L,function(a,b) return a.k<b.k end)
+    local t0=os.clock() local used,slow=0,{} for i=3,#L,3 do local q=L[i] near(q.at+Vector3.new(2,0,2)) local t1=os.clock() task.spawn(function() local ok,e=pcall(q.f,me) if not ok then note("PRESS "..q.k.." "..tostring(e)) end end) local d=os.clock()-t1 if d>.05 then slow[#slow+1]=string.format("%s %.0f ms",q.k,d*1000) end used+=1 t1=os.clock() frames(2) task.wait(.05) d=os.clock()-t1 if d>.6 then slow[#slow+1]=string.format("after %s %.0f ms",q.k,d*1000) end if os.clock()-t0>75 then report("PRESS time limit") break end end
+    report("PRESS2 of",#L,"used",used,"slow",#slow,table.concat(slow," ; "):sub(1,900)) report("PRESS2 PASS")
+  end)
   guard("footreal",function()
     index=1 spawn() place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi}) v.speed=0 wait_(.8)
     local ch=player.Character
