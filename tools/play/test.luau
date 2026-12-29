@@ -5484,8 +5484,10 @@ do
     report("CRASH81 heavy goes on, light stops: see above")
     -- 3. a lamp post
     index=pick("SOVEREIGN") spawn() local post,heads=nil,0 straight(0,X-640+4.6,1500,0) frames(20)
-    R.space.each(function(o) if o.post and not o.off and o.a<1 and o.b<1 then heads+=1 local d=(o.x-v.x)^2+(o.z-v.z)^2 if not post or d<post.d then post={o=o,d=d} end end end) assert(post,"no posts") report("CRASH81 posts that can fall",heads)
-    do local o=post.o local best for _,yaw in ipairs({0,math.pi/2,math.pi,-math.pi/2}) do local free=true for k=1,9 do local px,pz=o.x-math.sin(yaw)*k*7,o.z+math.cos(yaw)*k*7 if R.space.push(px,pz,0,yaw,7.7)>0 and k>1 then free=false end end if free then best=yaw break end end assert(best,"no way to the post")
+    local all={} R.space.each(function(o) if o.post and #o.post>=3 and o.top>20 and not o.off and o.a<1 and o.b<1 and not o.light and not o.tree and not o.hydrant then heads+=1 all[#all+1]={o=o,d=(o.x-v.x)^2+(o.z-v.z)^2} end end) assert(#all>0,"no posts") report("CRASH81 posts that can fall",heads)
+    table.sort(all,function(a,b) return a.d<b.d end) post=nil local best
+    for i=1,math.min(60,#all) do local o=all[i].o for _,yaw in ipairs({0,math.pi/2,math.pi,-math.pi/2}) do local free=true for k=1,9 do local px,pz=o.x-math.sin(yaw)*k*7,o.z+math.cos(yaw)*k*7 if R.space.push(px,pz,0,yaw,7.7)>0 and k>1 then free=false end end if free then best=yaw break end end if best then post=all[i] break end end
+    do local o=(post or all[1]).o assert(best,"no way to the post")
       local top=o.post[1] local up0=top.CFrame straight(0,o.x-math.sin(best)*50,o.z+math.cos(best)*50,best) local s0=v.serial v.speed=95 v.travel=v.yaw local tilt=0 for i=1,100 do frames(1,1/60) tilt=math.max(tilt,math.abs(rig.bodyCF.LookVector.Y)) end
       report("CRASH81 post",#o.post,"parts, speed after",math.floor(v.speed),"hit",v.serial>s0 and math.floor(v.hit.power),v.hit and v.hit.kind,"down",G.postsDown(),string.format("post up vector %.2f, car nose %.2f",top.CFrame.UpVector.Y,tilt)) assert(o.off and G.postsDown()>=1 and v.speed>40 and v.speed<95 and tilt<.2,"post")
       frames(60,1/30) assert(math.abs(top.CFrame.UpVector.Y)<.5,"the post did not fall") frames(420,1/30) report("CRASH81 post later","there",top.Parent~=nil,"seen through",top.Transparency,"down",G.postsDown()) assert(top.Parent==nil or top.Transparency>.9 or not o.off,"it still lies there") place({x=X-640+4.6,y=0,z=2900,yaw=0}) flow.protect=flow.time+9 frames(20,1/30)
