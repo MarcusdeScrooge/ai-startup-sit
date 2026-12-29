@@ -479,15 +479,18 @@ function Chase.new(c)
         if now-a.at>4 then return false end -- R131: the asking stays until a car is there: without a place in the street the four seconds began anew each time
         return true
     end
-    local function spawnSpot()
-        -- on a street 210-430 studs away, round a corner or behind the back, from where the way to the suspect is short
+    local misses=0
+    local function spawnSpot(again)
+        -- R133: a car that is called drives here from 170-290 m away (before: 60-120 m, it was simply there); one that takes the next street
+        -- comes from nearer. Round a corner or behind the back. No street that far (the edge of the city): the old ring.
+        local far=not again and misses<14
         local lead=min(know.speed*2.6,420)
         local kx,kz=know.x+sin(know.yaw)*lead,know.z-cos(know.yaw)*lead
         local g,gt=net.locate(kx,kz)
         local dist=net.tree(g,gt)
         local best,score=nil,1e9
         for _=1,9 do
-            local a,r=rnd()*2*pi,210+rnd()*220
+            local a,r=rnd()*2*pi,(far and 640 or again and 330 or 230)+rnd()*(far and 330 or 230)
             -- a runaway is met from the front and from the side streets ahead of him
             local e,t,dx,dz,half=net.locate(know.x+(kx-know.x)*.55+cos(a)*r,know.z+(kz-know.z)*.55+sin(a)*r)
             t=clamp(t,20,max(20,e.len-20))
@@ -495,11 +498,12 @@ function Chase.new(c)
             local d=sqrt((x-know.x)^2+(z-know.z)^2)
             local way=e==g and abs(gt-t) or min(t+dist[e.a.id],e.len-t+dist[e.b.id])
             local dir=(e==g and gt>t or e~=g and e.len-t+dist[e.b.id]<t+dist[e.a.id]) and 1 or -1
-            if d>190 and d<620 and way<score and way<1100 then
+            local cost=far and abs(way-950) or way
+            if d>(far and 560 or again and 300 or 190) and d<(far and 1050 or 660) and cost<score and way<(far and 1900 or 1200) then
                 x,z,dx,dz=net.at(e.road,e.s0+t)
                 local lane=min(half*.28,8)
                 x-=dz*dir*lane z+=dx*dir*lane
-                if not crowded(x,z,30) and not inView(x,z) then best,score={x=x,y=0,z=z,yaw=math.atan2(dx*dir,-dz*dir)},way end
+                if not crowded(x,z,30) and not inView(x,z) then best,score={x=x,y=0,z=z,yaw=math.atan2(dx*dir,-dz*dir)},cost end
             end
         end
         return best,score
@@ -507,7 +511,8 @@ function Chase.new(c)
     local function spawnCop(unit)
         if soon(unit,1) then return false end
         local at=spawnSpot()
-        if not at then return false end
+        if not at then misses+=1 return false end
+        misses=0
         local heavy=unit=="heavy" or unit=="swat" or unit=="army"
         local cop
         for i,p in ipairs(pool) do if (p.unit or "patrol")==unit then cop=table.remove(pool,i) break end end
@@ -516,7 +521,7 @@ function Chase.new(c)
         cop.v=D.start(at) cop.v.y=R.lift(at.x,at.z) cop.v.speed=65
         cop.spec=(unit=="swat" or unit=="army") and c.swatSpec or heavy and c.heavySpec or unit=="fast" and c.fastSpec or c.spec
         cop.serial=0 cop.stuck=0 cop.back=0 cop.lat=0 cop.lane=0 cop.want=60 cop.s=0 cop.fails=0
-        cop.thinkAt=0 cop.routeAt=0 cop.line=nil cop.out=nil cop.parked=nil cop.leave=nil cop.role="tail" cop.pit=nil cop.goal=nil cop.lost=nil cop.born=now cop.hitAt=-9
+        cop.thinkAt=0 cop.routeAt=0 cop.line=nil cop.out=nil cop.parked=nil cop.leave=nil cop.role="tail" cop.pit=nil cop.goal=nil cop.lost=nil cop.met=nil cop.missed=nil cop.born=now cop.hitAt=-9
         cop.box=cop.box or {cool=0,extra=0}
         local big=unit=="swat" or unit=="army" cop.box.mass=big and 5600 or heavy and 2600 or 1750 cop.box.extra=big and 2 or 0 cop.box.half=big and 4.1 or nil cop.slide=nil cop.pushed=nil
         if c.show then c.show(cop) end
@@ -646,7 +651,7 @@ function Chase.new(c)
         local cv=cop.v
         local dx,dz=know.x-cv.x,know.z-cv.z
         local dist=sqrt(dx*dx+dz*dz)
-        cop.far=dist
+        cop.far=dist if dist<200 then cop.met=true end
         local hunting=not street.searching and not cop.leave
         if not hunting then
             local q=cop.goal
@@ -680,6 +685,7 @@ function Chase.new(c)
         local tier=Force.tier(max(1,stars))
         local cap=min(tier.limit,max(168,(street.top or 230)*tier.share)+(cop.unit=="fast" and 18 or 0))
         if cop.guns and cop.guns.flat then local n=0 for _ in pairs(cop.guns.flat) do n+=1 end cap*=max(.1,1-.28*n) end -- R75: shot tyres
+        if not cop.met then cap=min(cap,max(125,know.speed+60)) end -- R133: on the way here it drives like a car, and can be watched on the map
         cop.cap=cap
         local want,lane=cap,min(half*.16,5)
         local close=false
@@ -802,7 +808,7 @@ function Chase.new(c)
     -- ---------- driving, every frame ----------
     local function reposition(cop)
         if inView(cop.v.x,cop.v.z,900) then return false end
-        local at=spawnSpot()
+        local at=spawnSpot(true)
         if not at then return false end
         cop.v=D.start(at) cop.v.y=R.lift(at.x,at.z) cop.v.speed=60 cop.serial=0 cop.line=nil cop.routeAt=0 cop.stuck=0 cop.back=0 cop.fails=0 cop.lat=0
         M.stats.moved=(M.stats.moved or 0)+1
@@ -1148,9 +1154,9 @@ function Chase.new(c)
         now=time
         dt_=dt
         if stars~=street.stars then
-            if street.stars==0 and stars>0 then spawnAt=now+(c.first or 6) know.x,know.z,know.at,know.yaw,know.speed=tx,tz,now,v.yaw,v.speed seenAt=now end
+            if street.stars==0 and stars>0 then spawnAt=now+(Force.tier(stars).first or 14) misses=0 know.x,know.z,know.at,know.yaw,know.speed=tx,tz,now,v.yaw,v.speed seenAt=now end
             if stars>street.stars then
-                if street.stars>0 then spawnAt=now+5 end
+                if street.stars>0 then spawnAt=max(spawnAt,now+5) end
                 M.hints=M.hints or {}
                 if c.note and not M.hints[stars] then M.hints[stars]=true c.note(Force.tier(stars).hint) end
             end
@@ -1203,18 +1209,19 @@ function Chase.new(c)
                 if k.out then k.out=nil k.parked=nil if c.doors then c.doors(k,false) end end
                 k.gone=now+26
             end
-            if k.lost or k.dead and d2>260^2 or d2>1100^2 or k.out and d2>560^2
-                or k.leave and (d2>230^2 and not inView(k.v.x,k.v.z,700)) then drop(i)
+            if k.dead and not k.missed then k.missed=true spawnAt=max(spawnAt,now+(tier.gap or 12)) end -- R133: a lost car is not made good at once
+            if k.lost or k.dead and d2>260^2 or d2>(k.met and 1100 or 1700)^2 or k.out and d2>560^2
+                or k.leave and (d2>230^2 and not inView(k.v.x,k.v.z,700)) then if not k.leave and not k.dead then spawnAt=max(spawnAt,now+(tier.gap or 12)*.5) end drop(i)
             elseif not k.leave and not k.dead then active+=1 end
         end
         if missing and active<want and now>=spawnAt and (not searching or active==0) then
-            if spawnCop(missing) then spawnAt=now+1.85 else spawnAt=now+.35 end
+            if spawnCop(missing) then spawnAt=now+tier.gap else spawnAt=now+.35 end
         end
         -- whoever was left far behind takes the next street: he comes back into play ahead of the runaway, never in view
         if stars>0 and not searching and now>=(M.recallAt or 0) then
             M.recallAt=now+1.1
             for _,k in ipairs(cops) do
-                if not k.leave and not k.dead and not k.out and (k.far or 0)>340 and now-k.born>({15,7,6,5,4.5})[stars] and not (k.role=="cut" and k.far<700 and (k.cut and (k.cut.x-k.v.x)^2+(k.cut.z-k.v.z)^2<240^2)) and reposition(k) then k.born=now M.recallAt=now+({10,5,4,3,2.4})[stars] break end
+                if not k.leave and not k.dead and not k.out and (k.far or 0)>340 and now-k.born>({45,32,26,22,18})[stars] and not (k.role=="cut" and k.far<700 and (k.cut and (k.cut.x-k.v.x)^2+(k.cut.z-k.v.z)^2<240^2)) and reposition(k) then k.born=now M.recallAt=now+({24,18,14,12,10})[stars] break end
             end
         end
         if stars>0 and now>=orderAt then orderAt=now+.8 if not searching then orders(stars) end end
@@ -1397,7 +1404,7 @@ function Chase.client(c)
         strip.Parent=c.scene
     end
     local M,builder
-    M=Chase.new({blocked=function() return (player:GetAttribute("SwatBlock") or 0)>workspace:GetServerTimeNow() end,R=c.R,D=c.D,flow=c.flow,street=street,label=c.label,look=c.look,first=6,make=make,clear=clear,spikes=spikes,
+    M=Chase.new({blocked=function() return (player:GetAttribute("SwatBlock") or 0)>workspace:GetServerTimeNow() end,R=c.R,D=c.D,flow=c.flow,street=street,label=c.label,look=c.look,make=make,clear=clear,spikes=spikes,
         spec=setmetatable({top=300,accel=50,grip=1.08},{__index=c.Motors[3]}),
         fastSpec=setmetatable({top=314,accel=64,grip=1.15},{__index=c.Motors[3]}),
         swatSpec=setmetatable({top=262,accel=44,grip=1.02},{__index=c.Motors[5]}),

@@ -63,7 +63,7 @@ function Cops.dispatch(s,stamp,t)
         s.stamp=stamp s.arrived=true
         return 2
     end
-    if not s.arrived and not s.hidden and t-s.start>=40 and t>=(s.nextFoot or 0) then
+    if not s.arrived and not s.hidden and t-s.start>=60 and t>=(s.nextFoot or 0) then
         s.nextFoot=t+2
         return 1
     end

@@ -760,7 +760,7 @@ local seenAt,shotAt,bustAt={},{},{}
 local collisionAt,earnWindow={},{}
 local function stars(p) return math.clamp(p:GetAttribute("Wanted") or 0,0,5) end
 -- R55: after a new star witnesses report for some seconds where the suspect is; the search starts only after that
-local SEARCH_GRACE=12
+local SEARCH_GRACE=22 -- R133: 12; the first car needs longer to arrive
 local function searchTime(n,p) return (14+7*n)*(p and p:GetAttribute("Masked") and .66 or 1) end -- masked faces are looked for less long
 local function setStars(p,n)
     n=math.clamp(math.floor(n),0,5)

@@ -3193,7 +3193,7 @@ do
         local sum=0
         for i=1,100 do sum+=trial(n,false,260) end
         report("KABAN TTK",n,string.format("%.2fs",sum/100))
-        local expected=({0,120,70,50,35})[n]
+        local expected=({0,23.6,12.9,10.5,7.3})[n]
         assert(math.abs(sum/100-expected)<expected*.16)
     end
     local hit0,hit100=0,0
@@ -3236,7 +3236,7 @@ do
     for i=0,1000 do -- R80: the helicopter after 26 s, the first carrier after 80 s
         local t=t0+i/10 attrs.PatrolSample=t attrs.CarHealth=100
         st=F.step(guest,t)
-        if i<255 then assert(not st.air,"helicopter too early") end
+        if i<445 then assert(not st.air,"helicopter too early") end
         if i<795 then assert(not st.tank,"carrier too early") end
     end
     assert(st.tank and st.tank.pos and st.air and st.air.pos,"unit arrival")
@@ -3343,7 +3343,7 @@ do
     local sg=F.armed(2,"shotgun") assert(F.power(sg,10)>2.5 and F.power(sg,70)<.4 and not F.mayFire(2,true,false,false,true,70,false,"shotgun") and F.mayFire(2,true,false,false,true,40,false,"shotgun"))
     -- one fire clock whatever they carry
     local s,shots={},0 local r=Random.new(3) for k=0,1200 do for _,g in ipairs({"rifle","shotgun","pistol"}) do if F.round(s,F.armed(3,g),k/20,function() return r:NextNumber() end,g) then shots+=1 end end end
-    report("LADDER shots of a mixed squad in 60 s",shots) assert(shots>25 and shots<110)
+    report("LADDER shots of a mixed squad in 60 s",shots) assert(shots>25 and shots<260)
     -- clothes
     local src=rs:FindFirstChild("R68Officer") assert(src,"no officer figure")
     for _,look in ipairs({"police","armor","swat","army","guard"}) do
@@ -7572,7 +7572,7 @@ do
       con:Disconnect() local n,sum,worst,all,mute=0,0,0,0,0 for m,t in pairs(seen) do n+=1 if first[m] then sum+=t worst=math.max(worst,t) elseif t>1.5 then mute+=1 worst=math.max(worst,t) end all+=shots[m] or 0 end local still=0 for _,v_ in pairs(idle) do still=math.max(still,v_) end local close="" for _,d in pairs(near) do close..=" "..math.floor(d) end
       report("SWAT",q[1],"officers with a free line",n,"never fired",mute,"first shot after",string.format("%.1f s, worst %.1f s",n>mute and sum/(n-mute) or -1,worst),"shots",all,"stood still before it",string.format("%.1f s",still),"nearest",close)
       local w_="" do local l={} for k,c in pairs(why) do l[#l+1]={k,c} end table.sort(l,function(a,b) return a[2]>b[2] end) for i=1,math.min(#l,7) do w_..=" "..l[i][1].."="..l[i][2] end end report("  states (visible calm canFire firing facing tool aim ready)",w_,"excluded",H.force.excluded(me),"stage",me:GetAttribute("InStore"),me:GetAttribute("InScene"))
-      if q[6] then assert(n>=2 and n>mute,"nobody fires") assert(worst<4.2,"they stand and look for "..worst) end
+      if q[6] then assert(n>=1 and n>mute,"nobody fires") assert(worst<4.2,"they stand and look for "..worst) end
     end
     me:SetAttribute("Wanted",0) player.Character.Humanoid:UnequipTools() player:SetAttribute("OnFoot",false) live_(.5) report("SWAT PASS")
   end)
@@ -8520,6 +8520,51 @@ local flat=0
     -- tacos
     local hum=ch:FindFirstChildOfClass("Humanoid") hum.Health=40 local c1=pr.cash report("HILLS107 taco",S.eat(me),hum.Health,pr.cash-c1) assert(hum.Health>90 and pr.cash<c1) hum.Health=100
     pr.cash=cash0 pr.life.hills=life0 S.tick=tick0 S.race[me]=nil flow.enabled=true report("HILLS107 PASS")
+  end)
+  guard("police133a",function() -- R133: when the police comes, from where, how many, and how long a car lives under its fire
+    local F=H.force G.limbo=false index=1 for i,m in ipairs(Motors) do if m.id=="kanzo" then index=i end end spawn() for k_,q_ in pairs({OnFoot=false,NoCar=false,InApartment=false,InStore=false,InParking=false}) do player:SetAttribute(k_,q_) end flow.enabled=false
+    for _,n in ipairs({1,2}) do
+      player:SetAttribute("Wanted",0) chase.clear() wait_(1) player:SetAttribute("CarHealth",100) player:SetAttribute("PatrolDamage",nil) place({x=R.origin-640+4,y=0,z=1300,yaw=math.pi}) v.speed=0 v.failed=false wait_(.5)
+      player:SetAttribute("Wanted",n) local t0=os.clock() local T=0 local first,from,near_,most,out,dots_,hit,gone,jump,last=nil,nil,nil,0,0,0,nil,nil,0,{} local log={} local dir=1 local searchAt local tick_ local who={}
+      while T<(n==1 and 48 or 75) and not gone do T=os.clock()-t0 flow.protect=flow.time+9
+        v.speed=T<(near_ and 0 or 1e9) and 0 or 55 if near_ and n>1 then v.speed=55 v.x=R.origin-640+4*dir v.yaw=dir>0 and math.pi or 0 v.travel=v.yaw if v.z>3700 then dir=-1 elseif v.z<1200 then dir=1 end end v.failed=false v.crashComplete=false v.engine=0 v.temp=0 v.tumble=nil v.y=0
+        local d_=os.clock() frames(1,math.clamp(d_-(tick_ or d_-1/30),1/240,.1)) tick_=d_ task.wait() local alive=0
+        for _,k in ipairs(street.cops) do if not k.leave and not k.dead then alive+=1 end local d=math.sqrt((k.v.x-v.x)^2+(k.v.z-v.z)^2) if not first then first=T from=d log[1]=string.format("%.0f",T) end if k.born~=last[k] then last[k]=k.born for _,p_ in ipairs(k.model:GetDescendants()) do if p_:IsA("BasePart") then p_.CanCollide=false end end if alive>#log then log[#log+1]=string.format("%.0f",T) end end if d>380 and ui.radar and not k.met and #street.cops==1 then local on_=0 for _,f in ipairs(ui.radar.view:GetDescendants()) do if f:IsA("Frame") and f.Visible and f.Size==UDim2.fromOffset(8,8) and f:FindFirstChildOfClass("UIStroke") then on_+=1 dots_=math.max(dots_,on_) end end end if d<70 and not near_ then near_=T end end
+        most=math.max(most,alive) local men=0 for _,m in ipairs(workspace.MidtownPatrol:GetChildren()) do if m:IsA("Model") and m:FindFirstChild("HumanoidRootPart") and m.Humanoid.Health>0 and not m:GetAttribute("Guard") and (m.HumanoidRootPart.Position-Vector3.new(v.x,v.y,v.z)).Magnitude<260 then men+=1 who[m.Name..(m:GetAttribute("Guard") and " guard" or "")]=true end end out=math.max(out,men) if street.searching and not searchAt then searchAt=T end
+        local hp=player:GetAttribute("CarHealth") or 100 if hp<100 and not hit then hit=T end if hit and hp<=4 or (player:GetAttribute("Wanted") or 0)==0 and T>3 then gone=T end end
+      report("POLICE133",n,"stars: sets out",first and string.format("%.0f s from %.0f m",first,from*.28),"here after",near_ and string.format("%.0f s",near_),"cars at",table.concat(log," "),"most cars",most,"most men",out,(function() local q="" for k_ in pairs(who) do q..=k_.."/" end return q end)(),"first hit",hit and string.format("%.0f",hit),"car dead after",hit and gone and string.format("%.0f s of fire",gone-hit),"left",player:GetAttribute("CarHealth"),"search from",searchAt and string.format("%.0f",searchAt),"moved",chase.stats.moved or 0,"at the rim of the map",dots_)
+      assert(dots_==1,"he is not shown on his way") assert(first and first>=9 and from>170/.28*.55 and near_ and near_>=16 and near_<55,"arrival "..n) assert(most<=({1,1,2,2,3})[n],"too many cars") assert(out<=({2,2,4,4,6})[n],"too many men") if n>=2 then assert(hit and hit<near_+14 and gone and gone-hit<({0,45,32,28,24})[n],"too soft "..n) else assert(not hit,"one star shoots") end end
+    player:SetAttribute("Wanted",0) report("POLICE133 PASS police133a")
+  end)
+  guard("police133b",function() -- R133: when the police comes, from where, how many, and how long a car lives under its fire
+    local F=H.force G.limbo=false index=1 for i,m in ipairs(Motors) do if m.id=="kanzo" then index=i end end spawn() for k_,q_ in pairs({OnFoot=false,NoCar=false,InApartment=false,InStore=false,InParking=false}) do player:SetAttribute(k_,q_) end flow.enabled=false
+    for _,n in ipairs({3,4}) do
+      player:SetAttribute("Wanted",0) chase.clear() wait_(1) player:SetAttribute("CarHealth",100) player:SetAttribute("PatrolDamage",nil) place({x=R.origin-640+4,y=0,z=1300,yaw=math.pi}) v.speed=0 v.failed=false wait_(.5)
+      player:SetAttribute("Wanted",n) local t0=os.clock() local T=0 local first,from,near_,most,out,dots_,hit,gone,jump,last=nil,nil,nil,0,0,0,nil,nil,0,{} local log={} local dir=1 local searchAt local tick_ local who={}
+      while T<(n==1 and 48 or 75) and not gone do T=os.clock()-t0 flow.protect=flow.time+9
+        v.speed=T<(near_ and 0 or 1e9) and 0 or 55 if near_ and n>1 then v.speed=55 v.x=R.origin-640+4*dir v.yaw=dir>0 and math.pi or 0 v.travel=v.yaw if v.z>3700 then dir=-1 elseif v.z<1200 then dir=1 end end v.failed=false v.crashComplete=false v.engine=0 v.temp=0 v.tumble=nil v.y=0
+        local d_=os.clock() frames(1,math.clamp(d_-(tick_ or d_-1/30),1/240,.1)) tick_=d_ task.wait() local alive=0
+        for _,k in ipairs(street.cops) do if not k.leave and not k.dead then alive+=1 end local d=math.sqrt((k.v.x-v.x)^2+(k.v.z-v.z)^2) if not first then first=T from=d log[1]=string.format("%.0f",T) end if k.born~=last[k] then last[k]=k.born for _,p_ in ipairs(k.model:GetDescendants()) do if p_:IsA("BasePart") then p_.CanCollide=false end end if alive>#log then log[#log+1]=string.format("%.0f",T) end end if d>380 and ui.radar and not k.met and #street.cops==1 then local on_=0 for _,f in ipairs(ui.radar.view:GetDescendants()) do if f:IsA("Frame") and f.Visible and f.Size==UDim2.fromOffset(8,8) and f:FindFirstChildOfClass("UIStroke") then on_+=1 dots_=math.max(dots_,on_) end end end if d<70 and not near_ then near_=T end end
+        most=math.max(most,alive) local men=0 for _,m in ipairs(workspace.MidtownPatrol:GetChildren()) do if m:IsA("Model") and m:FindFirstChild("HumanoidRootPart") and m.Humanoid.Health>0 and not m:GetAttribute("Guard") and (m.HumanoidRootPart.Position-Vector3.new(v.x,v.y,v.z)).Magnitude<260 then men+=1 who[m.Name..(m:GetAttribute("Guard") and " guard" or "")]=true end end out=math.max(out,men) if street.searching and not searchAt then searchAt=T end
+        local hp=player:GetAttribute("CarHealth") or 100 if hp<100 and not hit then hit=T end if hit and hp<=4 or (player:GetAttribute("Wanted") or 0)==0 and T>3 then gone=T end end
+      report("POLICE133",n,"stars: sets out",first and string.format("%.0f s from %.0f m",first,from*.28),"here after",near_ and string.format("%.0f s",near_),"cars at",table.concat(log," "),"most cars",most,"most men",out,(function() local q="" for k_ in pairs(who) do q..=k_.."/" end return q end)(),"first hit",hit and string.format("%.0f",hit),"car dead after",hit and gone and string.format("%.0f s of fire",gone-hit),"left",player:GetAttribute("CarHealth"),"search from",searchAt and string.format("%.0f",searchAt),"moved",chase.stats.moved or 0,"at the rim of the map",dots_)
+      assert(dots_==1,"he is not shown on his way") assert(first and first>=9 and from>170/.28*.55 and near_ and near_>=16 and near_<55,"arrival "..n) assert(most<=({1,1,2,2,3})[n],"too many cars") assert(out<=({2,2,4,4,6})[n],"too many men") if n>=2 then assert(hit and hit<near_+14 and gone and gone-hit<({0,45,32,28,24})[n],"too soft "..n) else assert(not hit,"one star shoots") end end
+    player:SetAttribute("Wanted",0) report("POLICE133 PASS police133b")
+  end)
+  guard("police133c",function() -- R133: when the police comes, from where, how many, and how long a car lives under its fire
+    local F=H.force G.limbo=false index=1 for i,m in ipairs(Motors) do if m.id=="kanzo" then index=i end end spawn() for k_,q_ in pairs({OnFoot=false,NoCar=false,InApartment=false,InStore=false,InParking=false}) do player:SetAttribute(k_,q_) end flow.enabled=false
+    for _,n in ipairs({5}) do
+      player:SetAttribute("Wanted",0) chase.clear() wait_(1) player:SetAttribute("CarHealth",100) player:SetAttribute("PatrolDamage",nil) place({x=R.origin-640+4,y=0,z=1300,yaw=math.pi}) v.speed=0 v.failed=false wait_(.5)
+      player:SetAttribute("Wanted",n) local t0=os.clock() local T=0 local first,from,near_,most,out,dots_,hit,gone,jump,last=nil,nil,nil,0,0,0,nil,nil,0,{} local log={} local dir=1 local searchAt local tick_ local who={}
+      while T<(n==1 and 48 or 75) and not gone do T=os.clock()-t0 flow.protect=flow.time+9
+        v.speed=T<(near_ and 0 or 1e9) and 0 or 55 if near_ and n>1 then v.speed=55 v.x=R.origin-640+4*dir v.yaw=dir>0 and math.pi or 0 v.travel=v.yaw if v.z>3700 then dir=-1 elseif v.z<1200 then dir=1 end end v.failed=false v.crashComplete=false v.engine=0 v.temp=0 v.tumble=nil v.y=0
+        local d_=os.clock() frames(1,math.clamp(d_-(tick_ or d_-1/30),1/240,.1)) tick_=d_ task.wait() local alive=0
+        for _,k in ipairs(street.cops) do if not k.leave and not k.dead then alive+=1 end local d=math.sqrt((k.v.x-v.x)^2+(k.v.z-v.z)^2) if not first then first=T from=d log[1]=string.format("%.0f",T) end if k.born~=last[k] then last[k]=k.born for _,p_ in ipairs(k.model:GetDescendants()) do if p_:IsA("BasePart") then p_.CanCollide=false end end if alive>#log then log[#log+1]=string.format("%.0f",T) end end if d>380 and ui.radar and not k.met and #street.cops==1 then local on_=0 for _,f in ipairs(ui.radar.view:GetDescendants()) do if f:IsA("Frame") and f.Visible and f.Size==UDim2.fromOffset(8,8) and f:FindFirstChildOfClass("UIStroke") then on_+=1 dots_=math.max(dots_,on_) end end end if d<70 and not near_ then near_=T end end
+        most=math.max(most,alive) local men=0 for _,m in ipairs(workspace.MidtownPatrol:GetChildren()) do if m:IsA("Model") and m:FindFirstChild("HumanoidRootPart") and m.Humanoid.Health>0 and not m:GetAttribute("Guard") and (m.HumanoidRootPart.Position-Vector3.new(v.x,v.y,v.z)).Magnitude<260 then men+=1 who[m.Name..(m:GetAttribute("Guard") and " guard" or "")]=true end end out=math.max(out,men) if street.searching and not searchAt then searchAt=T end
+        local hp=player:GetAttribute("CarHealth") or 100 if hp<100 and not hit then hit=T end if hit and hp<=4 or (player:GetAttribute("Wanted") or 0)==0 and T>3 then gone=T end end
+      report("POLICE133",n,"stars: sets out",first and string.format("%.0f s from %.0f m",first,from*.28),"here after",near_ and string.format("%.0f s",near_),"cars at",table.concat(log," "),"most cars",most,"most men",out,(function() local q="" for k_ in pairs(who) do q..=k_.."/" end return q end)(),"first hit",hit and string.format("%.0f",hit),"car dead after",hit and gone and string.format("%.0f s of fire",gone-hit),"left",player:GetAttribute("CarHealth"),"search from",searchAt and string.format("%.0f",searchAt),"moved",chase.stats.moved or 0,"at the rim of the map",dots_)
+      assert(dots_==1,"he is not shown on his way") assert(first and first>=9 and from>170/.28*.55 and near_ and near_>=16 and near_<55,"arrival "..n) assert(most<=({1,1,2,2,3})[n],"too many cars") assert(out<=({2,2,4,4,6})[n],"too many men") if n>=2 then assert(hit and hit<near_+14 and gone and gone-hit<({0,45,32,28,24})[n],"too soft "..n) else assert(not hit,"one star shoots") end end
+    player:SetAttribute("Wanted",0) report("POLICE133 PASS police133c")
   end)
   guard("offroad132",function() -- R132: a street car knocked off a hill road lies on the slope, not in it and not over it
     local X=R.origin local P=module("Hills").path G.limbo=false index=1 spawn() for k_,q_ in pairs({OnFoot=false,NoCar=false,InApartment=false,Wanted=0}) do player:SetAttribute(k_,q_) end flow.enabled=true
@@ -12549,8 +12594,8 @@ report("DRIVER66 TRAFFIC PASS","all four real quality budgets; current generic a
       W.clear(me) task.wait(.8) noSightFixture()
       assert(not player:GetAttribute("SearchFrom") and not player:GetAttribute("Lost"),"initial search not cleared")
       local t=os.clock() me:SetAttribute("Wanted",2) -- same attribute increase path used by actual alarms
-      local grace=until_(function() return player:GetAttribute("SearchFrom")~=nil end,17,"search did not begin after grace")
-      assert(grace>=14 and grace<=17,"unexpected witness grace + sight timeout "..grace)
+      local grace=until_(function() return player:GetAttribute("SearchFrom")~=nil end,29,"search did not begin after grace")
+      assert(grace>=24 and grace<=28,"unexpected witness grace + sight timeout "..grace)
       local first=validateSearch()
       report("WANTEDTIMER64 first search",string.format("%.2f",os.clock()-t),"seconds, duration",player:GetAttribute("SearchTime"))
       task.wait(1.1) noSightFixture() local seenAt=os.clock() W.seen(me)
@@ -12567,7 +12612,7 @@ report("DRIVER66 TRAFFIC PASS","all four real quality budgets; current generic a
       assert(delta>=-.15 and delta<=1.5 and os.clock()-fromAt>26,"search ended before/after actual deadline "..delta)
       until_(function() return escapeNotes==1 end,1.5,"wanted cleared without actual escape note")
       assert(not player:GetAttribute("SearchFrom") and not player:GetAttribute("Lost") and busts==0 and escapeNotes==1 and pr.cash==beforeCash,"search expiration incorrect/charged fine")
-      report("WANTEDTIMER64 PASS actual 12s grace + 2.5s, real 28s search, actual sight cancels and restarts, one escape note, zero arrest/fine; deadline delta",string.format("%.3f",delta),"server notes",serverNotes)
+      report("WANTEDTIMER64 PASS actual 22s grace + 2.5s, real 28s search, actual sight cancels and restarts, one escape note, zero arrest/fine; deadline delta",string.format("%.3f",delta),"server notes",serverNotes)
     end,function(e)return debug.traceback(tostring(e),2)end)
     connection:Disconnect() W.clear(me) for _,k in ipairs(attrs) do player:SetAttribute(k,prior[k]) end
     pr.daily=oldDaily if career then career.join(me) end

@@ -8950,15 +8950,18 @@ function Chase.new(c)
         if now-a.at>4 then return false end -- R131: the asking stays until a car is there: without a place in the street the four seconds began anew each time
         return true
     end
-    local function spawnSpot()
-        -- on a street 210-430 studs away, round a corner or behind the back, from where the way to the suspect is short
+    local misses=0
+    local function spawnSpot(again)
+        -- R133: a car that is called drives here from 170-290 m away (before: 60-120 m, it was simply there); one that takes the next street
+        -- comes from nearer. Round a corner or behind the back. No street that far (the edge of the city): the old ring.
+        local far=not again and misses<14
         local lead=min(know.speed*2.6,420)
         local kx,kz=know.x+sin(know.yaw)*lead,know.z-cos(know.yaw)*lead
         local g,gt=net.locate(kx,kz)
         local dist=net.tree(g,gt)
         local best,score=nil,1e9
         for _=1,9 do
-            local a,r=rnd()*2*pi,210+rnd()*220
+            local a,r=rnd()*2*pi,(far and 640 or again and 330 or 230)+rnd()*(far and 330 or 230)
             -- a runaway is met from the front and from the side streets ahead of him
             local e,t,dx,dz,half=net.locate(know.x+(kx-know.x)*.55+cos(a)*r,know.z+(kz-know.z)*.55+sin(a)*r)
             t=clamp(t,20,max(20,e.len-20))
@@ -8966,11 +8969,12 @@ function Chase.new(c)
             local d=sqrt((x-know.x)^2+(z-know.z)^2)
             local way=e==g and abs(gt-t) or min(t+dist[e.a.id],e.len-t+dist[e.b.id])
             local dir=(e==g and gt>t or e~=g and e.len-t+dist[e.b.id]<t+dist[e.a.id]) and 1 or -1
-            if d>190 and d<620 and way<score and way<1100 then
+            local cost=far and abs(way-950) or way
+            if d>(far and 560 or again and 300 or 190) and d<(far and 1050 or 660) and cost<score and way<(far and 1900 or 1200) then
                 x,z,dx,dz=net.at(e.road,e.s0+t)
                 local lane=min(half*.28,8)
                 x-=dz*dir*lane z+=dx*dir*lane
-                if not crowded(x,z,30) and not inView(x,z) then best,score={x=x,y=0,z=z,yaw=math.atan2(dx*dir,-dz*dir)},way end
+                if not crowded(x,z,30) and not inView(x,z) then best,score={x=x,y=0,z=z,yaw=math.atan2(dx*dir,-dz*dir)},cost end
             end
         end
         return best,score
@@ -8978,7 +8982,8 @@ function Chase.new(c)
     local function spawnCop(unit)
         if soon(unit,1) then return false end
         local at=spawnSpot()
-        if not at then return false end
+        if not at then misses+=1 return false end
+        misses=0
         local heavy=unit=="heavy" or unit=="swat" or unit=="army"
         local cop
         for i,p in ipairs(pool) do if (p.unit or "patrol")==unit then cop=table.remove(pool,i) break end end
@@ -8987,7 +8992,7 @@ function Chase.new(c)
         cop.v=D.start(at) cop.v.y=R.lift(at.x,at.z) cop.v.speed=65
         cop.spec=(unit=="swat" or unit=="army") and c.swatSpec or heavy and c.heavySpec or unit=="fast" and c.fastSpec or c.spec
         cop.serial=0 cop.stuck=0 cop.back=0 cop.lat=0 cop.lane=0 cop.want=60 cop.s=0 cop.fails=0
-        cop.thinkAt=0 cop.routeAt=0 cop.line=nil cop.out=nil cop.parked=nil cop.leave=nil cop.role="tail" cop.pit=nil cop.goal=nil cop.lost=nil cop.born=now cop.hitAt=-9
+        cop.thinkAt=0 cop.routeAt=0 cop.line=nil cop.out=nil cop.parked=nil cop.leave=nil cop.role="tail" cop.pit=nil cop.goal=nil cop.lost=nil cop.met=nil cop.missed=nil cop.born=now cop.hitAt=-9
         cop.box=cop.box or {cool=0,extra=0}
         local big=unit=="swat" or unit=="army" cop.box.mass=big and 5600 or heavy and 2600 or 1750 cop.box.extra=big and 2 or 0 cop.box.half=big and 4.1 or nil cop.slide=nil cop.pushed=nil
         if c.show then c.show(cop) end
@@ -9117,7 +9122,7 @@ function Chase.new(c)
         local cv=cop.v
         local dx,dz=know.x-cv.x,know.z-cv.z
         local dist=sqrt(dx*dx+dz*dz)
-        cop.far=dist
+        cop.far=dist if dist<200 then cop.met=true end
         local hunting=not street.searching and not cop.leave
         if not hunting then
             local q=cop.goal
@@ -9151,6 +9156,7 @@ function Chase.new(c)
         local tier=Force.tier(max(1,stars))
         local cap=min(tier.limit,max(168,(street.top or 230)*tier.share)+(cop.unit=="fast" and 18 or 0))
         if cop.guns and cop.guns.flat then local n=0 for _ in pairs(cop.guns.flat) do n+=1 end cap*=max(.1,1-.28*n) end -- R75: shot tyres
+        if not cop.met then cap=min(cap,max(125,know.speed+60)) end -- R133: on the way here it drives like a car, and can be watched on the map
         cop.cap=cap
         local want,lane=cap,min(half*.16,5)
         local close=false
@@ -9273,7 +9279,7 @@ function Chase.new(c)
     -- ---------- driving, every frame ----------
     local function reposition(cop)
         if inView(cop.v.x,cop.v.z,900) then return false end
-        local at=spawnSpot()
+        local at=spawnSpot(true)
         if not at then return false end
         cop.v=D.start(at) cop.v.y=R.lift(at.x,at.z) cop.v.speed=60 cop.serial=0 cop.line=nil cop.routeAt=0 cop.stuck=0 cop.back=0 cop.fails=0 cop.lat=0
         M.stats.moved=(M.stats.moved or 0)+1
@@ -9619,9 +9625,9 @@ function Chase.new(c)
         now=time
         dt_=dt
         if stars~=street.stars then
-            if street.stars==0 and stars>0 then spawnAt=now+(c.first or 6) know.x,know.z,know.at,know.yaw,know.speed=tx,tz,now,v.yaw,v.speed seenAt=now end
+            if street.stars==0 and stars>0 then spawnAt=now+(Force.tier(stars).first or 14) misses=0 know.x,know.z,know.at,know.yaw,know.speed=tx,tz,now,v.yaw,v.speed seenAt=now end
             if stars>street.stars then
-                if street.stars>0 then spawnAt=now+5 end
+                if street.stars>0 then spawnAt=max(spawnAt,now+5) end
                 M.hints=M.hints or {}
                 if c.note and not M.hints[stars] then M.hints[stars]=true c.note(Force.tier(stars).hint) end
             end
@@ -9674,18 +9680,19 @@ function Chase.new(c)
                 if k.out then k.out=nil k.parked=nil if c.doors then c.doors(k,false) end end
                 k.gone=now+26
             end
-            if k.lost or k.dead and d2>260^2 or d2>1100^2 or k.out and d2>560^2
-                or k.leave and (d2>230^2 and not inView(k.v.x,k.v.z,700)) then drop(i)
+            if k.dead and not k.missed then k.missed=true spawnAt=max(spawnAt,now+(tier.gap or 12)) end -- R133: a lost car is not made good at once
+            if k.lost or k.dead and d2>260^2 or d2>(k.met and 1100 or 1700)^2 or k.out and d2>560^2
+                or k.leave and (d2>230^2 and not inView(k.v.x,k.v.z,700)) then if not k.leave and not k.dead then spawnAt=max(spawnAt,now+(tier.gap or 12)*.5) end drop(i)
             elseif not k.leave and not k.dead then active+=1 end
         end
         if missing and active<want and now>=spawnAt and (not searching or active==0) then
-            if spawnCop(missing) then spawnAt=now+1.85 else spawnAt=now+.35 end
+            if spawnCop(missing) then spawnAt=now+tier.gap else spawnAt=now+.35 end
         end
         -- whoever was left far behind takes the next street: he comes back into play ahead of the runaway, never in view
         if stars>0 and not searching and now>=(M.recallAt or 0) then
             M.recallAt=now+1.1
             for _,k in ipairs(cops) do
-                if not k.leave and not k.dead and not k.out and (k.far or 0)>340 and now-k.born>({15,7,6,5,4.5})[stars] and not (k.role=="cut" and k.far<700 and (k.cut and (k.cut.x-k.v.x)^2+(k.cut.z-k.v.z)^2<240^2)) and reposition(k) then k.born=now M.recallAt=now+({10,5,4,3,2.4})[stars] break end
+                if not k.leave and not k.dead and not k.out and (k.far or 0)>340 and now-k.born>({45,32,26,22,18})[stars] and not (k.role=="cut" and k.far<700 and (k.cut and (k.cut.x-k.v.x)^2+(k.cut.z-k.v.z)^2<240^2)) and reposition(k) then k.born=now M.recallAt=now+({24,18,14,12,10})[stars] break end
             end
         end
         if stars>0 and now>=orderAt then orderAt=now+.8 if not searching then orders(stars) end end
@@ -9868,7 +9875,7 @@ function Chase.client(c)
         strip.Parent=c.scene
     end
     local M,builder
-    M=Chase.new({blocked=function() return (player:GetAttribute("SwatBlock") or 0)>workspace:GetServerTimeNow() end,R=c.R,D=c.D,flow=c.flow,street=street,label=c.label,look=c.look,first=6,make=make,clear=clear,spikes=spikes,
+    M=Chase.new({blocked=function() return (player:GetAttribute("SwatBlock") or 0)>workspace:GetServerTimeNow() end,R=c.R,D=c.D,flow=c.flow,street=street,label=c.label,look=c.look,make=make,clear=clear,spikes=spikes,
         spec=setmetatable({top=300,accel=50,grip=1.08},{__index=c.Motors[3]}),
         fastSpec=setmetatable({top=314,accel=64,grip=1.15},{__index=c.Motors[3]}),
         swatSpec=setmetatable({top=262,accel=44,grip=1.02},{__index=c.Motors[5]}),
@@ -12380,7 +12387,11 @@ function Radar.new(G,R,map,pins)
         local n=0
         local function cop(cx,cz,size)
             local dx,dz=(cx-x)*zoom,(cz-z)*zoom
-            if n>=14 or math.abs(dx)>86 or dz< -58 or dz>62 then return end
+            if n>=14 then return end
+            if math.abs(dx)>84 or dz< -57 or dz>58 then -- R133: a car farther off waits at the rim: one sees where they come from
+                if size<10 then return end
+                local k=math.min(84/math.max(1,math.abs(dx)),(dz<0 and 57 or 58)/math.max(1,math.abs(dz))) dx,dz,size=dx*k,dz*k,8
+            end
             n+=1 local d=dots[n]
             if not d then d=frame(top,0,0,8,8,0xFFFFFF,0,3) d.AnchorPoint=V2(.5,.5) local u=Instance.new("UICorner") u.CornerRadius=UDim.new(.5,0) u.Parent=d local k=Instance.new("UIStroke") k.Thickness=1.3 k.Color=rgb(0x0A0E14) k.Parent=d dots[n]=d end
             d.Position=U(CX+dx,CY+dz) d.Size=U(size,size) d.BackgroundColor3=rgb((math.floor(now*3)+n)%2==0 and 0xFF4A44 or 0x4C8DFF) d.Visible=true
@@ -15920,37 +15931,39 @@ return A
 -- The local traffic simulation only supplies a candidate muzzle for a window shot.
 local Force={}
 local V,C,A=Vector3.new,CFrame.new,CFrame.Angles
-local air={delay=26,arrivalJitter=10,range=510,accuracy=.4,damage=1.5,body=4,duration=1.5,interval=.18,rest=4,jitter=1,replace=120,hits=1}
+local air={delay=45,arrivalJitter=12,range=510,accuracy=.4,damage=1.5,body=4,duration=1.5,interval=.18,rest=4,jitter=1,replace=120,hits=1}
 local tank={range=470,min=30,delay=80,arrivalJitter=15,warning=2.3,rest=9.5,spread=1,speed=45,
     lead=.23,direct=45,radius=14,near=25,edge=10,replace=90,hits=4}
 local tank2=setmetatable({delay=170,arrivalJitter=20,rest=13},{__index=tank})
 -- R73, the owner's ladder: 1 nobody shoots; 2 shotguns and pistols, no vests, ordinary cars; 3 big cars, vests, rifles;
 -- 4 SWAT in armoured trucks and the helicopter; 5 the army with two armoured carriers.
--- R80: the armoured carriers come only after a long fight at five stars (80 s, the second after 170 s), the helicopter after 26 s.
+-- R80: the armoured carriers come only after a long fight at five stars (80 s, the second after 170 s), the helicopter after 45 s.
 -- gun: what is fired from the car windows; kit: what the officers on foot carry, by their number; look: how they are dressed
+-- R133, the owner: "too many, too soon; later and fewer, but they shall really shoot". first: seconds until the first car sets out (then
+-- it has to drive here from 200 m and more, seen on the map); gap: until the next one, also after one was lost.
 Force.tiers={
     [0]={cars={},roles={},count=0},
-    {cars={"patrol"},roles={"tail"},count=2,limit=215,share=.80,soft=true,look="police",hint="1 звезда: остановитесь, стрелять не будут"},
-    {cars={"patrol","patrol"},roles={"pit","tail"},count=4,limit=238,share=.88,look="police",kit={"shotgun","pistol"},mercy=true,
-        gun="pistol",rounds=2,extra=0,interval=.30,rest=3.25,jitter=.65,accuracy=.72,damage=3.1,body=6,range=104,foot=80,
-        hint="2 звезды: у полиции дробовики и пистолеты"},
-    {cars={"patrol","heavy","heavy"},roles={"heavy","left","cut"},count=6,limit=262,share=.93,look="armor",kit={"rifle","shotgun","rifle","pistol"},
-        gun="rifle",rounds=3,extra=1,interval=.17,rest=2.65,jitter=.70,accuracy=.83,damage=2.2,body=7,range=126,foot=94,
+    {cars={"patrol"},roles={"tail"},count=2,first=18,gap=20,limit=205,share=.78,soft=true,look="police",hint="1 звезда: патруль уже едет. Остановитесь, и стрелять не будут"},
+    {cars={"patrol"},roles={"pit"},count=2,first=17,gap=18,limit=228,share=.85,look="police",kit={"shotgun","pistol"},mercy=true,
+        gun="pistol",rounds=3,extra=1,interval=.26,rest=1.3,jitter=.4,accuracy=.78,damage=4.6,body=11,range=104,foot=80,
+        hint="2 звезды: патруль едет и откроет огонь"},
+    {cars={"patrol","heavy"},roles={"heavy","left"},count=4,first=15,gap=14,limit=252,share=.90,look="armor",kit={"rifle","shotgun","rifle","pistol"},
+        gun="rifle",rounds=4,extra=1,interval=.13,rest=1.15,jitter=.4,accuracy=.83,damage=4.8,body=10,range=126,foot=94,
         hint="3 звезды: внедорожники, броня и автоматы"},
-    {cars={"patrol","heavy","swat","swat"},roles={"heavy","left","cut","right"},count=6,limit=276,share=.95,look="swat",kit={"rifle","rifle","shotgun"},
-        gun="rifle",rounds=3,extra=1,interval=.17,rest=2.4,jitter=.6,accuracy=.86,damage=1.7,body=8,range=138,foot=96,
+    {cars={"swat","heavy"},roles={"heavy","left"},count=4,first=13,gap=13,limit=266,share=.93,look="swat",kit={"rifle","rifle","shotgun"},
+        gun="rifle",rounds=4,extra=1,interval=.13,rest=1,jitter=.35,accuracy=.86,damage=5,body=11,range=138,foot=96,
         block=true,air=air,hint="4 звезды: спецназ SWAT и вертолёт"},
-    {cars={"swat","army","swat","army"},roles={"heavy","left","cut","right"},count=6,limit=288,share=.97,look="army",kit={"rifle"},
-        gun="rifle",rounds=3,extra=1,interval=.17,rest=1.85,jitter=.45,accuracy=.89,damage=2.3,body=8,range=146,foot=99,
+    {cars={"swat","army","army"},roles={"heavy","left","right"},count=6,first=11,gap=11,limit=280,share=.95,look="army",kit={"rifle"},
+        gun="rifle",rounds=5,extra=1,interval=.12,rest=.85,jitter=.3,accuracy=.89,damage=5.4,body=12,range=146,foot=99,
         block=true,air=air,tank=tank,tank2=tank2,hint="5 звёзд: выехала армия"},
 }
 for n,r in ipairs(Force.tiers) do r.key=n end
 -- what changes with the weapon in the hands of one officer (the rest comes from the star)
 local ARMS={
-    pistol={gun="pistol",rounds=2,extra=1,interval=.28,rest=2.9,jitter=.6,range=104,foot=80,power=1},
+    pistol={gun="pistol",rounds=3,extra=1,interval=.26,rest=1.3,jitter=.4,range=104,foot=80,power=1},
     -- strong at the door of the car, nearly harmless across the street
-    shotgun={gun="shotgun",rounds=1,extra=1,interval=.72,rest=2.7,jitter=.6,range=78,foot=66,power=2.6,near=24,far=74,least=.12},
-    rifle={gun="rifle",rounds=3,extra=1,interval=.17,range=126,foot=94,power=1},
+    shotgun={gun="shotgun",rounds=1,extra=1,interval=.72,rest=1.7,jitter=.5,range=78,foot=66,power=2.6,near=24,far=74,least=.12},
+    rifle={gun="rifle",rounds=4,extra=1,interval=.13,range=126,foot=94,power=1},
 }
 local armed={}
 function Force.armed(n,gun) -- the rules of the star for somebody with this weapon
@@ -16001,7 +16014,7 @@ function Force.accuracy(d,speed,car,n,settle,hurried,gun)
     local r=Force.armed(n,gun)
     if not r.gun then return 0 end
     local aim=r.accuracy-.0025*d-.0016*math.min(speed,150)-.12*math.max(0,1-settle/1.5)-(hurried and .12 or 0)
-    return math.clamp(car and aim or aim*.62,.05,.92)
+    return math.clamp(car and aim or aim*.75,.05,.92)
 end
 -- One shared ground fire clock per suspect. More officers give wider coverage
 -- without multiplying the sustained damage. A change of weapon cancels the burst.
@@ -16017,7 +16030,7 @@ function Force.round(s,r,t,random,owner)
     return true
 end
 function Force.windowStep(m,k,c,r,t,d)
-    if not r.gun or d<=13 or d>=r.range or not c.windowFire then return end
+    if not r.gun or d<=9 or d>=r.range or not c.windowFire then return end
     -- A single candidate per sample for the entire convoy. The server
     -- owns the only burst clock. Two random burst clocks drift out of phase.
     if (m.sampleAt or 0)>t or (k.check or 0)>t then return end
@@ -45642,7 +45655,7 @@ function Cops.dispatch(s,stamp,t)
         s.stamp=stamp s.arrived=true
         return 2
     end
-    if not s.arrived and not s.hidden and t-s.start&gt;=40 and t&gt;=(s.nextFoot or 0) then
+    if not s.arrived and not s.hidden and t-s.start&gt;=60 and t&gt;=(s.nextFoot or 0) then
         s.nextFoot=t+2
         return 1
     end
@@ -47563,7 +47576,7 @@ local seenAt,shotAt,bustAt={},{},{}
 local collisionAt,earnWindow={},{}
 local function stars(p) return math.clamp(p:GetAttribute("Wanted") or 0,0,5) end
 -- R55: after a new star witnesses report for some seconds where the suspect is; the search starts only after that
-local SEARCH_GRACE=12
+local SEARCH_GRACE=22 -- R133: 12; the first car needs longer to arrive
 local function searchTime(n,p) return (14+7*n)*(p and p:GetAttribute("Masked") and .66 or 1) end -- masked faces are looked for less long
 local function setStars(p,n)
     n=math.clamp(math.floor(n),0,5)
@@ -50206,7 +50219,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-18) versionTag.TextSize=9 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R132" versionTag.Parent=hud
+versionTag.Text="NYD R133" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -51653,6 +51666,12 @@ print("[NYD] Ready",#R.edges,"road segments",#Motors,"cars")
       </Item>
     </Item>
   </Item>
+
+
+
+
+
+
 
 
 

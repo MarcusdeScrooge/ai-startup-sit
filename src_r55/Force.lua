@@ -2,37 +2,39 @@
 -- The local traffic simulation only supplies a candidate muzzle for a window shot.
 local Force={}
 local V,C,A=Vector3.new,CFrame.new,CFrame.Angles
-local air={delay=26,arrivalJitter=10,range=510,accuracy=.4,damage=1.5,body=4,duration=1.5,interval=.18,rest=4,jitter=1,replace=120,hits=1}
+local air={delay=45,arrivalJitter=12,range=510,accuracy=.4,damage=1.5,body=4,duration=1.5,interval=.18,rest=4,jitter=1,replace=120,hits=1}
 local tank={range=470,min=30,delay=80,arrivalJitter=15,warning=2.3,rest=9.5,spread=1,speed=45,
     lead=.23,direct=45,radius=14,near=25,edge=10,replace=90,hits=4}
 local tank2=setmetatable({delay=170,arrivalJitter=20,rest=13},{__index=tank})
 -- R73, the owner's ladder: 1 nobody shoots; 2 shotguns and pistols, no vests, ordinary cars; 3 big cars, vests, rifles;
 -- 4 SWAT in armoured trucks and the helicopter; 5 the army with two armoured carriers.
--- R80: the armoured carriers come only after a long fight at five stars (80 s, the second after 170 s), the helicopter after 26 s.
+-- R80: the armoured carriers come only after a long fight at five stars (80 s, the second after 170 s), the helicopter after 45 s.
 -- gun: what is fired from the car windows; kit: what the officers on foot carry, by their number; look: how they are dressed
+-- R133, the owner: "too many, too soon; later and fewer, but they shall really shoot". first: seconds until the first car sets out (then
+-- it has to drive here from 200 m and more, seen on the map); gap: until the next one, also after one was lost.
 Force.tiers={
     [0]={cars={},roles={},count=0},
-    {cars={"patrol"},roles={"tail"},count=2,limit=215,share=.80,soft=true,look="police",hint="1 звезда: остановитесь, стрелять не будут"},
-    {cars={"patrol","patrol"},roles={"pit","tail"},count=4,limit=238,share=.88,look="police",kit={"shotgun","pistol"},mercy=true,
-        gun="pistol",rounds=2,extra=0,interval=.30,rest=3.25,jitter=.65,accuracy=.72,damage=3.1,body=6,range=104,foot=80,
-        hint="2 звезды: у полиции дробовики и пистолеты"},
-    {cars={"patrol","heavy","heavy"},roles={"heavy","left","cut"},count=6,limit=262,share=.93,look="armor",kit={"rifle","shotgun","rifle","pistol"},
-        gun="rifle",rounds=3,extra=1,interval=.17,rest=2.65,jitter=.70,accuracy=.83,damage=2.2,body=7,range=126,foot=94,
+    {cars={"patrol"},roles={"tail"},count=2,first=18,gap=20,limit=205,share=.78,soft=true,look="police",hint="1 звезда: патруль уже едет. Остановитесь, и стрелять не будут"},
+    {cars={"patrol"},roles={"pit"},count=2,first=17,gap=18,limit=228,share=.85,look="police",kit={"shotgun","pistol"},mercy=true,
+        gun="pistol",rounds=3,extra=1,interval=.26,rest=1.3,jitter=.4,accuracy=.78,damage=4.6,body=11,range=104,foot=80,
+        hint="2 звезды: патруль едет и откроет огонь"},
+    {cars={"patrol","heavy"},roles={"heavy","left"},count=4,first=15,gap=14,limit=252,share=.90,look="armor",kit={"rifle","shotgun","rifle","pistol"},
+        gun="rifle",rounds=4,extra=1,interval=.13,rest=1.15,jitter=.4,accuracy=.83,damage=4.8,body=10,range=126,foot=94,
         hint="3 звезды: внедорожники, броня и автоматы"},
-    {cars={"patrol","heavy","swat","swat"},roles={"heavy","left","cut","right"},count=6,limit=276,share=.95,look="swat",kit={"rifle","rifle","shotgun"},
-        gun="rifle",rounds=3,extra=1,interval=.17,rest=2.4,jitter=.6,accuracy=.86,damage=1.7,body=8,range=138,foot=96,
+    {cars={"swat","heavy"},roles={"heavy","left"},count=4,first=13,gap=13,limit=266,share=.93,look="swat",kit={"rifle","rifle","shotgun"},
+        gun="rifle",rounds=4,extra=1,interval=.13,rest=1,jitter=.35,accuracy=.86,damage=5,body=11,range=138,foot=96,
         block=true,air=air,hint="4 звезды: спецназ SWAT и вертолёт"},
-    {cars={"swat","army","swat","army"},roles={"heavy","left","cut","right"},count=6,limit=288,share=.97,look="army",kit={"rifle"},
-        gun="rifle",rounds=3,extra=1,interval=.17,rest=1.85,jitter=.45,accuracy=.89,damage=2.3,body=8,range=146,foot=99,
+    {cars={"swat","army","army"},roles={"heavy","left","right"},count=6,first=11,gap=11,limit=280,share=.95,look="army",kit={"rifle"},
+        gun="rifle",rounds=5,extra=1,interval=.12,rest=.85,jitter=.3,accuracy=.89,damage=5.4,body=12,range=146,foot=99,
         block=true,air=air,tank=tank,tank2=tank2,hint="5 звёзд: выехала армия"},
 }
 for n,r in ipairs(Force.tiers) do r.key=n end
 -- what changes with the weapon in the hands of one officer (the rest comes from the star)
 local ARMS={
-    pistol={gun="pistol",rounds=2,extra=1,interval=.28,rest=2.9,jitter=.6,range=104,foot=80,power=1},
+    pistol={gun="pistol",rounds=3,extra=1,interval=.26,rest=1.3,jitter=.4,range=104,foot=80,power=1},
     -- strong at the door of the car, nearly harmless across the street
-    shotgun={gun="shotgun",rounds=1,extra=1,interval=.72,rest=2.7,jitter=.6,range=78,foot=66,power=2.6,near=24,far=74,least=.12},
-    rifle={gun="rifle",rounds=3,extra=1,interval=.17,range=126,foot=94,power=1},
+    shotgun={gun="shotgun",rounds=1,extra=1,interval=.72,rest=1.7,jitter=.5,range=78,foot=66,power=2.6,near=24,far=74,least=.12},
+    rifle={gun="rifle",rounds=4,extra=1,interval=.13,range=126,foot=94,power=1},
 }
 local armed={}
 function Force.armed(n,gun) -- the rules of the star for somebody with this weapon
@@ -83,7 +85,7 @@ function Force.accuracy(d,speed,car,n,settle,hurried,gun)
     local r=Force.armed(n,gun)
     if not r.gun then return 0 end
     local aim=r.accuracy-.0025*d-.0016*math.min(speed,150)-.12*math.max(0,1-settle/1.5)-(hurried and .12 or 0)
-    return math.clamp(car and aim or aim*.62,.05,.92)
+    return math.clamp(car and aim or aim*.75,.05,.92)
 end
 -- One shared ground fire clock per suspect. More officers give wider coverage
 -- without multiplying the sustained damage. A change of weapon cancels the burst.
@@ -99,7 +101,7 @@ function Force.round(s,r,t,random,owner)
     return true
 end
 function Force.windowStep(m,k,c,r,t,d)
-    if not r.gun or d<=13 or d>=r.range or not c.windowFire then return end
+    if not r.gun or d<=9 or d>=r.range or not c.windowFire then return end
     -- A single candidate per sample for the entire convoy. The server
     -- owns the only burst clock. Two random burst clocks drift out of phase.
     if (m.sampleAt or 0)>t or (k.check or 0)>t then return end

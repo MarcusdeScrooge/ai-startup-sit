@@ -94,7 +94,7 @@ end
 assert(place.ServerScriptService.Apex.Cops.ClassName=="ModuleScript")
 safe.R68=readModule("Force")
 local cops=readModule("Cops")
-assert(cops.count(0)==0 and cops.count(1)==2 and cops.count(2)==4 and cops.count(5)==6)
+assert(cops.count(0)==0 and cops.count(1)==2 and cops.count(2)==2 and cops.count(4)==4 and cops.count(5)==6)
 assert(cops.accuracy(10,0,false,2,2,false)>cops.accuracy(80,0,false,2,2,false))
 assert(not cops.mayFire(1,true,false,false,true,10,false) and cops.mayFire(2,false,false,false,true,40,false))
 local a={}

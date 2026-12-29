@@ -164,7 +164,11 @@ function Radar.new(G,R,map,pins)
         local n=0
         local function cop(cx,cz,size)
             local dx,dz=(cx-x)*zoom,(cz-z)*zoom
-            if n>=14 or math.abs(dx)>86 or dz< -58 or dz>62 then return end
+            if n>=14 then return end
+            if math.abs(dx)>84 or dz< -57 or dz>58 then -- R133: a car farther off waits at the rim: one sees where they come from
+                if size<10 then return end
+                local k=math.min(84/math.max(1,math.abs(dx)),(dz<0 and 57 or 58)/math.max(1,math.abs(dz))) dx,dz,size=dx*k,dz*k,8
+            end
             n+=1 local d=dots[n]
             if not d then d=frame(top,0,0,8,8,0xFFFFFF,0,3) d.AnchorPoint=V2(.5,.5) local u=Instance.new("UICorner") u.CornerRadius=UDim.new(.5,0) u.Parent=d local k=Instance.new("UIStroke") k.Thickness=1.3 k.Color=rgb(0x0A0E14) k.Parent=d dots[n]=d end
             d.Position=U(CX+dx,CY+dz) d.Size=U(size,size) d.BackgroundColor3=rgb((math.floor(now*3)+n)%2==0 and 0xFF4A44 or 0x4C8DFF) d.Visible=true
