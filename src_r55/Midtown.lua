@@ -330,7 +330,7 @@ function NY.build(G,R,folder,progress)
         q=Color3.fromHSV(h,s,v) quiet[c]=q return q
     end
     local function P(m,t,w,h,d,c,mat,r)
-        if h>6 and math.max(w,d)>10 and mat~=glow and c then c=calm(c) end
+        if (h>6 and math.max(w,d)>10 or h>30) and mat~=glow and c then c=calm(c) end -- R128: the ribs of the towers too, they stood there turquoise
         local p=G.part(m,t,V(w,h,d),c,mat,nil,nil,r)
         if mat==glow then local on=p.Color dusk(p,on,on:Lerp(OFF,.55)) end
         return p
@@ -694,11 +694,11 @@ function NY.build(G,R,folder,progress)
     -- R49: raised pavement over every block, from kerb to kerb (R.blocks), with a pale kerb stone along the streets.
     for i,b in ipairs(R.blocks) do
         local w,d=b[3]-b[1],b[4]-b[2]
-        P(folder,C(X+(b[1]+b[3])/2,-.14,(b[2]+b[4])/2),w,.6,d,0x9C988E,M.Pavement).CastShadow=false
+        P(folder,C(X+(b[1]+b[3])/2,-.14,(b[2]+b[4])/2),w,.6,d,0x85827B,M.Pavement).CastShadow=false
     end
     for _,k in ipairs(R.kerbs) do
         local w,d=math.max(k[3]-k[1],1),math.max(k[4]-k[2],1)
-        P(folder,C(X+(k[1]+k[3])/2,.02,(k[2]+k[4])/2),w,.62,d,0xC6C0B4,stone).CastShadow=false
+        P(folder,C(X+(k[1]+k[3])/2,.02,(k[2]+k[4])/2),w,.62,d,0xAAA59B,stone).CastShadow=false
     end
     -- East River Greenway. Only nearby quays receive fittings and boats.
     local launches={}

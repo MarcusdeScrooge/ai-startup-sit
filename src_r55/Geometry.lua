@@ -291,7 +291,7 @@ function G.treeKit(winter) -- answers true when all of them are here
             local far=p.Name:find("far",1,true) and 2 or 1
             local sa=p:FindFirstChildOfClass("SurfaceAppearance") if not sa and p.TextureID=="" then return false end
             local c=p:Clone() c.Name="Tree" c.Anchored=true c.CanCollide=false c.CanTouch=false c.CanQuery=false c.Material=M.SmoothPlastic c.Color=Color3.new(1,1,1)
-            sa=c:FindFirstChildOfClass("SurfaceAppearance") if sa then pcall(function() sa.AlphaMode=Enum.AlphaMode.Transparency end) end
+            sa=c:FindFirstChildOfClass("SurfaceAppearance") if sa then pcall(function() sa.AlphaMode=Enum.AlphaMode.Transparency if not winter then sa.Color=Color3.fromRGB(204,194,178) end end) end
             t[k][far]=c
         end end
         if not t[k][1] or not t[k][2] then return false end

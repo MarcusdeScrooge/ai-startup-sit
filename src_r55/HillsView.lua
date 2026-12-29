@@ -58,7 +58,7 @@ function View.client(c)
     local CELL=150 local leaf
     local function leaves()
         if leaf then return true end local t={} for k in pairs(LEAF) do local src=shelf and shelf:FindFirstChild("r93_"..k) if not src then return false end
-            for _,p in ipairs(src:GetDescendants()) do if p:IsA("MeshPart") and p.Name:find("far",1,true) then local q=p:Clone() q.Name="HillsTree" q.Anchored=true q.CanCollide=false q.CanTouch=false q.CanQuery=false q.CastShadow=false q.Material=M.SmoothPlastic q.Color=Color3.new(1,1,1) local sa=q:FindFirstChildOfClass("SurfaceAppearance") if sa then pcall(function() sa.AlphaMode=Enum.AlphaMode.Transparency end) end t[k]=q elseif p:IsA("MeshPart") then local q=p:Clone() q.Name="HillsTreeNear" q.Anchored=true q.CanCollide=false q.CanTouch=false q.CanQuery=false q.CastShadow=true q.Material=M.SmoothPlastic q.Color=Color3.new(1,1,1) local sa=q:FindFirstChildOfClass("SurfaceAppearance") if sa then pcall(function() sa.AlphaMode=Enum.AlphaMode.Transparency end) end t[k.."+"]=q end end if not t[k] then return false end end
+            for _,p in ipairs(src:GetDescendants()) do if p:IsA("MeshPart") and p.Name:find("far",1,true) then local q=p:Clone() q.Name="HillsTree" q.Anchored=true q.CanCollide=false q.CanTouch=false q.CanQuery=false q.CastShadow=false q.Material=M.SmoothPlastic q.Color=Color3.new(1,1,1) local sa=q:FindFirstChildOfClass("SurfaceAppearance") if sa then pcall(function() sa.AlphaMode=Enum.AlphaMode.Transparency sa.Color=Color3.fromRGB(204,194,178) end) end t[k]=q elseif p:IsA("MeshPart") then local q=p:Clone() q.Name="HillsTreeNear" q.Anchored=true q.CanCollide=false q.CanTouch=false q.CanQuery=false q.CastShadow=true q.Material=M.SmoothPlastic q.Color=Color3.new(1,1,1) local sa=q:FindFirstChildOfClass("SurfaceAppearance") if sa then pcall(function() sa.AlphaMode=Enum.AlphaMode.Transparency sa.Color=Color3.fromRGB(204,194,178) end) end t[k.."+"]=q end end if not t[k] then return false end end
         leaf=t return true
     end
     local function grow(f,kind,x,y,z,h,turn) local s=LEAF[kind] local p=leaf[kind]:Clone() p.Size=V(s[2][1],s[2][2],s[2][3])*h p.CFrame=C(X+x,y,z)*A(0,turn,0)*C(-s[1][1]*h,s[1][2]*h,-s[1][3]*h) p.Parent=f if h>11 then K.wood=K.wood or {} table.insert(K.wood,{p=p,k=kind,x=x,y=y,z=z,h=h,turn=turn}) end return p end K.grow=grow
@@ -78,9 +78,11 @@ function View.client(c)
     local solid={} local function stem(f,x,y,z) local l=solid[f] or {} solid[f]=l R.space.add(C(X+x,y+7,z),V(1.7,15,1.7),M.Wood,nil,l,true) end -- R124: cars drove through the trees
     local function fell(f) if solid[f] then R.space.clear(solid[f]) solid[f]=nil end f:Destroy() end
     local function plant(i,j)
-        local f=Instance.new("Folder") f.Name="Grove" local rnd=Random.new((i+90)*4001+(j+90)) local q=G.quality or 2 local n=({6,9,14,18})[q] local x0,z0=i*CELL,j*CELL
+        local f=Instance.new("Folder") f.Name="Grove" local rnd=Random.new((i+90)*4001+(j+90)) local q=G.quality or 2 local n=({14,20,32,42})[q] local x0,z0=i*CELL,j*CELL
         for k=1,n do local x,z,kind,s,turn=x0+rnd:NextNumber()*CELL,z0+rnd:NextNumber()*CELL,rnd:NextNumber(),rnd:NextNumber(),rnd:NextNumber()*6.28
-            if z<-2262 and free(x,z,11) then local h=Hills.height(x,z) if h>3 then
+            -- R127: trees stand together. Woods where a slow wave is high and along the road, open slopes between them
+            local wood=.5+.25*sin(x*.011+1.7*sin(z*.009))+.25*sin(z*.013+1.3*sin(x*.012+1)) local side=Hills.road(x,z) local at=.56 if side and side<50 and side>9 then at=s>.45 and 0 or .34 end -- beside the road there is always something to fly past
+            if wood>at and z<-2262 and free(x,z,11) then local h=Hills.height(x,z) if h>3 then if wood>.7 and kind<.56 then kind=.56+kind*.78 end if h>170 and kind>.62 then kind=.9 end
                 if kind<.56 then grow(f,"linden",x,h-.8,z,4.6+s*4,turn) -- chaparral: low round bushes
                 elseif kind<.8 then grow(f,"linden",x,h-.6,z,15+s*9,turn) stem(f,x,h,z) else grow(f,"fir",x,h-.6,z,17+s*13,turn) stem(f,x,h,z) end end end
             if k%5==0 then task.wait() end end
