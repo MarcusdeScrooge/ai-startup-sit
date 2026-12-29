@@ -105,6 +105,13 @@ Hills.LAWN={-1640,-2232,1640,-1570}
 Hills.TOP=-.08
 Hills.SWELL=1.93 -- measured in the engine: the skin of solid terrain lies 1.85 higher than the height one fills
 local function noise(x,z) return .5+.3*sin(x*.031+1.7*sin(z*.023))+.2*sin(z*.047+1.3*sin(x*.039+1)) end
+-- R129: the engine grows blades of grass on M.Grass by itself, and they came up through the floors of the houses and garages. Where something
+-- stands (every levelled place and 8 studs round it) the green is one without blades
+function Hills.bare(x,z)
+    for _,p in ipairs(Hills.PADS) do local dx,dz=x-p.x,z-p.z if abs(dx)+abs(dz)<p.hx+p.hz+24 and abs(dx*p.c-dz*p.s)<p.hx+8 and abs(dx*p.s+dz*p.c)<p.hz+8 then return true end end
+    for _,h in ipairs(Hills.HOUSES) do if abs(x-h.x)<54 and abs(z-h.z)<48 then return true end end
+    return false
+end
 function Hills.soil(x,z,h,steep,d) -- what grows there
     if h<-1.5 then return steep>.9 and M.Rock or M.Sand end
     if d and d<4 then return M.Ground end
@@ -112,6 +119,7 @@ function Hills.soil(x,z,h,steep,d) -- what grows there
     if steep>1.05-.25*n then return M.Rock end
     if steep>.72 then return n>.5 and M.Ground or M.Rock end
     if z<-2300 then if n>.86 then return M.Ground elseif n<.34 then return M.LeafyGrass end --[[R124: fewer brown patches]] end
+    if d and d<7 or Hills.bare(x,z) then return M.LeafyGrass end
     return M.Grass
 end
 function Hills.pour(X,breathe)

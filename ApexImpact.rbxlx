@@ -185,6 +185,8 @@ local KIND={ -- icon, colour, group
     burgle={"🎭",0xFFA24A,"УГОН"},jump={"🪂",0x7FE3FF,"АКТИВНОСТИ"},fish={"🎣",0x8FD0FF,"АКТИВНОСТИ"},taxi={"🚕",0xFFD476,"ПОДРАБОТКИ"},parcel={"📦",0x80DFD5,"ПОДРАБОТКИ"},
 }
 Life.KIND=KIND
+-- R129 (the owner: fewer things, clearer): fares, parcels and fishing are closed: no sign, no prompt, no task. The code stays; empty this table and they are back
+Life.CLOSED={taxi=true,parcel=true,fish=true}
 function Life.spots(R)
     if Life.list then return Life.list end
     local list={}
@@ -290,6 +292,8 @@ function Life.spots(R)
             end
         end
     end
+    Life.curbs={} for _,s in ipairs(list) do if s.kind=="taxi" or s.kind=="parcel" then Life.curbs[#Life.curbs+1]=s.p end end -- the golden case is laid down at one of these
+    for i=#list,1,-1 do if Life.CLOSED[list[i].kind] then table.remove(list,i) end end
     Life.list=list
     return list
 end
@@ -469,7 +473,7 @@ function Life.client(c)
         local x,z=where() local best,bd
         -- The phone can choose the nearest real stop from an apartment's public entry, not its off-map interior.
         if typeof(at)=="Vector3" then x,z=at.X,at.Z end
-        for _,s in ipairs(spots) do if s.kind=="taxi" or s.kind=="parcel" then
+        for _,s in ipairs(spots) do if s.kind=="taxi" or s.kind=="parcel" or Life.CLOSED.taxi and s.kind=="race" then
             local d=(s.p.X-x)^2+(s.p.Z-z)^2
             if not bd or d<bd then best,bd=s,d end
         end end
@@ -4744,7 +4748,7 @@ local tweens=game:GetService("TweenService")
 local Debris=game:GetService("Debris")
 local gate=workspace
 local A={mode=input.TouchEnabled and "touch" or "mouse",touches={},rect={},fx={}}
-local set={look=3,aim=3,assist=1,left=1,fp=1,car=1} -- R117: the game is seen through the eyes of the player; car: 1 cabin, 2 chase, 3 panorama, 4 bonnet
+local set={look=3,aim=3,assist=1,left=1,fp=1,car=2} -- R129: on foot first person, in the car the view from behind; R117: the game is seen through the eyes of the player; car: 1 cabin, 2 chase, 3 panorama, 4 bonnet
 A.set=set
 local STEP={.55,.78,1,1.3,1.7}
 local P={dark=0x090D13,panel=0x141A22,glass=0x2A313C,fg=0xF5FAFC,sub=0xABBDCD,amber=0xFEAC45,red=0xFF4E3E,green=0x86E58C,blue=0x62A8FF}
@@ -6357,12 +6361,13 @@ function A.reset() A.noHands() S.near=false street.clearInput() street.release()
 -- ===================================================================== settings
 local function saveSet()
     if A.saving then return end A.saving=true
-    task.delay(1.2,function() A.saving=nil if remote then remote:FireServer("prefs",set.car*10000+set.look*1000+set.aim*100+set.assist*10+set.left+set.fp*2+4) end end)
+    task.delay(1.2,function() A.saving=nil if remote then remote:FireServer("prefs",(set.car+4)*10000+set.look*1000+set.aim*100+set.assist*10+set.left+set.fp*2+4) end end)
 end
 local function readSet()
     local n=player:GetAttribute("ArmsPrefs")
     if type(n)~="number" or A.saving then return end
-    set.car=clamp(floor(n/10000),1,4) set.look,set.aim,set.assist,set.left=clamp(floor(n/1000)%10,1,5),clamp(floor(n/100)%10,1,5),floor(n/10)%10>0 and 1 or 0,n%10%2 A.laid=nil set.fp=n%10>=4 and floor(n%10/2)%2 or 1 -- a choice made before R117 was a choice between other things
+    local new=n>=50000 -- R129: 5..8 in front: chosen since the owner's word about the views
+    set.car=new and clamp(floor(n/10000)-4,1,4) or 2 set.look,set.aim,set.assist,set.left=clamp(floor(n/1000)%10,1,5),clamp(floor(n/100)%10,1,5),floor(n/10)%10>0 and 1 or 0,n%10%2 A.laid=nil set.fp=new and n%10>=4 and floor(n%10/2)%2 or 1 -- a choice made before R117 was a choice between other things
 end
 function A.carView(i) if i and i~=set.car then set.car=clamp(i,1,4) saveSet() end return set.car end
 function A.view_() set.fp=1-set.fp S.fovKick=0 A.say(set.fp==1 and "ВИД ОТ ПЕРВОГО ЛИЦА" or "ВИД ОТ ТРЕТЬЕГО ЛИЦА",nil,1.2) saveSet() end
@@ -7459,12 +7464,12 @@ Career.first={id="first",who="oscar",title="ПЕРВЫЕ СУТКИ",xp=300,rewa
         say={{"oscar","Ворота открываются сами. Прошлый жилец об этом не знал, поэтому ворота у нас новые."}}},
     {kind="go",spot="store1",r=48,stop=true,name="NIGHT OWL",goal="Доехать до NIGHT OWL на Шестой авеню",cash=750,xp=60,
         say={{"rita","Привет! Я Рита, держу магазин NIGHT OWL на Шестой авеню. Оскар говорит, в доме появился человек с машиной. Загляни, есть дело на пять минут."}}},
-    {kind="go",spot="race1",r=48,stop=true,name="ТЕО",goal="Отвезти булочки Тео на Таймс-сквер",time=70,bonus=500,cash=1000,xp=80,
-        say={{"rita","Держи коробку: булочки с корицей, шесть штук. Их ждёт Тео у стартовой линии на Таймс-сквер. Успеешь, пока тёплые, — будет премия."}},
-        ok={"theo","Ещё тёплые! Премию Рита уже отправила. А я теперь должен тебе гонку."},
-        late={"theo","Остыли, но булочка остаётся булочкой. Спасибо! Теперь я должен тебе гонку."}},
+    {kind="go",spot="race1",r=48,stop=true,name="ТЕО",goal="Успеть к Тео на старт, Таймс-сквер",time=70,bonus=500,cash=1000,xp=80,
+        say={{"rita","У Тео на Таймс-сквер сейчас собирается гонка, и четвёртого не хватает. Запись закроют через минуту. Успеешь, будет премия."}},
+        ok={"theo","Успел! Премия твоя, Рита не соврала. Вставай на линию."},
+        late={"theo","Запись закрыли, но для тебя место нашлось. Вставай на линию."}},
     {kind="event",event="race",spot="race1",name="СТАРТ ГОНКИ",goal="Встать на старт и проехать гонку с Тео",gift=500,cash=2000,xp=120,
-        say={{"theo","Булочек было шесть, осталось четыре, и я готов. Взнос за тебя уже у организаторов. Правило одно: кто проиграл, тот хвалит машину победителя."}},
+        say={{"theo","Соперники готовы, и я готов. Взнос за тебя уже у организаторов. Правило одно: кто проиграл, тот хвалит машину победителя."}},
         ok={"theo","Признаю: машина у тебя чудесная. Только моей не говори, что я это написал."},
         late={"theo","Отличный заезд! Скажу честно: на третьем повороте я испугался. Реванш всегда в силе."}},
     {kind="card",card=1,at={2962,628},name="ПИРС SUTTON",goal="Пройти пешком до конца пирса SUTTON, найти открытку",cash=1500,xp=80,
@@ -7526,6 +7531,7 @@ Career.side={
             say={{"harry","Рыба чувствует, кто торопится. Закинь удочку четыре раза и ни о чём не думай. О рыбе тоже: она это замечает."}}}},
       fin={{"harry","Видишь, тишина тоже ловится. Держи, это твоя доля за молчание."}}},
 }
+for i=#Career.side,1,-1 do local id=Career.side[i].id if id=="quiet" or id=="cake" then table.remove(Career.side,i) end end -- R129: closed with the fishing and the parcels
 Career.byId={first=Career.first} for _,m in ipairs(Career.side) do Career.byId[m.id]=m end
 Career.react={ -- one answer, once, to something that happens to everybody sooner or later
     vince={"vince","Осмотрелся? Лифт внизу довезёт до паркинга, машина там. Город большой, начни с малого. Появится дело, напишу."},
@@ -7698,7 +7704,7 @@ local WHEEL={
 }
 local DEED={
     {kind="race",need=2,text="Доехать до финиша в двух гонках",xp=180,cash=1800},
-    {kind="fish",need=5,text="Вытащить из реки пять уловов",xp=150,cash=1500},
+    {kind="robbery",need=1,text="Ограбить одну кассу",xp=180,cash=1800},
     {kind="jump",need=1,text="Приземлиться с парашютом в круг",xp=170,cash=1700},
     {kind="fence",need=1,text="Сдать машину скупщику",xp=180,cash=1800},
     {kind="race",need=1,win=true,text="Выиграть одну гонку",xp=200,cash=2000},
@@ -10731,11 +10737,12 @@ function Phone.client(c)
         elseif key=="cargo" then if G.trade then G.trade.cargo() end K.close()
         elseif key=="frames" then page="album" sub.album="frames" K.pick=nil K.at=nil draw()
         elseif key=="patrol" then page="people" sub.people="patrol" K.pick=nil K.at=nil K.refreshPatrol() draw()
-        elseif key=="work" or key=="leisure" then
+        elseif key=="swat" then page="people" sub.people="swat" K.pick=nil K.at=nil draw()
+        elseif key=="crime" or key=="rob" or key=="leisure" then
             local L=G.life if not L then return end
             K.close()
             if not L.isOpen() then L.open() end
-            if L.isOpen() and L.filterMap then L.filterMap(key=="work" and "ПОДРАБОТКИ" or "АКТИВНОСТИ") end
+            if L.isOpen() and L.filterMap then L.filterMap(key=="crime" and "УГОН" or key=="rob" and "МАГАЗИНЫ" or "АКТИВНОСТИ") end
         end
     end
     local function header(p,w,msg,note_) text(p,0,0,w,24,msg,17,paper,left,heavy) if note_ then text(p,w-260,0,260,24,note_,12,dim,right) end end
@@ -10762,10 +10769,10 @@ function Phone.client(c)
         choice(tall and 0 or width+12,tall and y+height+10 or y,"story","ПЕРВЫЕ СУТКИ","Знакомство с городом, бонусы за дела. Историю можно поставить на паузу.",amber)
         y+=tall and height*2+20 or height+12
         local half=(w-10)/2
-        button(p,0,y,half,44,"ТАКСИ / ДОСТАВКА",12,line,paper,K.quickWork).Name="WelcomeWork"
+        button(p,0,y,half,44,"НА СТАРТ ГОНКИ",12,line,paper,K.quickWork).Name="WelcomeWork"
         button(p,half+10,y,half,44,"ВЫБРАТЬ ЦЕЛЬ",12,line,paper,K.openWish).Name="WelcomeGoal"
-        local directions=player:GetAttribute("GuestVisit") and "Вы в гостях: выйдите через дверь. Своя машина ждёт в вашем паркинге. На карте — подработки и места города."
-            or "Как выехать: в квартире найдите «ЛИФТ • ПАРКИНГ», подойдите к машине и нажмите «Выехать». На карте — подработки, магазины и места города."
+        local directions=player:GetAttribute("GuestVisit") and "Вы в гостях: выйдите через дверь. Своя машина ждёт в вашем паркинге. На карте гонки, дела и места города."
+            or "Как выехать: в квартире найдите «ЛИФТ • ПАРКИНГ», подойдите к машине и нажмите «Выехать». На карте гонки, дела, магазины и места города."
         para(p,0,y+54,w,h-y-54,directions,13,dim).Name="WelcomeDirections"
     end
     function pages.today(p,w,h)
@@ -10794,7 +10801,7 @@ function Phone.client(c)
         y+=72
         -- Today starts with ways to play, not a task list. The original daily tasks remain one tap away.
         local tw=(w-8)/2
-        for i,t in ipairs({{"earn","СВОБОДНЫЙ ЗАРАБОТОК"},{"daily","ЗАДАНИЯ ДНЯ"}}) do
+        for i,t in ipairs({{"earn","ЧЕМ ЗАНЯТЬСЯ"},{"daily","ЗАДАНИЯ ДНЯ"}}) do
             local on=sub.today==t[1]
             button(p,(i-1)*(tw+8),y,tw,44,t[2],12,on and amber or line,on and ink or paper,function() K.todayTab(t[1]) end).Name="TodayTab_"..t[1]
         end
@@ -10807,10 +10814,10 @@ function Phone.client(c)
             local cards={
                 {"trade","МОЙ БИЗНЕС",T and next(T.own) and "В кассах "..cash(math.floor(T.total())).." и растёт" or "Киоск, кофейня, заправка. Доход, даже пока вас нет.",0xFFD479},
                 {"cargo",T and T.sky and "ГРУЗ: ОТМЕНИТЬ" or "ВОЗДУШНЫЙ ГРУЗ",T and T.sky and (T.sky.phase=="pick" and "Забрать: " or "Сдать: ")..T.sky.name or "С крыши на крышу по воздуху.",0x7FDDEC},
-                {"work",job and (job.kind=="parcel" and "ТЕКУЩАЯ ДОСТАВКА" or "ТЕКУЩАЯ ПОЕЗДКА") or "ТАКСИ / ДОСТАВКА",job and "Ваш заказ на карте. Маршрут сохраняется." or "Заказы у обочины, без таймера.",amber},
-                {"frames","ФОТОПРОГУЛКИ","Кадры города. До "..cash(Career.FRAME_CASH*Career.FRAME_MAX).." в день.",blue},
-                {"patrol","ПОМОЧЬ ГОРОДУ","Дежурство. До "..cash(Career.PATROL_CASH*Career.PATROL_MAX).." в день.",mint},
-                {"leisure","ГОНКИ И ДОСУГ","Гонки, рыбалка и другие места.",paper},
+                {"crime","ДЕЛА И УГОНЫ","Банк вдвоём, дома на холмах, скупка машин.",amber},
+                {"rob","НАЛЁТЫ","Кассы и небольшие банки.",0xFF8E62},
+                {"leisure","ГОНКИ И ПРЫЖКИ","Старты и парашют на карте.",paper},
+                {"swat","UNIT 9","Стать спецназом и ловить других игроков.",blue},
             }
             for i,t in ipairs(cards) do
                 local r=button(p,(i-1)%cols*(cw+10),y+math.floor((i-1)/cols)*(rh+8),cw,rh,"",13,panel,paper,function() K.openEarning(t[1]) end)
@@ -10982,7 +10989,7 @@ function Phone.client(c)
         s.CanvasPosition=Vector2.new(0,K.at or 0)
     end
     function pages.people(p,w,h)
-        tabs(p,w,"people",{{"gang","БАНДА"},{"swat","SWAT"},{"list","ЛЮДИ"},{"patrol","СЛУЖБА"},{"guests","ГОСТИ"},{"showcase","АВТО"}},50)
+        tabs(p,w,"people",{{"gang","БАНДА"},{"swat","SWAT"},{"list","ЛЮДИ"},{"guests","ГОСТИ"},{"showcase","АВТО"}},50)
         p=box(p,0,56,w,h-56,ink,1) h-=56
         if sub.people=="gang" then
             if G.gangs then G.gangs.page(p,w,h,{box=box,text=text,para=para,button=button,scroll=scroll,tall=tall,left=left,mid=mid,heavy=heavy,draw=function() if view and page=="people" and sub.people=="gang" then draw() end end,close=function() K.close() end,
@@ -11398,7 +11405,7 @@ function Phone.client(c)
             K.state=st
             if st.welcome=="pending" and not K.welcomed then
                 K.welcomed=true
-                tell({kind="task",title="ДОБРО ПОЖАЛОВАТЬ",text="Город открыт. В телефоне — свободная поездка, история Оскара и первые подработки.",mark="◆",color=mint})
+                tell({kind="task",title="ДОБРО ПОЖАЛОВАТЬ",text="Город открыт. В телефоне — свободная поездка, история Оскара, гонки и дела.",mark="◆",color=mint})
             end
             if before and view then
                 if before.welcome=="pending" and st.welcome~="pending" then
@@ -18309,7 +18316,7 @@ Story.shots={
     {id="curb",len=13,at={5600,2560},island=true,say={{5.2,"Шесть лет. А сумка всё та же."},{9,"Поехали. Город сам себя не покажет."}}},
     {id="bridge",len=8,at={4150,2600},from={4420,2593.5},to={3780,2593.5},eye={V(9,6.4,27),V(6.5,5,20)},look={V(-2,5,-60),V(-3,6,-60)},say={{1.2,"Видишь башни у парка? Люди там садятся домой на вертолёте."}}},
     {id="cabin",len=7,at={3400,2600},from={3700,2593.5},to={3170,2593.5},inside=true,say={{.8,"Начинали они не лучше тебя."}}},
-    {id="dealer",len=8,at={-1380,1250},from={-1392,960},to={-1392,1440},eye={V(9.5,3.2,-15),V(10.5,3.6,-9)},look={V(-9,4.6,9),V(-13,5,4)},mirror=true,say={{.6,"Хочешь честно: вози заказы и пассажиров. Платят немного, спишь спокойно."}}},
+    {id="dealer",len=8,at={-1380,1250},from={-1392,960},to={-1392,1440},eye={V(9.5,3.2,-15),V(10.5,3.6,-9)},look={V(-9,4.6,9),V(-13,5,4)},mirror=true,say={{.6,"Хочешь честно: купи киоск, и касса капает сама. Медленно, зато спишь спокойно."}}},
     {id="times",len=8,at={-1380,1850},from={-1392,1560},to={-1392,2040},eye={V(5.5,3,19),V(4,3.4,16)},look={V(-5,13,-46),V(3,15,-46)},say={{.6,"Хочешь быстро: Тео гоняет на Таймс-сквер. Взнос маленький, гордость большая."}}},
     {id="store",len=8,at={-640,1540},from={-629.5,1880},to={-629.5,1400},eye={V(9,2.8,-12),V(9.5,3.2,-4)},look={V(-10,4.6,3),V(-12,4.8,-1)},say={{.6,"А хочешь ещё быстрее, у меня есть одно занятие. Полиция его не любит."}}},
     {id="towers",len=8.6,at={-620,40},from={-250,-6.5},to={-760,-6.5},eye={V(5,2.4,17),V(3.2,2.2,15)},look={V(-12,22,-60),V(-26,38,-60)},say={{.5,"Одна звезда, и тебя просто остановят."},{4.4,"Пять, и за тобой приедет броня. Не проверяй."}}},
@@ -19201,8 +19208,7 @@ Atlas.KINDS={
     {"bank","Банки","bank",0xF7CB52,"ГОРОД"},{"arms","Оружие","arms",0xFF7A5C,"ГОРОД"},{"dealer","Автосалоны","dealer",0xFFB03A,"ГОРОД"},{"heli","Вертолёты","heli",0x7FDDEC,"ГОРОД"},
     {"airport","Аэропорт","airport",0x7FDDEC,"ГОРОД"},{"park","Автодром","race",0xFF7FB0,"ГОРОД"},{"food","Рестораны","coffee",0xFFD479,"ГОРОД"},{"style","Одежда и часы","style",0xBE97FF,"ГОРОД"},{"store","Магазины","market",0x57D0A8,"МАГАЗИНЫ"},
     {"shop","Мастерские","shop",0x66B8FF,"УГОН"},{"fence","Скупка машин","fence",0xFF8E62,"УГОН"},
-    {"taxi","Такси","taxi",0xFFD04A,"ПОДРАБОТКИ",true},{"parcel","Посылки","parcel",0x5FD3C6,"ПОДРАБОТКИ",true},
-    {"race","Гонки","race",0xF2F6FA,"АКТИВНОСТИ"},{"jump","Прыжки с парашютом","jump",0x74DAFF,"АКТИВНОСТИ"},{"drift","Дрифт","drift",0xD998FF,"АКТИВНОСТИ",true},{"radar","Радары","radar",0xFFE06A,"АКТИВНОСТИ",true},{"fish","Рыбалка","fish",0x8CC4FF,"АКТИВНОСТИ",true},
+    {"race","Гонки","race",0xF2F6FA,"АКТИВНОСТИ"},{"jump","Прыжки с парашютом","jump",0x74DAFF,"АКТИВНОСТИ"},{"drift","Дрифт","drift",0xD998FF,"АКТИВНОСТИ",true},{"radar","Радары","radar",0xFFE06A,"АКТИВНОСТИ",true},
 }
 local BY={} for i,k in ipairs(Atlas.KINDS) do BY[k[1]]={key=k[1],title=k[2],icon=k[3],color=k[4],group=k[5],small=k[6],order=i} end
 Atlas.BY=BY
@@ -25685,7 +25691,7 @@ end
 -- ------------------------------------------------------------------------------------------------ what happens in the city
 Trade.SLOT,Trade.LAST=1800,600
 Trade.EVENTS={
-    {id="jobs",title="ЧАС ПИК",text="Такси и посылки платят вдвое",k=2,why={taxi=true,parcel=true}},
+    {id="till",title="НОЧЬ НАЛЁТОВ",text="Кассы, дома на холмах и золотой конвой платят вдвое",k=2,why={burglary=true,gold=true,robbery=true}},
     {id="case",title="ЗОЛОТОЙ КЕЙС",text="Где-то в городе лежит кейс. Деньги получит первый",sum=12000},
     {id="race",title="НОЧЬ ГОНОК",text="Гонки, дрифт, радары и прыжки платят вдвое",k=2,why={race=true,drift=true,radar=true,jump=true}},
     {id="hot",title="СПРОС НА ТАЧКИ",text="Скупка платит за угнанные машины в полтора раза больше",k=1.5,why={fence=true}},
@@ -27329,7 +27335,7 @@ return Gold
       <Item class="ModuleScript" referent="NYD_Start">
         <Properties>
           <string name="Name">Start</string>
-          <ProtectedString name="Source"><![CDATA[-- R105. The first two minutes of somebody new: he sits in his car at once, has a parcel to bring, gets his first money within a minute,
+          <ProtectedString name="Source"><![CDATA[-- R105. The first two minutes of somebody new: he sits in his car at once, fetches a debt from Vince, gets his first money within a minute,
 -- then the police want him and his own car park is the way out. After that the whole city is open. No film, no lift, no menus before it.
 local Start={}
 local V,C=Vector3.new,CFrame.new
@@ -27390,11 +27396,11 @@ function Start.client(c)
     skip.Activated:Connect(function() if K.sure and os.clock()-K.sure<4 then if net then net:FireServer("skip") end else K.sure=os.clock() end end)
     function K.goal(at)
         if not K.on() or not K.at then return end local d=((K.at-at)*V(1,0,1)).Magnitude local far=tostring(floor(d*.28+.5)).." м"
-        if player:GetAttribute("Start")==1 then return "ОТВЕЗИТЕ ПАКЕТ ВИНСУ","ЗА ЭТО "..cash(Start.PAY[1]),far,K.at,nil,AMBER end return "ПОЛИЦИЯ! К СЕБЕ В ПАРКИНГ","ТАМ ВАС НЕ НАЙДУТ: "..cash(Start.PAY[2]),far,K.at,nil,RED
+        if player:GetAttribute("Start")==1 then return "ЗАБЕРИТЕ СВОЮ ДОЛЮ У ВИНСА","ВАША ДОЛЯ "..cash(Start.PAY[1]),far,K.at,nil,AMBER end return "ПОЛИЦИЯ! К СЕБЕ В ПАРКИНГ","ТАМ ВАС НЕ НАЙДУТ: "..cash(Start.PAY[2]),far,K.at,nil,RED
     end
     local on={} K.words=on
     function on.step(n,at) K.at=typeof(at)=="Vector3" and at or nil K.since=os.clock() if K.at then c.go({kind="mark",icon="●",name=n==1 and "ВИНС" or "ВАШ ПАРКИНГ",p=K.at}) end end
-    function on.money(sum) c.chime() c.say("ПЕРВЫЕ ДЕНЬГИ: +"..cash(sum),"ПАКЕТ БЫЛ НЕ ПРОСТОЙ  •  ЗА ВАМИ ПОЛИЦИЯ",5,GREEN) end
+    function on.money(sum) c.chime() c.say("ПЕРВЫЕ ДЕНЬГИ: +"..cash(sum),"КУПЮРЫ МЕЧЕНЫЕ  •  ЗА ВАМИ ПОЛИЦИЯ",5,GREEN) end
     local function free() c.go(nil) K.at=nil end
     function on.done(sum) free() c.chime() c.say("УШЛИ!  +"..cash(sum),"ЭТО ВАШ ПАРКИНГ, НАВЕРХУ ВАША КВАРТИРА",6,GREEN)
         task.delay(9,function() c.say("ГОРОД ОТКРЫТ","МАШИНЫ У ДЯДЮШКИ МО ОТ $9,000  •  ВСЁ НА КАРТЕ",6,AMBER) end)
@@ -27907,6 +27913,13 @@ Hills.LAWN={-1640,-2232,1640,-1570}
 Hills.TOP=-.08
 Hills.SWELL=1.93 -- measured in the engine: the skin of solid terrain lies 1.85 higher than the height one fills
 local function noise(x,z) return .5+.3*sin(x*.031+1.7*sin(z*.023))+.2*sin(z*.047+1.3*sin(x*.039+1)) end
+-- R129: the engine grows blades of grass on M.Grass by itself, and they came up through the floors of the houses and garages. Where something
+-- stands (every levelled place and 8 studs round it) the green is one without blades
+function Hills.bare(x,z)
+    for _,p in ipairs(Hills.PADS) do local dx,dz=x-p.x,z-p.z if abs(dx)+abs(dz)<p.hx+p.hz+24 and abs(dx*p.c-dz*p.s)<p.hx+8 and abs(dx*p.s+dz*p.c)<p.hz+8 then return true end end
+    for _,h in ipairs(Hills.HOUSES) do if abs(x-h.x)<54 and abs(z-h.z)<48 then return true end end
+    return false
+end
 function Hills.soil(x,z,h,steep,d) -- what grows there
     if h<-1.5 then return steep>.9 and M.Rock or M.Sand end
     if d and d<4 then return M.Ground end
@@ -27914,6 +27927,7 @@ function Hills.soil(x,z,h,steep,d) -- what grows there
     if steep>1.05-.25*n then return M.Rock end
     if steep>.72 then return n>.5 and M.Ground or M.Rock end
     if z<-2300 then if n>.86 then return M.Ground elseif n<.34 then return M.LeafyGrass end --[[R124: fewer brown patches]] end
+    if d and d<7 or Hills.bare(x,z) then return M.LeafyGrass end
     return M.Grass
 end
 function Hills.pour(X,breathe)
@@ -28818,7 +28832,7 @@ function Season.client(c)
         if #list==0 then para(sc,4,4,cwide-40,40,K.top and "Пока никого. Первые очки, и первое место ваше." or "Загружаю таблицу…",12,dim) end
         for i,e in ipairs(list) do local me=e[1]==player.UserId if me then box(sc,0,(i-1)*24,cwide-26,23,0x1D3B2A,0,7) end text(sc,4,(i-1)*24,30,23,tostring(i),12,i<=3 and amber or dim,mid,heavy) text(sc,40,(i-1)*24,cwide-140,23,e[2],12,me and mint or paper,left) text(sc,cwide-104,(i-1)*24,72,23,tostring(e[3]),12,dim,right,heavy) end
         local x2,y2,w2,h2=tall and 0 or cwide+12,tall and y+th+10 or y,tall and w or w-cwide-12,0 h2=h-y2 local d=box(p,x2,y2,w2,h2,panel,0,16)
-        text(d,14,8,w2-28,18,"ОТКУДА ОЧКИ",12,amber,left,heavy) para(d,14,28,w2-28,h2-28-50,"Гонки, такси, дела, аресты: больше платят, больше очков. Задание дня: +75 и больше. Сотня лучших в конце сезона получит до "..dollars(Season.PRIZE[1][2])..".",tall and 13 or 11,dim)
+        text(d,14,8,w2-28,18,"ОТКУДА ОЧКИ",12,amber,left,heavy) para(d,14,28,w2-28,h2-28-50,"Гонки, угоны, дела, аресты: больше платят, больше очков. Задание дня: +75 и больше. Сотня лучших в конце сезона получит до "..dollars(Season.PRIZE[1][2])..".",tall and 13 or 11,dim)
         local wait_,sal=K.waiting(),player:GetAttribute("Salutes") or 0 local bw=(w2-32)/2
         local all=button(d,12,h2-46,bw,38,wait_>0 and "ЗАБРАТЬ  •  "..wait_ or "ВСЁ ЗАБРАНО",11,wait_>0 and amber or line,wait_>0 and ink or dim,function() if K.waiting()>0 then c.net():FireServer("claim",0) end end) all.Name="SeasonAll"
         button(d,20+bw,h2-46,bw,38,"ФЕЙЕРВЕРК  •  "..sal,11,line,sal>0 and paper or dim,function() if (player:GetAttribute("Salutes") or 0)>0 then c.net():FireServer("fire") c.close() end end).Name="SeasonFire"
@@ -28983,6 +28997,26 @@ function Kerb.new(G,R)
         end
         return best
     end
+    -- R129: the way from a door, a gate, a workshop or a showroom to the road stays free. Frames look out along -z; w half the width
+    local ways
+    function K.ways()
+        if ways then return ways end
+        local t={} local Estate=require(script.Parent.Estate)
+        local function way(f,w) if typeof(f)=="CFrame" then t[#t+1]={f=f.Rotation+f.Position*V(1,0,1),w=w} end end
+        for _,f in ipairs(R.flats) do way(f.door,6) local ok,g=pcall(Estate.gate,f) if ok then way(g,11) end end
+        for _,s in ipairs(R.stores or {}) do way(s.frame,7) end for _,s in ipairs(R.boutiques or {}) do way(s.frame,7) end
+        if R.aurora then way(R.aurora.door,7) end
+        for _,s in ipairs(R.extra or {}) do if s.front then way(s.front,12) end end
+        for _,d in ipairs(R.dealers or {}) do local g=R.greens[d.lot] if g then t[#t+1]={g[1]-24,g[2]-24,g[3]+24,g[4]+24} end end
+        if R.extra then ways=t end return t
+    end
+    function K.kept(p) -- true: something has to pass here
+        for _,q in ipairs(K.ways()) do
+            if q.f then local o=q.f:PointToObjectSpace(V(p.X,0,p.Z)) if abs(o.X)<q.w and o.Z<6 and o.Z>-64 then return true end
+            else local x=p.X-X if x>q[1] and x<q[3] and p.Z>q[2] and p.Z<q[4] then return true end end
+        end
+        return false
+    end
     -- only where there is pavement: never on a bridge or over the water
     function K.paved(p)
         local x,z=p.X-X,p.Z
@@ -29049,7 +29083,7 @@ function Kerb.new(G,R)
                 if abs(z)<h/2 then
                     local tree=s==2 or s==4
                     local at=t*C(side*(curb+2.3),.16,z) local p=at.Position
-                    if not K.paved(p) then continue end
+                    if not K.paved(p) or K.kept(p) then continue end
                     local n=noise(p.X,p.Z,s) local id=floor(n*997)
                     if tree then
                         if (q>1 or s==2) and clear(p,7) and K.room(p)>8 then K.tree(m,at*(side==1 and C() or A(0,pi,0)),id,q) end
@@ -48351,7 +48385,7 @@ armsRemote.OnServerEvent:Connect(function(p,op,origin,direction,ads,requestTool,
         if os.clock()-(a[op] or -9)<(op=="prefs" and .9 or .12) then if op=="prefs" or origin==true then return end end
         a[op]=os.clock()
         if op=="stance" then p:SetAttribute("Crouch",origin==true and p:GetAttribute("OnFoot")==true and true or nil)
-        elseif type(origin)=="number" and origin%1==0 and origin>=1100 and origin<=45517 then
+        elseif type(origin)=="number" and origin%1==0 and origin>=1100 and origin<=85517 then
             local pr=profile[p] if not pr then return end
             pr.life=type(pr.life)=="table" and pr.life or {} pr.life.arms=origin pr.rev=(pr.rev or 0)+1 dirty[p]=true p:SetAttribute("ArmsPrefs",origin)
         end
@@ -48898,7 +48932,7 @@ Atelier.copter=require(store:WaitForChild("Copter")).server({launch=function(...
 -- R100: businesses, air cargo, what happens in the city every half hour (module Trade)
 do local ok,res=pcall(function() local Life=require(store:WaitForChild("Life")) return require(store:WaitForChild("Trade")).server({R=R,store=store,Copter=require(store:WaitForChild("Copter")),players=function() return Players:GetPlayers() end,rootOf=rootOf,carAt=carAt,profile=profile,
     touch=function(p) local pr=profile[p] if pr then pr.rev=(pr.rev or 0)+1 dirty[p]=true end end,earn=function(p,sum,why) return Economy.add(p,sum,why) end,spend=function(p,sum,why) return Economy.spend(p,sum,why) end,note=function(p,text) footRemote:FireClient(p,"note",text) end,
-    curbs=function() local t={} for _,q in ipairs(Life.spots(R)) do if q.kind=="taxi" or q.kind=="parcel" then t[#t+1]=q.p end end return t end,
+    curbs=function() if not Life.curbs then Life.spots(R) end return Life.curbs end,
     prompt=function(part,action,object,key) local q=Instance.new("ProximityPrompt") q.ActionText=action q.ObjectText=object q.KeyboardKeyCode=key q.HoldDuration=.2 q.RequiresLineOfSight=false q.Style=Enum.ProximityPromptStyle.Custom q.Parent=part return q end}) end)
     if ok then Atelier.trade=res else warn("[NYD] trade: "..tostring(res)) end end
 ]]></ProtectedString>
@@ -49092,8 +49126,8 @@ local now,score,nextDetail,accum=0,0,0,0
 local trial={active=false}
 local best={}
 local v=D.start(R.routes[route].start)
-local cameraMode=3 local VIEWS={3,1,2,5} -- R117: from the eyes of the driver; the button goes on to the chase, the panorama, the bonnet
-local function ownView() local i=G.arms and G.arms.carView and G.arms.carView() or 1 return VIEWS[i] or 3 end
+local cameraMode=1 local VIEWS={3,1,2,5} -- R117: from the eyes of the driver; the button goes on to the chase, the panorama, the bonnet
+local function ownView() local i=G.arms and G.arms.carView and G.arms.carView() or 2 return VIEWS[i] or 1 end
 local motion=module("Motion").new({G=G,R=R,D=D,player=player,ui=ui,mix=mix,spec=function() return spec end,busy=function() return ui:key("gas") or ui:key("brake") end,
     lens=light.blur,photo=function() return G.photo and G.photo.active end,lensBack=function()
         local b=light.blur b.FarIntensity=.245 b.NearIntensity=.047 b.InFocusRadius=16 b.FocusDistance=28 b.Enabled=G.lensGarage~=nil and G.lensGarage()
@@ -50139,7 +50173,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-18) versionTag.TextSize=9 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R128" versionTag.Parent=hud
+versionTag.Text="NYD R130" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -50270,7 +50304,7 @@ local function setFoot(on)
         camera.CameraType=Enum.CameraType.Scriptable
         ui:visit(false)
         table.clear(down) flow.protect=flow.time+1.2 cameraMode=ownView() setMode() motion.orbitCancel()
-        if not G.toldView then G.toldView=true task.delay(6,function() if not street.on and cameraMode==3 then ui:message("КНОПКА «КАМЕРА»: ВИД ОТ ТРЕТЬЕГО ЛИЦА",4,now) end end) end
+        if not G.toldView then G.toldView=true task.delay(6,function() if not street.on and cameraMode==1 then ui:message("КНОПКА «КАМЕРА»: ВИД ИЗ САЛОНА",4,now) end end) end
     end
 end
 local function footAction()
@@ -51581,6 +51615,9 @@ print("[NYD] Ready",#R.edges,"road segments",#Motors,"cars")
       </Item>
     </Item>
   </Item>
+
+
+
 
 
 

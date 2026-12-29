@@ -1615,7 +1615,7 @@ armsRemote.OnServerEvent:Connect(function(p,op,origin,direction,ads,requestTool,
         if os.clock()-(a[op] or -9)<(op=="prefs" and .9 or .12) then if op=="prefs" or origin==true then return end end
         a[op]=os.clock()
         if op=="stance" then p:SetAttribute("Crouch",origin==true and p:GetAttribute("OnFoot")==true and true or nil)
-        elseif type(origin)=="number" and origin%1==0 and origin>=1100 and origin<=45517 then
+        elseif type(origin)=="number" and origin%1==0 and origin>=1100 and origin<=85517 then
             local pr=profile[p] if not pr then return end
             pr.life=type(pr.life)=="table" and pr.life or {} pr.life.arms=origin pr.rev=(pr.rev or 0)+1 dirty[p]=true p:SetAttribute("ArmsPrefs",origin)
         end
@@ -2162,6 +2162,6 @@ Atelier.copter=require(store:WaitForChild("Copter")).server({launch=function(...
 -- R100: businesses, air cargo, what happens in the city every half hour (module Trade)
 do local ok,res=pcall(function() local Life=require(store:WaitForChild("Life")) return require(store:WaitForChild("Trade")).server({R=R,store=store,Copter=require(store:WaitForChild("Copter")),players=function() return Players:GetPlayers() end,rootOf=rootOf,carAt=carAt,profile=profile,
     touch=function(p) local pr=profile[p] if pr then pr.rev=(pr.rev or 0)+1 dirty[p]=true end end,earn=function(p,sum,why) return Economy.add(p,sum,why) end,spend=function(p,sum,why) return Economy.spend(p,sum,why) end,note=function(p,text) footRemote:FireClient(p,"note",text) end,
-    curbs=function() local t={} for _,q in ipairs(Life.spots(R)) do if q.kind=="taxi" or q.kind=="parcel" then t[#t+1]=q.p end end return t end,
+    curbs=function() if not Life.curbs then Life.spots(R) end return Life.curbs end,
     prompt=function(part,action,object,key) local q=Instance.new("ProximityPrompt") q.ActionText=action q.ObjectText=object q.KeyboardKeyCode=key q.HoldDuration=.2 q.RequiresLineOfSight=false q.Style=Enum.ProximityPromptStyle.Custom q.Parent=part return q end}) end)
     if ok then Atelier.trade=res else warn("[NYD] trade: "..tostring(res)) end end

@@ -20,8 +20,7 @@ Atlas.KINDS={
     {"bank","Банки","bank",0xF7CB52,"ГОРОД"},{"arms","Оружие","arms",0xFF7A5C,"ГОРОД"},{"dealer","Автосалоны","dealer",0xFFB03A,"ГОРОД"},{"heli","Вертолёты","heli",0x7FDDEC,"ГОРОД"},
     {"airport","Аэропорт","airport",0x7FDDEC,"ГОРОД"},{"park","Автодром","race",0xFF7FB0,"ГОРОД"},{"food","Рестораны","coffee",0xFFD479,"ГОРОД"},{"style","Одежда и часы","style",0xBE97FF,"ГОРОД"},{"store","Магазины","market",0x57D0A8,"МАГАЗИНЫ"},
     {"shop","Мастерские","shop",0x66B8FF,"УГОН"},{"fence","Скупка машин","fence",0xFF8E62,"УГОН"},
-    {"taxi","Такси","taxi",0xFFD04A,"ПОДРАБОТКИ",true},{"parcel","Посылки","parcel",0x5FD3C6,"ПОДРАБОТКИ",true},
-    {"race","Гонки","race",0xF2F6FA,"АКТИВНОСТИ"},{"jump","Прыжки с парашютом","jump",0x74DAFF,"АКТИВНОСТИ"},{"drift","Дрифт","drift",0xD998FF,"АКТИВНОСТИ",true},{"radar","Радары","radar",0xFFE06A,"АКТИВНОСТИ",true},{"fish","Рыбалка","fish",0x8CC4FF,"АКТИВНОСТИ",true},
+    {"race","Гонки","race",0xF2F6FA,"АКТИВНОСТИ"},{"jump","Прыжки с парашютом","jump",0x74DAFF,"АКТИВНОСТИ"},{"drift","Дрифт","drift",0xD998FF,"АКТИВНОСТИ",true},{"radar","Радары","radar",0xFFE06A,"АКТИВНОСТИ",true},
 }
 local BY={} for i,k in ipairs(Atlas.KINDS) do BY[k[1]]={key=k[1],title=k[2],icon=k[3],color=k[4],group=k[5],small=k[6],order=i} end
 Atlas.BY=BY

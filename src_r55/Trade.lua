@@ -34,7 +34,7 @@ end
 -- ------------------------------------------------------------------------------------------------ what happens in the city
 Trade.SLOT,Trade.LAST=1800,600
 Trade.EVENTS={
-    {id="jobs",title="ЧАС ПИК",text="Такси и посылки платят вдвое",k=2,why={taxi=true,parcel=true}},
+    {id="till",title="НОЧЬ НАЛЁТОВ",text="Кассы, дома на холмах и золотой конвой платят вдвое",k=2,why={burglary=true,gold=true,robbery=true}},
     {id="case",title="ЗОЛОТОЙ КЕЙС",text="Где-то в городе лежит кейс. Деньги получит первый",sum=12000},
     {id="race",title="НОЧЬ ГОНОК",text="Гонки, дрифт, радары и прыжки платят вдвое",k=2,why={race=true,drift=true,radar=true,jump=true}},
     {id="hot",title="СПРОС НА ТАЧКИ",text="Скупка платит за угнанные машины в полтора раза больше",k=1.5,why={fence=true}},

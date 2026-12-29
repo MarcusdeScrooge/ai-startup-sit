@@ -9,7 +9,7 @@ if [ ! -d "$W" ]; then
   git worktree prune; git fetch -q origin +refs/heads/nyd/assets:refs/remotes/origin/nyd/assets && git worktree add -q -f -B "nyd/probe-$NAME" "$W" origin/nyd/assets || exit 1
   sed -i "s#branches: \['nyd/assets'\]#branches: ['nyd/probe-*']#" "$W/.github/workflows/probe.yml"
 fi
-rm -f "$W"/.github/probe/p_*.luau; mkdir -p "$W/.github/probe"
+rm -f "$R/.tools/out.txt" "$R/.tools/raw.txt" "$W"/.github/probe/p_*.luau; mkdir -p "$W/.github/probe"
 for part in ${PARTS:-start}; do
   python3 tools/play/mkplay.py "$W/.github/probe/p_${part//,/_}.luau" "$part" >/dev/null || exit 1
   echo "-- $(date +%s)" >> "$W/.github/probe/p_${part//,/_}.luau" # the same code again must still start a run

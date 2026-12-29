@@ -59,7 +59,7 @@ local tweens=game:GetService("TweenService")
 local Debris=game:GetService("Debris")
 local gate=workspace
 local A={mode=input.TouchEnabled and "touch" or "mouse",touches={},rect={},fx={}}
-local set={look=3,aim=3,assist=1,left=1,fp=1,car=1} -- R117: the game is seen through the eyes of the player; car: 1 cabin, 2 chase, 3 panorama, 4 bonnet
+local set={look=3,aim=3,assist=1,left=1,fp=1,car=2} -- R129: on foot first person, in the car the view from behind; R117: the game is seen through the eyes of the player; car: 1 cabin, 2 chase, 3 panorama, 4 bonnet
 A.set=set
 local STEP={.55,.78,1,1.3,1.7}
 local P={dark=0x090D13,panel=0x141A22,glass=0x2A313C,fg=0xF5FAFC,sub=0xABBDCD,amber=0xFEAC45,red=0xFF4E3E,green=0x86E58C,blue=0x62A8FF}
@@ -1672,12 +1672,13 @@ function A.reset() A.noHands() S.near=false street.clearInput() street.release()
 -- ===================================================================== settings
 local function saveSet()
     if A.saving then return end A.saving=true
-    task.delay(1.2,function() A.saving=nil if remote then remote:FireServer("prefs",set.car*10000+set.look*1000+set.aim*100+set.assist*10+set.left+set.fp*2+4) end end)
+    task.delay(1.2,function() A.saving=nil if remote then remote:FireServer("prefs",(set.car+4)*10000+set.look*1000+set.aim*100+set.assist*10+set.left+set.fp*2+4) end end)
 end
 local function readSet()
     local n=player:GetAttribute("ArmsPrefs")
     if type(n)~="number" or A.saving then return end
-    set.car=clamp(floor(n/10000),1,4) set.look,set.aim,set.assist,set.left=clamp(floor(n/1000)%10,1,5),clamp(floor(n/100)%10,1,5),floor(n/10)%10>0 and 1 or 0,n%10%2 A.laid=nil set.fp=n%10>=4 and floor(n%10/2)%2 or 1 -- a choice made before R117 was a choice between other things
+    local new=n>=50000 -- R129: 5..8 in front: chosen since the owner's word about the views
+    set.car=new and clamp(floor(n/10000)-4,1,4) or 2 set.look,set.aim,set.assist,set.left=clamp(floor(n/1000)%10,1,5),clamp(floor(n/100)%10,1,5),floor(n/10)%10>0 and 1 or 0,n%10%2 A.laid=nil set.fp=new and n%10>=4 and floor(n%10/2)%2 or 1 -- a choice made before R117 was a choice between other things
 end
 function A.carView(i) if i and i~=set.car then set.car=clamp(i,1,4) saveSet() end return set.car end
 function A.view_() set.fp=1-set.fp S.fovKick=0 A.say(set.fp==1 and "ВИД ОТ ПЕРВОГО ЛИЦА" or "ВИД ОТ ТРЕТЬЕГО ЛИЦА",nil,1.2) saveSet() end

@@ -259,11 +259,12 @@ function Phone.client(c)
         elseif key=="cargo" then if G.trade then G.trade.cargo() end K.close()
         elseif key=="frames" then page="album" sub.album="frames" K.pick=nil K.at=nil draw()
         elseif key=="patrol" then page="people" sub.people="patrol" K.pick=nil K.at=nil K.refreshPatrol() draw()
-        elseif key=="work" or key=="leisure" then
+        elseif key=="swat" then page="people" sub.people="swat" K.pick=nil K.at=nil draw()
+        elseif key=="crime" or key=="rob" or key=="leisure" then
             local L=G.life if not L then return end
             K.close()
             if not L.isOpen() then L.open() end
-            if L.isOpen() and L.filterMap then L.filterMap(key=="work" and "ПОДРАБОТКИ" or "АКТИВНОСТИ") end
+            if L.isOpen() and L.filterMap then L.filterMap(key=="crime" and "УГОН" or key=="rob" and "МАГАЗИНЫ" or "АКТИВНОСТИ") end
         end
     end
     local function header(p,w,msg,note_) text(p,0,0,w,24,msg,17,paper,left,heavy) if note_ then text(p,w-260,0,260,24,note_,12,dim,right) end end
@@ -290,10 +291,10 @@ function Phone.client(c)
         choice(tall and 0 or width+12,tall and y+height+10 or y,"story","ПЕРВЫЕ СУТКИ","Знакомство с городом, бонусы за дела. Историю можно поставить на паузу.",amber)
         y+=tall and height*2+20 or height+12
         local half=(w-10)/2
-        button(p,0,y,half,44,"ТАКСИ / ДОСТАВКА",12,line,paper,K.quickWork).Name="WelcomeWork"
+        button(p,0,y,half,44,"НА СТАРТ ГОНКИ",12,line,paper,K.quickWork).Name="WelcomeWork"
         button(p,half+10,y,half,44,"ВЫБРАТЬ ЦЕЛЬ",12,line,paper,K.openWish).Name="WelcomeGoal"
-        local directions=player:GetAttribute("GuestVisit") and "Вы в гостях: выйдите через дверь. Своя машина ждёт в вашем паркинге. На карте — подработки и места города."
-            or "Как выехать: в квартире найдите «ЛИФТ • ПАРКИНГ», подойдите к машине и нажмите «Выехать». На карте — подработки, магазины и места города."
+        local directions=player:GetAttribute("GuestVisit") and "Вы в гостях: выйдите через дверь. Своя машина ждёт в вашем паркинге. На карте гонки, дела и места города."
+            or "Как выехать: в квартире найдите «ЛИФТ • ПАРКИНГ», подойдите к машине и нажмите «Выехать». На карте гонки, дела, магазины и места города."
         para(p,0,y+54,w,h-y-54,directions,13,dim).Name="WelcomeDirections"
     end
     function pages.today(p,w,h)
@@ -322,7 +323,7 @@ function Phone.client(c)
         y+=72
         -- Today starts with ways to play, not a task list. The original daily tasks remain one tap away.
         local tw=(w-8)/2
-        for i,t in ipairs({{"earn","СВОБОДНЫЙ ЗАРАБОТОК"},{"daily","ЗАДАНИЯ ДНЯ"}}) do
+        for i,t in ipairs({{"earn","ЧЕМ ЗАНЯТЬСЯ"},{"daily","ЗАДАНИЯ ДНЯ"}}) do
             local on=sub.today==t[1]
             button(p,(i-1)*(tw+8),y,tw,44,t[2],12,on and amber or line,on and ink or paper,function() K.todayTab(t[1]) end).Name="TodayTab_"..t[1]
         end
@@ -335,10 +336,10 @@ function Phone.client(c)
             local cards={
                 {"trade","МОЙ БИЗНЕС",T and next(T.own) and "В кассах "..cash(math.floor(T.total())).." и растёт" or "Киоск, кофейня, заправка. Доход, даже пока вас нет.",0xFFD479},
                 {"cargo",T and T.sky and "ГРУЗ: ОТМЕНИТЬ" or "ВОЗДУШНЫЙ ГРУЗ",T and T.sky and (T.sky.phase=="pick" and "Забрать: " or "Сдать: ")..T.sky.name or "С крыши на крышу по воздуху.",0x7FDDEC},
-                {"work",job and (job.kind=="parcel" and "ТЕКУЩАЯ ДОСТАВКА" or "ТЕКУЩАЯ ПОЕЗДКА") or "ТАКСИ / ДОСТАВКА",job and "Ваш заказ на карте. Маршрут сохраняется." or "Заказы у обочины, без таймера.",amber},
-                {"frames","ФОТОПРОГУЛКИ","Кадры города. До "..cash(Career.FRAME_CASH*Career.FRAME_MAX).." в день.",blue},
-                {"patrol","ПОМОЧЬ ГОРОДУ","Дежурство. До "..cash(Career.PATROL_CASH*Career.PATROL_MAX).." в день.",mint},
-                {"leisure","ГОНКИ И ДОСУГ","Гонки, рыбалка и другие места.",paper},
+                {"crime","ДЕЛА И УГОНЫ","Банк вдвоём, дома на холмах, скупка машин.",amber},
+                {"rob","НАЛЁТЫ","Кассы и небольшие банки.",0xFF8E62},
+                {"leisure","ГОНКИ И ПРЫЖКИ","Старты и парашют на карте.",paper},
+                {"swat","UNIT 9","Стать спецназом и ловить других игроков.",blue},
             }
             for i,t in ipairs(cards) do
                 local r=button(p,(i-1)%cols*(cw+10),y+math.floor((i-1)/cols)*(rh+8),cw,rh,"",13,panel,paper,function() K.openEarning(t[1]) end)
@@ -510,7 +511,7 @@ function Phone.client(c)
         s.CanvasPosition=Vector2.new(0,K.at or 0)
     end
     function pages.people(p,w,h)
-        tabs(p,w,"people",{{"gang","БАНДА"},{"swat","SWAT"},{"list","ЛЮДИ"},{"patrol","СЛУЖБА"},{"guests","ГОСТИ"},{"showcase","АВТО"}},50)
+        tabs(p,w,"people",{{"gang","БАНДА"},{"swat","SWAT"},{"list","ЛЮДИ"},{"guests","ГОСТИ"},{"showcase","АВТО"}},50)
         p=box(p,0,56,w,h-56,ink,1) h-=56
         if sub.people=="gang" then
             if G.gangs then G.gangs.page(p,w,h,{box=box,text=text,para=para,button=button,scroll=scroll,tall=tall,left=left,mid=mid,heavy=heavy,draw=function() if view and page=="people" and sub.people=="gang" then draw() end end,close=function() K.close() end,
@@ -926,7 +927,7 @@ function Phone.client(c)
             K.state=st
             if st.welcome=="pending" and not K.welcomed then
                 K.welcomed=true
-                tell({kind="task",title="ДОБРО ПОЖАЛОВАТЬ",text="Город открыт. В телефоне — свободная поездка, история Оскара и первые подработки.",mark="◆",color=mint})
+                tell({kind="task",title="ДОБРО ПОЖАЛОВАТЬ",text="Город открыт. В телефоне — свободная поездка, история Оскара, гонки и дела.",mark="◆",color=mint})
             end
             if before and view then
                 if before.welcome=="pending" and st.welcome~="pending" then
