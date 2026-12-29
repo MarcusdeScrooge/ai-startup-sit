@@ -8521,12 +8521,25 @@ local flat=0
     local hum=ch:FindFirstChildOfClass("Humanoid") hum.Health=40 local c1=pr.cash report("HILLS107 taco",S.eat(me),hum.Health,pr.cash-c1) assert(hum.Health>90 and pr.cash<c1) hum.Health=100
     pr.cash=cash0 pr.life.hills=life0 S.tick=tick0 S.race[me]=nil flow.enabled=true report("HILLS107 PASS")
   end)
+  guard("offroad132",function() -- R132: a street car knocked off a hill road lies on the slope, not in it and not over it
+    local X=R.origin local P=module("Hills").path G.limbo=false index=1 spawn() for k_,q_ in pairs({OnFoot=false,NoCar=false,InApartment=false,Wanted=0}) do player:SetAttribute(k_,q_) end flow.enabled=true
+    local done,bad,worst,hit={},0,0,0
+    for _,k in ipairs({150,230,310,390,470,540}) do local p=P[k] place({x=X+p.x,y=p.y,z=p.z,yaw=math.atan2(p.fx,-p.fz)}) v.y=p.y v.speed=0 v.failed=false flow.protect=flow.time+99
+      for i=1,300 do v.speed=0 v.x,v.z=X+p.x,p.z frames(1,1/60) if i%30==0 then task.wait() end end
+      local mine={} for _,a in ipairs(flow.cars) do if a.road and a.road.path and a.obj and not a.free and not a.wreck and #mine<4 and math.sqrt((a.x-v.x)^2+(a.z-v.z)^2)<700 then mine[#mine+1]=a end end
+      for i,a in ipairs(mine) do local side=i%2==0 and 1 or -1 hit+=1 flow:loosen_(a,{vx=math.cos(a.yaw)*side*(48+i*8)+math.sin(a.yaw)*30,vz=math.sin(a.yaw)*side*(48+i*8)-math.cos(a.yaw)*30,w=1,x=0,z=0}) a.wreck=true a.wreckUntil=flow.time+60 end
+      for i=1,330 do v.speed=0 v.x,v.z=X+p.x,p.z frames(1,1/60) if i%30==0 then task.wait() end end
+      for _,a in ipairs(mine) do if a.free and a.obj and a.obj.Parent then local g=R.space.sample(a.x,a.z) local off=a.y-g local cf=a.obj:GetPivot() local up=cf.UpVector local _,away=module("Hills").road(a.x-X,a.z) if not a.roll then worst=math.max(worst,math.abs(off)) if math.abs(off)>.6 or math.abs(cf.Y-a.y)>1.2 and not a.hidden then bad+=1 end end
+        done[#done+1]=1 report("OFFROAD132 at",k,string.format("over the ground %.2f, drawn at %.2f above, leans %.0f deg, moved %.0f, rest %.1f",off,cf.Y-g,math.deg(math.acos(math.clamp(up.Y,-1,1))),math.sqrt((a.x-a.free.x)^2+(a.z-a.free.z)^2),a.free.rest or -1),"rolled",a.roll~=nil,"hidden",a.hidden~=nil,"road y",string.format("%.1f",away or 0)) end end
+    end
+    report("OFFROAD132 knocked",hit,"looked at",#done,"wrong",bad,"worst",string.format("%.2f",worst)) assert(#done>=8 and bad==0) report("OFFROAD132 PASS")
+  end)
   guard("hillcops107",function() -- the police follows up the hills, the traffic drives there too
     local V=Vector3.new local X=R.origin local H_=module("Hills") local P=H_.path G.limbo=false index=1 spawn() player:SetAttribute("OnFoot",false) player:SetAttribute("NoCar",false) player:SetAttribute("InApartment",false) player:SetAttribute("Peace",nil) player:SetAttribute("Wanted",3)
     local k=150 local p=P[k] place({x=X+p.x,y=p.y,z=p.z,yaw=math.atan2(p.fx,-p.fz)}) v.y=p.y v.speed=0 street.stars=3 local best,by,bad,seen=1e9,0,0,0
     for i=1,60*75 do flow.protect=flow.time+9 v.failed=false local a=P[math.min(#P,k+3)] while k<560 and (v.x-X-P[k].x)*P[k].fx+(v.z-P[k].z)*P[k].fz>0 do k+=1 end v.speed=math.min(66,v.speed+1) v.yaw=math.atan2(a.x-(v.x-X),-(a.z-v.z)) v.travel=v.yaw frames(1,1/60) if i%60==0 then task.wait() player:SetAttribute("Wanted",3) for _,q in ipairs(street.cops) do local cv=q.v if cv and cv.z<-2300 then seen+=1 local h=(R.space.sample(cv.x,cv.z)) if math.abs(cv.y-h)>4 then bad+=1 end local d=math.sqrt((cv.x-v.x)^2+(cv.z-v.z)^2) if d<best then best,by=d,cv.y-v.y end end end end end
     report("HILLCOPS107 cops",#street.cops,"seen on the hills",seen,"off the ground",bad,"nearest",string.format("%.0f (height %.1f)",best,by),"he is at",k) player:SetAttribute("Wanted",0) street.stars=0
-    local on,off=0,0 for _,a in ipairs(flow.cars) do if a.road and a.road.path then on+=1 local h=H_.road(a.x-X,a.z) local _,y=H_.road(a.x-X,a.z) if h and h>0 or math.abs(a.y-(y or 99))>1.5 then off+=1 end end end report("HILLCOPS107 traffic on the hills",on,"wrong height or beside",off) assert(seen>4 and bad<=seen*.06 and best<60 and off==0) report("HILLCOPS107 PASS")
+    local on,off=0,0 for _,a in ipairs(flow.cars) do if a.road and a.road.path then on+=1 local h=H_.road(a.x-X,a.z) local _,y=H_.road(a.x-X,a.z) if a.free then local g=R.space.sample(a.x,a.z) if math.abs(a.y-g)>1.2 then off+=1 end elseif h and h>0 or math.abs(a.y-(y or 99))>1.5 then off+=1 end end end report("HILLCOPS107 traffic on the hills",on,"wrong height or beside",off) assert(seen>4 and bad<=seen*.06 and best<60 and off==0) report("HILLCOPS107 PASS")
   end)
   guard("burglar108",function() -- R108: a house is robbed from the lock to the fence, with noise, alarm, owner and safe
     local V=Vector3.new local X=R.origin local B=module("Burglar") local S,K,L=H.atelier.burglar,G.burglar,G.hills assert(S and K and L,"module missing") local pr=H.profile[me] local cash0,life0=pr.cash,pr.life.homes pr.life.homes=nil S.beat=function() end

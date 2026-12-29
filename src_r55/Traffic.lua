@@ -601,7 +601,7 @@ end
 if G.driverPool then G.driverPool:release(a)end
 a.driverState="alive"a.spilled=nil a.driverEpoch=(a.driverEpoch or 0)+1 a.driverSince=nil a.driverFrame=nil a.driverRetireAt=nil
         a.panicUntil=nil a.freezeUntil=nil a.sirenNear=nil a.lastAlert=alertSerial a.detourAt=nil
-        settle(a) a.curve=nil a.u=nil a.round=nil a.blocked=nil a.waited=0 a.idle=0 a.held=nil a.spinYaw=nil a.slideOff=nil a.placed=nil
+        settle(a) a.curve=nil a.u=nil a.round=nil a.blocked=nil a.waited=0 a.idle=0 a.held=nil a.spinYaw=nil a.slideOff=nil a.placed=nil a.bank=nil
         enter(a,e,sign,u)
         local i=chance:NextInteger(1,2) a.lane=a.lanes[i] a.desired=a.lane a.velocity=a.cruise*.7 a.goal=a.cruise a.refresh=0
     end
@@ -828,7 +828,7 @@ a.driverFrame=nil
 if unavailable(a)then a.desired=a.lane a.goal=0 end
         local damaged=a.guns~=nil or a.obj and dents[a.obj]~=nil
         a.hits=nil a.struck=nil a.spin=nil a.lastVel=nil a.wreckUntil=nil
-        a.wreck=nil a.spinYaw=nil a.free=nil a.slideOff=nil a.lean=nil a.guns=nil a.brakeLit=nil a.placed=nil a.roll=nil
+        a.wreck=nil a.spinYaw=nil a.free=nil a.slideOff=nil a.lean=nil a.guns=nil a.brakeLit=nil a.placed=nil a.roll=nil a.bank=nil
         a.cutF=nil a.cutR=nil a.dims=nil
         local lamps=a.obj and G.trafficSkins and G.trafficSkins[a.obj] if lamps then lamps.over=nil end
         if a.obj then
@@ -1719,7 +1719,7 @@ if b.kind~=0 and a.e and b.e==a.e and b.sign~=a.sign and not b.curve and not a.f
     end
     local function back(self,a)
         local f=a.free
-        a.free=nil
+        a.free=nil a.bank=nil
         a.velocity=math.max(0,a.velocity)
         a.cool=math.min(a.cool,self.time+.2)
     end
@@ -1810,6 +1810,25 @@ if b.kind~=0 and a.e and b.e==a.e and b.sign~=a.sign and not b.curve and not a.f
         return false
     end
     function flow:loosen(k) if k.out then loosen(self,k,k.out) k.out=nil self.loose=self.loose or {} if not k.listed then k.listed=true table.insert(self.loose,k) end end end
+    -- R132: a car knocked off a hill road keeps to the ground there (before, it kept the height of the road: buried in the slope or
+    -- hanging over it). It rides up and down the slope, falls where the ground drops away, and lies as the ground lies.
+    local function settleOn(a,f,dt)
+        local space=R.space if not space then return end
+        local function at(x,z,other) local g,kind=space.sample(x,z) return kind and kind~="water" and g or other end
+        if a.roll then f.y=a.roll.ground or f.y or a.y a.y=f.y a.bank=nil return end
+        local y=f.y or a.y local g=at(f.x,f.z,y)
+        f.vy=(f.vy or 0)-35*dt y+=f.vy*dt
+        if y<=g then y=g f.vy=0 end
+        f.y,a.y=y,y
+        if y-g>.4 then return end
+        local s,c=math.sin(f.yaw),math.cos(f.yaw)
+        local ahead=math.clamp((at(f.x+s*5,f.z-c*5,g)-at(f.x-s*5,f.z+c*5,g))/10,-.9,.9)
+        local side=math.clamp((at(f.x+c*3,f.z+s*3,g)-at(f.x-c*3,f.z-s*3,g))/6,-.7,.7)
+        local k=math.min(1,dt*12)
+        f.up=(f.up or a.grade or 0)+(ahead-(f.up or a.grade or 0))*k a.bank=(a.bank or 0)+(math.atan(side)-(a.bank or 0))*k
+        a.grade=f.up
+        if f.vx*f.vx+f.vz*f.vz>9 then f.vx-=35*(ahead*s+side*c)*dt f.vz-=35*(side*s-ahead*c)*dt end
+    end
     local function drift(self,dt,D,cars,lanes)
         for _,a in ipairs(cars) do
             local l=a.lean
@@ -1934,6 +1953,7 @@ if b.kind~=0 and a.e and b.e==a.e and b.sign~=a.sign and not b.curve and not a.f
                 a.spinYaw=D.turn(yaw-a.yaw) a.nose=nil
                 a.velocity=math.max(0,f.vx*math.sin(a.yaw)-f.vz*math.cos(a.yaw))
                 a.x,a.z,a.yaw=x,z,yaw
+                if z<-1560 then settleOn(a,f,dt) end
                 if a.kind==9 then
                     -- a rival catches his car and races on
                     if not a.wreck and f.t>.35 and math.abs(f.w)<.7 and math.abs(a.spinYaw)<.9 or f.t>2.4 then back(self,a) end
@@ -2207,11 +2227,11 @@ local moved=false
                         G.glideForget(a.obj) a.obj:PivotTo(at) a.driverFrame=at moved=true
                     end
                 else
-                    local px,py,pz,pw=a.x,a.y,a.z,a.yaw+(a.slant or 0)+(lean and (lean.r+lean.p)*.5 or 0)+(a.guns and a.guns.flatAt and a.guns.flatAt%1 or 0)
+                    local px,py,pz,pw=a.x,a.y,a.z,a.yaw+(a.slant or 0)+(lean and (lean.r+lean.p)*.5 or 0)+(a.guns and a.guns.flatAt and a.guns.flatAt%1 or 0)+(a.bank and a.grade*.5+a.bank*.3 or 0)
                     if fresh or math.abs(px-a.px)+math.abs(pz-a.pz)+math.abs(py-a.py)+math.abs(pw-a.pw)>.002 then
                         a.placed,a.px,a.py,a.pz,a.pw=a.obj,px,py,pz,pw
                         local fp,fr,fy=0,0,0 if a.guns and a.guns.flat then fp,fr,fy=G.flatPose(a.guns.flat) end
-                        local at=C(a.x,a.y+.055+(lean and lean.y or 0)+fy,a.z)*A(0,-a.yaw-(a.slant or 0),0)*A(math.atan(a.grade)+(lean and lean.p or 0)+fp,0,(lean and lean.r or 0)+fr)
+                        local at=C(a.x,a.y+.055+(lean and lean.y or 0)+fy,a.z)*A(0,-a.yaw-(a.slant or 0),0)*A(math.atan(a.grade)+(lean and lean.p or 0)+fp,0,(lean and lean.r or 0)+fr+(a.bank or 0))
                         if dents[a.obj] or a.guns or a.hits or a.kind==9 and a.wreck then G.glideForget(a.obj) a.obj:PivotTo(at) elseif G.glide(a.obj,at,nil,a.swings)==false then a.px=1e9 end
 a.driverFrame=at moved=true
                     end
