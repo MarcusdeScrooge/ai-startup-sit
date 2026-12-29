@@ -7,3 +7,4 @@ local ok2,perf=pcall(s.GetAsync,s,"perf")
 print("LOG perf",ok2,type(perf)=="table" and #perf or tostring(perf))
 if type(perf)=="table" then for i=math.max(1,#perf-25),#perf do print("LOG P "..game:GetService("HttpService"):JSONEncode(perf[i])) end end
 return "done"
+-- 1798574178
