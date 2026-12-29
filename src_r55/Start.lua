@@ -1,5 +1,5 @@
 -- R105. The first two minutes of somebody new: he sits in his car at once, fetches a debt from Vince, gets his first money within a minute,
--- then the police want him and his own car park is the way out. After that the whole city is open. No film, no lift, no menus before it.
+-- then the police want him and his own car park is the way out. After that the whole city is open. R135: first the film of the arrival (the owner misses it), which a tap skips, then the car.
 local Start={}
 local V,C=Vector3.new,CFrame.new
 local floor,ceil,min,max=math.floor,math.ceil,math.min,math.max
@@ -16,8 +16,14 @@ function Start.server(c)
     local function tell(p,...) if net then net:FireClient(p,...) end end
     function S.goal(p) local q=S.on[p] if not q then return end if q.step==1 then return V(R.origin+Start.DROP[1],0,Start.DROP[2]) end return c.gate(p) end
     local function show(p) local q=S.on[p] p:SetAttribute("Start",q and q.step or nil) if q then local g=S.goal(p) tell(p,"step",q.step,g) end end
+    S.film=setmetatable({},{__mode="k"})
     function S.arrive(p) -- true: he begins in the street and not at home
-        if S.on[p] then return false end if not c.fresh(p) then return false end
+        if S.on[p] or not c.fresh(p) then return false end
+        if c.film~=false then if not S.film[p] then S.film[p]=now() p:SetAttribute("StartFilm",true) end return false end -- at home, while his device shows him how he came here
+        return S.begin(p)
+    end
+    function S.begin(p)
+        S.film[p]=nil p:SetAttribute("StartFilm",nil) if S.on[p] then return false end
         c.mark(p) local f=Start.FROM if not c.give(p,Start.CAR,V(R.origin+f[1],.1,f[2]),f[3]) then return false end
         S.on[p]={step=1,t=now(),from=V(R.origin+f[1],0,f[2])} show(p) c.funnel(p,1,Start.STEPS[1]) return true
     end
@@ -30,6 +36,7 @@ function Start.server(c)
     end
     function S.tick()
         local t=now()
+        for p,at in pairs(S.film) do if not p.Parent then S.film[p]=nil elseif t-at>240 then S.begin(p) end end -- his device never came back from the film
         for p,q in pairs(S.on) do
             if not p.Parent then S.on[p]=nil else
                 local at=c.carAt[p] if p:GetAttribute("OnFoot") then local r=c.rootOf(p) at=r and r.Position end local g=S.goal(p)
@@ -42,7 +49,7 @@ function Start.server(c)
             end
         end
     end
-    net=Instance.new("RemoteEvent") net.Name="StartNet" net.Parent=c.store S.net=net net.OnServerEvent:Connect(function(p,op) if op=="skip" and S.on[p] then S.done(p,"skip") elseif op=="hello" then show(p) end end)
+    net=Instance.new("RemoteEvent") net.Name="StartNet" net.Parent=c.store S.net=net net.OnServerEvent:Connect(function(p,op) if op=="film" and S.film[p] then S.begin(p) elseif op=="skip" and S.on[p] then S.done(p,"skip") elseif op=="hello" then show(p) end end)
     if not c.still then task.spawn(function() while true do task.wait(.25) local ok,err=pcall(S.tick) if not ok then warn("[NYD] start: "..tostring(err)) task.wait(4) end end end) end
     return S
 end
@@ -67,11 +74,21 @@ function Start.client(c)
     local function free() c.go(nil) K.at=nil end
     function on.done(sum) free() c.chime() c.say("УШЛИ!  +"..cash(sum),"ЭТО ВАШ ПАРКИНГ, НАВЕРХУ ВАША КВАРТИРА",6,GREEN)
         task.delay(9,function() c.say("ГОРОД ОТКРЫТ","МАШИНЫ У ДЯДЮШКИ МО ОТ $9,000  •  ВСЁ НА КАРТЕ",6,AMBER) end)
-        task.delay(18,function() if G.story and player:GetAttribute("OnFoot") and (player:GetAttribute("Wanted") or 0)==0 and not street.menu then c.ask({name="StartFilm",title="Как вы попали в этот город?",sub="Фильм о прилёте, полторы минуты",yes="СМОТРЕТЬ",no="ПОТОМ",sec=16},function(yes) if yes then G.story.play(false) end end) end end)
+        task.delay(18,function() if G.story and not K.saw and player:GetAttribute("OnFoot") and (player:GetAttribute("Wanted") or 0)==0 and not street.menu then c.ask({name="StartFilm",title="Как вы попали в этот город?",sub="Фильм о прилёте, полторы минуты",yes="СМОТРЕТЬ",no="ПОТОМ",sec=16},function(yes) if yes then G.story.play(false) end end) end end)
     end
     function on.saved(sum) free() c.say("ВИНС ВАС ВЫТАЩИЛ","+"..cash(sum).."  •  В СЛЕДУЮЩИЙ РАЗ ЖМИТЕ БЫСТРЕЕ",6,AMBER) end
     function on.skip() free() c.say("ВЫ ДОМА","ГОРОД ОТКРЫТ  •  ВСЁ НА КАРТЕ И В ТЕЛЕФОНЕ",5,AMBER) end
     task.spawn(function() net=c.store:WaitForChild("StartNet",120) if net then net.OnClientEvent:Connect(function(op,...) if on[op] then on[op](...) end end) net:FireServer("hello") end end)
+    -- R135: called under the opening picture: black until the film runs, then the film, then his car
+    function K.film()
+        if K.filmed then return end K.filmed=true
+        task.spawn(function()
+            local t0=os.clock() c.veil(true,"",30)
+            repeat task.wait(.05) until G.story and G.story.can() or os.clock()-t0>14
+            local ran=G.story~=nil and player:GetAttribute("StartFilm")==true and G.story.play(false) if ran then G.story.shown=true K.saw=true c.veil(false) while G.story.playing do task.wait(.1) end end
+            c.veil(true,"",12) while not net do task.wait(.1) end net:FireServer("film")
+        end)
+    end
     function K.tick(dt)
         local yes=K.on() if gui.Enabled~=yes then gui.Enabled=yes c.ui:lean(yes) end if not yes then return end
         local vp=workspace.CurrentCamera.ViewportSize local k=math.clamp(min(vp.X/900,vp.Y/560),.6,1.3) local v=c.car() local n=player:GetAttribute("Start") local slow=v~=nil and math.abs(v.speed)<14

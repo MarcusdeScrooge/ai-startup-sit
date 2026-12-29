@@ -2939,7 +2939,39 @@ function Estate.server(c)
         if owns(p,id) then enter(p,id,f.data.house and not f.data.walk and "park" or "room") else away(p) walk(p,f.data.door*C(0,3.6,-7)) end
     end
     -- the first arrival and every return after a death or an arrest: at home
-    function E.arrive(p)
+    -- R135: one arrival at a time. The device says "ready" and the server has dressed the avatar: both used to bring him home, and the
+    -- second one took somebody new out of his first car again. spawned: this avatar has a place already, leave it there.
+    local arriving,settled,nowhere={},setmetatable({},{__mode="k"}),{}
+    local come
+    function E.arrive(p,spawned)
+        if spawned and settled[p]==p.Character then return end
+        if arriving[p] then arriving[p]="again" return end
+        for _=1,3 do
+            local ch=p.Character arriving[p]=true
+            local ok,err=pcall(come,p) if not ok then warn("[NYD] arrival: "..tostring(err)) end
+            if ok and ready[p] and profile[p] then settled[p]=ch end
+            local again=arriving[p]=="again" arriving[p]=nil
+            if not p.Parent or not again or p.Character==ch then return end
+        end
+    end
+    -- neither at the wheel nor on his feet nor in the studio: he sees nothing and can do nothing. Nobody stays there longer than this.
+    function E.lost(p)
+        if arriving[p] or not ready[p] or not profile[p] or p:GetAttribute("NoCar")~=true or p:GetAttribute("OnFoot") or p:GetAttribute("Studio") or p:GetAttribute("Ride") or p:GetAttribute("Jail") then return false end
+        local root,h=c.rootOf(p) return root~=nil and h~=nil and h.Health>0
+    end
+    function E.rescue(t)
+        for _,p in ipairs(c.players()) do
+            if not E.lost(p) then nowhere[p]=nil
+            elseif not nowhere[p] then nowhere[p]=t
+            elseif t-nowhere[p]>4 then
+                nowhere[p]=nil local r=c.rootOf(p)
+                task.spawn(error,string.format("[NYD] nowhere: flat %s, settled %s, height %.0f",tostring(p:GetAttribute("InApartment")),tostring(settled[p]==p.Character),r and r.Position.Y or 0),0) -- goes to the error log of the live game
+                task.spawn(E.arrive,p)
+            end
+        end
+    end
+    task.spawn(function() while true do task.wait(1) pcall(E.rescue,os.clock()) end end)
+    function come(p)
         if not ready[p] or not profile[p] then return end
         share(p) if c.belong and c.belong(p) then return end -- R104: to prison, or back to the base of the squad
         local id=p:GetAttribute("Home") or "studio"
@@ -2948,6 +2980,7 @@ function Estate.server(c)
             task.wait(.7)
             local root=c.rootOf(p)
             if not p.Parent or root and root.Position.Y>-100 then break end
+            if p:GetAttribute("NoCar")~=true or p:GetAttribute("Studio") then break end -- R135: he has driven off meanwhile; it dragged him back home out of his car
             p:SetAttribute("OnFoot",false) -- the parking of the avatar won the race: once more
         end
     end
@@ -3192,6 +3225,8 @@ function Estate.server(c)
     end
     function ops.out(p,id) -- from the studio straight into the street
         local f=flats[p:GetAttribute("Studio") or ""]
+        -- R135: a device that did not hear from the server in time shows its own studio; the way out of it was closed and the screen stayed black
+        if not f and not p:GetAttribute("OnFoot") and p:GetAttribute("NoCar") then f=flats[p:GetAttribute("Home") or "studio"] end
         local i,m=byId(id)
         if f and i and not m.hidden and owns(p,id) and owns(p,f.id) then dispatch(p,i,f.curb,f.yaw) end
     end
@@ -3256,7 +3291,7 @@ function Estate.server(c)
             return
         end
         if guestBlocked[op] and guests.isGuest(p) then note(p,"В ГОСТЯХ ПАРКИНГ И ТЮНИНГ НЕДОСТУПНЫ") return end
-        if op=="look" or op=="modlist" or op=="hop" or op=="bays" then pcall(fn,p,a,b,d) return end
+        if op=="ready" or op=="look" or op=="modlist" or op=="hop" or op=="bays" then pcall(fn,p,a,b,d) return end
         if busy[p] then
             -- The workshop has an actual pending purchase button. A rapid next request
             -- rejected by the existing lock must acknowledge that exact request, not spin 4s.
@@ -3272,7 +3307,7 @@ function Estate.server(c)
         if not ok then warn("[NYD] estate "..op..": "..tostring(err)) end
         task.delay(.4,function() busy[p]=nil end)
     end)
-    game:GetService("Players").PlayerRemoving:Connect(function(p) guests.reset(p) E.showcase.reset(p) ready[p]=nil busy[p]=nil guestAt[p]=nil end)
+    game:GetService("Players").PlayerRemoving:Connect(function(p) guests.reset(p) E.showcase.reset(p) ready[p]=nil busy[p]=nil guestAt[p]=nil arriving[p]=nil nowhere[p]=nil end)
     -- ---------- buildings
     -- who walks into the beach house is "at home" there; in its garden he is in the street like everybody (cars, prompts)
     task.spawn(function()
@@ -3427,8 +3462,8 @@ function Estate.client(c)
     local veil=Instance.new("Frame") veil.Size=UDim2.fromScale(1,1) veil.BackgroundColor3=Color3.fromRGB(6,8,11) veil.BorderSizePixel=0 veil.BackgroundTransparency=1 veil.Parent=gui
     local veilText=Instance.new("TextLabel") veilText.AnchorPoint=Vector2.new(.5,.5) veilText.Position=UDim2.fromScale(.5,.5) veilText.Size=UDim2.new(.9,0,0,110) veilText.TextWrapped=true veilText.LineHeight=1.5 veilText.BackgroundTransparency=1
     veilText.Font=Enum.Font.GothamBold veilText.TextSize=20 veilText.TextColor3=Color3.fromRGB(225,232,240) veilText.TextTransparency=1 veilText.Text="" veilText.Parent=veil
-    local veilTo,veilNow=0,0
-    function E.veil(on,text) veilTo=on and 1 or 0 if on then veilNow=1 veilText.Text=text or "" veil.BackgroundTransparency=0 veilText.TextTransparency=0 end end
+    local veilTo,veilNow,veilAt=0,0,0
+    function E.veil(on,text,hold) veilTo=on and 1 or 0 veilAt=os.clock()+(hold or 12) if on then veilNow=1 veilText.Text=text or "" veil.BackgroundTransparency=0 veilText.TextTransparency=0 end end
     -- Lightweight, non-blocking consent card. It never opens a full-screen menu or changes camera/input.
     local invite,permit,visitRoute,previousRoute,previousManual
     E.guestState={pending=0,active=0,notice=""}
@@ -3848,6 +3883,7 @@ function Estate.client(c)
     local nextLook,refresh=0,true
     for _,name in ipairs({"InParking","InApartment","Owned","Paints","Mods","NYDOwnDriving","NoCar"}) do player:GetAttributeChangedSignal(name):Connect(function() sight(true) refresh=true end) end
     function E.tick(dt)
+        if veilTo==1 and os.clock()>veilAt then veilTo=0 ui:message("СЕРВЕР НЕ ОТВЕТИЛ  •  ПОПРОБУЙТЕ ЕЩЁ РАЗ",4,c.now()) end -- R135: black for ever is never right
         if veilNow~=veilTo then
             veilNow=veilTo>veilNow and 1 or math.max(0,veilNow-dt*2.6)
             veil.BackgroundTransparency=1-veilNow veilText.TextTransparency=1-veilNow
@@ -10423,9 +10459,12 @@ local Opening={}
 function Opening.new(G,player)
     local gui=Instance.new("ScreenGui") gui.Name="NYDOpening" gui.IgnoreGuiInset=true gui.ResetOnSpawn=false gui.DisplayOrder=300 gui.ZIndexBehavior=Enum.ZIndexBehavior.Sibling
     local root=Instance.new("CanvasGroup") root.Size=UDim2.fromScale(1,1) root.BorderSizePixel=0 root.BackgroundColor3=Color3.new(1,1,1) root.Parent=gui
+    pcall(function() gui.ScreenInsets=Enum.ScreenInsets.None end) -- R135: on a phone with a notch the room behind showed at both sides
     local rgb=Color3.fromRGB
     local sky=Instance.new("UIGradient") sky.Rotation=90
-    sky.Color=ColorSequence.new({ColorSequenceKeypoint.new(0,rgb(18,24,48)),ColorSequenceKeypoint.new(.34,rgb(58,56,98)),ColorSequenceKeypoint.new(.58,rgb(164,98,104)),ColorSequenceKeypoint.new(.76,rgb(240,164,106)),ColorSequenceKeypoint.new(1,rgb(255,206,142))}) sky.Parent=root
+    sky.Color=ColorSequence.new({ColorSequenceKeypoint.new(0,rgb(18,24,48)),ColorSequenceKeypoint.new(.34,rgb(58,56,98)),ColorSequenceKeypoint.new(.58,rgb(164,98,104)),ColorSequenceKeypoint.new(.76,rgb(240,164,106)),ColorSequenceKeypoint.new(1,rgb(255,206,142))})
+    -- R135: a gradient on the group colours everything in it: the title had the colour of the sky and could not be read
+    local back=Instance.new("Frame") back.Size=UDim2.fromScale(1,1) back.BorderSizePixel=0 back.BackgroundColor3=Color3.new(1,1,1) back.ZIndex=0 back.Parent=root sky.Parent=back
     local function box(parent,x,y,w,h,color,z,round)
         local f=Instance.new("Frame") f.BorderSizePixel=0 f.Position=UDim2.fromScale(x,y) f.Size=UDim2.fromScale(w,h) f.BackgroundColor3=color f.ZIndex=z or 1
         if round then local c=Instance.new("UICorner") c.CornerRadius=UDim.new(1,0) c.Parent=f end
@@ -10461,11 +10500,13 @@ function Opening.new(G,player)
     end
     text(.235,.12,"NEW YORK: NO RULES",Enum.Font.GothamBlack,72)
     text(.325,.04,"М А Н Х Э Т Т Е Н",Enum.Font.GothamMedium,20,.18)
+    local status=text(.975,.035,"СТРОИМ ГОРОД",Enum.Font.GothamMedium,15,.2)
     local rail=box(root,.5,.95,.22,.004,rgb(255,255,255),8) rail.AnchorPoint=Vector2.new(.5,.5) rail.BackgroundTransparency=.82
     local fill=box(rail,0,0,0,1,rgb(255,214,142),9)
     for i=#windows,2,-1 do local j=rnd:NextInteger(1,i) windows[i],windows[j]=windows[j],windows[i] end
     gui.Parent=player:WaitForChild("PlayerGui")
     local O={gui=gui}
+    function O.say(t) if not O.done then status.Text=t end end
     local lit,at=0,0
     function O.progress(f)
         if O.done then return end
@@ -10484,6 +10525,35 @@ function Opening.new(G,player)
         end
     end
     return O
+end
+-- R135: what the player will see first is fetched before he is let in: the shapes and pictures around the given places, nearest first.
+-- Never longer than cap seconds: on a slow line the rest comes while he plays. said(share) is called as it goes.
+function Opening.warm(places,reach,cap,said)
+    local t0=os.clock() local found,seen={},{}
+    local function add(p,key,d) if key~="" and key~="|" then local o=seen[key] if not o then o={p=p,d=d} seen[key]=o found[#found+1]=o elseif d<o.d then o.p,o.d=p,d end end end
+    local n=0
+    for _,p in ipairs(workspace:GetDescendants()) do
+        n+=1 if n%4000==0 then task.wait() if os.clock()-t0>cap*.4 then break end end
+        if p:IsA("MeshPart") and p.Transparency<1 then
+            local d=1e9 for i,at in ipairs(places) do d=math.min(d,(p.Position-at).Magnitude-p.Size.Magnitude*.5+(i-1)*60) end
+            if d<reach then add(p,p.MeshId.."|"..p.TextureID,d) end -- its SurfaceAppearance comes with it
+        elseif p:IsA("Decal") and p.Transparency<1 then
+            local h=p.Parent if h and h:IsA("BasePart") then local d=1e9 for _,at in ipairs(places) do d=math.min(d,(h.Position-at).Magnitude) end if d<reach*.7 then add(p,p.Texture,d) end end
+        end
+    end
+    table.sort(found,function(a,b) return a.d<b.d end)
+    while #found>420 do table.remove(found) end
+    local total,done,turn,open=#found,0,0,0 local provider=game:GetService("ContentProvider")
+    for _=1,6 do open+=1 task.spawn(function()
+        while turn<total and os.clock()-t0<cap do
+            local list={} for _=1,6 do turn+=1 if found[turn] then list[#list+1]=found[turn].p end end
+            pcall(function() provider:PreloadAsync(list) end) done+=#list
+        end
+        open-=1
+    end) end
+    while open>0 and os.clock()-t0<cap do if said then said(total>0 and done/total or 1) end task.wait(.1) end
+    if said then said(1) end
+    return done,total,os.clock()-t0
 end
 return Opening
 ]]></ProtectedString>
@@ -18419,7 +18489,7 @@ function Story.client(c)
     local K={playing=false,shots=Story.shots}
     local X=R.origin
     local pool=G.driverPool
-    local gui=Instance.new("ScreenGui") gui.Name="NYDStory" gui.ResetOnSpawn=false gui.IgnoreGuiInset=true gui.DisplayOrder=250 gui.Enabled=false gui.ZIndexBehavior=Enum.ZIndexBehavior.Sibling
+    local gui=Instance.new("ScreenGui") gui.Name="NYDStory" gui.ResetOnSpawn=false gui.IgnoreGuiInset=true pcall(function() gui.ScreenInsets=Enum.ScreenInsets.None end) gui.DisplayOrder=250 gui.Enabled=false gui.ZIndexBehavior=Enum.ZIndexBehavior.Sibling
     local paper,amber=Color3.fromRGB(245,250,252),Color3.fromRGB(254,172,69)
     local function band(top) local b=Instance.new("Frame") b.BorderSizePixel=0 b.BackgroundColor3=Color3.new() b.AnchorPoint=Vector2.new(0,top and 0 or 1) b.Position=UDim2.fromScale(0,top and 0 or 1) b.Size=UDim2.fromScale(1,.1) b.ZIndex=2 b.Parent=gui return b end
     band(true) band(false)
@@ -18674,7 +18744,7 @@ function Story.client(c)
     end
     function K.tick() -- every ordinary frame: is somebody new here
         local st=G.career and G.career.state
-        if st and st.arrival and not K.shown and K.can() then K.shown=true K.play(true) end
+        if st and st.arrival and not K.shown and player:GetAttribute("StartFilm")==nil and player:GetAttribute("Start")==nil and K.can() then K.shown=true K.play(true) end
     end
     player.CharacterRemoving:Connect(function() if run then stop("gone") end end)
     K.now=function() return run end
@@ -27385,7 +27455,7 @@ return Gold
         <Properties>
           <string name="Name">Start</string>
           <ProtectedString name="Source"><![CDATA[-- R105. The first two minutes of somebody new: he sits in his car at once, fetches a debt from Vince, gets his first money within a minute,
--- then the police want him and his own car park is the way out. After that the whole city is open. No film, no lift, no menus before it.
+-- then the police want him and his own car park is the way out. After that the whole city is open. R135: first the film of the arrival (the owner misses it), which a tap skips, then the car.
 local Start={}
 local V,C=Vector3.new,CFrame.new
 local floor,ceil,min,max=math.floor,math.ceil,math.min,math.max
@@ -27402,8 +27472,14 @@ function Start.server(c)
     local function tell(p,...) if net then net:FireClient(p,...) end end
     function S.goal(p) local q=S.on[p] if not q then return end if q.step==1 then return V(R.origin+Start.DROP[1],0,Start.DROP[2]) end return c.gate(p) end
     local function show(p) local q=S.on[p] p:SetAttribute("Start",q and q.step or nil) if q then local g=S.goal(p) tell(p,"step",q.step,g) end end
+    S.film=setmetatable({},{__mode="k"})
     function S.arrive(p) -- true: he begins in the street and not at home
-        if S.on[p] then return false end if not c.fresh(p) then return false end
+        if S.on[p] or not c.fresh(p) then return false end
+        if c.film~=false then if not S.film[p] then S.film[p]=now() p:SetAttribute("StartFilm",true) end return false end -- at home, while his device shows him how he came here
+        return S.begin(p)
+    end
+    function S.begin(p)
+        S.film[p]=nil p:SetAttribute("StartFilm",nil) if S.on[p] then return false end
         c.mark(p) local f=Start.FROM if not c.give(p,Start.CAR,V(R.origin+f[1],.1,f[2]),f[3]) then return false end
         S.on[p]={step=1,t=now(),from=V(R.origin+f[1],0,f[2])} show(p) c.funnel(p,1,Start.STEPS[1]) return true
     end
@@ -27416,6 +27492,7 @@ function Start.server(c)
     end
     function S.tick()
         local t=now()
+        for p,at in pairs(S.film) do if not p.Parent then S.film[p]=nil elseif t-at>240 then S.begin(p) end end -- his device never came back from the film
         for p,q in pairs(S.on) do
             if not p.Parent then S.on[p]=nil else
                 local at=c.carAt[p] if p:GetAttribute("OnFoot") then local r=c.rootOf(p) at=r and r.Position end local g=S.goal(p)
@@ -27428,7 +27505,7 @@ function Start.server(c)
             end
         end
     end
-    net=Instance.new("RemoteEvent") net.Name="StartNet" net.Parent=c.store S.net=net net.OnServerEvent:Connect(function(p,op) if op=="skip" and S.on[p] then S.done(p,"skip") elseif op=="hello" then show(p) end end)
+    net=Instance.new("RemoteEvent") net.Name="StartNet" net.Parent=c.store S.net=net net.OnServerEvent:Connect(function(p,op) if op=="film" and S.film[p] then S.begin(p) elseif op=="skip" and S.on[p] then S.done(p,"skip") elseif op=="hello" then show(p) end end)
     if not c.still then task.spawn(function() while true do task.wait(.25) local ok,err=pcall(S.tick) if not ok then warn("[NYD] start: "..tostring(err)) task.wait(4) end end end) end
     return S
 end
@@ -27453,11 +27530,21 @@ function Start.client(c)
     local function free() c.go(nil) K.at=nil end
     function on.done(sum) free() c.chime() c.say("УШЛИ!  +"..cash(sum),"ЭТО ВАШ ПАРКИНГ, НАВЕРХУ ВАША КВАРТИРА",6,GREEN)
         task.delay(9,function() c.say("ГОРОД ОТКРЫТ","МАШИНЫ У ДЯДЮШКИ МО ОТ $9,000  •  ВСЁ НА КАРТЕ",6,AMBER) end)
-        task.delay(18,function() if G.story and player:GetAttribute("OnFoot") and (player:GetAttribute("Wanted") or 0)==0 and not street.menu then c.ask({name="StartFilm",title="Как вы попали в этот город?",sub="Фильм о прилёте, полторы минуты",yes="СМОТРЕТЬ",no="ПОТОМ",sec=16},function(yes) if yes then G.story.play(false) end end) end end)
+        task.delay(18,function() if G.story and not K.saw and player:GetAttribute("OnFoot") and (player:GetAttribute("Wanted") or 0)==0 and not street.menu then c.ask({name="StartFilm",title="Как вы попали в этот город?",sub="Фильм о прилёте, полторы минуты",yes="СМОТРЕТЬ",no="ПОТОМ",sec=16},function(yes) if yes then G.story.play(false) end end) end end)
     end
     function on.saved(sum) free() c.say("ВИНС ВАС ВЫТАЩИЛ","+"..cash(sum).."  •  В СЛЕДУЮЩИЙ РАЗ ЖМИТЕ БЫСТРЕЕ",6,AMBER) end
     function on.skip() free() c.say("ВЫ ДОМА","ГОРОД ОТКРЫТ  •  ВСЁ НА КАРТЕ И В ТЕЛЕФОНЕ",5,AMBER) end
     task.spawn(function() net=c.store:WaitForChild("StartNet",120) if net then net.OnClientEvent:Connect(function(op,...) if on[op] then on[op](...) end end) net:FireServer("hello") end end)
+    -- R135: called under the opening picture: black until the film runs, then the film, then his car
+    function K.film()
+        if K.filmed then return end K.filmed=true
+        task.spawn(function()
+            local t0=os.clock() c.veil(true,"",30)
+            repeat task.wait(.05) until G.story and G.story.can() or os.clock()-t0>14
+            local ran=G.story~=nil and player:GetAttribute("StartFilm")==true and G.story.play(false) if ran then G.story.shown=true K.saw=true c.veil(false) while G.story.playing do task.wait(.1) end end
+            c.veil(true,"",12) while not net do task.wait(.1) end net:FireServer("film")
+        end)
+    end
     function K.tick(dt)
         local yes=K.on() if gui.Enabled~=yes then gui.Enabled=yes c.ui:lean(yes) end if not yes then return end
         local vp=workspace.CurrentCamera.ViewportSize local k=math.clamp(min(vp.X/900,vp.Y/560),.6,1.3) local v=c.car() local n=player:GetAttribute("Start") local slow=v~=nil and math.abs(v.speed)<14
@@ -47973,7 +48060,7 @@ local function arm(p,character)
             bust(p,"wasted")
         end)
     end
-    if Atelier.estate then task.spawn(function() task.wait(.25) if p.Character==character then Atelier.estate.arrive(p) end end) end
+    if Atelier.estate then task.spawn(function() task.wait(.25) if p.Character==character then Atelier.estate.arrive(p,true) end end) end
 end
 local function hooked(p)
     p:SetAttribute("Wanted",p:GetAttribute("Wanted") or 0)
@@ -49194,7 +49281,7 @@ local mix=G.testMix.create(game:GetService("SoundService"))
 local scene=workspace:WaitForChild("ApexWorld")
 local ny=G.group(scene,"Manhattan")
 local venueModule=module("Venues")
-local district=module("Midtown").build(G,R,ny,function(f)ui:progress(f)end)
+local district=module("Midtown").build(G,R,ny,function(f)ui:progress(f*.6)end)
 local function show(x,z,initial,ax,az)
     ny.Parent=scene
     district(x,z,initial,ax,az)
@@ -50262,7 +50349,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-18) versionTag.TextSize=9 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R134" versionTag.Parent=hud
+versionTag.Text="NYD R135" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -51450,7 +51537,7 @@ do local ok,res=pcall(function() return module("Garage").client({G=G,R=R,player=
     bay=function(f,k) local E=module("Estate") return E.room(f)*E.bay(k) end}) end) if ok then G.garage=res else warn("[NYD] garage: "..tostring(res)) end end -- R116
 do local ok,res=pcall(function() return module("Burglar").client({Atlas=module("Atlas"),G=G,R=R,player=player,street=street,Park=module("LunaPark"),Rooms=module("Rooms"),Peds=module("Peds"),store=root,input=input,say=function(a,b,s,k) if street.on then arms.say(a,b,s,k) else ui:message(b and a.."  •  "..b or a,s or 3,now) end end,chime=function() mix:chime() end,go=function(q) if G.life then pcall(G.life.go,q,q~=nil) end end,
     carPos=function() if player:GetAttribute("NoCar") then return nil end return Vector3.new(v.x,v.y or 0,v.z),v.yaw end,fences=(function() local t={} for _,s in ipairs(module("Life").spots(R)) do if s.kind=="fence" then t[#t+1]=s.p end end return t end)()}) end) if ok then G.burglar=res else warn("[NYD] burglar: "..tostring(res)) end end -- R108
-do local ok,res=pcall(function() return module("Start").client({G=G,R=R,player=player,street=street,ui=ui,store=root,input=input,say=function(a,b,s,k) if street.on then arms.say(a,b,s,k) else ui:message(b and a.."  •  "..b or a,s or 3,now) end end,chime=function() mix:chime() end,go=function(q) if G.life then pcall(G.life.go,q,q~=nil) end end,ask=G.ask2,
+do local ok,res=pcall(function() return module("Start").client({veil=function(on,t,s) if G.estate then G.estate.veil(on,t,s) end end,G=G,R=R,player=player,street=street,ui=ui,store=root,input=input,say=function(a,b,s,k) if street.on then arms.say(a,b,s,k) else ui:message(b and a.."  •  "..b or a,s or 3,now) end end,chime=function() mix:chime() end,go=function(q) if G.life then pcall(G.life.go,q,q~=nil) end end,ask=G.ask2,
     car=function() return not garage and not visiting and not G.limbo and not street.on and v or nil end}) end) if ok then G.start=res else warn("[NYD] start: "..tostring(res)) end end -- R105
 do local ok,res=pcall(function() return module("Gold").client({G=G,R=R,D=D,player=player,street=street,flow=flow,store=root,scene=scene,Chase=module("Chase"),say=function(a,b,s,k) if street.on then arms.say(a,b,s,k) else ui:message(b and a.."  •  "..b or a,s or 3,now) end end,row=function(t) if G.gangs then G.gangs.row(t) end end,chime=function() mix:chime() end,
     officer=function() return G.swat~=nil and G.swat.on() end,car=function() return not garage and not visiting and not G.limbo and not street.on and v or nil end}) end) if ok then G.gold=res else warn("[NYD] gold: "..tostring(res)) end end -- R105
@@ -51596,9 +51683,24 @@ task.spawn(function()
         if rn then module("Radio").client({G=G,ui=ui,player=player,net=rn,now=function() return now end,state=function() return garage,visiting end}) end
     end)
     if not ok then warn("[NYD] homes: "..tostring(err)) end
-    local t0=os.clock()
-    repeat task.wait(.1) until street.on or os.clock()-t0>(ok and 22 or 1)
-    if not street.on and G.limbo then toGarage() end -- the server did not answer: the old start from the studio
+    -- R135: he is let in when he has a place (on his feet at home, or at the wheel) and what stands around it has come
+    local t0=os.clock() local O=G.opening local function say(t) if O and O.say then O.say(t) end end say("ГОТОВИМ ВАШЕ МЕСТО")
+    repeat
+        task.wait(.1)
+        if player:GetAttribute("OnFoot")==true and not street.on then setFoot(true) end -- the news of it may have come before anybody listened
+        local t=os.clock()-t0 ui:progress(.6+.1*math.min(1,t/6)) if t>7 then say("СЕРВЕР ОТВЕЧАЕТ ДОЛЬШЕ ОБЫЧНОГО") end
+    until street.on or not G.limbo or os.clock()-t0>(ok and 30 or 1)
+    if not street.on and G.limbo then
+        task.spawn(error,string.format("[NYD] no place after %.0f s: foot %s, no car %s, flat %s, ping %.2f",os.clock()-t0,tostring(player:GetAttribute("OnFoot")),tostring(player:GetAttribute("NoCar")),tostring(player:GetAttribute("InApartment")),player:GetNetworkPing()),0)
+        toGarage() -- the server did not answer: the old start from the studio
+    end
+    do
+        local _,hrp=character() local places={} local film=player:GetAttribute("StartFilm")==true
+        if street.on and hrp then places[1]=hrp.Position elseif not garage and v then places[1]=Vector3.new(v.x,v.y or 0,v.z) end
+        if film and G.story then places[#places+1]=Vector3.new(R.origin+3300,20,1500) end
+        if #places>0 then G.safe("warm",module("Opening").warm,places,street.on and not film and 170 or 300,8,function(k) ui:progress(.7+.29*k) say("ЗАГРУЖАЕМ УЛИЦЫ И МАШИНЫ   "..math.floor(k*100).." %") end) end
+        if film and G.start then G.start.film() end
+    end
     ui:progress(1)
     if street.on and not (G.career and G.career.guiding()) then
         for _,tip in ipairs({{1,"ДОБРО ПОЖАЛОВАТЬ ДОМОЙ"},{5,"ЛИФТ ВНИЗ   •   ТАМ ВАШ ПАРКИНГ С МАШИНАМИ"},{40,"КАРТА ГОРОДА — НАЖМИТЕ НА КРУГЛЫЙ РАДАР"}}) do
@@ -51715,6 +51817,11 @@ print("[NYD] Ready",#R.edges,"road segments",#Motors,"cars")
       </Item>
     </Item>
   </Item>
+
+
+
+
+
 
 
 

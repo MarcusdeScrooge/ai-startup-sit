@@ -1169,7 +1169,39 @@ function Estate.server(c)
         if owns(p,id) then enter(p,id,f.data.house and not f.data.walk and "park" or "room") else away(p) walk(p,f.data.door*C(0,3.6,-7)) end
     end
     -- the first arrival and every return after a death or an arrest: at home
-    function E.arrive(p)
+    -- R135: one arrival at a time. The device says "ready" and the server has dressed the avatar: both used to bring him home, and the
+    -- second one took somebody new out of his first car again. spawned: this avatar has a place already, leave it there.
+    local arriving,settled,nowhere={},setmetatable({},{__mode="k"}),{}
+    local come
+    function E.arrive(p,spawned)
+        if spawned and settled[p]==p.Character then return end
+        if arriving[p] then arriving[p]="again" return end
+        for _=1,3 do
+            local ch=p.Character arriving[p]=true
+            local ok,err=pcall(come,p) if not ok then warn("[NYD] arrival: "..tostring(err)) end
+            if ok and ready[p] and profile[p] then settled[p]=ch end
+            local again=arriving[p]=="again" arriving[p]=nil
+            if not p.Parent or not again or p.Character==ch then return end
+        end
+    end
+    -- neither at the wheel nor on his feet nor in the studio: he sees nothing and can do nothing. Nobody stays there longer than this.
+    function E.lost(p)
+        if arriving[p] or not ready[p] or not profile[p] or p:GetAttribute("NoCar")~=true or p:GetAttribute("OnFoot") or p:GetAttribute("Studio") or p:GetAttribute("Ride") or p:GetAttribute("Jail") then return false end
+        local root,h=c.rootOf(p) return root~=nil and h~=nil and h.Health>0
+    end
+    function E.rescue(t)
+        for _,p in ipairs(c.players()) do
+            if not E.lost(p) then nowhere[p]=nil
+            elseif not nowhere[p] then nowhere[p]=t
+            elseif t-nowhere[p]>4 then
+                nowhere[p]=nil local r=c.rootOf(p)
+                task.spawn(error,string.format("[NYD] nowhere: flat %s, settled %s, height %.0f",tostring(p:GetAttribute("InApartment")),tostring(settled[p]==p.Character),r and r.Position.Y or 0),0) -- goes to the error log of the live game
+                task.spawn(E.arrive,p)
+            end
+        end
+    end
+    task.spawn(function() while true do task.wait(1) pcall(E.rescue,os.clock()) end end)
+    function come(p)
         if not ready[p] or not profile[p] then return end
         share(p) if c.belong and c.belong(p) then return end -- R104: to prison, or back to the base of the squad
         local id=p:GetAttribute("Home") or "studio"
@@ -1178,6 +1210,7 @@ function Estate.server(c)
             task.wait(.7)
             local root=c.rootOf(p)
             if not p.Parent or root and root.Position.Y>-100 then break end
+            if p:GetAttribute("NoCar")~=true or p:GetAttribute("Studio") then break end -- R135: he has driven off meanwhile; it dragged him back home out of his car
             p:SetAttribute("OnFoot",false) -- the parking of the avatar won the race: once more
         end
     end
@@ -1422,6 +1455,8 @@ function Estate.server(c)
     end
     function ops.out(p,id) -- from the studio straight into the street
         local f=flats[p:GetAttribute("Studio") or ""]
+        -- R135: a device that did not hear from the server in time shows its own studio; the way out of it was closed and the screen stayed black
+        if not f and not p:GetAttribute("OnFoot") and p:GetAttribute("NoCar") then f=flats[p:GetAttribute("Home") or "studio"] end
         local i,m=byId(id)
         if f and i and not m.hidden and owns(p,id) and owns(p,f.id) then dispatch(p,i,f.curb,f.yaw) end
     end
@@ -1486,7 +1521,7 @@ function Estate.server(c)
             return
         end
         if guestBlocked[op] and guests.isGuest(p) then note(p,"В ГОСТЯХ ПАРКИНГ И ТЮНИНГ НЕДОСТУПНЫ") return end
-        if op=="look" or op=="modlist" or op=="hop" or op=="bays" then pcall(fn,p,a,b,d) return end
+        if op=="ready" or op=="look" or op=="modlist" or op=="hop" or op=="bays" then pcall(fn,p,a,b,d) return end
         if busy[p] then
             -- The workshop has an actual pending purchase button. A rapid next request
             -- rejected by the existing lock must acknowledge that exact request, not spin 4s.
@@ -1502,7 +1537,7 @@ function Estate.server(c)
         if not ok then warn("[NYD] estate "..op..": "..tostring(err)) end
         task.delay(.4,function() busy[p]=nil end)
     end)
-    game:GetService("Players").PlayerRemoving:Connect(function(p) guests.reset(p) E.showcase.reset(p) ready[p]=nil busy[p]=nil guestAt[p]=nil end)
+    game:GetService("Players").PlayerRemoving:Connect(function(p) guests.reset(p) E.showcase.reset(p) ready[p]=nil busy[p]=nil guestAt[p]=nil arriving[p]=nil nowhere[p]=nil end)
     -- ---------- buildings
     -- who walks into the beach house is "at home" there; in its garden he is in the street like everybody (cars, prompts)
     task.spawn(function()
@@ -1657,8 +1692,8 @@ function Estate.client(c)
     local veil=Instance.new("Frame") veil.Size=UDim2.fromScale(1,1) veil.BackgroundColor3=Color3.fromRGB(6,8,11) veil.BorderSizePixel=0 veil.BackgroundTransparency=1 veil.Parent=gui
     local veilText=Instance.new("TextLabel") veilText.AnchorPoint=Vector2.new(.5,.5) veilText.Position=UDim2.fromScale(.5,.5) veilText.Size=UDim2.new(.9,0,0,110) veilText.TextWrapped=true veilText.LineHeight=1.5 veilText.BackgroundTransparency=1
     veilText.Font=Enum.Font.GothamBold veilText.TextSize=20 veilText.TextColor3=Color3.fromRGB(225,232,240) veilText.TextTransparency=1 veilText.Text="" veilText.Parent=veil
-    local veilTo,veilNow=0,0
-    function E.veil(on,text) veilTo=on and 1 or 0 if on then veilNow=1 veilText.Text=text or "" veil.BackgroundTransparency=0 veilText.TextTransparency=0 end end
+    local veilTo,veilNow,veilAt=0,0,0
+    function E.veil(on,text,hold) veilTo=on and 1 or 0 veilAt=os.clock()+(hold or 12) if on then veilNow=1 veilText.Text=text or "" veil.BackgroundTransparency=0 veilText.TextTransparency=0 end end
     -- Lightweight, non-blocking consent card. It never opens a full-screen menu or changes camera/input.
     local invite,permit,visitRoute,previousRoute,previousManual
     E.guestState={pending=0,active=0,notice=""}
@@ -2078,6 +2113,7 @@ function Estate.client(c)
     local nextLook,refresh=0,true
     for _,name in ipairs({"InParking","InApartment","Owned","Paints","Mods","NYDOwnDriving","NoCar"}) do player:GetAttributeChangedSignal(name):Connect(function() sight(true) refresh=true end) end
     function E.tick(dt)
+        if veilTo==1 and os.clock()>veilAt then veilTo=0 ui:message("СЕРВЕР НЕ ОТВЕТИЛ  •  ПОПРОБУЙТЕ ЕЩЁ РАЗ",4,c.now()) end -- R135: black for ever is never right
         if veilNow~=veilTo then
             veilNow=veilTo>veilNow and 1 or math.max(0,veilNow-dt*2.6)
             veil.BackgroundTransparency=1-veilNow veilText.TextTransparency=1-veilNow

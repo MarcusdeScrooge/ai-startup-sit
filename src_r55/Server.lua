@@ -1114,7 +1114,7 @@ local function arm(p,character)
             bust(p,"wasted")
         end)
     end
-    if Atelier.estate then task.spawn(function() task.wait(.25) if p.Character==character then Atelier.estate.arrive(p) end end) end
+    if Atelier.estate then task.spawn(function() task.wait(.25) if p.Character==character then Atelier.estate.arrive(p,true) end end) end
 end
 local function hooked(p)
     p:SetAttribute("Wanted",p:GetAttribute("Wanted") or 0)

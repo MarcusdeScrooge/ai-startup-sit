@@ -151,7 +151,7 @@ local mix=G.testMix.create(game:GetService("SoundService"))
 local scene=workspace:WaitForChild("ApexWorld")
 local ny=G.group(scene,"Manhattan")
 local venueModule=module("Venues")
-local district=module("Midtown").build(G,R,ny,function(f)ui:progress(f)end)
+local district=module("Midtown").build(G,R,ny,function(f)ui:progress(f*.6)end)
 local function show(x,z,initial,ax,az)
     ny.Parent=scene
     district(x,z,initial,ax,az)
@@ -1219,7 +1219,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-18) versionTag.TextSize=9 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R134" versionTag.Parent=hud
+versionTag.Text="NYD R135" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -2407,7 +2407,7 @@ do local ok,res=pcall(function() return module("Garage").client({G=G,R=R,player=
     bay=function(f,k) local E=module("Estate") return E.room(f)*E.bay(k) end}) end) if ok then G.garage=res else warn("[NYD] garage: "..tostring(res)) end end -- R116
 do local ok,res=pcall(function() return module("Burglar").client({Atlas=module("Atlas"),G=G,R=R,player=player,street=street,Park=module("LunaPark"),Rooms=module("Rooms"),Peds=module("Peds"),store=root,input=input,say=function(a,b,s,k) if street.on then arms.say(a,b,s,k) else ui:message(b and a.."  •  "..b or a,s or 3,now) end end,chime=function() mix:chime() end,go=function(q) if G.life then pcall(G.life.go,q,q~=nil) end end,
     carPos=function() if player:GetAttribute("NoCar") then return nil end return Vector3.new(v.x,v.y or 0,v.z),v.yaw end,fences=(function() local t={} for _,s in ipairs(module("Life").spots(R)) do if s.kind=="fence" then t[#t+1]=s.p end end return t end)()}) end) if ok then G.burglar=res else warn("[NYD] burglar: "..tostring(res)) end end -- R108
-do local ok,res=pcall(function() return module("Start").client({G=G,R=R,player=player,street=street,ui=ui,store=root,input=input,say=function(a,b,s,k) if street.on then arms.say(a,b,s,k) else ui:message(b and a.."  •  "..b or a,s or 3,now) end end,chime=function() mix:chime() end,go=function(q) if G.life then pcall(G.life.go,q,q~=nil) end end,ask=G.ask2,
+do local ok,res=pcall(function() return module("Start").client({veil=function(on,t,s) if G.estate then G.estate.veil(on,t,s) end end,G=G,R=R,player=player,street=street,ui=ui,store=root,input=input,say=function(a,b,s,k) if street.on then arms.say(a,b,s,k) else ui:message(b and a.."  •  "..b or a,s or 3,now) end end,chime=function() mix:chime() end,go=function(q) if G.life then pcall(G.life.go,q,q~=nil) end end,ask=G.ask2,
     car=function() return not garage and not visiting and not G.limbo and not street.on and v or nil end}) end) if ok then G.start=res else warn("[NYD] start: "..tostring(res)) end end -- R105
 do local ok,res=pcall(function() return module("Gold").client({G=G,R=R,D=D,player=player,street=street,flow=flow,store=root,scene=scene,Chase=module("Chase"),say=function(a,b,s,k) if street.on then arms.say(a,b,s,k) else ui:message(b and a.."  •  "..b or a,s or 3,now) end end,row=function(t) if G.gangs then G.gangs.row(t) end end,chime=function() mix:chime() end,
     officer=function() return G.swat~=nil and G.swat.on() end,car=function() return not garage and not visiting and not G.limbo and not street.on and v or nil end}) end) if ok then G.gold=res else warn("[NYD] gold: "..tostring(res)) end end -- R105
@@ -2553,9 +2553,24 @@ task.spawn(function()
         if rn then module("Radio").client({G=G,ui=ui,player=player,net=rn,now=function() return now end,state=function() return garage,visiting end}) end
     end)
     if not ok then warn("[NYD] homes: "..tostring(err)) end
-    local t0=os.clock()
-    repeat task.wait(.1) until street.on or os.clock()-t0>(ok and 22 or 1)
-    if not street.on and G.limbo then toGarage() end -- the server did not answer: the old start from the studio
+    -- R135: he is let in when he has a place (on his feet at home, or at the wheel) and what stands around it has come
+    local t0=os.clock() local O=G.opening local function say(t) if O and O.say then O.say(t) end end say("ГОТОВИМ ВАШЕ МЕСТО")
+    repeat
+        task.wait(.1)
+        if player:GetAttribute("OnFoot")==true and not street.on then setFoot(true) end -- the news of it may have come before anybody listened
+        local t=os.clock()-t0 ui:progress(.6+.1*math.min(1,t/6)) if t>7 then say("СЕРВЕР ОТВЕЧАЕТ ДОЛЬШЕ ОБЫЧНОГО") end
+    until street.on or not G.limbo or os.clock()-t0>(ok and 30 or 1)
+    if not street.on and G.limbo then
+        task.spawn(error,string.format("[NYD] no place after %.0f s: foot %s, no car %s, flat %s, ping %.2f",os.clock()-t0,tostring(player:GetAttribute("OnFoot")),tostring(player:GetAttribute("NoCar")),tostring(player:GetAttribute("InApartment")),player:GetNetworkPing()),0)
+        toGarage() -- the server did not answer: the old start from the studio
+    end
+    do
+        local _,hrp=character() local places={} local film=player:GetAttribute("StartFilm")==true
+        if street.on and hrp then places[1]=hrp.Position elseif not garage and v then places[1]=Vector3.new(v.x,v.y or 0,v.z) end
+        if film and G.story then places[#places+1]=Vector3.new(R.origin+3300,20,1500) end
+        if #places>0 then G.safe("warm",module("Opening").warm,places,street.on and not film and 170 or 300,8,function(k) ui:progress(.7+.29*k) say("ЗАГРУЖАЕМ УЛИЦЫ И МАШИНЫ   "..math.floor(k*100).." %") end) end
+        if film and G.start then G.start.film() end
+    end
     ui:progress(1)
     if street.on and not (G.career and G.career.guiding()) then
         for _,tip in ipairs({{1,"ДОБРО ПОЖАЛОВАТЬ ДОМОЙ"},{5,"ЛИФТ ВНИЗ   •   ТАМ ВАШ ПАРКИНГ С МАШИНАМИ"},{40,"КАРТА ГОРОДА — НАЖМИТЕ НА КРУГЛЫЙ РАДАР"}}) do

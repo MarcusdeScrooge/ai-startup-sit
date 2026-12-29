@@ -71,7 +71,7 @@ function Story.client(c)
     local K={playing=false,shots=Story.shots}
     local X=R.origin
     local pool=G.driverPool
-    local gui=Instance.new("ScreenGui") gui.Name="NYDStory" gui.ResetOnSpawn=false gui.IgnoreGuiInset=true gui.DisplayOrder=250 gui.Enabled=false gui.ZIndexBehavior=Enum.ZIndexBehavior.Sibling
+    local gui=Instance.new("ScreenGui") gui.Name="NYDStory" gui.ResetOnSpawn=false gui.IgnoreGuiInset=true pcall(function() gui.ScreenInsets=Enum.ScreenInsets.None end) gui.DisplayOrder=250 gui.Enabled=false gui.ZIndexBehavior=Enum.ZIndexBehavior.Sibling
     local paper,amber=Color3.fromRGB(245,250,252),Color3.fromRGB(254,172,69)
     local function band(top) local b=Instance.new("Frame") b.BorderSizePixel=0 b.BackgroundColor3=Color3.new() b.AnchorPoint=Vector2.new(0,top and 0 or 1) b.Position=UDim2.fromScale(0,top and 0 or 1) b.Size=UDim2.fromScale(1,.1) b.ZIndex=2 b.Parent=gui return b end
     band(true) band(false)
@@ -326,7 +326,7 @@ function Story.client(c)
     end
     function K.tick() -- every ordinary frame: is somebody new here
         local st=G.career and G.career.state
-        if st and st.arrival and not K.shown and K.can() then K.shown=true K.play(true) end
+        if st and st.arrival and not K.shown and player:GetAttribute("StartFilm")==nil and player:GetAttribute("Start")==nil and K.can() then K.shown=true K.play(true) end
     end
     player.CharacterRemoving:Connect(function() if run then stop("gone") end end)
     K.now=function() return run end
