@@ -476,7 +476,7 @@ function Chase.new(c)
         if ready(unit)>=n then asked[unit]=nil return false end
         if not c.builds or not c.builds() then return false end
         local a=asked[unit] if not a then a={n=n,at=now} asked[unit]=a end a.n=max(a.n,n)
-        if now-a.at>4 then asked[unit]=nil return false end
+        if now-a.at>4 then return false end -- R131: the asking stays until a car is there: without a place in the street the four seconds began anew each time
         return true
     end
     local function spawnSpot()

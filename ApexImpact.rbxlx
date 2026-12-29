@@ -8947,7 +8947,7 @@ function Chase.new(c)
         if ready(unit)>=n then asked[unit]=nil return false end
         if not c.builds or not c.builds() then return false end
         local a=asked[unit] if not a then a={n=n,at=now} asked[unit]=a end a.n=max(a.n,n)
-        if now-a.at>4 then asked[unit]=nil return false end
+        if now-a.at>4 then return false end -- R131: the asking stays until a car is there: without a place in the street the four seconds began anew each time
         return true
     end
     local function spawnSpot()
@@ -50186,7 +50186,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-18) versionTag.TextSize=9 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R130" versionTag.Parent=hud
+versionTag.Text="NYD R131" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -51633,6 +51633,8 @@ print("[NYD] Ready",#R.edges,"road segments",#Motors,"cars")
       </Item>
     </Item>
   </Item>
+
+
 
 
 
