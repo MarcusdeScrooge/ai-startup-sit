@@ -5388,6 +5388,24 @@ do
     D.step=step0 G.safe,G.pump=safe0,pump0 index=1 place({x=X-640+4.6,y=0,z=1300,yaw=0}) spawn() assert(ok,err)
     local bad="" for k,h in pairs(hitch_) do if h[1]>.022 then bad..=string.format("%s %.0f ms  ",k,h[1]*1000) end end report("HITCH119 worst frames",bad=="" and "all below 22 ms" or bad) assert(bad=="","long frames: "..bad) report("HITCH119 PASS")
   end)
+  guard("hillcops128",function() -- R128: after R124 (soft ground on the hills) do the patrol cars still follow over the mountain road?
+    local X=R.origin local Hi=module("Hills") G.automatic=false index=1 spawn() local K=Hi.KNOTS local step0=D.step
+    place({x=X+K[1][1],y=0,z=K[1][2],yaw=0}) frames(60,1/30,3) player:SetAttribute("Wanted",3) player:SetAttribute("SearchFrom",nil)
+    D.step=function(car,...) if car==v then return true end return step0(car,...) end
+    local all,stuck,near=0,0,0 local where={}
+    local ok,err=pcall(function()
+      local u,k=0,1 local t0=os.clock()
+      while k<#K and os.clock()-t0<170 do
+        local p,q=K[k],K[k+1] local dx,dz=q[1]-p[1],q[2]-p[2] local len=math.sqrt(dx*dx+dz*dz) u+=92/60 if u>=len then u-=len k+=1 continue end
+        v.x,v.z=X+p[1]+dx*u/len,p[2]+dz*u/len v.y=Hi.ground(v.x-X,v.z) or 0 v.yaw=math.atan2(dx,-dz) v.travel=v.yaw v.speed=92 v.failed=false v.crashComplete=false flow.protect=flow.time+9
+        if player:GetAttribute("Wanted")~=3 then player:SetAttribute("Wanted",3) end player:SetAttribute("SearchFrom",nil) frames(1,1/60,1)
+        for _,c in ipairs(street.cops) do if not c.dead and not c.leave then all+=1 local d=math.sqrt((c.v.x-v.x)^2+(c.v.z-v.z)^2) if d<200 then near+=1 end
+          if math.abs(c.v.speed)<4 and (c.want or 0)>9 and not c.stop and not c.out then stuck+=1 local at=string.format("%d,%d",math.floor((c.v.x-X)/60)*60,math.floor(c.v.z/60)*60) where[at]=(where[at] or 0)+1 end end end
+      end report("HILLCOPS went",k,"of",#K)
+    end) D.step=step0 player:SetAttribute("Wanted",0) assert(ok,err)
+    local l={} for w,n in pairs(where) do l[#l+1]={w,n} end table.sort(l,function(a_,b_) return a_[2]>b_[2] end) local t={} for i=1,math.min(5,#l) do t[i]=l[i][1].." x"..l[i][2] end
+    report("HILLCOPS cars",all,string.format("stuck %.1f%% within 200 studs %.1f%%",stuck/math.max(1,all)*100,near/math.max(1,all)*100),"where:",table.concat(t,"; ")) assert(all>300,"no police came") assert(stuck/all<.08,"they are stuck") chase.clear() report("HILLCOPS128 PASS")
+  end)
   guard("kerb126",function() -- R126: things and trees along the kerbs: how many, none on the road or in a wall, they fly off, a tree falls, a hydrant spouts, all stand again
     local X=R.origin G.automatic=false G.quality=3 flow.quality=3 flow.enabled=false cameraMode=1 setMode() for i,m in ipairs(Motors) do if m.name=="VETRA" then index=i end end spawn()
     local K=assert(G.kerb,"no kerb module") local kinds={}
