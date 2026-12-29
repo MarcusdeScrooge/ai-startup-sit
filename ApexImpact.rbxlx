@@ -28996,6 +28996,26 @@ function Kerb.new(G,R)
         end
         return best
     end
+    -- R129: the way from a door, a gate, a workshop or a showroom to the road stays free. Frames look out along -z; w half the width
+    local ways
+    function K.ways()
+        if ways then return ways end
+        local t={} local Estate=require(script.Parent.Estate)
+        local function way(f,w) if typeof(f)=="CFrame" then t[#t+1]={f=f.Rotation+f.Position*V(1,0,1),w=w} end end
+        for _,f in ipairs(R.flats) do way(f.door,6) local ok,g=pcall(Estate.gate,f) if ok then way(g,11) end end
+        for _,s in ipairs(R.stores or {}) do way(s.frame,7) end for _,s in ipairs(R.boutiques or {}) do way(s.frame,7) end
+        if R.aurora then way(R.aurora.door,7) end
+        for _,s in ipairs(R.extra or {}) do if s.front then way(s.front,12) end end
+        for _,d in ipairs(R.dealers or {}) do local g=R.greens[d.lot] if g then t[#t+1]={g[1]-24,g[2]-24,g[3]+24,g[4]+24} end end
+        if R.extra then ways=t end return t
+    end
+    function K.kept(p) -- true: something has to pass here
+        for _,q in ipairs(K.ways()) do
+            if q.f then local o=q.f:PointToObjectSpace(V(p.X,0,p.Z)) if abs(o.X)<q.w and o.Z<6 and o.Z>-64 then return true end
+            else local x=p.X-X if x>q[1] and x<q[3] and p.Z>q[2] and p.Z<q[4] then return true end end
+        end
+        return false
+    end
     -- only where there is pavement: never on a bridge or over the water
     function K.paved(p)
         local x,z=p.X-X,p.Z
@@ -29062,7 +29082,7 @@ function Kerb.new(G,R)
                 if abs(z)<h/2 then
                     local tree=s==2 or s==4
                     local at=t*C(side*(curb+2.3),.16,z) local p=at.Position
-                    if not K.paved(p) then continue end
+                    if not K.paved(p) or K.kept(p) then continue end
                     local n=noise(p.X,p.Z,s) local id=floor(n*997)
                     if tree then
                         if (q>1 or s==2) and clear(p,7) and K.room(p)>8 then K.tree(m,at*(side==1 and C() or A(0,pi,0)),id,q) end
@@ -51568,6 +51588,7 @@ print("[NYD] Ready",#R.edges,"road segments",#Motors,"cars")
       </Item>
     </Item>
   </Item>
+
 
 
 

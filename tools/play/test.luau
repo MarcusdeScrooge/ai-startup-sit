@@ -5434,6 +5434,7 @@ do
         for _,e in ipairs(R.cells[math.floor(q.X/160)*1000+math.floor(q.Z/160)] or {}) do local u,w=q.X-e.a.x,q.Z-e.a.z local s=math.clamp(u*e.dx+w*e.dz,0,e.len) if (u-s*e.dx)^2+(w-s*e.dz)^2<(e.curb-.2)^2 then bad+=1 end end
       else trees+=1 end end end
     local l={} for k,c in pairs(kinds) do l[#l+1]=k.."="..c end table.sort(l) local c2={} for k,c in pairs(K.count) do c2[#c2+1]=k.." "..c end table.sort(c2) report("KERB things",n,"trees",trees,"on a road",bad,table.concat(l," ")) report("KERB placed",table.concat(c2,", ")) assert(n>40 and bad==0,"too few things, or on the road") assert((K.count.tree or 0)>60,"no street trees")
+    do local shut,w,h=0,#K.ways(),0 for _,q in ipairs(K.ways()) do if q.f then h+=1 end end for _,p in ipairs(ny:GetDescendants()) do if p:IsA("BasePart") and p.Name=="Kerb" and K.kept(p.Position) then shut+=1 report("KERB in the way",math.floor(p.Position.X-X),math.floor(p.Position.Z)) end end report("KERB ways kept",w,"doors and gates",h,"things in them",shut) assert(h>40 and shut<=2,"a door or a gate is blocked") end
     -- drive along the kerb and knock them over
     local D_=D local down0=G.postsDown() local seen={} local spout=false local lost=0
     for _,side in ipairs({1,-1}) do
@@ -9509,7 +9510,7 @@ local flat=0
     local custom={kind="frame",name="MANUAL FRAME",icon="📷",p=Vector3.new(R.origin+2930,0,365)} L.go(custom,true)
     openToday(false) K.todayTab("earn") K.openEarning("leisure")
     assert(not K.isOpen() and L.isOpen() and L.mapFilter=="АКТИВНОСТИ" and L.nav==custom,"leisure map overwrote existing custom route")
-    map=mapRoot() assert(map:FindFirstChild("MapRow_race1",true) and not map:FindFirstChild("MapRow_taxi1",true) and map:FindFirstChild("MapRoutePin",true).Visible,"leisure map/category/custom pin missing")
+    map=mapRoot() assert(map:FindFirstChild("MapKind_race",true) and map:FindFirstChild("MapIcon_race1",true).Visible and not map:FindFirstChild("MapKind_taxi",true) and map:FindFirstChild("MapRoutePin",true).Visible,"leisure map/category/custom pin missing")
     L.close()
     openToday(false) K.todayTab("earn") K.openEarning("frames") r=root()
     assert(r:FindFirstChild("CityFrameCard",true) and r:FindFirstChild("CityFrameRoute",true) and r:FindFirstChild("CityFrameList",true),"Frames shortcut did not open actual album")
