@@ -27,11 +27,13 @@ do
     G.auto,G.autoFloor=G.device(vp.X,vp.Y,input.TouchEnabled)
 end
 G.autoBase=G.auto
+-- R136: a phone (a small touch screen, whatever its processor) stays warm and runs for hours on a level below the highest
+do local vp=workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(1280,720) if input.TouchEnabled and math.min(vp.X,vp.Y)<740 then G.autoTop=3 end end
 G.quality=G.auto
 G.effects,G.shake,G.distance,G.density,G.range=true,true,2,3,3
 G.motion=1 -- R55: movement of the camera, 0 calm, 1 normal, 2 vivid (G.shake = not calm)
 G.automatic=true
-G.autoBudget,G.autoFoot={fast=true,floor=G.autoFloor},{fast=true,floor=G.autoFloor}
+G.autoBudget,G.autoFoot={fast=true,floor=G.autoFloor,top=G.autoTop,quick=G.autoTop and 2},{fast=true,floor=G.autoFloor,top=G.autoTop,quick=G.autoTop and 2}
 local channel=root:WaitForChild("Drivers")
 -- Report script errors to the server's error log (R45); a few per session, duplicates once.
 do
@@ -59,7 +61,7 @@ local function readSettings()
     G.automatic=digit(100000)==0
     -- the level that held last time, for touch screens and for the others; never more than one below what the screen promises
     G.autoHeld={digit(1000000),digit(10000000)}
-    local was=G.autoHeld[input.TouchEnabled and 1 or 2] if was>0 then G.auto=math.max(was,G.autoBase-1) end
+    local was=G.autoHeld[input.TouchEnabled and 1 or 2] if was>0 then G.auto=math.clamp(was,math.max(1,G.autoBase-1),G.autoTop or 4) end
     G.quality=G.automatic and G.auto or digit(100000)
 end
 pcall(readSettings)
@@ -1219,7 +1221,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-18) versionTag.TextSize=9 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R135" versionTag.Parent=hud
+versionTag.Text="NYD R136" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -1430,7 +1432,7 @@ if footRemote then
     end)
 end
 function G.blownText(who) return (type(who)=="string" and who~="" and "ВАШУ МАШИНУ ВЗОРВАЛ "..who or "ВАША МАШИНА ВЗОРВАЛАСЬ").."   •   ОНА СНОВА В ПАРКИНГЕ" end
-player:GetAttributeChangedSignal("OnFoot"):Connect(function() setFoot(player:GetAttribute("OnFoot")==true) end)
+player:GetAttributeChangedSignal("OnFoot"):Connect(function() street.seat=nil setFoot(player:GetAttribute("OnFoot")==true) end)
 player.CharacterAdded:Connect(function()
     arms.reset()
 end)
@@ -1523,6 +1525,10 @@ function street.seize(at,obj,pick,how)
     place(at)
     flow.protect=flow.time+1.5
     footRemote:FireServer("hijack",Vector3.new(at.x,at.y,at.z),pick,how)
+    -- R136: he sits in it at once. Before, he stood beside his new car until the server had answered: on a slow line two to thirteen
+    -- seconds, in which he took a second car and had both in one place. If the server says no, he stands in the street again.
+    local ask={} street.seat=ask setFoot(false)
+    task.delay(20,function() if street.seat==ask and player:GetAttribute("OnFoot")==true and not street.on then setFoot(true) end end)
     ui:message((how=="quiet" and "УГНАНО ТИХО" or "УГНАНО").."  •  "..((Motors[pick].title or Motors[pick].name).." "..Motors[pick].series),2.6,now)
 end
 -- R83: one of theirs. The bar on the roof works, the siren is a button; the traffic gives way to it like to any other
@@ -2035,6 +2041,7 @@ local function render(delta)
     if G.market then G.safe("market",G.market.tick,math.min(delta,.1)) end
     if G.cannon then G.safe("cannon",G.cannon.tick,math.min(delta,.1)) end
     do local e=G.lodEye or {n=0} local q=camera.CFrame e.x,e.z,e.lx,e.lz,e.n=q.X,q.Z,q.LookVector.X,q.LookVector.Z,(e.n+1)%600 G.lodEye=e end
+    if not garage and G.farCars then G.farCars(camera.CFrame.Position,camera.FieldOfView,os.clock()) end
     if G.woods then G.safe("woods",G.woods,camera.CFrame.Position,os.clock()) end
     if G.snow then G.safe("winter",G.snow.tick,math.min(delta,.1)) end if G.newyear then G.safe("newyear",G.newyear.tick,math.min(delta,.1)) end
     if G.yard then G.safe("yard",G.yard.frame,os.clock(),camera.CFrame.Position) end

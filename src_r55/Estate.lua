@@ -1566,6 +1566,7 @@ function Estate.server(c)
             rec.park=buildParking(f,tier)
             if f.house then rec.room=(f.walk and Walk or Villa).build({tools=tools,put=put,seat=seat,money=money,carGate=carGate},f) rec.portal={door=rec.room.door,gate=f.gate,show=rec.room.show}
             else rec.room=f.room and buildSuite(f,tier) or buildFlat(f,tier) rec.portal=f.villa and buildYard(f,tier,f.price) or f.outer and buildFront(f,tier,f.price) or buildPortal(f,f.porch or tier,f.price) end
+            if rec.room.model and rec.room.inside then rec.room.model:SetAttribute("Inside",rec.room.inside) end -- R136: where one stands safely, for the device
             rec.curb,rec.yaw=Estate.curb(R,rec.portal.gate,f)
             flats[f.id]=rec
             local title=f.title..(f.price>0 and "  •  "..money(f.price) or "")
@@ -2112,6 +2113,25 @@ function Estate.client(c)
     end)
     local nextLook,refresh=0,true
     for _,name in ipairs({"InParking","InApartment","Owned","Paints","Mods","NYDOwnDriving","NoCar"}) do player:GetAttributeChangedSignal(name):Connect(function() sight(true) refresh=true end) end
+    -- R136: after an arrest an iPhone on a slow line woke up below its own flat: the room was still coming into the world when the server
+    -- let go of the feet; he stepped off a ledge ninety metres up and paid for it. Now the device holds him until the room is there,
+    -- and whoever is under the floor of the room he is in is put back inside.
+    local held
+    function E.floor(now)
+        local id=player:GetAttribute("InApartment") local _,root=c.character()
+        if type(id)~="string" or not street.on or not root or player:GetAttribute("InParking") then if held and held.Parent then held.Anchored=false end held=nil return end
+        local b for _,q in ipairs(big) do if q.kind=="room" and q.id==id then b=q break end end
+        if not b then return end
+        local inside=b.m:GetAttribute("Inside") if typeof(inside)~="CFrame" then return end
+        if not b.on or b.work or not b.m.Parent then
+            if (root.Position-inside.Position).Magnitude<140 and not root.Anchored then root.Anchored=true held=root root.CFrame=inside end
+            return
+        end
+        if held then if held==root then root.AssemblyLinearVelocity=Vector3.zero root.Anchored=false end held=nil end
+        if not b.low then local low=1e9 for _,p in ipairs(b.m:GetDescendants()) do if p:IsA("BasePart") and p.CanCollide and p.Size.X*p.Size.Z>70 then low=math.min(low,p.Position.Y-p.Size.Y/2) end end b.low=low end
+        local d=root.Position-inside.Position
+        if root.Position.Y<b.low-.5 and d.X*d.X+d.Z*d.Z<150^2 then root.CFrame=inside root.AssemblyLinearVelocity=Vector3.zero E.saved=(E.saved or 0)+1 end
+    end
     function E.tick(dt)
         if veilTo==1 and os.clock()>veilAt then veilTo=0 ui:message("СЕРВЕР НЕ ОТВЕТИЛ  •  ПОПРОБУЙТЕ ЕЩЁ РАЗ",4,c.now()) end -- R135: black for ever is never right
         if veilNow~=veilTo then
@@ -2119,6 +2139,7 @@ function Estate.client(c)
             veil.BackgroundTransparency=1-veilNow veilText.TextTransparency=1-veilNow
         end
         local now=os.clock()
+        if now>(E.floorAt or 0) then E.floorAt=now+.1 E.floor(now) end
         local refreshed=false
         if refresh or now>nextLook then
             refresh=false nextLook=now+.5 budget=2 refreshed=true

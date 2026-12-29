@@ -3133,7 +3133,7 @@ do
     local a=near() assert(a,"no street car") a.velocity=0 a.cruise=0 local obj=a.obj local root=obj.PrimaryPart
     a.guns={hp=16} for _=1,4 do flow:shot(root,root.Position,1,root.CFrame.RightVector,-root.CFrame.RightVector) end run(1.5) report("BLAST134 shot four times: hp",a.guns and a.guns.hp,"still there",a.obj==obj and not deep(obj)) assert(a.obj==obj and not deep(obj) and not a.guns.burnt,"a shot car is gone")
     -- crushed in an accident: it stays
-    G.wreckTraffic(obj,{.9,.9,.4,.4,.2,.2},V(0,0,20),1,obj:GetPivot().Position+V(0,2,0)) run(1.5) assert(a.obj==obj and not deep(obj),"a crashed car is gone")
+    G.wreckTraffic(obj,{.9,.9,.4,.4,.2,.2},V(0,0,20),1,obj:GetPivot().Position+V(0,2,0)) run(1.5) report("BLAST134 crashed: same body",a.obj==obj,"deep",deep(obj),"at",obj:GetPivot().Position,"wreck",a.wreck,"hidden",a.hidden,"exploded",a.vanished) assert(a.obj==obj and not deep(obj),"a crashed car is gone")
     -- shot until it goes up
     a.guns.hp=.5 local x,z=a.x,a.z local _,boom=flow:shot(root,root.Position,2,root.CFrame.RightVector,-root.CFrame.RightVector) assert(boom,"no blast") fly("street car",obj) assert(a.obj~=obj,"the street still has it") report("BLAST134 the car drives again elsewhere",a.obj==nil or not a.guns,"moved",math.floor(math.sqrt((a.x-x)^2+(a.z-z)^2)))
     assert(not obj:FindFirstChild("WreckSmoke",true),"the spare car still burns") local black=0 for _,p in ipairs(obj:GetDescendants()) do if p:IsA("BasePart") and p:GetAttribute("Paint0")~=nil then black+=1 end end assert(black==0,"the spare car is still black")
@@ -5549,6 +5549,7 @@ do
     end report("NEAR119 PASS")
   end)
   guard("crash81",function() -- R81: weight, no nose stand, posts and parked cars give way, no piece of a body changes its look in the street
+    G.farCars=nil for m_,r_ in pairs(G.trafficSkins) do if r_.far then G.farLevel(m_,r_,0) end end -- R136: this check compares the pieces themselves
     local X=R.origin local function pick(name) for i,m in ipairs(Motors) do if m.name==name then return i end end end
     local PROPS={"Color","Material","MaterialVariant","Transparency","Reflectance","DoubleSided","Size","CastShadow","LocalTransparencyModifier"}
     local function watch(list) -- everything that would make the engine draw a piece anew
@@ -8591,6 +8592,53 @@ local flat=0
     -- tacos
     local hum=ch:FindFirstChildOfClass("Humanoid") hum.Health=40 local c1=pr.cash report("HILLS107 taco",S.eat(me),hum.Health,pr.cash-c1) assert(hum.Health>90 and pr.cash<c1) hum.Health=100
     pr.cash=cash0 pr.life.hills=life0 S.tick=tick0 S.race[me]=nil flow.enabled=true report("HILLS107 PASS")
+  end)
+  guard("load136",function() -- R136: what a phone has to carry on every level of the picture: cars, joints, parts, lamps, shadows
+    G.limbo=false index=1 for i,m in ipairs(Motors) do if m.asset=="civic" then index=i end end spawn() for k_,q_ in pairs({OnFoot=false,NoCar=false,InApartment=false,InStore=false,InParking=false,Wanted=0}) do player:SetAttribute(k_,q_) end flow.enabled=true G.automatic=false
+    local function weigh(root,at) local b,m,sk,pt,li,sh,tri=0,0,0,0,0,0,0 for _,d in ipairs(root:GetDescendants()) do if d:IsA("Bone") then b+=1 elseif d:IsA("BasePart") then if not at or (d.Position-at).Magnitude<900 then pt+=1 if d.CastShadow then sh+=1 end if d:IsA("MeshPart") then m+=1 if d.HasSkinnedMesh then sk+=1 end end end elseif d:IsA("Light") and d.Enabled then li+=1 end end return b,m,sk,pt,li,sh end
+    for _,q in ipairs({2,3,4,"phone 3"}) do G.autoTop=nil if q=="phone 3" then G.autoTop=3 q=3 end G.quality=q flow.quality=q prefs()
+      place({x=R.origin+200,y=0,z=1500,yaw=0}) for i=1,900 do v.speed=45 v.yaw=0 v.travel=0 if v.z<500 then v.z=1500 end v.failed=false v.crashComplete=false frames(1,1/60) if i%3==0 then task.wait() end end
+      local n,full,far=0,0,0 local bones,sk,mesh,parts=0,0,0,0 for _,a in ipairs(flow.cars) do if a.obj and a.obj.Parent then n+=1 local b,m,s_,p=weigh(a.obj) bones+=b sk+=s_ mesh+=m parts+=p end end
+      local ob,om,os_,op=weigh(rig.body) local wb,wm,ws,wp,wl,wsh=weigh(workspace,camera.CFrame.Position)
+      local t0=os.clock() for i=1,120 do v.speed=45 frames(1,1/60) end local ms=(os.clock()-t0)/120*1000
+      report("LOAD136 q",q,G.autoTop and "phone" or "","street cars",n,"bones",bones,"skinned",sk,"meshes",mesh,"parts",parts,"| own bones",ob,"skinned",os_,"meshes",om,"| near 900: parts",wp,"meshes",wm,"skinned",ws,"bones in all",wb,"lights",wl,"casting",wsh,"| script ms",string.format("%.2f",ms))
+      do local see,all,sb=0,0,0 for _,a in ipairs(flow.cars) do if a.obj and a.obj.Parent then for _,p in ipairs(a.obj:GetDescendants()) do if p:IsA("BasePart") and p.Transparency<1 then all+=1 if p.LocalTransparencyModifier<1 then see+=1 if p:IsA("MeshPart") and p.HasSkinnedMesh then sb+=1 end end end end end end report("LOAD136 street pieces drawn",see,"of",all,"skinned drawn",sb) end local by={} for _,c in ipairs(workspace:GetChildren()) do local b,m,s_,p,l,h=weigh(c,camera.CFrame.Position) by[#by+1]={c.Name,p,m,h,l} end table.sort(by,function(a,b) return a[2]>b[2] end) local w="" for i=1,8 do local r=by[i] if r then w..=string.format(" %s:%d/%dm/%dsh/%dl",r[1],r[2],r[3],r[4],r[5]) end end report("  folders",w)
+    end
+    local seen={} for _,a in ipairs(flow.cars) do if a.obj and a.obj.Parent and not seen[a.asset or a.kind or a.obj.Name] and #seen<4 then seen[a.asset or a.kind or a.obj.Name]=true seen[#seen+1]=1 local at=a.obj:GetPivot() local up,down={}, {} local nu,nd,small,cast,bones=0,0,0,0,0
+      for _,d in ipairs(a.obj:GetDescendants()) do if d:IsA("BasePart") then local rel=at:PointToObjectSpace(d.Position) local t=(d.Name:sub(1,3)).. (d:IsA("MeshPart") and "" or "*") if rel.Y< -40 or d.Transparency>=1 then nd+=1 down[t]=(down[t] or 0)+1 else nu+=1 up[t]=(up[t] or 0)+1 if d.Size.Magnitude<1.6 then small+=1 end if d.CastShadow then cast+=1 end end elseif d:IsA("Bone") then bones+=1 end end
+      local function words(t) local l={} for k,n in pairs(t) do l[#l+1]=k..(n>1 and "x"..n or "") end table.sort(l) return table.concat(l," ") end
+      report("CARPARTS",a.obj.Name,tostring(a.asset),"kind",tostring(a.kind),"in sight",nu,"put below",nd,"small",small,"cast",cast,"bones",bones,"| UP",words(up),"| BELOW",words(down)) end end
+    G.automatic=true
+  end)
+  guard("phone136",function() -- R136: far street cars leave out what nobody sees and get it back in the right place; the floor of the flat; a stolen car is taken at once
+    G.limbo=false index=1 spawn() for k_,q_ in pairs({OnFoot=false,NoCar=false,InApartment=false,InStore=false,InParking=false,Wanted=0}) do player:SetAttribute(k_,q_) end flow.enabled=true
+    place({x=R.origin+200,y=0,z=1500,yaw=0}) for i=1,600 do v.speed=45 if v.z<500 then v.z=1500 end v.failed=false v.crashComplete=false frames(1,1/60) if i%3==0 then task.wait() end end
+    local lv,shown={[0]=0,0,0,0},{[0]=0,0,0,0} local one
+    for _,a in ipairs(flow.cars) do local rec=a.obj and a.obj.Parent and G.trafficSkins[a.obj] if rec then local l=rec.farAt or 0 lv[l]+=1 for _,p in ipairs(a.obj:GetDescendants()) do if p:IsA("BasePart") and p.LocalTransparencyModifier<1 and p.Transparency<1 and (p.Position-a.obj:GetPivot().Position).Magnitude<60 then shown[l]+=1 end end if not one and rec.far and not a.free and not a.wreck then one=a end end end
+    do local save=flow.enabled for l=0,3 do lv[l]=0 shown[l]=0 end for _,a in ipairs(flow.cars) do local rec=a.obj and a.obj.Parent and G.trafficSkins[a.obj] if rec then for l=0,3 do G.farLevel(a.obj,rec,l) lv[l]+=1 for _,p in ipairs(a.obj:GetDescendants()) do if p:IsA("BasePart") and p.LocalTransparencyModifier<1 and p.Transparency<1 and not (rec.farAt==0 and false) then local spare=false for _,st in ipairs(rec.sets) do for k_,q_ in pairs(st.parts) do if q_==p and k_~=st.cur then spare=true end end end if not spare then shown[l]+=1 end end end end G.farLevel(a.obj,rec,0) end end end report("PHONE136 pieces of a car drawn: near, middle, far, very far",string.format("%.0f %.0f %.0f %.0f",shown[0]/lv[0],shown[1]/lv[1],shown[2]/lv[2],shown[3]/lv[3]),"cars",lv[0])
+    assert(shown[2]<shown[0]*.72 and shown[3]<shown[0]*.68,"far cars are drawn in full")
+    -- there and back: every piece where it was, with the car moved and turned meanwhile
+    do local obj=one.obj local rec=G.trafficSkins[obj] G.farLevel(obj,rec,0) G.glide(obj,obj:GetPivot(),true) local base=obj:GetPivot() local was={} for _,p in ipairs(obj:GetDescendants()) do if p:IsA("BasePart") then local r=base:ToObjectSpace(p.CFrame) if r.Position.Magnitude<44 then was[p]={r,p.CanQuery,p.CanCollide} end end end
+      for round_=1,3 do G.farLevel(obj,rec,round_) for i=1,5 do G.glide(obj,CFrame.new(R.origin+300+i*30,0,900+round_*40)*CFrame.Angles(0,i*.4,0),true) end if round_==2 then G.farLevel(obj,rec,1) end G.farLevel(obj,rec,0)
+        local at=obj:GetPivot() local worst,n,q=0,0,0 for p,w in pairs(was) do n+=1 worst=math.max(worst,((at*w[1]).Position-p.Position).Magnitude) if p.CanQuery~=w[2] or p.CanCollide~=w[3] or p.LocalTransparencyModifier~=0 then q+=1 end end report("PHONE136 round",round_,"pieces",n,"worst shift",string.format("%.3f",worst),"wrong state",q) assert(worst<.05 and q==0,"pieces astray") end
+      G.farLevel(obj,rec,2) G.glideForget(obj) local at=obj:GetPivot() local worst=0 for p,w in pairs(was) do worst=math.max(worst,((at*w[1]).Position-p.Position).Magnitude) end assert(worst<.05,"a crashed far car falls apart "..worst) end
+    -- the automatic picture of a phone
+    do local s={fast=true,floor=1,top=3,quick=2} local q=2 local function run_(t,dt) for i=1,math.floor(t/dt) do q=G.autoQualityStep(s,q,true,dt) end end run_(12,1/60) assert(q==2,"a phone climbs at once") run_(40,1/60) assert(q==3,"a smooth phone stays on MEDIUM "..q) run_(120,1/60) assert(q==3,"a phone gets ULTRA") run_(60,1/42) assert(q==2,"42 frames a second are kept on HIGH "..q) run_(200,1/60) assert(q==2,"back up too soon") local t={fast=true} q=4 run_(60,1/60) assert(q==2 or q==3 or q==4) report("PHONE136 automatic picture PASS") end
+    report("PHONE136 PASS")
+  end)
+  guard("chase136",function() -- R136: on a phone the line of the chase, the row of buttons, the map and the score stand beside one another
+    G.limbo=false index=1 spawn() for k_,q_ in pairs({OnFoot=false,NoCar=false,InApartment=false,InStore=false,InParking=false,Wanted=2}) do player:SetAttribute(k_,q_) end place({x=R.origin-640+13,y=0,z=1700,yaw=0}) local tick_=arms.robTick arms.robTick=function() end
+    local view_=arms.view arms.view=function() return VIEW end local hop_=ui.hopButton ui.hopButton=function(self,on,...) return hop_(self,true,...) end
+    for _,q in ipairs({{844,390,59},{852,393,59},{667,375,0},{932,430,59},{1180,820,0}}) do VIEW=Vector2.new(q[1],q[2]) ui:layout(q[1]-2*q[3],q[2]) ui:hopButton(true,0) if arms.layout then arms.layout() end
+      for i=1,3 do v.speed=60 frames(1) ui:layout(q[1]-2*q[3],q[2]) arms.guideLine("В УКРЫТИЕ","ОТОРВИТЕСЬ ОТ ПОЛИЦИИ","170 м",Vector3.new(R.origin,0,900)) end local g=arms.guideBox local w=g.Size.X.Offset*g.Fit.Scale local x=g.Position.X.Offset local row=q[3]+ui.rowLeft*ui.scale
+      report("CHASE136",q[1],"line",math.floor(x-w/2),"to",math.floor(x+w/2),"buttons from",math.floor(row),"scale",string.format("%.2f",g.Fit.Scale)) if q[2]<600 then assert(x+w/2<=row and x-w/2>=q[3]+100,"the line lies on the buttons at "..q[1]) end end ui.hopButton=hop_ arms.view=view_
+    arms.guideLine(nil) arms.robTick=tick_ player:SetAttribute("Wanted",0) VIEW=Vector2.new(844,390) ui:layout(844,390) report("CHASE136 PASS")
+  end)
+  guard("floor136",function()
+    local _,root=character() local id=player:GetAttribute("Home") or "studio" H.atelier.estate=H.atelier.estate local X=R.origin
+    onFoot(Vector3.new(X-640+30,3,1500)) player:SetAttribute("Wanted",0) player:SetAttribute("InParking",false) player:SetAttribute("InApartment",id) live_(2) local m=workspace:FindFirstChild("NYDApartment_"..id) assert(m,"no room") local inside=m:GetAttribute("Inside") assert(typeof(inside)=="CFrame","no safe place")
+    _,root=character() root.CFrame=inside live_(.5) local n0=G.estate.saved or 0 local y0=root.Position.Y root.CFrame=inside-Vector3.new(4,14,3) local lowest=root.Position.Y live_(.8) _,root=character() report("FLOOR136 fell from",string.format("%.1f to %.1f, now %.1f",y0,lowest,root.Position.Y),"put back",(G.estate.saved or 0)-n0) assert((G.estate.saved or 0)>n0 and (root.Position-inside.Position).Magnitude<8,"left under the floor")
+    root.CFrame=inside live_(1) local n1=G.estate.saved live_(2) assert(G.estate.saved==n1,"thrown about although he stands") report("FLOOR136 PASS")
   end)
   guard("police133a",function() -- R133: when the police comes, from where, how many, and how long a car lives under its fire
     local F=H.force G.limbo=false index=1 for i,m in ipairs(Motors) do if m.id=="kanzo" then index=i end end spawn() for k_,q_ in pairs({OnFoot=false,NoCar=false,InApartment=false,InStore=false,InParking=false}) do player:SetAttribute(k_,q_) end flow.enabled=false

@@ -452,7 +452,7 @@ function Life.client(c)
     local function hotPanel()
         local h=L.hot
         local v,spec,index,garage=c.state()
-        hotBox.Visible=h~=nil and not garage and not L.race and not open() and not player:GetAttribute("InApartment") and not player:GetAttribute("InStore") -- R96: not in the living room
+        hotBox.Visible=h~=nil and not (G.guideOn and W>H and H<500) and not garage and not L.race and not open() and not player:GetAttribute("InApartment") and not player:GetAttribute("InStore") -- R96: not in the living room
         if not h then G.hotLow=nil return end
         -- on foot the round map is not scaled: keep clear of it on small screens
         if W>H then -- R96: where there is room (a tablet) it stands under the money; beside the map it covered the messages in the middle

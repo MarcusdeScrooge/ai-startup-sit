@@ -554,7 +554,7 @@ function Life.client(c)
     local function hotPanel()
         local h=L.hot
         local v,spec,index,garage=c.state()
-        hotBox.Visible=h~=nil and not garage and not L.race and not open() and not player:GetAttribute("InApartment") and not player:GetAttribute("InStore") -- R96: not in the living room
+        hotBox.Visible=h~=nil and not (G.guideOn and W>H and H<500) and not garage and not L.race and not open() and not player:GetAttribute("InApartment") and not player:GetAttribute("InStore") -- R96: not in the living room
         if not h then G.hotLow=nil return end
         -- on foot the round map is not scaled: keep clear of it on small screens
         if W>H then -- R96: where there is room (a tablet) it stands under the money; beside the map it covered the messages in the middle
@@ -3336,6 +3336,7 @@ function Estate.server(c)
             rec.park=buildParking(f,tier)
             if f.house then rec.room=(f.walk and Walk or Villa).build({tools=tools,put=put,seat=seat,money=money,carGate=carGate},f) rec.portal={door=rec.room.door,gate=f.gate,show=rec.room.show}
             else rec.room=f.room and buildSuite(f,tier) or buildFlat(f,tier) rec.portal=f.villa and buildYard(f,tier,f.price) or f.outer and buildFront(f,tier,f.price) or buildPortal(f,f.porch or tier,f.price) end
+            if rec.room.model and rec.room.inside then rec.room.model:SetAttribute("Inside",rec.room.inside) end -- R136: where one stands safely, for the device
             rec.curb,rec.yaw=Estate.curb(R,rec.portal.gate,f)
             flats[f.id]=rec
             local title=f.title..(f.price>0 and "  •  "..money(f.price) or "")
@@ -3882,6 +3883,25 @@ function Estate.client(c)
     end)
     local nextLook,refresh=0,true
     for _,name in ipairs({"InParking","InApartment","Owned","Paints","Mods","NYDOwnDriving","NoCar"}) do player:GetAttributeChangedSignal(name):Connect(function() sight(true) refresh=true end) end
+    -- R136: after an arrest an iPhone on a slow line woke up below its own flat: the room was still coming into the world when the server
+    -- let go of the feet; he stepped off a ledge ninety metres up and paid for it. Now the device holds him until the room is there,
+    -- and whoever is under the floor of the room he is in is put back inside.
+    local held
+    function E.floor(now)
+        local id=player:GetAttribute("InApartment") local _,root=c.character()
+        if type(id)~="string" or not street.on or not root or player:GetAttribute("InParking") then if held and held.Parent then held.Anchored=false end held=nil return end
+        local b for _,q in ipairs(big) do if q.kind=="room" and q.id==id then b=q break end end
+        if not b then return end
+        local inside=b.m:GetAttribute("Inside") if typeof(inside)~="CFrame" then return end
+        if not b.on or b.work or not b.m.Parent then
+            if (root.Position-inside.Position).Magnitude<140 and not root.Anchored then root.Anchored=true held=root root.CFrame=inside end
+            return
+        end
+        if held then if held==root then root.AssemblyLinearVelocity=Vector3.zero root.Anchored=false end held=nil end
+        if not b.low then local low=1e9 for _,p in ipairs(b.m:GetDescendants()) do if p:IsA("BasePart") and p.CanCollide and p.Size.X*p.Size.Z>70 then low=math.min(low,p.Position.Y-p.Size.Y/2) end end b.low=low end
+        local d=root.Position-inside.Position
+        if root.Position.Y<b.low-.5 and d.X*d.X+d.Z*d.Z<150^2 then root.CFrame=inside root.AssemblyLinearVelocity=Vector3.zero E.saved=(E.saved or 0)+1 end
+    end
     function E.tick(dt)
         if veilTo==1 and os.clock()>veilAt then veilTo=0 ui:message("СЕРВЕР НЕ ОТВЕТИЛ  •  ПОПРОБУЙТЕ ЕЩЁ РАЗ",4,c.now()) end -- R135: black for ever is never right
         if veilNow~=veilTo then
@@ -3889,6 +3909,7 @@ function Estate.client(c)
             veil.BackgroundTransparency=1-veilNow veilText.TextTransparency=1-veilNow
         end
         local now=os.clock()
+        if now>(E.floorAt or 0) then E.floorAt=now+.1 E.floor(now) end
         local refreshed=false
         if refresh or now>nextLook then
             refresh=false nextLook=now+.5 budget=2 refreshed=true
@@ -5139,7 +5160,7 @@ function A.layout()
     card.Position=UDim2.fromOffset(floor(cx),floor(cy)) A.rect.card={x=cx-95*s,y=cy-27*s,w=190*s,h=54*s}
     starRow.Position=UDim2.fromOffset(w-12,touch and h<600 and 8 or 12)
     local top=(tall and inset+182 or h<600 and 38 or 60)
-    goal.Position=UDim2.fromOffset(w/2,top) banner.Position=UDim2.fromOffset(w/2,top+46)
+    goal.Position=UDim2.fromOffset(w/2,top) goal:SetAttribute("Home",goal.Position) banner.Position=UDim2.fromOffset(w/2,top+46)
     cross.Position=UDim2.fromScale(.5,.5)
     if scope then
         local d=min(w,h)*.9
@@ -6078,12 +6099,24 @@ local function pointAt(p) -- turns the little arrow to a place in the world
     return math.deg(math.atan2(d.X,-d.Z)-math.atan2(look.X,-look.Z))
 end
 local function line(title,sub,far,at,part,color)
+    G.guideOn=title~=nil
     if not title then put(goal,"Visible",false) return end
+    -- R136: at the wheel of a phone the row of buttons (with the siren) begins in the middle of the screen: the line stands between it and the map
+    local home=goal:GetAttribute("Home") if not home then home=goal.Position goal:SetAttribute("Home",home) end
+    local vp=A.view and A.view() or camera().ViewportSize
+    local x_,fit=home.X.Offset,1
+    if c.input.TouchEnabled and vp.Y<600 and vp.X>vp.Y and not street.on and ui.rowLeft and ui.scale then
+        local inset=math.max(0,(vp.X-(ui.w or vp.X))/2) local from,to=inset+112,inset+ui.rowLeft*ui.scale-8 -- the notch moves the buttons, not this line
+        fit=clamp((to-from)/300,.72,1) x_=math.min(x_,math.floor((from+to)/2))
+    end
+    local z=goal:FindFirstChild("Fit") if not z then z=Instance.new("UIScale") z.Name="Fit" z.Parent=goal end if z.Scale~=fit then z.Scale=fit end
+    if goal.Position.X.Offset~=x_ then goal.Position=UDim2.fromOffset(x_,home.Y.Offset) end
     put(goal,"Visible",true) put(goalText,"Text",title) put(goalSub,"Text",sub or "") put(goalFar,"Text",far or "") put(goalArrow,"Visible",at~=nil)
     put(goalText,"TextColor3",rgb(color or P.fg)) if at then goalArrow.Rotation=pointAt(at) end
     put(goalBar,"Visible",part~=nil) if part then goalBar.Size=UDim2.fromOffset(300*clamp(part,0,1),3) end
     local x=at and 40 or 14 local wide_=(far and 226 or 288)-x if goalText.Position.X.Offset~=x or goalText.Size.X.Offset~=wide_ then for _,t in ipairs({goalText,goalSub}) do t.Position=UDim2.fromOffset(x,t.Position.Y.Offset) t.Size=UDim2.fromOffset(wide_,t.Size.Y.Offset) end end
 end
+A.guideLine,A.guideBox=line,goal
 local function metres(d) return tostring(floor(d*.28+.5)).." м" end
 local tills,shopNet
 task.spawn(function() tills=workspace:WaitForChild("MidtownRegisters",60) end)
@@ -31081,6 +31114,9 @@ local function col(h)
     return Color3.fromRGB(math.floor(h/65536)%256,math.floor(h/256)%256,h%256)
 end
 G.color=col
+-- R136: how many street cars, how far and which bodies: a phone keeps to MEDIUM there, also with a finer picture. Every car is dozens of
+-- bending pieces, and beyond some number of them the bodies vanished on an iPhone (only doors, wheels and the frame were left).
+function G.streetLevel() local q=G.quality or 2 return G.autoTop and math.min(q,2) or q end
 -- R64 Auto quality: a stable 30 FPS is fine; repeated long frames also count.
 -- No render objects, timers, arrays or settings writes: the caller owns this one state table.
 local function resetAuto(s)
@@ -31112,7 +31148,7 @@ function G.autoQualityStep(s,quality,active,dt)
     -- R102: the first minutes: a smooth device climbs a level every few seconds instead of driving two minutes on MEDIUM
     if s.fast and s.elapsed>=2.5 then
         local fps,slow=s.frames/s.elapsed,s.slow/s.frames
-        if fps>56 and slow<=.02 and quality<4 and not (s.cap and quality+1>s.cap[1]) then
+        if fps>56 and slow<=.02 and quality<(s.quick or 4) and not (s.cap and quality+1>s.cap[1]) then
             s.elapsed,s.frames,s.slow,s.trend,s.streak=0,0,0,0,0 s.quality=quality+1 s.grace=1.5 s.cooldown=6 s.hitch=0
             return quality+1
         end
@@ -31122,7 +31158,11 @@ function G.autoQualityStep(s,quality,active,dt)
     local fps,slow=s.frames/s.elapsed,s.slow/s.frames
     if s.fast and (quality>=4 or fps<50) then s.fast=nil end
     -- R102: fifty frames a second with a short dip now and then is a good picture: an iPad Pro lost its ULTRA for that
-    local direction=(fps<29 or slow>.10 and fps<42) and -1 or (fps>55 and slow<=.01) and 1 or 0
+    -- R136: a new iPhone was put on the highest level and left there at 40 frames with dips to 21, because only 29 counted as slow.
+    -- On a phone the upper levels must now be paid for with a smooth picture. Tablets and computers keep the rules of R102.
+    local poor=s.top and (quality>=3 and (fps<49 or slow>.05 and fps<54) or quality==2 and (fps<37 or slow>.10 and fps<44)) or fps<29 or slow>.10 and fps<42
+    local top=s.top or 4
+    local direction=(poor or quality>top) and -1 or (fps>55 and slow<=.01 and quality<top) and 1 or 0
     if direction>0 and s.cap and quality+1>s.cap[1] then direction=0 end
     -- a strong device goes below its floor only when it really crawls
     if direction<0 and quality<=(s.floor or 1) and quality>1 and fps>=22 then direction=0 end
@@ -31136,7 +31176,7 @@ function G.autoQualityStep(s,quality,active,dt)
         s.streak=0
         local q=math.clamp(quality+direction,1,4)
         if q~=quality then
-            if q<quality then s.cap={q,240} s.fast=nil end
+            if q<quality then s.cap={q,s.top and 900 or 240} s.fast=nil end
             -- Let the new traffic/visual budget settle; only active driving counts towards cooldown.
             s.quality=q s.cooldown=30 s.grace=3
             return q
@@ -32718,7 +32758,53 @@ function G.wheelGround(m,cf) local w=rolling[m] if w and (cf or w.ground) then w
 -- list is only used while nothing in the car moves by itself (no dents, no open doors): see the callers.
 local lists=setmetatable({},{__mode="k"})
 local moveParts,moveTo,moveN={},{},0
-function G.glideForget(m) lists[m]=nil end
+function G.glideForget(m) local l=lists[m] if l and l.out then G.farMoves(m,l,false) end lists[m]=nil end
+-- R136: a street car is 57 to 76 pieces, and a phone drew and moved all of them a hundred metres away: seats, floor, engine, the lining
+-- of the doors, badges. Far cars leave out what nobody can see from there. Those pieces are not drawn (and their joints not worked
+-- out), and they stay where they are until the car is near again: then they are put back into their places first.
+-- rec.far: {part,level}; level 1: the inside, 2: small pieces, chrome and the depth of the wheels too, 3: all but paint, glass, lamps, tyres
+function G.farMoves(m,l,out)
+    if out then
+        local gone=out l.out=l.out or {parts={},rel={}}
+        for i=#l.parts,1,-1 do local p=l.parts[i] if gone[p] then local o=l.out o.parts[#o.parts+1]=p o.rel[#o.parts]=l.rel[i] table.remove(l.parts,i) table.remove(l.rel,i) end end
+        l.cfs=nil return
+    end
+    local o=l.out if not o then return end l.out=nil l.cfs=nil
+    local at,cfs=m:GetPivot(),{}
+    for i,p in ipairs(o.parts) do cfs[i]=at*o.rel[i] l.parts[#l.parts+1]=p l.rel[#l.parts]=o.rel[i] end
+    if #cfs>0 then workspace:BulkMoveTo(o.parts,cfs,Enum.BulkMoveMode.FireCFrameChanged) end
+end
+function G.farLevel(m,rec,level)
+    local was=rec.farAt or 0 if was==level or not rec.far then return false end
+    rec.farAt=level local l=lists[m]
+    if l and l.out then G.farMoves(m,l,false) end -- everything back into its place, then out again what the new level leaves out
+    local gone,n={},0
+    for _,q in ipairs(rec.far) do
+        local p,hide=q[1],q[2]<=level
+        if hide then gone[p]=true n+=1 end
+        if hide~=(q[2]<=was) then
+            if hide then q[3],q[4]=p.CanQuery,p.CanCollide p.CanQuery=false p.CanCollide=false p.LocalTransparencyModifier=1
+            else p.CanQuery=q[3] p.CanCollide=q[4] p.LocalTransparencyModifier=0 end
+        end
+    end
+    if l and n>0 then G.farMoves(m,l,gone) end
+    return true
+end
+local farList,farTurn,farNext={},0,0
+local FAR={{45,95,190},{65,130,260},{80,165,320},{130,260,520}}
+function G.farCars(eye,fov,now)
+    if now>=farNext then farNext=now+.6 table.clear(farList) for m,rec in pairs(G.trafficSkins) do if rec.far and m.Parent then farList[#farList+1]=m end end end
+    local q=FAR[math.clamp(G.quality or 2,1,G.autoTop or 4)] local k=70/math.clamp(fov or 70,6,90) if k<1 then k=1 end if G.photoOn or G.photo and G.photo.active then k*=4 end
+    local changed=0
+    for _=1,math.min(#farList,14) do
+        farTurn=farTurn%#farList+1 local m=farList[farTurn] local rec=G.trafficSkins[m]
+        if rec and m.Parent then
+            local d=(m:GetPivot().Position-eye).Magnitude/k local was=rec.farAt or 0
+            local want=d>q[3]*(was>=3 and .92 or 1) and 3 or d>q[2]*(was>=2 and .9 or 1) and 2 or d>q[1]*(was>=1 and .88 or 1) and 1 or 0
+            if want~=was then G.farLevel(m,rec,want) changed+=1 if changed>=2 then return end end
+        end
+    end
+end
 function G.glideReady(m) return lists[m]~=nil end
 -- one piece of the car takes the place of another (a lit lamp that of the dark one); a or b may be nil
 function G.glideSwap(m,a,b,rel)
@@ -33849,6 +33935,12 @@ p.Parent=m
         local set
         if G.lampSet and G.LAMP[e.cat] and e.cat~="A" then set=G.lampSet(p,e,list,m)
         elseif G.paneSet and e.cat=="G" and not e.sourceGauge then set=G.paneSet(p,e,list,m) end
+        if not set and e.cat~="G" then -- R136: see G.farCars
+            local inside=e.cat=="I" or e.cat=="N" or e.cat=="U" or e.cat=="E" or e.kind=="helm" or e.caliperCorner~=nil
+            local big=e.size.Magnitude
+            local lv=inside and 1 or (big<3.4 or e.cat=="C" and big<9 or e.kind=="door" and e.cat~="P" and e.cat~="X") and 2 or (e.cat~="P" and e.cat~="X" and (big<7 or e.panel~=nil)) and 3 or nil
+            if lv then rec.far=rec.far or {} rec.far[#rec.far+1]={p,lv} end
+        end
         if set then rec.sets[#rec.sets+1]=set for _,b in ipairs(set.bones) do rec.bones[#rec.bones+1]=b end if e.kind=="door" then local l=rec.doors[e.side] l[#l].set=set end end
         if e.panel then -- R103
             local bones=list if set and #set.bones>0 then bones=table.clone(list) for _,b in ipairs(set.bones) do bones[#bones+1]=b end end
@@ -33856,6 +33948,7 @@ p.Parent=m
         end
     end
     local made={}
+    local rims={} for corner,list in pairs(kit.wheels) do for _,e in ipairs(list) do if e.cat=="M" and (not rims[corner] or (e.size or Vector3.zero).Magnitude>(rims[corner].size or Vector3.zero).Magnitude) then rims[corner]=e end end end -- R136: the one rim a far wheel keeps
     for corner,list in pairs(kit.wheels) do
         for _,e in ipairs(list) do
             if buildSlice and buildSlice()==false then m:Destroy() return nil end
@@ -33866,6 +33959,7 @@ p.Parent=m
             p.CanQuery=true p.CanCollide=false
 p.Parent=m
             made[#made+1]={part=p,cf=e.cf,size=e.size or p.Size,corner=corner}
+            if e~=rims[corner] and e.cat~="T" then rec.far=rec.far or {} rec.far[#rec.far+1]={p,2} end
             if kit.meta.twin and corner:sub(1,1)=="R" then
                 local q=p:Clone() local at=e.cf+Vector3.new(0,0,kit.meta.twin) q.CFrame=origin*at q.Parent=m
                 made[#made+1]={part=q,cf=at,size=e.size or p.Size,corner="M"..corner:sub(2)}
@@ -42149,19 +42243,19 @@ local LONG={[26]=1.6,[27]=1.4,[28]=2.6}
 local FANCY={"civic_v3","e46_v3","challenger_v3","porsche911_v3","wraith_v3","gclass_v3","coupe_v3","iron_v3","saba_v3","phoenix_v3","asti_v3","tozzo_v3","kirir_v3","rod_v3","canyon_v3","zhiga_v3","sonder_v3","kaban_v3","maywald_v3","hai_v3","suprema_v3"}
 local function model(G,id,paint)
     local taxi=paint==0xFFB520
-    if G.trafficModel3 and id~=8 and id~=9 and (G.quality or 2)>=2 then
+    if G.trafficModel3 and id~=8 and id~=9 and G.streetLevel()>=2 then
         -- Real street bodies: cabs, sedans, saloons, SUVs and vans; on High/Ultra now and then a sports car.
         local name=STREET[id] or "corolla_t3"
-        if (G.quality or 2)<=2 and not table.find(LIGHT,id) then name=STREET[LIGHT[id%#LIGHT+1]] end
+        if G.streetLevel()<=2 and not table.find(LIGHT,id) then name=STREET[LIGHT[id%#LIGHT+1]] end
         if LIVERY[id] then paint=LIVERY[id] end
         if taxi and name~="taxi90_t3" then name="taxi_t3" elseif not taxi and (name=="taxi_t3" or name=="taxi90_t3") then name="corolla_t3" end
-        if not taxi and (G.quality or 2)>=3 and math.random()<.12 then name=FANCY[math.random(#FANCY)] end
+        if not taxi and G.streetLevel()>=3 and math.random()<.12 then name=FANCY[math.random(#FANCY)] end
         local m=G.trafficModel3(name,taxi and 0xF2B30C or paint) or G.trafficModel3(taxi and "taxi_t3" or "corolla_t3",taxi and 0xF2B30C or paint)
         if m then return m end
     end
-    if G.trafficModel and ((G.quality or 2)>=3 and id~=8 and id~=9 or id~=4 and id~=6 and id~=8 and id~=9) then
+    if G.trafficModel and (G.streetLevel()>=3 and id~=8 and id~=9 or id~=4 and id~=6 and id~=8 and id~=9) then
         -- High and Ultra: full detail cars with detachable panels; Low and Medium: light rigid bodies.
-        if (G.quality or 2)>=3 then
+        if G.streetLevel()>=3 then
             -- Seven different bodies on High/Ultra; the yellow cab is the classic NYC taxi.
             if taxi then
                 local cab=G.trafficModel("taxi",0xF2B30C,.96)
@@ -42971,7 +43065,7 @@ a.hidden=nil
 return false
 end
     local generated,generation=0,0
-    local function limit() return 16+G.quality*7 end
+    local function limit() return 16+G.streetLevel()*7 end
     local quality=G.quality
     local want={}
 local pilotClaim,builderThread
@@ -44169,8 +44263,8 @@ pilotX,pilotZ=v.x,v.z
                 local d=(a.x-v.x)^2+(a.z-v.z)^2
                 if d<1000^2 then n+=1 elseif not a.obj and d>1250^2 then far=far or a end
             end end
-            if far and n<32+G.quality*10 then
-                move(self,far,v,self.time<(self.fill or 0) and 40 or (215+G.quality*109)*(.7+.15*(G.range or 3))*(G.slim or 1),1000)
+            if far and n<32+G.streetLevel()*10 then
+                move(self,far,v,self.time<(self.fill or 0) and 40 or (215+G.streetLevel()*109)*(.7+.15*(G.range or 3))*(G.slim or 1),1000)
                 for i,a in ipairs(self.cars) do if a==far then table.remove(self.cars,i) self.cars[#self.cars+1]=a break end end -- another one next time
             end
         end
@@ -44255,7 +44349,7 @@ local roll=unavailable(a)and 0 or math.min(1,a.velocity/22)*(a.kind==9 and 2.4 o
             end
             local dist=(a.x-v.x)^2+(a.z-v.z)^2
             if a.hidden and self.time<a.hidden or self.closed and a.kind~=9 then dist=1e12 end -- streets are closed for a race
-            local seen=(215+G.quality*109)*(.7+.15*(G.range or 3))*(G.slim or 1)
+            local seen=(215+G.streetLevel()*109)*(.7+.15*(G.range or 3))*(G.slim or 1)
             if a.obj then
                 local near=self.footMode==true and dist<170^2
                 if near~=(a.solid==a.obj) then a.solid=near and a.obj or nil solid(a.obj,near) end
@@ -45692,7 +45786,7 @@ function UI.create(G,player,input,R,palette,action)
         end
         -- R122: points and kilometres are no news on a quiet road: the plate comes with a job, a race, or points being made
         if score~=self.scoreWas then self.scoreAt=self.scoreWas and now or self.scoreAt self.scoreWas=score end
-        local news=trial.bench or gate or bigLine or now-(self.scoreAt or -9)<4
+        local news=trial.bench or gate or not G.guideOn and (bigLine or now-(self.scoreAt or -9)<4) -- R136: not over the line of the chase
         if self.news~=(news and true or false) then self.news=news and true or false head.BackgroundTransparency=news and .62 or 1 end
         if not news then event.Visible=false goal.Visible=false end
         fuse.Visible=shown~=nil if shown then fuse.Size=U(300*shown,3) end
@@ -49157,11 +49251,13 @@ do
     G.auto,G.autoFloor=G.device(vp.X,vp.Y,input.TouchEnabled)
 end
 G.autoBase=G.auto
+-- R136: a phone (a small touch screen, whatever its processor) stays warm and runs for hours on a level below the highest
+do local vp=workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(1280,720) if input.TouchEnabled and math.min(vp.X,vp.Y)<740 then G.autoTop=3 end end
 G.quality=G.auto
 G.effects,G.shake,G.distance,G.density,G.range=true,true,2,3,3
 G.motion=1 -- R55: movement of the camera, 0 calm, 1 normal, 2 vivid (G.shake = not calm)
 G.automatic=true
-G.autoBudget,G.autoFoot={fast=true,floor=G.autoFloor},{fast=true,floor=G.autoFloor}
+G.autoBudget,G.autoFoot={fast=true,floor=G.autoFloor,top=G.autoTop,quick=G.autoTop and 2},{fast=true,floor=G.autoFloor,top=G.autoTop,quick=G.autoTop and 2}
 local channel=root:WaitForChild("Drivers")
 -- Report script errors to the server's error log (R45); a few per session, duplicates once.
 do
@@ -49189,7 +49285,7 @@ local function readSettings()
     G.automatic=digit(100000)==0
     -- the level that held last time, for touch screens and for the others; never more than one below what the screen promises
     G.autoHeld={digit(1000000),digit(10000000)}
-    local was=G.autoHeld[input.TouchEnabled and 1 or 2] if was>0 then G.auto=math.max(was,G.autoBase-1) end
+    local was=G.autoHeld[input.TouchEnabled and 1 or 2] if was>0 then G.auto=math.clamp(was,math.max(1,G.autoBase-1),G.autoTop or 4) end
     G.quality=G.automatic and G.auto or digit(100000)
 end
 pcall(readSettings)
@@ -50349,7 +50445,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-18) versionTag.TextSize=9 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R135" versionTag.Parent=hud
+versionTag.Text="NYD R136" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -50560,7 +50656,7 @@ if footRemote then
     end)
 end
 function G.blownText(who) return (type(who)=="string" and who~="" and "ВАШУ МАШИНУ ВЗОРВАЛ "..who or "ВАША МАШИНА ВЗОРВАЛАСЬ").."   •   ОНА СНОВА В ПАРКИНГЕ" end
-player:GetAttributeChangedSignal("OnFoot"):Connect(function() setFoot(player:GetAttribute("OnFoot")==true) end)
+player:GetAttributeChangedSignal("OnFoot"):Connect(function() street.seat=nil setFoot(player:GetAttribute("OnFoot")==true) end)
 player.CharacterAdded:Connect(function()
     arms.reset()
 end)
@@ -50653,6 +50749,10 @@ function street.seize(at,obj,pick,how)
     place(at)
     flow.protect=flow.time+1.5
     footRemote:FireServer("hijack",Vector3.new(at.x,at.y,at.z),pick,how)
+    -- R136: he sits in it at once. Before, he stood beside his new car until the server had answered: on a slow line two to thirteen
+    -- seconds, in which he took a second car and had both in one place. If the server says no, he stands in the street again.
+    local ask={} street.seat=ask setFoot(false)
+    task.delay(20,function() if street.seat==ask and player:GetAttribute("OnFoot")==true and not street.on then setFoot(true) end end)
     ui:message((how=="quiet" and "УГНАНО ТИХО" or "УГНАНО").."  •  "..((Motors[pick].title or Motors[pick].name).." "..Motors[pick].series),2.6,now)
 end
 -- R83: one of theirs. The bar on the roof works, the siren is a button; the traffic gives way to it like to any other
@@ -51165,6 +51265,7 @@ local function render(delta)
     if G.market then G.safe("market",G.market.tick,math.min(delta,.1)) end
     if G.cannon then G.safe("cannon",G.cannon.tick,math.min(delta,.1)) end
     do local e=G.lodEye or {n=0} local q=camera.CFrame e.x,e.z,e.lx,e.lz,e.n=q.X,q.Z,q.LookVector.X,q.LookVector.Z,(e.n+1)%600 G.lodEye=e end
+    if not garage and G.farCars then G.farCars(camera.CFrame.Position,camera.FieldOfView,os.clock()) end
     if G.woods then G.safe("woods",G.woods,camera.CFrame.Position,os.clock()) end
     if G.snow then G.safe("winter",G.snow.tick,math.min(delta,.1)) end if G.newyear then G.safe("newyear",G.newyear.tick,math.min(delta,.1)) end
     if G.yard then G.safe("yard",G.yard.frame,os.clock(),camera.CFrame.Position) end
@@ -51817,6 +51918,16 @@ print("[NYD] Ready",#R.edges,"road segments",#Motors,"cars")
       </Item>
     </Item>
   </Item>
+
+
+
+
+
+
+
+
+
+
 
 
 

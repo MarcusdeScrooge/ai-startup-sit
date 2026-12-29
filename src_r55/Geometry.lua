@@ -7,6 +7,9 @@ local function col(h)
     return Color3.fromRGB(math.floor(h/65536)%256,math.floor(h/256)%256,h%256)
 end
 G.color=col
+-- R136: how many street cars, how far and which bodies: a phone keeps to MEDIUM there, also with a finer picture. Every car is dozens of
+-- bending pieces, and beyond some number of them the bodies vanished on an iPhone (only doors, wheels and the frame were left).
+function G.streetLevel() local q=G.quality or 2 return G.autoTop and math.min(q,2) or q end
 -- R64 Auto quality: a stable 30 FPS is fine; repeated long frames also count.
 -- No render objects, timers, arrays or settings writes: the caller owns this one state table.
 local function resetAuto(s)
@@ -38,7 +41,7 @@ function G.autoQualityStep(s,quality,active,dt)
     -- R102: the first minutes: a smooth device climbs a level every few seconds instead of driving two minutes on MEDIUM
     if s.fast and s.elapsed>=2.5 then
         local fps,slow=s.frames/s.elapsed,s.slow/s.frames
-        if fps>56 and slow<=.02 and quality<4 and not (s.cap and quality+1>s.cap[1]) then
+        if fps>56 and slow<=.02 and quality<(s.quick or 4) and not (s.cap and quality+1>s.cap[1]) then
             s.elapsed,s.frames,s.slow,s.trend,s.streak=0,0,0,0,0 s.quality=quality+1 s.grace=1.5 s.cooldown=6 s.hitch=0
             return quality+1
         end
@@ -48,7 +51,11 @@ function G.autoQualityStep(s,quality,active,dt)
     local fps,slow=s.frames/s.elapsed,s.slow/s.frames
     if s.fast and (quality>=4 or fps<50) then s.fast=nil end
     -- R102: fifty frames a second with a short dip now and then is a good picture: an iPad Pro lost its ULTRA for that
-    local direction=(fps<29 or slow>.10 and fps<42) and -1 or (fps>55 and slow<=.01) and 1 or 0
+    -- R136: a new iPhone was put on the highest level and left there at 40 frames with dips to 21, because only 29 counted as slow.
+    -- On a phone the upper levels must now be paid for with a smooth picture. Tablets and computers keep the rules of R102.
+    local poor=s.top and (quality>=3 and (fps<49 or slow>.05 and fps<54) or quality==2 and (fps<37 or slow>.10 and fps<44)) or fps<29 or slow>.10 and fps<42
+    local top=s.top or 4
+    local direction=(poor or quality>top) and -1 or (fps>55 and slow<=.01 and quality<top) and 1 or 0
     if direction>0 and s.cap and quality+1>s.cap[1] then direction=0 end
     -- a strong device goes below its floor only when it really crawls
     if direction<0 and quality<=(s.floor or 1) and quality>1 and fps>=22 then direction=0 end
@@ -62,7 +69,7 @@ function G.autoQualityStep(s,quality,active,dt)
         s.streak=0
         local q=math.clamp(quality+direction,1,4)
         if q~=quality then
-            if q<quality then s.cap={q,240} s.fast=nil end
+            if q<quality then s.cap={q,s.top and 900 or 240} s.fast=nil end
             -- Let the new traffic/visual budget settle; only active driving counts towards cooldown.
             s.quality=q s.cooldown=30 s.grace=3
             return q
@@ -1644,7 +1651,53 @@ function G.wheelGround(m,cf) local w=rolling[m] if w and (cf or w.ground) then w
 -- list is only used while nothing in the car moves by itself (no dents, no open doors): see the callers.
 local lists=setmetatable({},{__mode="k"})
 local moveParts,moveTo,moveN={},{},0
-function G.glideForget(m) lists[m]=nil end
+function G.glideForget(m) local l=lists[m] if l and l.out then G.farMoves(m,l,false) end lists[m]=nil end
+-- R136: a street car is 57 to 76 pieces, and a phone drew and moved all of them a hundred metres away: seats, floor, engine, the lining
+-- of the doors, badges. Far cars leave out what nobody can see from there. Those pieces are not drawn (and their joints not worked
+-- out), and they stay where they are until the car is near again: then they are put back into their places first.
+-- rec.far: {part,level}; level 1: the inside, 2: small pieces, chrome and the depth of the wheels too, 3: all but paint, glass, lamps, tyres
+function G.farMoves(m,l,out)
+    if out then
+        local gone=out l.out=l.out or {parts={},rel={}}
+        for i=#l.parts,1,-1 do local p=l.parts[i] if gone[p] then local o=l.out o.parts[#o.parts+1]=p o.rel[#o.parts]=l.rel[i] table.remove(l.parts,i) table.remove(l.rel,i) end end
+        l.cfs=nil return
+    end
+    local o=l.out if not o then return end l.out=nil l.cfs=nil
+    local at,cfs=m:GetPivot(),{}
+    for i,p in ipairs(o.parts) do cfs[i]=at*o.rel[i] l.parts[#l.parts+1]=p l.rel[#l.parts]=o.rel[i] end
+    if #cfs>0 then workspace:BulkMoveTo(o.parts,cfs,Enum.BulkMoveMode.FireCFrameChanged) end
+end
+function G.farLevel(m,rec,level)
+    local was=rec.farAt or 0 if was==level or not rec.far then return false end
+    rec.farAt=level local l=lists[m]
+    if l and l.out then G.farMoves(m,l,false) end -- everything back into its place, then out again what the new level leaves out
+    local gone,n={},0
+    for _,q in ipairs(rec.far) do
+        local p,hide=q[1],q[2]<=level
+        if hide then gone[p]=true n+=1 end
+        if hide~=(q[2]<=was) then
+            if hide then q[3],q[4]=p.CanQuery,p.CanCollide p.CanQuery=false p.CanCollide=false p.LocalTransparencyModifier=1
+            else p.CanQuery=q[3] p.CanCollide=q[4] p.LocalTransparencyModifier=0 end
+        end
+    end
+    if l and n>0 then G.farMoves(m,l,gone) end
+    return true
+end
+local farList,farTurn,farNext={},0,0
+local FAR={{45,95,190},{65,130,260},{80,165,320},{130,260,520}}
+function G.farCars(eye,fov,now)
+    if now>=farNext then farNext=now+.6 table.clear(farList) for m,rec in pairs(G.trafficSkins) do if rec.far and m.Parent then farList[#farList+1]=m end end end
+    local q=FAR[math.clamp(G.quality or 2,1,G.autoTop or 4)] local k=70/math.clamp(fov or 70,6,90) if k<1 then k=1 end if G.photoOn or G.photo and G.photo.active then k*=4 end
+    local changed=0
+    for _=1,math.min(#farList,14) do
+        farTurn=farTurn%#farList+1 local m=farList[farTurn] local rec=G.trafficSkins[m]
+        if rec and m.Parent then
+            local d=(m:GetPivot().Position-eye).Magnitude/k local was=rec.farAt or 0
+            local want=d>q[3]*(was>=3 and .92 or 1) and 3 or d>q[2]*(was>=2 and .9 or 1) and 2 or d>q[1]*(was>=1 and .88 or 1) and 1 or 0
+            if want~=was then G.farLevel(m,rec,want) changed+=1 if changed>=2 then return end end
+        end
+    end
+end
 function G.glideReady(m) return lists[m]~=nil end
 -- one piece of the car takes the place of another (a lit lamp that of the dark one); a or b may be nil
 function G.glideSwap(m,a,b,rel)
@@ -2775,6 +2828,12 @@ p.Parent=m
         local set
         if G.lampSet and G.LAMP[e.cat] and e.cat~="A" then set=G.lampSet(p,e,list,m)
         elseif G.paneSet and e.cat=="G" and not e.sourceGauge then set=G.paneSet(p,e,list,m) end
+        if not set and e.cat~="G" then -- R136: see G.farCars
+            local inside=e.cat=="I" or e.cat=="N" or e.cat=="U" or e.cat=="E" or e.kind=="helm" or e.caliperCorner~=nil
+            local big=e.size.Magnitude
+            local lv=inside and 1 or (big<3.4 or e.cat=="C" and big<9 or e.kind=="door" and e.cat~="P" and e.cat~="X") and 2 or (e.cat~="P" and e.cat~="X" and (big<7 or e.panel~=nil)) and 3 or nil
+            if lv then rec.far=rec.far or {} rec.far[#rec.far+1]={p,lv} end
+        end
         if set then rec.sets[#rec.sets+1]=set for _,b in ipairs(set.bones) do rec.bones[#rec.bones+1]=b end if e.kind=="door" then local l=rec.doors[e.side] l[#l].set=set end end
         if e.panel then -- R103
             local bones=list if set and #set.bones>0 then bones=table.clone(list) for _,b in ipairs(set.bones) do bones[#bones+1]=b end end
@@ -2782,6 +2841,7 @@ p.Parent=m
         end
     end
     local made={}
+    local rims={} for corner,list in pairs(kit.wheels) do for _,e in ipairs(list) do if e.cat=="M" and (not rims[corner] or (e.size or Vector3.zero).Magnitude>(rims[corner].size or Vector3.zero).Magnitude) then rims[corner]=e end end end -- R136: the one rim a far wheel keeps
     for corner,list in pairs(kit.wheels) do
         for _,e in ipairs(list) do
             if buildSlice and buildSlice()==false then m:Destroy() return nil end
@@ -2792,6 +2852,7 @@ p.Parent=m
             p.CanQuery=true p.CanCollide=false
 p.Parent=m
             made[#made+1]={part=p,cf=e.cf,size=e.size or p.Size,corner=corner}
+            if e~=rims[corner] and e.cat~="T" then rec.far=rec.far or {} rec.far[#rec.far+1]={p,2} end
             if kit.meta.twin and corner:sub(1,1)=="R" then
                 local q=p:Clone() local at=e.cf+Vector3.new(0,0,kit.meta.twin) q.CFrame=origin*at q.Parent=m
                 made[#made+1]={part=q,cf=at,size=e.size or p.Size,corner="M"..corner:sub(2)}

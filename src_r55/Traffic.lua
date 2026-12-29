@@ -34,19 +34,19 @@ local LONG={[26]=1.6,[27]=1.4,[28]=2.6}
 local FANCY={"civic_v3","e46_v3","challenger_v3","porsche911_v3","wraith_v3","gclass_v3","coupe_v3","iron_v3","saba_v3","phoenix_v3","asti_v3","tozzo_v3","kirir_v3","rod_v3","canyon_v3","zhiga_v3","sonder_v3","kaban_v3","maywald_v3","hai_v3","suprema_v3"}
 local function model(G,id,paint)
     local taxi=paint==0xFFB520
-    if G.trafficModel3 and id~=8 and id~=9 and (G.quality or 2)>=2 then
+    if G.trafficModel3 and id~=8 and id~=9 and G.streetLevel()>=2 then
         -- Real street bodies: cabs, sedans, saloons, SUVs and vans; on High/Ultra now and then a sports car.
         local name=STREET[id] or "corolla_t3"
-        if (G.quality or 2)<=2 and not table.find(LIGHT,id) then name=STREET[LIGHT[id%#LIGHT+1]] end
+        if G.streetLevel()<=2 and not table.find(LIGHT,id) then name=STREET[LIGHT[id%#LIGHT+1]] end
         if LIVERY[id] then paint=LIVERY[id] end
         if taxi and name~="taxi90_t3" then name="taxi_t3" elseif not taxi and (name=="taxi_t3" or name=="taxi90_t3") then name="corolla_t3" end
-        if not taxi and (G.quality or 2)>=3 and math.random()<.12 then name=FANCY[math.random(#FANCY)] end
+        if not taxi and G.streetLevel()>=3 and math.random()<.12 then name=FANCY[math.random(#FANCY)] end
         local m=G.trafficModel3(name,taxi and 0xF2B30C or paint) or G.trafficModel3(taxi and "taxi_t3" or "corolla_t3",taxi and 0xF2B30C or paint)
         if m then return m end
     end
-    if G.trafficModel and ((G.quality or 2)>=3 and id~=8 and id~=9 or id~=4 and id~=6 and id~=8 and id~=9) then
+    if G.trafficModel and (G.streetLevel()>=3 and id~=8 and id~=9 or id~=4 and id~=6 and id~=8 and id~=9) then
         -- High and Ultra: full detail cars with detachable panels; Low and Medium: light rigid bodies.
-        if (G.quality or 2)>=3 then
+        if G.streetLevel()>=3 then
             -- Seven different bodies on High/Ultra; the yellow cab is the classic NYC taxi.
             if taxi then
                 local cab=G.trafficModel("taxi",0xF2B30C,.96)
@@ -856,7 +856,7 @@ a.hidden=nil
 return false
 end
     local generated,generation=0,0
-    local function limit() return 16+G.quality*7 end
+    local function limit() return 16+G.streetLevel()*7 end
     local quality=G.quality
     local want={}
 local pilotClaim,builderThread
@@ -2054,8 +2054,8 @@ pilotX,pilotZ=v.x,v.z
                 local d=(a.x-v.x)^2+(a.z-v.z)^2
                 if d<1000^2 then n+=1 elseif not a.obj and d>1250^2 then far=far or a end
             end end
-            if far and n<32+G.quality*10 then
-                move(self,far,v,self.time<(self.fill or 0) and 40 or (215+G.quality*109)*(.7+.15*(G.range or 3))*(G.slim or 1),1000)
+            if far and n<32+G.streetLevel()*10 then
+                move(self,far,v,self.time<(self.fill or 0) and 40 or (215+G.streetLevel()*109)*(.7+.15*(G.range or 3))*(G.slim or 1),1000)
                 for i,a in ipairs(self.cars) do if a==far then table.remove(self.cars,i) self.cars[#self.cars+1]=a break end end -- another one next time
             end
         end
@@ -2140,7 +2140,7 @@ local roll=unavailable(a)and 0 or math.min(1,a.velocity/22)*(a.kind==9 and 2.4 o
             end
             local dist=(a.x-v.x)^2+(a.z-v.z)^2
             if a.hidden and self.time<a.hidden or self.closed and a.kind~=9 then dist=1e12 end -- streets are closed for a race
-            local seen=(215+G.quality*109)*(.7+.15*(G.range or 3))*(G.slim or 1)
+            local seen=(215+G.streetLevel()*109)*(.7+.15*(G.range or 3))*(G.slim or 1)
             if a.obj then
                 local near=self.footMode==true and dist<170^2
                 if near~=(a.solid==a.obj) then a.solid=near and a.obj or nil solid(a.obj,near) end

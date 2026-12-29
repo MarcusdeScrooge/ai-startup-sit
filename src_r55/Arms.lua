@@ -414,7 +414,7 @@ function A.layout()
     card.Position=UDim2.fromOffset(floor(cx),floor(cy)) A.rect.card={x=cx-95*s,y=cy-27*s,w=190*s,h=54*s}
     starRow.Position=UDim2.fromOffset(w-12,touch and h<600 and 8 or 12)
     local top=(tall and inset+182 or h<600 and 38 or 60)
-    goal.Position=UDim2.fromOffset(w/2,top) banner.Position=UDim2.fromOffset(w/2,top+46)
+    goal.Position=UDim2.fromOffset(w/2,top) goal:SetAttribute("Home",goal.Position) banner.Position=UDim2.fromOffset(w/2,top+46)
     cross.Position=UDim2.fromScale(.5,.5)
     if scope then
         local d=min(w,h)*.9
@@ -1353,12 +1353,24 @@ local function pointAt(p) -- turns the little arrow to a place in the world
     return math.deg(math.atan2(d.X,-d.Z)-math.atan2(look.X,-look.Z))
 end
 local function line(title,sub,far,at,part,color)
+    G.guideOn=title~=nil
     if not title then put(goal,"Visible",false) return end
+    -- R136: at the wheel of a phone the row of buttons (with the siren) begins in the middle of the screen: the line stands between it and the map
+    local home=goal:GetAttribute("Home") if not home then home=goal.Position goal:SetAttribute("Home",home) end
+    local vp=A.view and A.view() or camera().ViewportSize
+    local x_,fit=home.X.Offset,1
+    if c.input.TouchEnabled and vp.Y<600 and vp.X>vp.Y and not street.on and ui.rowLeft and ui.scale then
+        local inset=math.max(0,(vp.X-(ui.w or vp.X))/2) local from,to=inset+112,inset+ui.rowLeft*ui.scale-8 -- the notch moves the buttons, not this line
+        fit=clamp((to-from)/300,.72,1) x_=math.min(x_,math.floor((from+to)/2))
+    end
+    local z=goal:FindFirstChild("Fit") if not z then z=Instance.new("UIScale") z.Name="Fit" z.Parent=goal end if z.Scale~=fit then z.Scale=fit end
+    if goal.Position.X.Offset~=x_ then goal.Position=UDim2.fromOffset(x_,home.Y.Offset) end
     put(goal,"Visible",true) put(goalText,"Text",title) put(goalSub,"Text",sub or "") put(goalFar,"Text",far or "") put(goalArrow,"Visible",at~=nil)
     put(goalText,"TextColor3",rgb(color or P.fg)) if at then goalArrow.Rotation=pointAt(at) end
     put(goalBar,"Visible",part~=nil) if part then goalBar.Size=UDim2.fromOffset(300*clamp(part,0,1),3) end
     local x=at and 40 or 14 local wide_=(far and 226 or 288)-x if goalText.Position.X.Offset~=x or goalText.Size.X.Offset~=wide_ then for _,t in ipairs({goalText,goalSub}) do t.Position=UDim2.fromOffset(x,t.Position.Y.Offset) t.Size=UDim2.fromOffset(wide_,t.Size.Y.Offset) end end
 end
+A.guideLine,A.guideBox=line,goal
 local function metres(d) return tostring(floor(d*.28+.5)).." м" end
 local tills,shopNet
 task.spawn(function() tills=workspace:WaitForChild("MidtownRegisters",60) end)
