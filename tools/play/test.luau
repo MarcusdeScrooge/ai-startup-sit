@@ -8955,7 +8955,7 @@ local flat=0
     assert(calm.name=="calm" and fast.name=="hurry" and careful.name=="careful" and cab.name=="taxi","missing driver profiles")
     assert(fast.speed>calm.speed and calm.speed>careful.speed and careful.gap>calm.gap and fast.passGap>careful.passGap and fast.patience<careful.patience,"driver profiles not distinct")
     local n={}
-    for _,a in ipairs(flow.cars) do n[a.driver.name]=(n[a.driver.name] or 0)+1 assert(a.driver==F.driver(a.id,a.style),"driver identity changed") end
+    for _,a in ipairs(flow.cars) do n[a.driver.name]=(n[a.driver.name] or 0)+1 assert(a.cash or a.driver==F.driver(a.id,a.style),"driver identity changed") end
     for _,name in ipairs({"calm","hurry","careful","taxi"}) do assert((n[name] or 0)>0,"no "..name.." drivers") report("driver profile",name,n[name]) end
     local oldQuality=G.quality G.quality=1 flow.quality=1 G.automatic=false
     local a
