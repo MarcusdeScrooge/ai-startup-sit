@@ -5398,7 +5398,7 @@ do
       local q=p.Position if p.Name=="Kerb" then n+=1 local k=math.floor(p.Size.X*10).."x"..math.floor(p.Size.Y*10).."x"..math.floor(p.Size.Z*10) kinds[k]=(kinds[k] or 0)+1
         for _,e in ipairs(R.cells[math.floor(q.X/160)*1000+math.floor(q.Z/160)] or {}) do local u,w=q.X-e.a.x,q.Z-e.a.z local s=math.clamp(u*e.dx+w*e.dz,0,e.len) if (u-s*e.dx)^2+(w-s*e.dz)^2<(e.curb-.2)^2 then bad+=1 end end
       else trees+=1 end end end
-    local l={} for k,c in pairs(kinds) do l[#l+1]=k.."="..c end table.sort(l) local c2={} for k,c in pairs(K.count) do c2[#c2+1]=k.." "..c end table.sort(c2) report("KERB things",n,"trees",trees,"on a road",bad,table.concat(l," ")) report("KERB placed",table.concat(c2,", ")) assert(n>40 and bad==0,"too few things, or on the road")
+    local l={} for k,c in pairs(kinds) do l[#l+1]=k.."="..c end table.sort(l) local c2={} for k,c in pairs(K.count) do c2[#c2+1]=k.." "..c end table.sort(c2) report("KERB things",n,"trees",trees,"on a road",bad,table.concat(l," ")) report("KERB placed",table.concat(c2,", ")) assert(n>40 and bad==0,"too few things, or on the road") assert((K.count.tree or 0)>60,"no street trees")
     -- drive along the kerb and knock them over
     local D_=D local down0=G.postsDown() local seen={} local spout=false local lost=0
     for _,side in ipairs({1,-1}) do
@@ -5406,7 +5406,7 @@ do
       for i=1,240 do v.speed=math.max(v.speed,80) flow.protect=flow.time+9 frames(1,1/60,1) if workspace:FindFirstChild("Spout") then spout=true end
         for _,q in ipairs(module("Posts").list or {}) do if not seen[q] then seen[q]=q.light and "light" or q.o.tree and "tree" or q.o.hydrant and "hydrant" or "post" end end end end
     local w={} for q,k in pairs(seen) do w[k]=(w[k] or 0)+1 end report("KERB knocked",w.light or 0,"trees",w.tree or 0,"hydrants",w.hydrant or 0,"posts",w.post or 0,"fountain",spout,"speed",math.floor(v.speed),"at",math.floor(v.x-X),math.floor(v.z))
-    frames(200,1/60,3) local under=0 for q in pairs(seen) do for _,k in ipairs(q.parts) do if k.p.Parent and q.light and (k.p.Position.Y<-.2 or k.p.Position.Y>9) then under+=1 end end end report("KERB lie in the ground or hang",under) assert((w.light or 0)>=2,"nothing flew off") assert(under==0,"in the ground")
+    frames(200,1/60,3) local under=0 for q in pairs(seen) do for _,k in ipairs(q.parts) do if k.p.Parent and q.light and (k.p.Position.Y<-.2 or k.p.Position.Y>9) then under+=1 end end end report("KERB lie in the ground or hang",under) assert((w.light or 0)>=2 and (w.tree or 0)>=1,"nothing flew off, or no tree fell") assert(under==0,"in the ground")
     place({x=X+810+8,y=0,z=3600,yaw=0}) frames(900,1/30,8) report("KERB still down",G.postsDown()) flow.enabled=true index=1 spawn() report("KERB126 PASS")
   end)
   guard("bare119",function() -- R119: how much of what one sees ahead at full speed are big boxes without a single window

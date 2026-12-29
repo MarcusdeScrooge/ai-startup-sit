@@ -1,5 +1,6 @@
 """Draws the street exported by test eye124 the way Roblox lights it (approximately). usage: look.py view hour out.jpg [facades]"""
 import numpy as np,cv2,ctypes,sys,json,struct,math,os
+sys.path.insert(0,'/home/claude/eye');import glbs
 L=ctypes.CDLL('/home/claude/eye/eye.so'); fp=ctypes.POINTER(ctypes.c_float); ip=ctypes.POINTER(ctypes.c_int); KEEP=[]
 F=lambda a:(KEEP.append(a),a.ctypes.data_as(fp))[1]
 lin=lambda c:np.power(np.clip(c,0,1),2.2)
@@ -22,6 +23,7 @@ def scene(view,style=None):
         if alpha>.55 or name in('NYDSnow','NYDRain','NYDRings'): continue
         R=cf[3:].reshape(3,3); p=cf[:3]; col=lin(np.array([int(hexc[i:i+2],16)/255 for i in(0,2,4)])); rough=ROUGH.get(mat,.7); rf=refl*.8+(.10 if mat==1568 else 0)
         if mat==288: col=col*3
+        if name in('Kerb','Tree') and math.hypot(p[0]-cam[0],p[2]-cam[2])<520 and glbs.add(name,R,p,s,T,U,C,M): continue
         if sh=='M' and s.max()<3: continue
         if sh=='M' and math.hypot(p[0]-cam[0],p[2]-cam[2])<11 and s.max()<20: continue
         if DARK and mat==1376: col=col*DARK
@@ -39,7 +41,7 @@ def scene(view,style=None):
                 T.append(np.concatenate([q[a],q[b],q[c]])); U.append([*uv[a],*uv[b],*uv[c]]); C.append([*col,rough,rf,1,float(shadow)]); M.append(m)
     return cam,T,U,C,M
 def car(cam,T,U,C,M,paint=(.02,.02,.025)):
-    f=open('/home/claude/cars3/bolide_v3.glb','rb').read(); n=struct.unpack('<I',f[12:16])[0]; j=json.loads(f[20:20+n]); b=f[28+n:]
+    f=open('/home/claude/promo/m/bolide.glb','rb').read(); n=struct.unpack('<I',f[12:16])[0]; j=json.loads(f[20:20+n]); b=f[28+n:]
     def acc(i): a=j['accessors'][i]; v=j['bufferViews'][a['bufferView']]; dt={5126:np.float32,5125:np.uint32,5123:np.uint16}[a['componentType']]; k={'SCALAR':1,'VEC3':3,'VEC2':2,'VEC4':4}[a['type']]; o=v.get('byteOffset',0)+a.get('byteOffset',0); return np.frombuffer(b,dt,a['count']*k,o).reshape(-1,k)
     P=[]
     for m in j['meshes']:

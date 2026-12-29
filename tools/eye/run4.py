@@ -1,7 +1,8 @@
-import sys; sys.path.insert(0,'/home/claude/eye'); import look as Q; from look import *
+import sys; sys.path.insert(0,'/home/claude/eye'); import look as Q,glbs; from look import *
 ID={'134032196720694':'prewar','140373718594720':'stone','107190912868467':'curtain','123346765891786':'ribbon','125437472763310':'loft','120324071776049':'grid'}; IX={}
 for i,(k,v) in enumerate(ID.items()): tex(3+i,f'/home/claude/eye/fac/r125_f_{v}.png'); IX[k]=3+i
-tex(2,'/home/claude/assets-wt/assets/upload/textures/AvenueBays.png')
+tex(2,'/home/claude/eye/AvenueBays.png')
+for i_,f_ in glbs.PIC.items(): tex(i_,f_)
 def style(r,cf,s,mat):
     for t in r[9].split('|'):
         k=t.split(':')[1] if t else ''

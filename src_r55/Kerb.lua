@@ -80,10 +80,12 @@ function Kerb.new(G,R)
     end
     -- a tree in its pit; the crown keeps off the houses
     function K.tree(m,f,id,q)
+        while id%7==3 or id%5==1 do id+=1 end -- G.shoot would make these a fir: its low branches hang over the road
         local h=min(19.5,14.4+(K.room(f.Position)-8)*.55+(id%5)*.5)
         local post={}
         if G.capture and G.capture.add(f*C(0,5,0),V(.9,10,.9),Enum.Material.Wood,nil,G.batch,true) then local o=G.capture.last o.post=post o.tree=true end
         G.tree(m,f*C(0,.2,0),h,id,q,post)
+        K.count.tree=(K.count.tree or 0)+1
         if q>=2 then K.put(m,"guard",f) end
     end
     -- both kerbs of a stretch of street: t its middle (z along it), h its length, curb from the middle to the kerb

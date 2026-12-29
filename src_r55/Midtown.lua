@@ -2283,7 +2283,7 @@ function NY.build(G,R,folder,progress)
                 end
             end
             -- R126: trees, hydrants, baskets, signs along both kerbs (module Kerb)
-            cell(t,380,function(m,q) NY.kerb.line(m,t,h,curb,q,offRoad,noise) end)
+            cell(t,380,function(m,q) NY.kerb.line(m,t,h,curb,q,function(p,far) return offRoad(p,far,e) end,noise) end)
             cell(t,520,function(m,q)
                 for j=1,n do if open[j] and j%2==0 then for _,side in ipairs({1,-1}) do
                     P(m,t*C(side*lane,.036,(j-.5-n/2)*h/n),.38,.032,8,0xD5D4CA)

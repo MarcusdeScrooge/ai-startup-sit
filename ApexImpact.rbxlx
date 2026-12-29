@@ -29030,10 +29030,12 @@ function Kerb.new(G,R)
     end
     -- a tree in its pit; the crown keeps off the houses
     function K.tree(m,f,id,q)
+        while id%7==3 or id%5==1 do id+=1 end -- G.shoot would make these a fir: its low branches hang over the road
         local h=min(19.5,14.4+(K.room(f.Position)-8)*.55+(id%5)*.5)
         local post={}
         if G.capture and G.capture.add(f*C(0,5,0),V(.9,10,.9),Enum.Material.Wood,nil,G.batch,true) then local o=G.capture.last o.post=post o.tree=true end
         G.tree(m,f*C(0,.2,0),h,id,q,post)
+        K.count.tree=(K.count.tree or 0)+1
         if q>=2 then K.put(m,"guard",f) end
     end
     -- both kerbs of a stretch of street: t its middle (z along it), h its length, curb from the middle to the kerb
@@ -40466,7 +40468,7 @@ function NY.build(G,R,folder,progress)
                 end
             end
             -- R126: trees, hydrants, baskets, signs along both kerbs (module Kerb)
-            cell(t,380,function(m,q) NY.kerb.line(m,t,h,curb,q,offRoad,noise) end)
+            cell(t,380,function(m,q) NY.kerb.line(m,t,h,curb,q,function(p,far) return offRoad(p,far,e) end,noise) end)
             cell(t,520,function(m,q)
                 for j=1,n do if open[j] and j%2==0 then for _,side in ipairs({1,-1}) do
                     P(m,t*C(side*lane,.036,(j-.5-n/2)*h/n),.38,.032,8,0xD5D4CA)
@@ -50109,7 +50111,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-18) versionTag.TextSize=9 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R125" versionTag.Parent=hud
+versionTag.Text="NYD R126" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -51551,6 +51553,8 @@ print("[NYD] Ready",#R.edges,"road segments",#Motors,"cars")
       </Item>
     </Item>
   </Item>
+
+
 
 
 
