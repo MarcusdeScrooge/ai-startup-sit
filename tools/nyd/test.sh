@@ -12,6 +12,7 @@ fi
 rm -f "$W"/.github/probe/p_*.luau; mkdir -p "$W/.github/probe"
 for part in ${PARTS:-start}; do
   python3 tools/play/mkplay.py "$W/.github/probe/p_${part//,/_}.luau" "$part" >/dev/null || exit 1
+  echo "-- $(date +%s)" >> "$W/.github/probe/p_${part//,/_}.luau" # the same code again must still start a run
   printf 'local ok,e=pcall(require("@lune/luau").compile,require("@lune/fs").readFile("%s")) if not ok then print("SYNTAX",e) end\n' "$W/.github/probe/p_${part//,/_}.luau" > .tools/one.luau; .tools/lune run .tools/one.luau
 done
 cd "$W"; git add -Af .github; git commit -qm "Probe $NAME: ${1:-run}"; sha=$(git rev-parse HEAD); git push -q -f origin "HEAD:nyd/probe-$NAME" || exit 1
