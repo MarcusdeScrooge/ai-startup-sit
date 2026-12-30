@@ -1221,7 +1221,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-18) versionTag.TextSize=9 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R139" versionTag.Parent=hud
+versionTag.Text="NYD R140" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -2371,7 +2371,8 @@ do local ok,res=pcall(function() return module("Copter").client({flow=flow,G=G,R
 do local ok,res=pcall(function() return module("Convoy").client({G=G,R=R,D=D,flow=flow,street=street,player=player,store=root,parent=scene,ui=ui,now=function() return now end}) end) if ok then G.convoy=res else warn("[NYD] cash truck: "..tostring(res)) end end
 do local ok,res=pcall(function() return module("Rise").client({G=G,R=R,player=player,street=street,mix=mix,Motors=Motors,freeze=G.freeze}) end) if ok then G.rise=res else warn("[NYD] rise: "..tostring(res)) end end
 do local ok,res=pcall(function() local kanzo for _,m in ipairs(Motors) do if m.id=="kanzo" then kanzo={asset=m.asset,paint=palette[m.color]} end end
-    return module("Story").client({G=G,R=R,player=player,street=street,flow=flow,light=light,mix=mix,kanzo=kanzo,freeze=G.freeze,done=function() local n=root:FindFirstChild("CareerNet") if n then n:FireServer("arrival") end end}) end)
+    do local ok,res=pcall(function() return module("Voice").client({muted=function() return mix.muted end}) end) if ok then G.voice=res else warn("[NYD] voices: "..tostring(res)) end end -- R140
+    return module("Story").client({fit=module("Voice").fit,G=G,R=R,player=player,street=street,flow=flow,light=light,mix=mix,kanzo=kanzo,freeze=G.freeze,done=function() local n=root:FindFirstChild("CareerNet") if n then n:FireServer("arrival") end end}) end)
     if ok then G.story=res else warn("[NYD] story: "..tostring(res)) end end
 do local ok,res=pcall(function() local wall return module("Liberty").client({G=G,R=R,player=player,street=street,parent=scene,mix=mix,store=root,car=function() return v end,cars=function() return flow.cars end,say=function(text) ui:message(text,3.4,now) end,
     gateWall=function() wall=wall or workspace:FindFirstChild("LibertyGate") return wall end}) end) if ok then G.liberty=res else warn("[NYD] airport gates: "..tostring(res)) end end

@@ -18467,16 +18467,16 @@ Story.HOUR=6.62 -- on the screen of the player only
 Story.PLACE={home=V(-427,0,1127.4),curb=V(5600,0,2540)}
 -- A drive: from, to (x,z), speed; the camera sits in the frame of the car (nose to -Z): eye a..b, look c..d
 Story.shots={
-    {id="river",len=9,at={3300,1500},title=2.2},
-    {id="landing",len=8.5,at={6050,1900},island=true,caption="LIBERTY FIELD   06:40"},
-    {id="curb",len=13,at={5600,2560},island=true,say={{5.2,"Шесть лет. А сумка всё та же."},{9,"Поехали. Город сам себя не покажет."}}},
-    {id="bridge",len=8,at={4150,2600},from={4420,2593.5},to={3780,2593.5},eye={V(9,6.4,27),V(6.5,5,20)},look={V(-2,5,-60),V(-3,6,-60)},say={{1.2,"Видишь башни у парка? Люди там садятся домой на вертолёте."}}},
-    {id="cabin",len=7,at={3400,2600},from={3700,2593.5},to={3170,2593.5},inside=true,say={{.8,"Начинали они не лучше тебя."}}},
-    {id="dealer",len=8,at={-1380,1250},from={-1392,960},to={-1392,1440},eye={V(9.5,3.2,-15),V(10.5,3.6,-9)},look={V(-9,4.6,9),V(-13,5,4)},mirror=true,say={{.6,"Хочешь честно: купи киоск, и касса капает сама. Медленно, зато спишь спокойно."}}},
-    {id="times",len=8,at={-1380,1850},from={-1392,1560},to={-1392,2040},eye={V(5.5,3,19),V(4,3.4,16)},look={V(-5,13,-46),V(3,15,-46)},say={{.6,"Хочешь быстро: Тео гоняет на Таймс-сквер. Взнос маленький, гордость большая."}}},
-    {id="store",len=8,at={-640,1540},from={-629.5,1880},to={-629.5,1400},eye={V(9,2.8,-12),V(9.5,3.2,-4)},look={V(-10,4.6,3),V(-12,4.8,-1)},say={{.6,"А хочешь ещё быстрее, у меня есть одно занятие. Полиция его не любит."}}},
-    {id="towers",len=8.6,at={-620,40},from={-250,-6.5},to={-760,-6.5},eye={V(5,2.4,17),V(3.2,2.2,15)},look={V(-12,22,-60),V(-26,38,-60)},say={{.5,"Одна звезда, и тебя просто остановят."},{4.4,"Пять, и за тобой приедет броня. Не проверяй."}}},
-    {id="home",len=13.5,at={-440,1105},from={-560,1110.4},to={-436,1110.4},stop=true,say={{3.6,"Квартира моя, живи. Машина тоже моя, катайся."},{7,"Поцарапаешь, скажешь, что так и было."},{10.4,"Отдохни. Я напишу."}}},
+    {id="river",amb="jet",len=9,at={3300,1500},title=2.2},
+    {id="landing",amb="field",len=8.5,at={6050,1900},island=true,caption="LIBERTY FIELD   06:40"},
+    {id="curb",amb="front",len=13,at={5600,2560},island=true,say={{5.2,"Шесть лет. А сумка всё та же."},{9,"Поехали. Город сам себя не покажет."}}},
+    {id="bridge",amb="road",len=8,at={4150,2600},from={4420,2593.5},to={3780,2593.5},eye={V(9,6.4,27),V(6.5,5,20)},look={V(-2,5,-60),V(-3,6,-60)},say={{1.2,"Видишь башни у парка? Люди там садятся домой на вертолёте."}}},
+    {id="cabin",amb="cabin",len=7,at={3400,2600},from={3700,2593.5},to={3170,2593.5},inside=true,say={{.8,"Начинали они не лучше тебя."}}},
+    {id="dealer",amb="street",len=8,at={-1380,1250},from={-1392,960},to={-1392,1440},eye={V(9.5,3.2,-15),V(10.5,3.6,-9)},look={V(-9,4.6,9),V(-13,5,4)},mirror=true,say={{.6,"Хочешь честно: купи киоск, и касса капает сама. Медленно, зато спишь спокойно."}}},
+    {id="times",amb="street",len=8,at={-1380,1850},from={-1392,1560},to={-1392,2040},eye={V(5.5,3,19),V(4,3.4,16)},look={V(-5,13,-46),V(3,15,-46)},say={{.6,"Хочешь быстро: Тео гоняет на Таймс-сквер. Взнос маленький, гордость большая."}}},
+    {id="store",amb="street",len=8,at={-640,1540},from={-629.5,1880},to={-629.5,1400},eye={V(9,2.8,-12),V(9.5,3.2,-4)},look={V(-10,4.6,3),V(-12,4.8,-1)},say={{.6,"А хочешь ещё быстрее, у меня есть одно занятие. Полиция его не любит."}}},
+    {id="towers",amb="street",len=8.6,at={-620,40},from={-250,-6.5},to={-760,-6.5},eye={V(5,2.4,17),V(3.2,2.2,15)},look={V(-12,22,-60),V(-26,38,-60)},say={{.5,"Одна звезда, и тебя просто остановят."},{4.4,"Пять, и за тобой приедет броня. Не проверяй."}}},
+    {id="home",amb="block",len=13.5,at={-440,1105},from={-560,1110.4},to={-436,1110.4},stop=true,say={{3.6,"Квартира моя, живи. Машина тоже моя, катайся."},{7,"Поцарапаешь, скажешь, что так и было."},{10.4,"Отдохни. Я напишу."}}},
 }
 Story.last=#Story.shots
 -- R139: for somebody new half of it: the advice of Vince about shops and races told him a list and no reason. He arrives, and there is work the same night.
@@ -18644,12 +18644,17 @@ function Story.client(c)
         end end
     end
     -- ---------- one frame of a shot
+    -- R140: what is heard: the place of the shot, and the line that has just begun
+    local function hear(o,s,line)
+        local v=G.voice if not v then return end if o.place~=s then o.place=s v.amb(s.amb or o.film and o.film.amb or "street",.6) v.score(o.film and o.film.score or not o.film and "ride" or nil) end
+        if line and o.spoken~=line then o.spoken=line v.say(line[2]) end
+    end
     local function act(o,s,t,dt)
         if o.film then -- R77: a scene of another module: its own camera, its own people
             local k=clamp(t/s.len,0,1) o.film.frame(s,t,k)
             local cam=workspace.CurrentCamera cam.CameraType=Enum.CameraType.Scriptable
             local at,fov=s.cam(smooth(k)) cam.CFrame=at cam.Focus=at*C(0,0,-30) cam.FieldOfView=fov or 56
-            local line for _,q in ipairs(s.say or {}) do if t>=q[1] then line=q end end
+            local line for _,q in ipairs(s.say or {}) do if t>=q[1] then line=q end end if not o.wait then hear(o,s,line) end
             who.Text=line and s.who or "" words.Text=line and line[2] or "" title.Text=s.title or "" title.TextTransparency=s.title and 1-min(smooth((t-.7)/.7),smooth((s.len-.3-t)/.6)) or 1 title.TextStrokeTransparency=.6+.4*title.TextTransparency caption.Text=s.caption and t>1.2 and s.caption or ""
             black.BackgroundTransparency=min(clamp(t/.35,0,1),clamp((s.len-t)/.3,0,1))
             return
@@ -18696,7 +18701,7 @@ function Story.client(c)
         local at,fov=Story.camera(R,s,t,cf,jet)
         cam.CFrame=at cam.Focus=at*C(0,0,-30) cam.FieldOfView=fov
         K.car=cf and {x=cf.Position.X,y=cf.Position.Y,z=cf.Position.Z,speed=speed or 0,yaw=0} or nil
-        local line for _,q in ipairs(s.say or {}) do if t>=q[1] then line=q end end
+        local line for _,q in ipairs(s.say or {}) do if t>=q[1] then line=q end end if not o.wait then hear(o,s,line) end
         if line and t>line[1]+max(2.6,#line[2]*.034) and line~=s.say[#s.say] then line=nil end
         who.Text=line and "ВИНС" or "" words.Text=line and line[2] or ""
         caption.Text=s.caption and t>1 and t<6 and s.caption or ""
@@ -18707,7 +18712,7 @@ function Story.client(c)
     local function stop(why)
         local o=run
         if not o then return end
-        run=nil K.playing=false K.at=nil K.car=nil
+        run=nil K.playing=false K.at=nil K.car=nil if G.voice then if o.film and o.film.after then G.voice.hush() else G.voice.quiet() end end
         pcall(function() if o.sky and light.filter==o.sky then light.filter=o.sky0 light.apply(true) end end)
         if o.film then pcall(o.film.done,why) end
         pcall(function() for _,f in ipairs({o.vince,o.hero}) do if f then f.model:Destroy() end end if o.car then o.car:Destroy() end if o.keys then o.keys:Destroy() end if o.set then o.set:Destroy() end end)
@@ -18727,14 +18732,14 @@ function Story.client(c)
     end
     function K.play(first,quick)
         if not K.can() then return false end
-        local o={i=1,t=0,wait=0,all=0,first=first,list=quick and Story.quick or nil}
+        local o={i=1,t=0,wait=0,all=0,first=first,list=c.fit(quick and Story.quick or Story.shots)}
         run=o K.playing=true K.over=nil
         local ok,err=pcall(function()
             c.freeze(true) street.menu=true
             for _,g in ipairs(player.PlayerGui:GetChildren()) do if g:IsA("ScreenGui") and g~=gui and g.Enabled then g.Enabled=false hidden[#hidden+1]=g end end
             gui.Enabled=true black.BackgroundTransparency=0 who.Text="" words.Text="" caption.Text="" title.Text=""
             o.sky0=light.filter o.sky={hour=Story.HOUR} light.filter=o.sky light.apply(true)
-            cast(o) prepare(o,Story.shots[1])
+            cast(o) prepare(o,o.list[1])
         end)
         if not ok then warn("[NYD] story: "..tostring(err)) stop("error") return false end
         return true
@@ -18743,13 +18748,13 @@ function Story.client(c)
     function K.film(list,film)
         local ch=player.Character local h=ch and ch:FindFirstChildOfClass("Humanoid")
         if run or not street.on or not h or h.Health<=0 or G.opening or G.rise and G.rise.playing or G.photo and G.photo.active then pcall(film.done,"busy") return false end
-        local o={i=1,t=0,wait=0,all=0,film=film,list=list}
+        local o={i=1,t=0,wait=0,all=0,film=film,list=c.fit(list)}
         run=o K.playing=true K.over=nil
         local ok,err=pcall(function()
             c.freeze(true) street.menu=true
             for _,g in ipairs(player.PlayerGui:GetChildren()) do if g:IsA("ScreenGui") and g~=gui and g.Enabled then g.Enabled=false hidden[#hidden+1]=g end end
             gui.Enabled=true black.BackgroundTransparency=0 who.Text="" words.Text="" caption.Text="" title.Text=""
-            o.set=Instance.new("Folder") o.set.Name="NYDStory" o.set.Parent=workspace film.start(o.set) prepare(o,list[1])
+            o.set=Instance.new("Folder") o.set.Name="NYDStory" o.set.Parent=workspace film.start(o.set) prepare(o,o.list[1])
         end)
         if not ok then warn("[NYD] scene: "..tostring(err)) stop("error") return false end
         return true
@@ -18767,7 +18772,7 @@ function Story.client(c)
     function K.frame(dt)
         local o=run if not o then return end
         o.all+=dt
-        if not street.on or o.all>210 then stop("late") return end
+        if not street.on or o.all>260 then stop("late") return end
         for _,g in ipairs(player.PlayerGui:GetChildren()) do if g:IsA("ScreenGui") and g~=gui and g.Enabled then g.Enabled=false hidden[#hidden+1]=g end end -- R138: what woke up during the film
         local list=o.list or Story.shots local last=#list
         local s=list[o.i]
@@ -20310,20 +20315,20 @@ function Heist.client(c)
         local function cam(a,b,l1,l2,fov) return function(k) return CFrame.lookAt((f*C(a:Lerp(b,k))).Position,(f*C(l1:Lerp(l2,k))).Position),fov or 56 end end
         return {
             {at=at,len=6.2,who="ТЕНЬ",cam=cam(V(-44,9,-62),V(-14,13,-70),V(4,9,0),V(0,10,0),54),say={{.5,"TIDE BANK, Шестая авеню. Красивый фасад."},{3.4,"За ним самые тяжёлые двери в городе."}}},
-            {at=at,len=6.4,who="ТЕНЬ",cam=cam(V(0,7.6,3),V(0,6.6,24),V(0,6.4,58),V(0,6,58),62),say={{.4,"Шестеро охраны. Двое у входа, двое в зале, двое у хранилища."}}},
-            {at=at,len=7,who="ТЕНЬ",cam=cam(V(-7,5.4,43),V(3.4,5.6,47),V(2,5.4,58),V(6.4,5,57),50),say={{.4,"Один снимает замки на панели, второй плавит дверь."},{3.7,"По очереди: замок, дверь, замок, дверь."}}},
-            {at=spot,len=6.4,who="ТЕНЬ",cam=function(k) return CFrame.lookAt(spot+V(46-14*k,17-5*k,52-10*k),spot+V(0,3,0)),54 end,van=spot,say={{.4,"Шесть сумок, каждый унесёт три. Встреча здесь."},{3.5,"Без хвоста. Деньги пополам."}}},
+            {at=at,len=6.4,amb="hall",who="ТЕНЬ",cam=cam(V(0,7.6,3),V(0,6.6,24),V(0,6.4,58),V(0,6,58),62),say={{.4,"Шестеро охраны. Двое у входа, двое в зале, двое у хранилища."}}},
+            {at=at,len=7,amb="hall",who="ТЕНЬ",cam=cam(V(-7,5.4,43),V(3.4,5.6,47),V(2,5.4,58),V(6.4,5,57),50),say={{.4,"Один снимает замки на панели, второй плавит дверь."},{3.7,"По очереди: замок, дверь, замок, дверь."}}},
+            {at=spot,len=6.4,amb="night",who="ТЕНЬ",cam=function(k) return CFrame.lookAt(spot+V(46-14*k,17-5*k,52-10*k),spot+V(0,3,0)),54 end,van=spot,say={{.4,"Шесть сумок, каждый унесёт три. Встреча здесь."},{3.5,"Без хвоста. Деньги пополам."}}},
         }
     end
     function FILM.enter()
         return {
-            {at=f.Position,len=3.4,people=true,cam=function(k) return f*CFrame.lookAt(V(4.2-1.4*k,2.6,25-3*k),V(0,4.2,-2+4*k)),50 end,walk={V(-2.4,0,-9),V(2.6,0,-10.5),17},say={{.3,"Маски. Время пошло."}},who="ТЕНЬ, ПО РАЦИИ"},
-            {at=f.Position,len=2.9,people=true,cam=function(k) return f*CFrame.lookAt(V(-9+2*k,10.6,5+1.5*k),V(1,3,32)),66 end,walk={V(-2.4,0,8),V(2.6,0,7),15},say={{.2,"ВСЕМ ЛЕЖАТЬ!"}},who=""},
+            {at=f.Position,len=3.4,amb="street",people=true,cam=function(k) return f*CFrame.lookAt(V(4.2-1.4*k,2.6,25-3*k),V(0,4.2,-2+4*k)),50 end,walk={V(-2.4,0,-9),V(2.6,0,-10.5),17},say={{.3,"Маски. Время пошло."}},who="ТЕНЬ, ПО РАЦИИ"},
+            {at=f.Position,len=2.9,amb="hall",people=true,cam=function(k) return f*CFrame.lookAt(V(-9+2*k,10.6,5+1.5*k),V(1,3,32)),66 end,walk={V(-2.4,0,8),V(2.6,0,7),15},say={{.2,"ВСЕМ ЛЕЖАТЬ!"}},who=""},
         }
     end
     function FILM.split(hide,part,sum)
         local spot=world(Heist.HIDE[hide or 1][1])
-        return {{at=spot,len=8.5,van=spot,people=true,stand={spot+V(-9,0,-2.5),spot+V(-9.4,0,2.8)},shadow=spot+V(-5.4,0,0),cam=function(k) return CFrame.lookAt(spot+V(-22+3*k,4.8+.8*k,11-9*k),spot+V(-6,3.6,0)),46 end,who="ТЕНЬ",
+        return {{at=spot,len=8.5,amb="night",van=spot,people=true,stand={spot+V(-9,0,-2.5),spot+V(-9.4,0,2.8)},shadow=spot+V(-5.4,0,0),cam=function(k) return CFrame.lookAt(spot+V(-22+3*k,4.8+.8*k,11-9*k),spot+V(-6,3.6,0)),46 end,who="ТЕНЬ",
             say={{.5,"Чисто сработали. Делим поровну."},{4.6,"Вас здесь не было."}},caption="ВСЕГО "..money(sum or 0).."   •   ВАША ДОЛЯ "..money(part or 0)}}
     end
     K.FILM=FILM
@@ -20340,7 +20345,7 @@ function Heist.client(c)
             end
             local mate for _,q in ipairs(game:GetService("Players"):GetPlayers()) do if q.UserId==K.state.mate then mate=q end end
             local van
-            local o={}
+            local o={score="dread"}
             o.start=function(set) figures[1]=copy(player.Character) figures[2]=copy(mate and mate.Character)
                 local rs=game:GetService("ReplicatedStorage") local sh=workspace:FindFirstChild("NYDHeist") sh=sh and sh:FindFirstChild("Shadow") if sh and name=="split" then figures[3]=copy(sh) end
                 if (name=="brief" or name=="split") and G.trafficModel3 then van=G.trafficModel3("sprinter_t3",0x17191D) end o.set=set end
@@ -29577,7 +29582,7 @@ function Ten.client(c)
     end
     local function film(list,b,after)
         if not (G.story and G.story.film) then after() return end
-        local boss,hero,vince,car,cf local over=false local o={}
+        local boss,hero,vince,car,cf local over=false local o={amb=b and ({fence1="sea",arms="block",dealer_yard="block"})[b.at] or "street",score="dread"}
         o.start=function(set) o.set=set
             hero=copy(player.Character) or people()[2] and G.driverPool:figure(people()[2]) local cast=game:GetService("ReplicatedStorage"):FindFirstChild("NYDCast") local v=cast and cast:FindFirstChild("Vince") vince=v and G.driverPool:figure(v)
             if b then local l=people() local m=l[(b.who-1)%max(1,#l)+1] boss=m and G.driverPool:figure(m) cf=place(b)
@@ -29617,9 +29622,10 @@ function Ten.client(c)
     function K.lead() local b=current() local cf=b and place(b) if cf then c.go({kind="mark",icon="★",name=b.name,p=cf.Position}) end end
     -- Vince is on the line: one job, yes or later
     function K.ring()
-        local b=current() if not b or K.ringing and os.clock()-K.ringing<27 then return end K.ringing=os.clock() c.chime() local night=not K.s.night
-        c.ask({name="VinceCalls",title="ВИНС ЗВОНИТ",sub=night and "Ночью идём к Воссу, через крышу. Без тебя не начнём." or b.call,yes="ЕДУ",no="ПОЗЖЕ",sec=25},function(yes)
-            K.ringing=nil K.callAt=os.clock()+Ten.CALL[3] if not net then return end
+        local b=current() if not b or K.ringing and os.clock()-K.ringing<27 then return end K.ringing=os.clock() c.chime() local night=not K.s.night local words=night and "Ночью идём к Воссу, через крышу. Без тебя не начнём." or b.call
+        task.delay(.7,function() if K.ringing and G.voice then G.voice.say(words) end end)
+        c.ask({name="VinceCalls",title="ВИНС ЗВОНИТ",sub=words,yes="ЕДУ",no="ПОЗЖЕ",sec=25},function(yes)
+            K.ringing=nil if G.voice then G.voice.hush() end K.callAt=os.clock()+Ten.CALL[3] if not net then return end
             if not yes then net:FireServer("later") elseif night then if G.firstNight and G.firstNight.net then G.firstNight.net:FireServer("again") end
             else net:FireServer("take") K.lead() c.say(b.name,"НАГРАДА "..cash(b.pay)..(b.keep and " И ЕГО МАШИНА" or "").."  •  МЕСТО НА КАРТЕ",6,GOLD) end
         end)
@@ -29754,8 +29760,8 @@ function Night.client(c)
     local talk={}
     function K.talk(name,text,sec) talk[#talk+1]={name,text,sec or max(2.2,utf8.len(text)*.062)} end
     local function speak(t)
-        if K.line and t<K.line.till then return end
-        local q=table.remove(talk,1) K.line=q and {till=t+q[3]} or nil who.Text=q and q[1] or "" words.Text=q and q[2] or ""
+        if K.line and t<K.line.till then return end if K.line==nil and not talk[1] then return end
+        local q=table.remove(talk,1) local d=q and G.voice and G.voice.say(q[2]) or 0 K.line=q and {till=t+(d>0 and d+.35 or q[3])} or nil who.Text=q and q[1] or "" words.Text=q and q[2] or ""
     end
     -- ---------- people
     local folder
@@ -29867,7 +29873,7 @@ function Night.client(c)
     local sky,old
     local function hour(h) if h then if not sky then old=c.light.filter end sky={hour=h} c.light.filter=sky c.light.apply(true) elseif sky then if c.light.filter==sky then c.light.filter=old c.light.apply(true) end sky=nil end end
     local function out() -- everything as it was
-        K.stage=nil K.loud=nil point(nil) shatter(false) guests(false) hour(nil) for _,a in ipairs(K.list) do pcall(function() a.m:Destroy() end) end table.clear(K.list) table.clear(talk) K.line=nil if folder then folder:ClearAllChildren() mark=nil end gui.Enabled=false
+        if K.stage and G.voice then G.voice.quiet() end K.stage=nil K.loud=nil point(nil) shatter(false) guests(false) hour(nil) for _,a in ipairs(K.list) do pcall(function() a.m:Destroy() end) end table.clear(K.list) table.clear(talk) K.line=nil if G.voice then G.voice.hush() end if folder then folder:ClearAllChildren() mark=nil end gui.Enabled=false
         local _,h=body() if h and h.Health>0 then h.Health=h.MaxHealth end
     end
     K.out=out
@@ -29879,8 +29885,8 @@ function Night.client(c)
     end
     local function extra(i) local f=rs:FindFirstChild("MidtownPeople") local l=f and f:GetChildren() or {} local m=l[(i-1)%max(1,#l)+1] return m and G.driverPool:figure(m) end
     local function vince() local f=rs:FindFirstChild("NYDCast") local m=f and f:FindFirstChild("Vince") return m and G.driverPool:figure(m) end
-    local function film(list,cast,frame,after,h)
-        local figs,over={},false local o={}
+    local function film(list,cast,frame,after,h,amb,score,goes)
+        local figs,over={},false local o={amb=amb,score=score,after=goes}
         local function finish() if over then return end over=true for _,f in pairs(figs) do pcall(function() f.model:Destroy() end) end task.defer(after) end
         if not (G.story and G.story.film) then finish() return end
         o.start=function(set) o.set=set for k,make in pairs(cast) do local ok,f=pcall(make) if ok then figs[k]=f end end if h then hour(h) end end
@@ -29908,7 +29914,7 @@ function Night.client(c)
                 elseif s.id=="wall" then local y=(U-6)*(1-k*.82)+i*1.6 hang(f,base*C(x,y,-24-max(0,sin(t*4.2+i))*2.6)*A(0,pi,0),t,i,set)
                 else hang(f,base*C(x,8.5-k*4.4,-27+k*k*4)*A(0,pi,0),t,i,set) end
             end
-        end,function() table.clear(ropes) after() end)
+        end,function() table.clear(ropes) after() end,nil,"gust","dread",true)
     end
     function K.baseShots() local p=at(0,0,0) return {
         {id="view",at=p,len=8.4,who="ВИНС",cam=eye(V(-8,5.4,-24),V(-7,5.2,-26),V(-2,4.4,-60),V(-1,4.6,-60),58),say={{.6,"Вчера с этой террасы на город смотрел Восс."},{3.4,"Сегодня смотришь ты."},{5.6,"Живи здесь. Это теперь твоя хата."}}},
@@ -29921,7 +29927,7 @@ function Night.client(c)
             local st=G.story.stand
             if s.id=="view" or s.id=="city" or s.id=="title" then st(figs.hero,base*C(-1.2,0,-31.5),"stand",nil,t) st(figs.vince,s.id=="view" and t>5.4 and CFrame.lookAt(at(-5,0,-31),at(-1.2,0,-31.5)) or base*C(-5,0,-31),"stand",nil,t+.7) end
             if s.id=="crew" then st(figs.a,CFrame.lookAt(at(0,0,3),at(6,0,-12)),t>1 and t<3 and "wave" or "stand",nil,t) st(figs.b,CFrame.lookAt(at(3.4,0,6),at(6,0,-12)),"stand",nil,t+1.3) end
-        end,function() hour(nil) after() end,6.5)
+        end,function() hour(nil) after() end,6.5,"dawn","warm")
     end
     -- ================================================= how it goes
     local function start(first)
@@ -29934,7 +29940,7 @@ function Night.client(c)
     local function storm() -- they stand on the terrace, the glass is gone
         for _,a in ipairs(K.list) do pcall(function() a.m:Destroy() end) end table.clear(K.list) for _,p in ipairs(folder:GetChildren()) do if p.Name=="Floor" then p:Destroy() end end
         local root,hum=body() if not root then return end root.Anchored=false root.CFrame=base*C(-3,3.4,-27)*A(0,pi,0) root.AssemblyLinearVelocity=Vector3.zero workspace.CurrentCamera.CFrame=CFrame.lookAt(root.Position+V(0,1.5,0),at(0,4,-10))
-        crew(0,-28) shatter(true) K.stage="fight" K.at=os.clock() K.loud=nil K.left=0 K.total=0
+        crew(0,-28) if G.voice then G.voice.amb("roof") G.voice.score("dread") end shatter(true) K.stage="fight" K.at=os.clock() K.loud=nil K.left=0 K.total=0
         for _,g in ipairs(Night.GUARDS) do local q=spot(g.at) if man({name="",look="guard",gun=g.gun,side="they",hp=90},base*C(q[1],3.2,q[2])) then K.left+=1 K.total+=1 end end
         local q=spot(Night.BOSS.at) K.boss=man({name="ВОСС",look="body",gun=Night.BOSS.gun,side="they",hp=230,boss=true},base*C(q[1],3.2,q[2]))
         if net then net:FireServer("down") end if G.arms and G.arms.arsenal then local l=G.arms.arsenal() pcall(G.arms.equip,l.rifle and "rifle" or l.pistol and "pistol") end
@@ -29945,7 +29951,7 @@ function Night.client(c)
         local p=a.r.Position local hit=workspace:Raycast(p+V(0,1,0),V(0,-12,0)) p=hit and hit.Position or V(p.X,floorY+.1,p.Z)
         local b=Instance.new("Part") b.Name="Bag" b.Anchored=true b.CanCollide=false b.CanQuery=false b.Size=V(2.6,1.3,1.4) b.Color=hx(0x3A2C22) b.Material=Enum.Material.Leather b.CFrame=C(p+V(0,.65,0))*A(0,.5,0) b.Parent=folder
         for i=1,7 do local n=Instance.new("Part") n.Name="Notes" n.Anchored=true n.CanCollide=false n.CanQuery=false n.Size=V(.62,.16,.3) n.Color=hx(0x6FA36C) n.Material=Enum.Material.SmoothPlastic n.CFrame=b.CFrame*C((i-4)*.3,.72,(i%3-1)*.25)*A(0,i,.1) n.Parent=folder end
-        K.bag=p point(p+V(0,.1,0),GOLD) table.clear(talk) K.line=nil K.talk("ВИНС","Всё. Восс больше никому не должен.") K.talk("БИГ","Сумку забирай. Это наше.")
+        K.bag=p point(p+V(0,.1,0),GOLD) table.clear(talk) K.line=nil if G.voice then G.voice.hush() end K.talk("ВИНС","Всё. Восс больше никому не должен.") K.talk("БИГ","Сумку забирай. Это наше.")
     end
     function K.goal(pos) -- title, line, how far, where, part, colour
         if not K.stage or K.stage=="load" or K.stage=="film" then return end local function far(p) return p and floor(((p-pos)*V(1,0,1)).Magnitude*.28+.5).." м" or "" end
@@ -29962,13 +29968,13 @@ function Night.client(c)
         if K.stage=="load" then
             root.CFrame=Night.roof(R) root.AssemblyLinearVelocity=Vector3.zero
             if t-K.at>1.2 and (not (G.cityLeft and G.cityLeft()>0) and rs:FindFirstChild("R68Officer") or t-K.at>9) and street.on then
-                K.stage="roof" K.at=t c.veil(false) crew(U,-13) workspace.CurrentCamera.CFrame=CFrame.lookAt(root.Position+V(0,1.5,0),at(-3,U+2,-22)) point(at(-3,U+.2,-17.5),GOLD)
+                K.stage="roof" K.at=t c.veil(false) if G.voice then G.voice.amb("roof") G.voice.score("dread") end crew(U,-13) workspace.CurrentCamera.CFrame=CFrame.lookAt(root.Position+V(0,1.5,0),at(-3,U+2,-22)) point(at(-3,U+.2,-17.5),GOLD)
                 K.talk("ВИНС","Слышишь меня? Под вами квартира Восса.") K.talk("ВИНС","Три года он забирал нашу долю. Сегодня забираем мы.") K.talk("БИГ","Цепляйся к тросу. Дальше просто держись.")
             end
         elseif K.stage=="roof" then
             if t-K.at<14 and (root.Position-Night.roof(R).Position).Magnitude<3 and t-K.at>1.2 then h1=touch and "ЛЕВЫЙ ПАЛЕЦ: ИДТИ" or "W A S D: ИДТИ" h2=touch and "ПРАВЫЙ ПАЛЕЦ: СМОТРЕТЬ" or "МЫШЬ: СМОТРЕТЬ" end
             if root.Position.Y<floorY+U-8 then root.CFrame=Night.roof(R) root.AssemblyLinearVelocity=Vector3.zero end
-            if K.to and ((root.Position-K.to)*V(1,0,1)).Magnitude<5 then K.stage="film" point(nil) table.clear(talk) K.line=nil who.Text="" words.Text="" K.rope(function() if K.stage=="film" then storm() end end) end
+            if K.to and ((root.Position-K.to)*V(1,0,1)).Magnitude<5 then K.stage="film" point(nil) table.clear(talk) K.line=nil if G.voice then G.voice.hush() end who.Text="" words.Text="" K.rope(function() if K.stage=="film" then storm() end end) end
         elseif K.stage=="fight" or K.stage=="bag" then
             if t>nextThink then nextThink=t+.1 for _,a in ipairs(K.list) do local ok,err=pcall(think,a,t) if not ok and not K.bad then K.bad=true warn("[NYD] night: "..tostring(err)) end end end
             if hum.Health<hum.MaxHealth and t-(K.hurt or 0)>3.5 then hum.Health=min(hum.MaxHealth,hum.Health+dt*22) end
@@ -30002,6 +30008,167 @@ function Night.client(c)
     return K
 end
 return Night
+]]></ProtectedString>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="NYD_Voice">
+        <Properties>
+          <string name="Name">Voice</string>
+          <ProtectedString name="Source"><![CDATA[-- R140. THE VOICES of the scenes, and what is heard behind them. Every character has a voice of his own, made from a description
+-- (tools/sound/voices.py; Qwen3-TTS, Apache 2.0; nobody real is copied), every line lies in one bank; the places come from field
+-- recordings (BigSoundBank, CC0) and a computed jet, night and room. A line is found by its text: whoever changes the text has to have it spoken again.
+local Voice={}
+--DATA (tools/sound/voices.py)
+Voice.BANKS={94625016812003} Voice.PLACES=130290909802551
+Voice.T={ -- bank, begin, length
+    ["Шесть лет. А сумка всё та же."]={1,0.000,2.595},
+    ["Поехали. Город сам себя не покажет."]={1,2.775,2.613},
+    ["Видишь башни у парка? Люди там садятся домой на вертолёте."]={1,5.568,3.908},
+    ["Начинали они не лучше тебя."]={1,9.656,1.640},
+    ["Хочешь честно: купи киоск, и касса капает сама. Медленно, зато спишь спокойно."]={1,11.476,6.272},
+    ["Хочешь быстро: Тео гоняет на Таймс-сквер. Взнос маленький, гордость большая."]={1,17.928,6.515},
+    ["А хочешь ещё быстрее, у меня есть одно занятие. Полиция его не любит."]={1,24.623,5.053},
+    ["Одна звезда, и тебя просто остановят."]={1,29.855,2.083},
+    ["Пять, и за тобой приедет броня. Не проверяй."]={1,32.118,3.582},
+    ["Квартира моя, живи. Машина тоже моя, катайся."]={1,35.880,4.360},
+    ["Поцарапаешь, скажешь, что так и было."]={1,40.420,2.030},
+    ["Отдохни. Я напишу."]={1,42.630,2.400},
+    ["Видишь башни у парка? В одной живёт Восс. На наши деньги."]={1,45.210,5.158},
+    ["Только спать сегодня не ложись."]={1,50.548,1.940},
+    ["Ночью у нас работа. Люди уже на крыше."]={1,52.669,3.387},
+    ["Не смотри вниз. Пошли!"]={1,56.235,2.484},
+    ["Вчера с этой террасы на город смотрел Восс."]={1,58.899,2.826},
+    ["Сегодня смотришь ты."]={1,61.905,1.608},
+    ["Живи здесь. Это теперь твоя хата."]={1,63.693,3.099},
+    ["Места хватит всем. Зови своих, соберём банду."]={1,66.973,5.026},
+    ["Внизу гараж. Пустой гараж меня расстраивает."]={1,72.178,4.492},
+    ["Восс был мелкой рыбой. Над ним ещё десять человек."]={1,76.850,4.099},
+    ["Отдохни. Я позвоню."]={1,81.130,2.240},
+    ["Работаем!"]={1,83.550,0.892},
+    ["Восс в дальней комнате. Сначала охрана."]={1,84.621,3.190},
+    ["Всё. Восс больше никому не должен."]={1,87.991,2.965},
+    ["Сумку забирай. Это наше."]={1,91.137,3.211},
+    ["Слышишь меня? Под вами квартира Восса."]={1,94.528,2.773},
+    ["Три года он забирал нашу долю. Сегодня забираем мы."]={1,97.480,3.663},
+    ["Цепляйся к тросу. Дальше просто держись."]={1,101.323,3.939},
+    ["Кто вас послал? Винс?!"]={1,105.442,1.813},
+    ["Скажи ему, что да."]={1,107.435,1.060},
+    ["Копы внизу! Бери его машину, уходим."]={1,108.676,4.392},
+    ["TIDE BANK, Шестая авеню. Красивый фасад."]={1,113.248,4.019},
+    ["За ним самые тяжёлые двери в городе."]={1,117.447,2.546},
+    ["Шестеро охраны. Двое у входа, двое в зале, двое у хранилища."]={1,120.172,5.868},
+    ["Один снимает замки на панели, второй плавит дверь."]={1,126.220,3.279},
+    ["По очереди: замок, дверь, замок, дверь."]={1,129.679,4.132},
+    ["Шесть сумок, каждый унесёт три. Встреча здесь."]={1,133.991,4.458},
+    ["Без хвоста. Деньги пополам."]={1,138.629,2.579},
+    ["Маски. Время пошло."]={1,141.388,2.028},
+    ["ВСЕМ ЛЕЖАТЬ!"]={1,143.596,0.966},
+    ["Чисто сработали. Делим поровну."]={1,144.741,3.038},
+    ["Вас здесь не было."]={1,147.959,1.208},
+    ["Ребята, покажите ему выход."]={1,149.348,1.846},
+    ["Машину я и так хотел менять."]={1,151.374,2.204},
+    ["Томми продаёт наши тачки и не делится. Съезди, объясни."]={1,153.757,3.994},
+    ["Двенадцать магазинов платят мне за тишину. А ты шумишь."]={1,157.931,4.140},
+    ["Ладно. Хоть кто-то работает руками."]={1,162.250,2.230},
+    ["Лу любит свою машину больше людей. Пригони её к нам."]={1,164.660,4.155},
+    ["На Таймс-сквер есть одно правило: первым приезжаю я."]={1,168.995,3.435},
+    ["Мне просто светофор не понравился."]={1,172.610,1.823},
+    ["Клаксон при всех сказал, что он быстрее тебя."]={1,174.613,3.200},
+    ["Я уже позвонил."]={1,177.993,1.519},
+    ["Перезвоню им, скажу, что ошибся номером."]={1,179.692,2.779},
+    ["Гас сдаёт наших полиции. Пора ему замолчать."]={1,182.651,3.609},
+    ["Серьги твоей соседки давно лежат у меня."]={1,186.440,2.717},
+    ["Оставлю себе только те, что поменьше."]={1,189.338,2.239},
+    ["У Блик полный багажник чужих камней. Пригони его."]={1,191.757,4.130},
+    ["Кроме тебя. Ты дальше пирса не пройдёшь."]={1,196.066,3.917},
+    ["Море большое. Найду другой пирс."]={1,200.164,4.180},
+    ["Риф закрыл нам порт. У охраны автоматы, готовься."]={1,204.523,3.906},
+    ["Этот город красив только на скорости. Остальное реклама."]={1,208.609,4.065},
+    ["Красиво едешь. Почти как я."]={1,212.854,2.918},
+    ["Неон ставит город на «Большой круг». Забери у неё город."]={1,215.952,3.989},
+    ["Огонь!"]={1,220.121,0.707},
+    ["Отставить. Пусть идёт."]={1,221.008,2.055},
+    ["Холт это уже армия. Возьми броню и друзей."]={1,223.243,3.390},
+    ["Ты стоишь ровно столько, сколько о тебе знают. Я знаю всё."]={1,226.813,4.947},
+    ["Дебет с кредитом сошлись. Не в мою пользу."]={1,231.940,3.190},
+    ["У Кросса в машине вся бухгалтерия Короля. Укради её."]={1,235.310,4.546},
+    ["Дальше этой двери ещё никто не прошёл."]={1,240.035,2.887},
+    ["Окна выходят на парк. Поливай цветы."]={1,243.103,3.342},
+    ["Это он. Король. Другого звонка не будет."]={1,246.625,3.608},
+    ["Ночью идём к Воссу, через крышу. Без тебя не начнём."]={1,250.413,4.185},
+}
+Voice.AMB={ -- begin, length, loudness
+    jet={0.000,20.000,0.50},
+    field={20.500,20.000,0.50},
+    front={41.000,20.000,0.50},
+    road={61.500,20.000,0.50},
+    cabin={82.000,20.000,0.50},
+    street={102.500,20.000,0.50},
+    block={123.000,20.000,0.50},
+    night={143.500,20.000,0.50},
+    roof={164.000,20.000,0.50},
+    gust={184.500,20.000,0.55},
+    dawn={205.000,20.000,0.50},
+    hall={225.500,20.000,0.50},
+    sea={246.000,20.000,0.50},
+    dread={266.500,32.000,0.42},
+    warm={299.000,32.000,0.42},
+    ride={331.500,32.000,0.36},
+}
+--END DATA
+local min,max=math.min,math.max
+function Voice.long(text) local q=Voice.T[text] return q and q[3] or 0 end
+-- The shots wait for the words: a line begins when the one before it is over, a shot is not cut in the middle of a sentence
+function Voice.fit(list)
+    local out={}
+    for i,s in ipairs(list) do
+        local say=s.say if say and #say>0 then
+            local q,t,last=table.clone(s),0,{} for k,l in ipairs(say) do local d=Voice.long(l[2]) local at=max(l[1],t) last[k]={at,l[2]} t=d>0 and at+d+.22 or t end
+            q.say=last if t>0 then q.len=max(s.len,t+.35) end out[i]=q
+        else out[i]=s end
+    end
+    return out
+end
+-- c: parent, muted()
+function Voice.client(c)
+    local K={duck=1} local where=c.parent or game:GetService("SoundService") local tween=game:GetService("TweenService")
+    local folder=Instance.new("Folder") folder.Name="NYDVoice" folder.Parent=where K.folder=folder
+    local function cut(s,from,len,loop)
+        local function go() pcall(function() s.PlaybackRegionsEnabled=true s.PlaybackRegion=NumberRange.new(from,min(s.TimeLength,from+len)) if loop then s.LoopRegion=NumberRange.new(from,min(s.TimeLength,from+len)) end s.TimePosition=from end) end
+        if s.IsLoaded and s.TimeLength>0 then go() return true end return false
+    end
+    local function make(id,name) local s=Instance.new("Sound") s.Name=name s.SoundId="rbxassetid://"..string.format("%.0f",id) s.Volume=0 s.Parent=folder return s end
+    -- one source for each bank of words, there before the first word is said
+    local banks={} for i,id in ipairs(Voice.BANKS) do if id>0 then banks[i]=make(id,"Words"..i) end end K.banks=banks
+    local now_ local turn=0
+    function K.hush() turn+=1 if now_ then now_:Stop() now_=nil end K.till=0 end
+    function K.say(text) -- seconds it takes, or nothing
+        K.hush() local q=Voice.T[text] local s=q and banks[q[1]] if not s then return end local mine=turn K.said=text
+        local function play() if turn~=mine then return end if not cut(s,q[2],q[3]) then return end s.Volume=c.muted() and 0 or (q[4] or 1)*1.15 s:Play() now_=s K.till=os.clock()+q[3] task.delay(q[3]+.05,function() if turn==mine then s:Stop() now_=nil end end) end
+        if s.IsLoaded then play() else local t0=os.clock() task.spawn(function() while not s.IsLoaded and os.clock()-t0<1.2 do task.wait(.05) end play() end) end
+        return q[3]
+    end
+    -- the place: one behind the other, never a gap and never a jump
+    local slots={}
+    local function off(s,sec) tween:Create(s,TweenInfo.new(sec),{Volume=0}):Play() game:GetService("Debris"):AddItem(s,sec+.1) end
+    local function lay(slot,name,sec)
+        local was=slots[slot] if (was and was.name)==name then return end if was then off(was.s,sec or .8) slots[slot]=nil end local q=name and Voice.AMB[name] if not q or Voice.PLACES<=0 then return end
+        local s=make(Voice.PLACES,"Place") s.Looped=true slots[slot]={s=s,v=q[3],name=name}
+        local function go() if not s.Parent then return end cut(s,q[1],q[2],true) s:Play() end if s.IsLoaded then go() else s.Loaded:Once(go) end
+    end
+    function K.amb(name,sec) lay("place",name,sec) end
+    function K.score(name,sec) lay("score",name,sec or 2) end -- a low chord under it all
+    function K.quiet() K.hush() K.amb(nil,1.4) K.score(nil,1.8) end
+    K.slots=slots
+    function K.tick(dt)
+        local talk=now_~=nil and os.clock()<(K.till or 0) K.duck+=((talk and .5 or 1)-K.duck)*min(1,dt*(talk and 9 or 2.5)) local m=c.muted() and 0 or 1
+        for _,q in pairs(slots) do do q.s.Volume+=(q.v*K.duck*m-q.s.Volume)*min(1,dt*3) end end
+    end
+    game:GetService("RunService").Heartbeat:Connect(function(dt) K.tick(min(dt,.1)) end)
+    task.spawn(function() pcall(function() game:GetService("ContentProvider"):PreloadAsync(folder:GetChildren()) end) end)
+    return K
+end
+return Voice
 ]]></ProtectedString>
         </Properties>
       </Item>
@@ -51212,7 +51379,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-18) versionTag.TextSize=9 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R139" versionTag.Parent=hud
+versionTag.Text="NYD R140" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -52362,7 +52529,8 @@ do local ok,res=pcall(function() return module("Copter").client({flow=flow,G=G,R
 do local ok,res=pcall(function() return module("Convoy").client({G=G,R=R,D=D,flow=flow,street=street,player=player,store=root,parent=scene,ui=ui,now=function() return now end}) end) if ok then G.convoy=res else warn("[NYD] cash truck: "..tostring(res)) end end
 do local ok,res=pcall(function() return module("Rise").client({G=G,R=R,player=player,street=street,mix=mix,Motors=Motors,freeze=G.freeze}) end) if ok then G.rise=res else warn("[NYD] rise: "..tostring(res)) end end
 do local ok,res=pcall(function() local kanzo for _,m in ipairs(Motors) do if m.id=="kanzo" then kanzo={asset=m.asset,paint=palette[m.color]} end end
-    return module("Story").client({G=G,R=R,player=player,street=street,flow=flow,light=light,mix=mix,kanzo=kanzo,freeze=G.freeze,done=function() local n=root:FindFirstChild("CareerNet") if n then n:FireServer("arrival") end end}) end)
+    do local ok,res=pcall(function() return module("Voice").client({muted=function() return mix.muted end}) end) if ok then G.voice=res else warn("[NYD] voices: "..tostring(res)) end end -- R140
+    return module("Story").client({fit=module("Voice").fit,G=G,R=R,player=player,street=street,flow=flow,light=light,mix=mix,kanzo=kanzo,freeze=G.freeze,done=function() local n=root:FindFirstChild("CareerNet") if n then n:FireServer("arrival") end end}) end)
     if ok then G.story=res else warn("[NYD] story: "..tostring(res)) end end
 do local ok,res=pcall(function() local wall return module("Liberty").client({G=G,R=R,player=player,street=street,parent=scene,mix=mix,store=root,car=function() return v end,cars=function() return flow.cars end,say=function(text) ui:message(text,3.4,now) end,
     gateWall=function() wall=wall or workspace:FindFirstChild("LibertyGate") return wall end}) end) if ok then G.liberty=res else warn("[NYD] airport gates: "..tostring(res)) end end
@@ -52692,6 +52860,10 @@ print("[NYD] Ready",#R.edges,"road segments",#Motors,"cars")
       </Item>
     </Item>
   </Item>
+
+
+
+
 
 
 

@@ -520,20 +520,20 @@ function Heist.client(c)
         local function cam(a,b,l1,l2,fov) return function(k) return CFrame.lookAt((f*C(a:Lerp(b,k))).Position,(f*C(l1:Lerp(l2,k))).Position),fov or 56 end end
         return {
             {at=at,len=6.2,who="ТЕНЬ",cam=cam(V(-44,9,-62),V(-14,13,-70),V(4,9,0),V(0,10,0),54),say={{.5,"TIDE BANK, Шестая авеню. Красивый фасад."},{3.4,"За ним самые тяжёлые двери в городе."}}},
-            {at=at,len=6.4,who="ТЕНЬ",cam=cam(V(0,7.6,3),V(0,6.6,24),V(0,6.4,58),V(0,6,58),62),say={{.4,"Шестеро охраны. Двое у входа, двое в зале, двое у хранилища."}}},
-            {at=at,len=7,who="ТЕНЬ",cam=cam(V(-7,5.4,43),V(3.4,5.6,47),V(2,5.4,58),V(6.4,5,57),50),say={{.4,"Один снимает замки на панели, второй плавит дверь."},{3.7,"По очереди: замок, дверь, замок, дверь."}}},
-            {at=spot,len=6.4,who="ТЕНЬ",cam=function(k) return CFrame.lookAt(spot+V(46-14*k,17-5*k,52-10*k),spot+V(0,3,0)),54 end,van=spot,say={{.4,"Шесть сумок, каждый унесёт три. Встреча здесь."},{3.5,"Без хвоста. Деньги пополам."}}},
+            {at=at,len=6.4,amb="hall",who="ТЕНЬ",cam=cam(V(0,7.6,3),V(0,6.6,24),V(0,6.4,58),V(0,6,58),62),say={{.4,"Шестеро охраны. Двое у входа, двое в зале, двое у хранилища."}}},
+            {at=at,len=7,amb="hall",who="ТЕНЬ",cam=cam(V(-7,5.4,43),V(3.4,5.6,47),V(2,5.4,58),V(6.4,5,57),50),say={{.4,"Один снимает замки на панели, второй плавит дверь."},{3.7,"По очереди: замок, дверь, замок, дверь."}}},
+            {at=spot,len=6.4,amb="night",who="ТЕНЬ",cam=function(k) return CFrame.lookAt(spot+V(46-14*k,17-5*k,52-10*k),spot+V(0,3,0)),54 end,van=spot,say={{.4,"Шесть сумок, каждый унесёт три. Встреча здесь."},{3.5,"Без хвоста. Деньги пополам."}}},
         }
     end
     function FILM.enter()
         return {
-            {at=f.Position,len=3.4,people=true,cam=function(k) return f*CFrame.lookAt(V(4.2-1.4*k,2.6,25-3*k),V(0,4.2,-2+4*k)),50 end,walk={V(-2.4,0,-9),V(2.6,0,-10.5),17},say={{.3,"Маски. Время пошло."}},who="ТЕНЬ, ПО РАЦИИ"},
-            {at=f.Position,len=2.9,people=true,cam=function(k) return f*CFrame.lookAt(V(-9+2*k,10.6,5+1.5*k),V(1,3,32)),66 end,walk={V(-2.4,0,8),V(2.6,0,7),15},say={{.2,"ВСЕМ ЛЕЖАТЬ!"}},who=""},
+            {at=f.Position,len=3.4,amb="street",people=true,cam=function(k) return f*CFrame.lookAt(V(4.2-1.4*k,2.6,25-3*k),V(0,4.2,-2+4*k)),50 end,walk={V(-2.4,0,-9),V(2.6,0,-10.5),17},say={{.3,"Маски. Время пошло."}},who="ТЕНЬ, ПО РАЦИИ"},
+            {at=f.Position,len=2.9,amb="hall",people=true,cam=function(k) return f*CFrame.lookAt(V(-9+2*k,10.6,5+1.5*k),V(1,3,32)),66 end,walk={V(-2.4,0,8),V(2.6,0,7),15},say={{.2,"ВСЕМ ЛЕЖАТЬ!"}},who=""},
         }
     end
     function FILM.split(hide,part,sum)
         local spot=world(Heist.HIDE[hide or 1][1])
-        return {{at=spot,len=8.5,van=spot,people=true,stand={spot+V(-9,0,-2.5),spot+V(-9.4,0,2.8)},shadow=spot+V(-5.4,0,0),cam=function(k) return CFrame.lookAt(spot+V(-22+3*k,4.8+.8*k,11-9*k),spot+V(-6,3.6,0)),46 end,who="ТЕНЬ",
+        return {{at=spot,len=8.5,amb="night",van=spot,people=true,stand={spot+V(-9,0,-2.5),spot+V(-9.4,0,2.8)},shadow=spot+V(-5.4,0,0),cam=function(k) return CFrame.lookAt(spot+V(-22+3*k,4.8+.8*k,11-9*k),spot+V(-6,3.6,0)),46 end,who="ТЕНЬ",
             say={{.5,"Чисто сработали. Делим поровну."},{4.6,"Вас здесь не было."}},caption="ВСЕГО "..money(sum or 0).."   •   ВАША ДОЛЯ "..money(part or 0)}}
     end
     K.FILM=FILM
@@ -550,7 +550,7 @@ function Heist.client(c)
             end
             local mate for _,q in ipairs(game:GetService("Players"):GetPlayers()) do if q.UserId==K.state.mate then mate=q end end
             local van
-            local o={}
+            local o={score="dread"}
             o.start=function(set) figures[1]=copy(player.Character) figures[2]=copy(mate and mate.Character)
                 local rs=game:GetService("ReplicatedStorage") local sh=workspace:FindFirstChild("NYDHeist") sh=sh and sh:FindFirstChild("Shadow") if sh and name=="split" then figures[3]=copy(sh) end
                 if (name=="brief" or name=="split") and G.trafficModel3 then van=G.trafficModel3("sprinter_t3",0x17191D) end o.set=set end

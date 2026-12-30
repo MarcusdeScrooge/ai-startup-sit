@@ -269,3 +269,5 @@ R101, семь машин в продаже (модели с Sketchfab, CC BY 4.
 - AGERRA RS: «Koenigsegg Agera RS», RongstadJ, https://sketchfab.com/3d-models/a30e098257254fcfa1323f2841e26d13
 
 - Шум прибоя CORAL BAY (R106): синтезирован для игры (tools/rooms), чужих записей нет.
+
+R140, сцены: голоса созданы по словесному описанию моделью Qwen3-TTS (Qwen Team, Apache 2.0), проверены faster-whisper; записи мест: BigSoundBank.com, Joseph Sardin, CC0 1.0 (№ 0595, 0608, 0680, 2573, 3099); самолёт, ветер, зал, сирена и музыкальные подложки синтезированы (`tools/sound/voices.py`).

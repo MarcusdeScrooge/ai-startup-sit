@@ -10,16 +10,16 @@ Story.HOUR=6.62 -- on the screen of the player only
 Story.PLACE={home=V(-427,0,1127.4),curb=V(5600,0,2540)}
 -- A drive: from, to (x,z), speed; the camera sits in the frame of the car (nose to -Z): eye a..b, look c..d
 Story.shots={
-    {id="river",len=9,at={3300,1500},title=2.2},
-    {id="landing",len=8.5,at={6050,1900},island=true,caption="LIBERTY FIELD   06:40"},
-    {id="curb",len=13,at={5600,2560},island=true,say={{5.2,"Шесть лет. А сумка всё та же."},{9,"Поехали. Город сам себя не покажет."}}},
-    {id="bridge",len=8,at={4150,2600},from={4420,2593.5},to={3780,2593.5},eye={V(9,6.4,27),V(6.5,5,20)},look={V(-2,5,-60),V(-3,6,-60)},say={{1.2,"Видишь башни у парка? Люди там садятся домой на вертолёте."}}},
-    {id="cabin",len=7,at={3400,2600},from={3700,2593.5},to={3170,2593.5},inside=true,say={{.8,"Начинали они не лучше тебя."}}},
-    {id="dealer",len=8,at={-1380,1250},from={-1392,960},to={-1392,1440},eye={V(9.5,3.2,-15),V(10.5,3.6,-9)},look={V(-9,4.6,9),V(-13,5,4)},mirror=true,say={{.6,"Хочешь честно: купи киоск, и касса капает сама. Медленно, зато спишь спокойно."}}},
-    {id="times",len=8,at={-1380,1850},from={-1392,1560},to={-1392,2040},eye={V(5.5,3,19),V(4,3.4,16)},look={V(-5,13,-46),V(3,15,-46)},say={{.6,"Хочешь быстро: Тео гоняет на Таймс-сквер. Взнос маленький, гордость большая."}}},
-    {id="store",len=8,at={-640,1540},from={-629.5,1880},to={-629.5,1400},eye={V(9,2.8,-12),V(9.5,3.2,-4)},look={V(-10,4.6,3),V(-12,4.8,-1)},say={{.6,"А хочешь ещё быстрее, у меня есть одно занятие. Полиция его не любит."}}},
-    {id="towers",len=8.6,at={-620,40},from={-250,-6.5},to={-760,-6.5},eye={V(5,2.4,17),V(3.2,2.2,15)},look={V(-12,22,-60),V(-26,38,-60)},say={{.5,"Одна звезда, и тебя просто остановят."},{4.4,"Пять, и за тобой приедет броня. Не проверяй."}}},
-    {id="home",len=13.5,at={-440,1105},from={-560,1110.4},to={-436,1110.4},stop=true,say={{3.6,"Квартира моя, живи. Машина тоже моя, катайся."},{7,"Поцарапаешь, скажешь, что так и было."},{10.4,"Отдохни. Я напишу."}}},
+    {id="river",amb="jet",len=9,at={3300,1500},title=2.2},
+    {id="landing",amb="field",len=8.5,at={6050,1900},island=true,caption="LIBERTY FIELD   06:40"},
+    {id="curb",amb="front",len=13,at={5600,2560},island=true,say={{5.2,"Шесть лет. А сумка всё та же."},{9,"Поехали. Город сам себя не покажет."}}},
+    {id="bridge",amb="road",len=8,at={4150,2600},from={4420,2593.5},to={3780,2593.5},eye={V(9,6.4,27),V(6.5,5,20)},look={V(-2,5,-60),V(-3,6,-60)},say={{1.2,"Видишь башни у парка? Люди там садятся домой на вертолёте."}}},
+    {id="cabin",amb="cabin",len=7,at={3400,2600},from={3700,2593.5},to={3170,2593.5},inside=true,say={{.8,"Начинали они не лучше тебя."}}},
+    {id="dealer",amb="street",len=8,at={-1380,1250},from={-1392,960},to={-1392,1440},eye={V(9.5,3.2,-15),V(10.5,3.6,-9)},look={V(-9,4.6,9),V(-13,5,4)},mirror=true,say={{.6,"Хочешь честно: купи киоск, и касса капает сама. Медленно, зато спишь спокойно."}}},
+    {id="times",amb="street",len=8,at={-1380,1850},from={-1392,1560},to={-1392,2040},eye={V(5.5,3,19),V(4,3.4,16)},look={V(-5,13,-46),V(3,15,-46)},say={{.6,"Хочешь быстро: Тео гоняет на Таймс-сквер. Взнос маленький, гордость большая."}}},
+    {id="store",amb="street",len=8,at={-640,1540},from={-629.5,1880},to={-629.5,1400},eye={V(9,2.8,-12),V(9.5,3.2,-4)},look={V(-10,4.6,3),V(-12,4.8,-1)},say={{.6,"А хочешь ещё быстрее, у меня есть одно занятие. Полиция его не любит."}}},
+    {id="towers",amb="street",len=8.6,at={-620,40},from={-250,-6.5},to={-760,-6.5},eye={V(5,2.4,17),V(3.2,2.2,15)},look={V(-12,22,-60),V(-26,38,-60)},say={{.5,"Одна звезда, и тебя просто остановят."},{4.4,"Пять, и за тобой приедет броня. Не проверяй."}}},
+    {id="home",amb="block",len=13.5,at={-440,1105},from={-560,1110.4},to={-436,1110.4},stop=true,say={{3.6,"Квартира моя, живи. Машина тоже моя, катайся."},{7,"Поцарапаешь, скажешь, что так и было."},{10.4,"Отдохни. Я напишу."}}},
 }
 Story.last=#Story.shots
 -- R139: for somebody new half of it: the advice of Vince about shops and races told him a list and no reason. He arrives, and there is work the same night.
@@ -187,12 +187,17 @@ function Story.client(c)
         end end
     end
     -- ---------- one frame of a shot
+    -- R140: what is heard: the place of the shot, and the line that has just begun
+    local function hear(o,s,line)
+        local v=G.voice if not v then return end if o.place~=s then o.place=s v.amb(s.amb or o.film and o.film.amb or "street",.6) v.score(o.film and o.film.score or not o.film and "ride" or nil) end
+        if line and o.spoken~=line then o.spoken=line v.say(line[2]) end
+    end
     local function act(o,s,t,dt)
         if o.film then -- R77: a scene of another module: its own camera, its own people
             local k=clamp(t/s.len,0,1) o.film.frame(s,t,k)
             local cam=workspace.CurrentCamera cam.CameraType=Enum.CameraType.Scriptable
             local at,fov=s.cam(smooth(k)) cam.CFrame=at cam.Focus=at*C(0,0,-30) cam.FieldOfView=fov or 56
-            local line for _,q in ipairs(s.say or {}) do if t>=q[1] then line=q end end
+            local line for _,q in ipairs(s.say or {}) do if t>=q[1] then line=q end end if not o.wait then hear(o,s,line) end
             who.Text=line and s.who or "" words.Text=line and line[2] or "" title.Text=s.title or "" title.TextTransparency=s.title and 1-min(smooth((t-.7)/.7),smooth((s.len-.3-t)/.6)) or 1 title.TextStrokeTransparency=.6+.4*title.TextTransparency caption.Text=s.caption and t>1.2 and s.caption or ""
             black.BackgroundTransparency=min(clamp(t/.35,0,1),clamp((s.len-t)/.3,0,1))
             return
@@ -239,7 +244,7 @@ function Story.client(c)
         local at,fov=Story.camera(R,s,t,cf,jet)
         cam.CFrame=at cam.Focus=at*C(0,0,-30) cam.FieldOfView=fov
         K.car=cf and {x=cf.Position.X,y=cf.Position.Y,z=cf.Position.Z,speed=speed or 0,yaw=0} or nil
-        local line for _,q in ipairs(s.say or {}) do if t>=q[1] then line=q end end
+        local line for _,q in ipairs(s.say or {}) do if t>=q[1] then line=q end end if not o.wait then hear(o,s,line) end
         if line and t>line[1]+max(2.6,#line[2]*.034) and line~=s.say[#s.say] then line=nil end
         who.Text=line and "ВИНС" or "" words.Text=line and line[2] or ""
         caption.Text=s.caption and t>1 and t<6 and s.caption or ""
@@ -250,7 +255,7 @@ function Story.client(c)
     local function stop(why)
         local o=run
         if not o then return end
-        run=nil K.playing=false K.at=nil K.car=nil
+        run=nil K.playing=false K.at=nil K.car=nil if G.voice then if o.film and o.film.after then G.voice.hush() else G.voice.quiet() end end
         pcall(function() if o.sky and light.filter==o.sky then light.filter=o.sky0 light.apply(true) end end)
         if o.film then pcall(o.film.done,why) end
         pcall(function() for _,f in ipairs({o.vince,o.hero}) do if f then f.model:Destroy() end end if o.car then o.car:Destroy() end if o.keys then o.keys:Destroy() end if o.set then o.set:Destroy() end end)
@@ -270,14 +275,14 @@ function Story.client(c)
     end
     function K.play(first,quick)
         if not K.can() then return false end
-        local o={i=1,t=0,wait=0,all=0,first=first,list=quick and Story.quick or nil}
+        local o={i=1,t=0,wait=0,all=0,first=first,list=c.fit(quick and Story.quick or Story.shots)}
         run=o K.playing=true K.over=nil
         local ok,err=pcall(function()
             c.freeze(true) street.menu=true
             for _,g in ipairs(player.PlayerGui:GetChildren()) do if g:IsA("ScreenGui") and g~=gui and g.Enabled then g.Enabled=false hidden[#hidden+1]=g end end
             gui.Enabled=true black.BackgroundTransparency=0 who.Text="" words.Text="" caption.Text="" title.Text=""
             o.sky0=light.filter o.sky={hour=Story.HOUR} light.filter=o.sky light.apply(true)
-            cast(o) prepare(o,Story.shots[1])
+            cast(o) prepare(o,o.list[1])
         end)
         if not ok then warn("[NYD] story: "..tostring(err)) stop("error") return false end
         return true
@@ -286,13 +291,13 @@ function Story.client(c)
     function K.film(list,film)
         local ch=player.Character local h=ch and ch:FindFirstChildOfClass("Humanoid")
         if run or not street.on or not h or h.Health<=0 or G.opening or G.rise and G.rise.playing or G.photo and G.photo.active then pcall(film.done,"busy") return false end
-        local o={i=1,t=0,wait=0,all=0,film=film,list=list}
+        local o={i=1,t=0,wait=0,all=0,film=film,list=c.fit(list)}
         run=o K.playing=true K.over=nil
         local ok,err=pcall(function()
             c.freeze(true) street.menu=true
             for _,g in ipairs(player.PlayerGui:GetChildren()) do if g:IsA("ScreenGui") and g~=gui and g.Enabled then g.Enabled=false hidden[#hidden+1]=g end end
             gui.Enabled=true black.BackgroundTransparency=0 who.Text="" words.Text="" caption.Text="" title.Text=""
-            o.set=Instance.new("Folder") o.set.Name="NYDStory" o.set.Parent=workspace film.start(o.set) prepare(o,list[1])
+            o.set=Instance.new("Folder") o.set.Name="NYDStory" o.set.Parent=workspace film.start(o.set) prepare(o,o.list[1])
         end)
         if not ok then warn("[NYD] scene: "..tostring(err)) stop("error") return false end
         return true
@@ -310,7 +315,7 @@ function Story.client(c)
     function K.frame(dt)
         local o=run if not o then return end
         o.all+=dt
-        if not street.on or o.all>210 then stop("late") return end
+        if not street.on or o.all>260 then stop("late") return end
         for _,g in ipairs(player.PlayerGui:GetChildren()) do if g:IsA("ScreenGui") and g~=gui and g.Enabled then g.Enabled=false hidden[#hidden+1]=g end end -- R138: what woke up during the film
         local list=o.list or Story.shots local last=#list
         local s=list[o.i]

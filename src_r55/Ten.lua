@@ -189,7 +189,7 @@ function Ten.client(c)
     end
     local function film(list,b,after)
         if not (G.story and G.story.film) then after() return end
-        local boss,hero,vince,car,cf local over=false local o={}
+        local boss,hero,vince,car,cf local over=false local o={amb=b and ({fence1="sea",arms="block",dealer_yard="block"})[b.at] or "street",score="dread"}
         o.start=function(set) o.set=set
             hero=copy(player.Character) or people()[2] and G.driverPool:figure(people()[2]) local cast=game:GetService("ReplicatedStorage"):FindFirstChild("NYDCast") local v=cast and cast:FindFirstChild("Vince") vince=v and G.driverPool:figure(v)
             if b then local l=people() local m=l[(b.who-1)%max(1,#l)+1] boss=m and G.driverPool:figure(m) cf=place(b)
@@ -229,9 +229,10 @@ function Ten.client(c)
     function K.lead() local b=current() local cf=b and place(b) if cf then c.go({kind="mark",icon="★",name=b.name,p=cf.Position}) end end
     -- Vince is on the line: one job, yes or later
     function K.ring()
-        local b=current() if not b or K.ringing and os.clock()-K.ringing<27 then return end K.ringing=os.clock() c.chime() local night=not K.s.night
-        c.ask({name="VinceCalls",title="ВИНС ЗВОНИТ",sub=night and "Ночью идём к Воссу, через крышу. Без тебя не начнём." or b.call,yes="ЕДУ",no="ПОЗЖЕ",sec=25},function(yes)
-            K.ringing=nil K.callAt=os.clock()+Ten.CALL[3] if not net then return end
+        local b=current() if not b or K.ringing and os.clock()-K.ringing<27 then return end K.ringing=os.clock() c.chime() local night=not K.s.night local words=night and "Ночью идём к Воссу, через крышу. Без тебя не начнём." or b.call
+        task.delay(.7,function() if K.ringing and G.voice then G.voice.say(words) end end)
+        c.ask({name="VinceCalls",title="ВИНС ЗВОНИТ",sub=words,yes="ЕДУ",no="ПОЗЖЕ",sec=25},function(yes)
+            K.ringing=nil if G.voice then G.voice.hush() end K.callAt=os.clock()+Ten.CALL[3] if not net then return end
             if not yes then net:FireServer("later") elseif night then if G.firstNight and G.firstNight.net then G.firstNight.net:FireServer("again") end
             else net:FireServer("take") K.lead() c.say(b.name,"НАГРАДА "..cash(b.pay)..(b.keep and " И ЕГО МАШИНА" or "").."  •  МЕСТО НА КАРТЕ",6,GOLD) end
         end)

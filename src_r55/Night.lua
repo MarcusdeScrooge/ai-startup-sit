@@ -56,8 +56,8 @@ function Night.client(c)
     local talk={}
     function K.talk(name,text,sec) talk[#talk+1]={name,text,sec or max(2.2,utf8.len(text)*.062)} end
     local function speak(t)
-        if K.line and t<K.line.till then return end
-        local q=table.remove(talk,1) K.line=q and {till=t+q[3]} or nil who.Text=q and q[1] or "" words.Text=q and q[2] or ""
+        if K.line and t<K.line.till then return end if K.line==nil and not talk[1] then return end
+        local q=table.remove(talk,1) local d=q and G.voice and G.voice.say(q[2]) or 0 K.line=q and {till=t+(d>0 and d+.35 or q[3])} or nil who.Text=q and q[1] or "" words.Text=q and q[2] or ""
     end
     -- ---------- people
     local folder
@@ -169,7 +169,7 @@ function Night.client(c)
     local sky,old
     local function hour(h) if h then if not sky then old=c.light.filter end sky={hour=h} c.light.filter=sky c.light.apply(true) elseif sky then if c.light.filter==sky then c.light.filter=old c.light.apply(true) end sky=nil end end
     local function out() -- everything as it was
-        K.stage=nil K.loud=nil point(nil) shatter(false) guests(false) hour(nil) for _,a in ipairs(K.list) do pcall(function() a.m:Destroy() end) end table.clear(K.list) table.clear(talk) K.line=nil if folder then folder:ClearAllChildren() mark=nil end gui.Enabled=false
+        if K.stage and G.voice then G.voice.quiet() end K.stage=nil K.loud=nil point(nil) shatter(false) guests(false) hour(nil) for _,a in ipairs(K.list) do pcall(function() a.m:Destroy() end) end table.clear(K.list) table.clear(talk) K.line=nil if G.voice then G.voice.hush() end if folder then folder:ClearAllChildren() mark=nil end gui.Enabled=false
         local _,h=body() if h and h.Health>0 then h.Health=h.MaxHealth end
     end
     K.out=out
@@ -181,8 +181,8 @@ function Night.client(c)
     end
     local function extra(i) local f=rs:FindFirstChild("MidtownPeople") local l=f and f:GetChildren() or {} local m=l[(i-1)%max(1,#l)+1] return m and G.driverPool:figure(m) end
     local function vince() local f=rs:FindFirstChild("NYDCast") local m=f and f:FindFirstChild("Vince") return m and G.driverPool:figure(m) end
-    local function film(list,cast,frame,after,h)
-        local figs,over={},false local o={}
+    local function film(list,cast,frame,after,h,amb,score,goes)
+        local figs,over={},false local o={amb=amb,score=score,after=goes}
         local function finish() if over then return end over=true for _,f in pairs(figs) do pcall(function() f.model:Destroy() end) end task.defer(after) end
         if not (G.story and G.story.film) then finish() return end
         o.start=function(set) o.set=set for k,make in pairs(cast) do local ok,f=pcall(make) if ok then figs[k]=f end end if h then hour(h) end end
@@ -210,7 +210,7 @@ function Night.client(c)
                 elseif s.id=="wall" then local y=(U-6)*(1-k*.82)+i*1.6 hang(f,base*C(x,y,-24-max(0,sin(t*4.2+i))*2.6)*A(0,pi,0),t,i,set)
                 else hang(f,base*C(x,8.5-k*4.4,-27+k*k*4)*A(0,pi,0),t,i,set) end
             end
-        end,function() table.clear(ropes) after() end)
+        end,function() table.clear(ropes) after() end,nil,"gust","dread",true)
     end
     function K.baseShots() local p=at(0,0,0) return {
         {id="view",at=p,len=8.4,who="ВИНС",cam=eye(V(-8,5.4,-24),V(-7,5.2,-26),V(-2,4.4,-60),V(-1,4.6,-60),58),say={{.6,"Вчера с этой террасы на город смотрел Восс."},{3.4,"Сегодня смотришь ты."},{5.6,"Живи здесь. Это теперь твоя хата."}}},
@@ -223,7 +223,7 @@ function Night.client(c)
             local st=G.story.stand
             if s.id=="view" or s.id=="city" or s.id=="title" then st(figs.hero,base*C(-1.2,0,-31.5),"stand",nil,t) st(figs.vince,s.id=="view" and t>5.4 and CFrame.lookAt(at(-5,0,-31),at(-1.2,0,-31.5)) or base*C(-5,0,-31),"stand",nil,t+.7) end
             if s.id=="crew" then st(figs.a,CFrame.lookAt(at(0,0,3),at(6,0,-12)),t>1 and t<3 and "wave" or "stand",nil,t) st(figs.b,CFrame.lookAt(at(3.4,0,6),at(6,0,-12)),"stand",nil,t+1.3) end
-        end,function() hour(nil) after() end,6.5)
+        end,function() hour(nil) after() end,6.5,"dawn","warm")
     end
     -- ================================================= how it goes
     local function start(first)
@@ -236,7 +236,7 @@ function Night.client(c)
     local function storm() -- they stand on the terrace, the glass is gone
         for _,a in ipairs(K.list) do pcall(function() a.m:Destroy() end) end table.clear(K.list) for _,p in ipairs(folder:GetChildren()) do if p.Name=="Floor" then p:Destroy() end end
         local root,hum=body() if not root then return end root.Anchored=false root.CFrame=base*C(-3,3.4,-27)*A(0,pi,0) root.AssemblyLinearVelocity=Vector3.zero workspace.CurrentCamera.CFrame=CFrame.lookAt(root.Position+V(0,1.5,0),at(0,4,-10))
-        crew(0,-28) shatter(true) K.stage="fight" K.at=os.clock() K.loud=nil K.left=0 K.total=0
+        crew(0,-28) if G.voice then G.voice.amb("roof") G.voice.score("dread") end shatter(true) K.stage="fight" K.at=os.clock() K.loud=nil K.left=0 K.total=0
         for _,g in ipairs(Night.GUARDS) do local q=spot(g.at) if man({name="",look="guard",gun=g.gun,side="they",hp=90},base*C(q[1],3.2,q[2])) then K.left+=1 K.total+=1 end end
         local q=spot(Night.BOSS.at) K.boss=man({name="ВОСС",look="body",gun=Night.BOSS.gun,side="they",hp=230,boss=true},base*C(q[1],3.2,q[2]))
         if net then net:FireServer("down") end if G.arms and G.arms.arsenal then local l=G.arms.arsenal() pcall(G.arms.equip,l.rifle and "rifle" or l.pistol and "pistol") end
@@ -247,7 +247,7 @@ function Night.client(c)
         local p=a.r.Position local hit=workspace:Raycast(p+V(0,1,0),V(0,-12,0)) p=hit and hit.Position or V(p.X,floorY+.1,p.Z)
         local b=Instance.new("Part") b.Name="Bag" b.Anchored=true b.CanCollide=false b.CanQuery=false b.Size=V(2.6,1.3,1.4) b.Color=hx(0x3A2C22) b.Material=Enum.Material.Leather b.CFrame=C(p+V(0,.65,0))*A(0,.5,0) b.Parent=folder
         for i=1,7 do local n=Instance.new("Part") n.Name="Notes" n.Anchored=true n.CanCollide=false n.CanQuery=false n.Size=V(.62,.16,.3) n.Color=hx(0x6FA36C) n.Material=Enum.Material.SmoothPlastic n.CFrame=b.CFrame*C((i-4)*.3,.72,(i%3-1)*.25)*A(0,i,.1) n.Parent=folder end
-        K.bag=p point(p+V(0,.1,0),GOLD) table.clear(talk) K.line=nil K.talk("ВИНС","Всё. Восс больше никому не должен.") K.talk("БИГ","Сумку забирай. Это наше.")
+        K.bag=p point(p+V(0,.1,0),GOLD) table.clear(talk) K.line=nil if G.voice then G.voice.hush() end K.talk("ВИНС","Всё. Восс больше никому не должен.") K.talk("БИГ","Сумку забирай. Это наше.")
     end
     function K.goal(pos) -- title, line, how far, where, part, colour
         if not K.stage or K.stage=="load" or K.stage=="film" then return end local function far(p) return p and floor(((p-pos)*V(1,0,1)).Magnitude*.28+.5).." м" or "" end
@@ -264,13 +264,13 @@ function Night.client(c)
         if K.stage=="load" then
             root.CFrame=Night.roof(R) root.AssemblyLinearVelocity=Vector3.zero
             if t-K.at>1.2 and (not (G.cityLeft and G.cityLeft()>0) and rs:FindFirstChild("R68Officer") or t-K.at>9) and street.on then
-                K.stage="roof" K.at=t c.veil(false) crew(U,-13) workspace.CurrentCamera.CFrame=CFrame.lookAt(root.Position+V(0,1.5,0),at(-3,U+2,-22)) point(at(-3,U+.2,-17.5),GOLD)
+                K.stage="roof" K.at=t c.veil(false) if G.voice then G.voice.amb("roof") G.voice.score("dread") end crew(U,-13) workspace.CurrentCamera.CFrame=CFrame.lookAt(root.Position+V(0,1.5,0),at(-3,U+2,-22)) point(at(-3,U+.2,-17.5),GOLD)
                 K.talk("ВИНС","Слышишь меня? Под вами квартира Восса.") K.talk("ВИНС","Три года он забирал нашу долю. Сегодня забираем мы.") K.talk("БИГ","Цепляйся к тросу. Дальше просто держись.")
             end
         elseif K.stage=="roof" then
             if t-K.at<14 and (root.Position-Night.roof(R).Position).Magnitude<3 and t-K.at>1.2 then h1=touch and "ЛЕВЫЙ ПАЛЕЦ: ИДТИ" or "W A S D: ИДТИ" h2=touch and "ПРАВЫЙ ПАЛЕЦ: СМОТРЕТЬ" or "МЫШЬ: СМОТРЕТЬ" end
             if root.Position.Y<floorY+U-8 then root.CFrame=Night.roof(R) root.AssemblyLinearVelocity=Vector3.zero end
-            if K.to and ((root.Position-K.to)*V(1,0,1)).Magnitude<5 then K.stage="film" point(nil) table.clear(talk) K.line=nil who.Text="" words.Text="" K.rope(function() if K.stage=="film" then storm() end end) end
+            if K.to and ((root.Position-K.to)*V(1,0,1)).Magnitude<5 then K.stage="film" point(nil) table.clear(talk) K.line=nil if G.voice then G.voice.hush() end who.Text="" words.Text="" K.rope(function() if K.stage=="film" then storm() end end) end
         elseif K.stage=="fight" or K.stage=="bag" then
             if t>nextThink then nextThink=t+.1 for _,a in ipairs(K.list) do local ok,err=pcall(think,a,t) if not ok and not K.bad then K.bad=true warn("[NYD] night: "..tostring(err)) end end end
             if hum.Health<hum.MaxHealth and t-(K.hurt or 0)>3.5 then hum.Health=min(hum.MaxHealth,hum.Health+dt*22) end
