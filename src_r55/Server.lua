@@ -566,7 +566,6 @@ function Economy.add(p,amount,reason)
     pr.rev=(pr.rev or 0)+1
     dirty[p]=true publish(p)
     if amount>0 and Atelier.season then local ok,err=pcall(Atelier.season.earned,p,amount,reason) if not ok then warn("[NYD] season: "..tostring(err)) end end -- R114
-    if amount>0 and Atelier.ten then local kind=(reason=="swat" or reason=="bounty") and "arrest" or Atelier.ten.CRIME[reason] and reason if kind then local ok,err=pcall(Atelier.ten.event,p,kind,amount) if not ok then warn("[NYD] ten: "..tostring(err)) end end end -- R138
     if Atelier.career and amount>0 and (reason=="robbery" or reason=="tide_vault") then Atelier.career.event(p,reason=="robbery" and reason or "vault",amount) end -- R55
     return pr.cash
 end
@@ -1600,7 +1599,16 @@ do
         Atelier.start=require(store:WaitForChild("Start")).server({R=R,store=store,fresh=function(p) return Atelier.career~=nil and not (profile[p] and profile[p].readOnly) and Atelier.career.fresh(p) end,mark=function(p,done) Atelier.career.begun(p,done) end,carAt=carAt,rootOf=rootOf,
             give=function(p,id,pos,yaw) return Atelier.estate and Atelier.estate.give(p,id,pos,yaw) end,park=function(p) Atelier.estate.enter(p,p:GetAttribute("Home") or "studio","park") end,home=function(p) Atelier.estate.arrive(p) end,
             gate=function(p) local E=require(store:WaitForChild("Estate")) local id=p:GetAttribute("Home") or "studio" for _,f in ipairs(R.flats) do if f.id==id then return (E.curb(R,E.gate(f),f)) end end end,
-            pay=function(p,sum,why) return Economy.add(p,sum,why) end,setStars=setStars,funnel=Atelier.funnel})
+            pay=function(p,sum,why) return Economy.add(p,sum,why) end,setStars=setStars,funnel=Atelier.funnel,fast=require(store:WaitForChild("Night")).CAR,
+            night=function(p,first) return Atelier.night~=nil and Atelier.night.begin(p,first) end,dawn=function(p) if Atelier.night then Atelier.night.stop(p) end end,
+            base=function(p,later) -- R139: home after the first night: the penthouse of the crew
+                local first=p:GetAttribute("Home")=="penthouse" if not later then Atelier.estate.enter(p,"penthouse","room") end if Atelier.night.net then Atelier.night.net:FireClient(p,"base",first) end if Atelier.ten then Atelier.ten.later(p,50) end end})
+        -- R139: the first night: a roof, a rope, a penthouse
+        Atelier.night=require(store:WaitForChild("Night")).server({R=R,store=store,rootOf=rootOf,funnel=Atelier.funnel,pay=function(p,sum,why) return Economy.add(p,sum,why) end,
+            leave=function(p,cf) return Atelier.estate~=nil and Atelier.estate.leaveAt(p,cf) end,arm=function(p) Atelier.pick(p,"rifle") Atelier.pick(p,"rifle") end,
+            ready=function(p) return profile[p]~=nil and stars(p)==0 and not p:GetAttribute("Jail") and not (Atelier.swat and Atelier.swat.on[p]) and not (Atelier.ten and Atelier.ten.duel[p]) end,
+            own=function(p) local pr=profile[p] if not pr then return false end if type(pr.life)~="table" then pr.life={} end if pr.life.night then return false end if pr.readOnly then return false end pr.life.night=true pr.owned.penthouse=true pr.life.home="penthouse" pr.rev=(pr.rev or 0)+1 dirty[p]=true publish(p) Atelier.estate.share(p) return true end,
+            away=function(p) Atelier.start.getaway(p) end,again=function(p) Atelier.start.again(p) end})
         -- R138: THE TEN and the cash machines
         local TenM=require(store:WaitForChild("Ten")) local spots=require(store:WaitForChild("Life")).spots(R) local EstateM=require(store:WaitForChild("Estate"))
         Atelier.ten=TenM.server({R=R,store=store,spots=spots,players=function() return Players:GetPlayers() end,life=function(p) local pr=profile[p] if not pr then return end if type(pr.life)~="table" then pr.life={} end return pr.life end,
@@ -1608,12 +1616,13 @@ do
             give=function(p,id,pos,yaw) return Atelier.estate and Atelier.estate.give(p,id,pos,yaw) end,curb=function(cf) return EstateM.curb(R,cf) end,park=function(p) Atelier.estate.enter(p,p:GetAttribute("Home") or "studio","park") end,
             gate=function(p) local id=p:GetAttribute("Home") or "studio" for _,f in ipairs(R.flats) do if f.id==id then return (EstateM.curb(R,EstateM.gate(f),f)) end end end,
             own=function(p,id) local pr=profile[p] if not pr or pr.readOnly or pr.owned[id] then return false end pr.owned[id]=true pr.rev=(pr.rev or 0)+1 dirty[p]=true publish(p) return true end,
+            night=function(p) local pr=profile[p] return pr~=nil and type(pr.life)=="table" and pr.life.night==true end,count=Atelier.count,guard=function(o) return Atelier.guards.group(o) end,unguard=function(g) Atelier.guards.remove(g) end,alarm=function(g,p) Atelier.guards.alarm(g,p,20) end,
             starting=function(p) return Atelier.start~=nil and Atelier.start.on[p]~=nil end,crown=function(p) p:SetAttribute("Crown",true) end,
             mates=function(p) local g=p:GetAttribute("Gang") local a=rootOf(p) local out={} if not g or not a then return out end local at=not p:GetAttribute("OnFoot") and carAt[p] or a.Position
                 for _,q in ipairs(Players:GetPlayers()) do if q~=p and q:GetAttribute("Gang")==g then local b=rootOf(q) local to=b and (not q:GetAttribute("OnFoot") and carAt[q] or b.Position) if to and (to-at).Magnitude<420 then out[#out+1]=q end end end return out end})
         Atelier.ten.CRIME=TenM.CRIME
         local career=Atelier.career if career then local was=career.event career.event=function(p,kind,a,b,...)
-            if kind=="race" then Atelier.ten.event(p,"race",0,{id=a,place=b}) elseif kind=="jump" then Atelier.ten.event(p,"jump",0) elseif kind=="bust" then Atelier.ten.bust(p) end return was(p,kind,a,b,...) end end
+            if kind=="race" then Atelier.ten.event(p,"race",0,{id=a,place=b}) elseif kind=="bust" then Atelier.ten.bust(p) end return was(p,kind,a,b,...) end end
         Atelier.atm=require(store:WaitForChild("Atm")).server({R=R,store=store,rootOf=rootOf,carAt=carAt,pay=function(p,sum,why) return Economy.add(p,sum,why) end,crime=function(p) Wanted.add(p,1,"atm") end,note=function(p,t) footRemote:FireClient(p,"note",t) end})
     end)
     if not ok then warn("[NYD] start: "..tostring(err)) end

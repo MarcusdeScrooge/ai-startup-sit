@@ -22,6 +22,12 @@ Story.shots={
     {id="home",len=13.5,at={-440,1105},from={-560,1110.4},to={-436,1110.4},stop=true,say={{3.6,"Квартира моя, живи. Машина тоже моя, катайся."},{7,"Поцарапаешь, скажешь, что так и было."},{10.4,"Отдохни. Я напишу."}}},
 }
 Story.last=#Story.shots
+-- R139: for somebody new half of it: the advice of Vince about shops and races told him a list and no reason. He arrives, and there is work the same night.
+Story.quick={} for _,s in ipairs(Story.shots) do
+    if s.id=="river" or s.id=="curb" then Story.quick[#Story.quick+1]=s
+    elseif s.id=="bridge" then local q=table.clone(s) q.say={{1,"Видишь башни у парка? В одной живёт Восс. На наши деньги."}} Story.quick[#Story.quick+1]=q
+    elseif s.id=="home" then local q=table.clone(s) q.say={{3.6,"Квартира моя, живи. Машина тоже моя, катайся."},{7.2,"Только спать сегодня не ложись."},{10,"Ночью у нас работа. Люди уже на крыше."}} Story.quick[#Story.quick+1]=q end
+end
 -- Where the car is after t seconds of its shot (R: the map). stop: it rolls up to the kerb.
 function Story.car(R,s,t)
     if not s.from then return end
@@ -262,9 +268,9 @@ function Story.client(c)
         local ch=player.Character local h=ch and ch:FindFirstChildOfClass("Humanoid")
         return h~=nil and h.Health>0 and ch:FindFirstChild("HumanoidRootPart")~=nil and (G.trafficReady==nil or G.trafficReady())
     end
-    function K.play(first)
+    function K.play(first,quick)
         if not K.can() then return false end
-        local o={i=1,t=0,wait=0,all=0,first=first}
+        local o={i=1,t=0,wait=0,all=0,first=first,list=quick and Story.quick or nil}
         run=o K.playing=true K.over=nil
         local ok,err=pcall(function()
             c.freeze(true) street.menu=true
@@ -294,11 +300,11 @@ function Story.client(c)
     function K.pose(set,f,cf,pose,n,t) stand({set=set},f,cf,pose,n,t) end -- R138: somebody who waits in the street, outside of any film
     function K.stand(f,cf,pose,n,t) if run then stand(run,f,cf,pose,n,t) end end
     function K.skip() -- to the last shot; there: to the end
-        local o=run if not o then return end
+        local o=run if not o then return end local list=o.list or Story.shots
         if o.film then stop("skip") return end
-        if o.i>=Story.last then stop("skip") return end
-        o.i=Story.last o.t=0 o.wait=0 black.BackgroundTransparency=0 who.Text="" words.Text="" caption.Text="" title.Text=""
-        local ok=pcall(prepare,o,Story.shots[o.i]) if not ok then stop("error") end
+        if o.i>=#list then stop("skip") return end
+        o.i=#list o.t=0 o.wait=0 black.BackgroundTransparency=0 who.Text="" words.Text="" caption.Text="" title.Text=""
+        local ok=pcall(prepare,o,list[o.i]) if not ok then stop("error") end
     end
     skip.Activated:Connect(function() K.skip() end)
     function K.frame(dt)

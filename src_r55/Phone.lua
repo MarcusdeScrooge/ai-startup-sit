@@ -773,7 +773,7 @@ function Phone.client(c)
         if G.life then G.life.close() end
         if G.radio then G.radio.close() end
         local _,_,step=current()
-        page=which or (st and st.welcome=="pending" and "today") or G.ten and G.ten.s and G.ten.s.seen and "ten" or (step and (step.kind=="goal" and "today" or "stories")) or "today"
+        page=which or (st and st.welcome=="pending" and "today") or G.ten and G.ten.s and "ten" or (step and (step.kind=="goal" and "today" or "stories")) or "today"
         if page=="stories" then sub.stories="letters" end
         if page=="people" and sub.people=="patrol" then K.refreshPatrol() elseif page=="people" and sub.people=="showcase" then K.openShowcase() end
         if street.on then street.menu=true street.clearInput() end

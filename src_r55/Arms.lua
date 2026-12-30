@@ -607,6 +607,7 @@ function A.fire()
     -- where on the target the crosshair was: the server moves the shot to where the target stands on its side by now
     local m,h=nil,nil if hit then m,h=humanOf(hit.Instance) end
     local root_=m and m:FindFirstChild("HumanoidRootPart")
+    if hit and G.firstNight and G.firstNight.stage and G.firstNight.shot(hit.Instance,dir,t) then root_=nil h=nil end -- R139: the people of the first night live on this device only
     if h and h.Health>0 and root_ and not Players:GetPlayerFromCharacter(m) then remote:FireServer("fire",origin,dir,S.ads>.6,t,root_,hit.Position-root_.Position,S.crouch)
     else remote:FireServer("fire",origin,dir,S.ads>.6,t,nil,nil,S.crouch) end
     S.shown=max(0,magOf(t)-1) S.shownAt=now
@@ -1472,6 +1473,7 @@ function A.robTick()
     if G.swat and G.swat.busy() and not (G.start and G.start.on()) then local at=street.on and pos or c.car() if at and (mine==nil or G.swat.fear) then local a1,a2,far_,at_,part,col=G.swat.goal(at) if a1 then mine=true line(a1,a2,far_,at_,part,col) end end end -- R104
     if G.gold and mine==nil and (workspace:GetAttribute("NYDGold") or workspace:GetAttribute("NYDGoldAt")) then local at=street.on and pos or c.car() if at then local a1,a2,far_,at_,part,col=G.gold.goal(at) if a1 then mine=true line(a1,a2,far_,at_,part,col) end end end -- R105
     if mine==nil and G.gangs and pos and street.on then local a1,a2,far_,at_,part,col=G.gangs.goal(pos) if a1 then mine=true line(a1,a2,far_,at_,part,col) end end -- R90: the district one stands in
+    if G.firstNight and G.firstNight.stage and pos then local a1,a2,far_,at_,part,col=G.firstNight.goal(pos) if a1 then mine=true line(a1,a2,far_,at_,part,col) end end -- R139
     if mine==nil and not here and G.ten and G.ten.on() and not (G.life and (G.life.race or G.life.job)) then local at=street.on and pos or c.car() if at then local a1,a2,far_,at_,part,col=G.ten.goal(at) if a1 then mine=true line(a1,a2,far_,at_,part,col) end end end -- R138
     if mine==nil then line(nil) end
 end
