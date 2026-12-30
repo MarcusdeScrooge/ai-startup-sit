@@ -48,7 +48,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with: {path: all}
       - run: |
-          mkdir -p /tmp/keep/voice /tmp/keep/amb && find all -type f \( -name '*.wav' -o -name '*.json' \) -exec cp {} /tmp/keep/voice/ \;
+          mkdir -p all /tmp/keep/voice /tmp/keep/amb && cp assets/voice/lines.json /tmp/keep/ && find all -type f \( -name '*.wav' -o -name '*.json' \) -exec cp {} /tmp/keep/voice/ \;
           for n in 0680 0608 2722 3099 3098 2573 0595 0155 1080; do curl -sSfL --proto =https --max-time 180 -o /tmp/keep/amb/$n.mp3 "https://bigsoundbank.com/UPLOAD/mp3/$n.mp3?v=d" || true; done
           file /tmp/keep/amb/*; find /tmp/keep/amb -size -3k -delete
           git config user.name "nyd-asset-bot"; git config user.email "nyd-asset-bot@users.noreply.github.com"

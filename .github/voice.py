@@ -11,7 +11,9 @@ def heard(path):
     if _asr is None:
         from faster_whisper import WhisperModel
         _asr=WhisperModel('medium',device='cpu',compute_type='int8',cpu_threads=os.cpu_count() or 4)
-    return ' '.join(s.text.strip() for s in _asr.transcribe(path,language='ru',beam_size=5,condition_on_previous_text=False)[0])
+    import librosa
+    a,_=librosa.load(path,sr=16000,mono=True) # as numbers: its own reader of files does not go with the new PyAV
+    return ' '.join(s.text.strip() for s in _asr.transcribe(a.astype(np.float32),language='ru',beam_size=5,condition_on_previous_text=False)[0])
 def likeness(a,b): return difflib.SequenceMatcher(None,''.join(clean(a)),''.join(clean(b))).ratio()
 def pitch(w,sr):
     import librosa
