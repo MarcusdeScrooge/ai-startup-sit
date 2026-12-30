@@ -29,9 +29,9 @@ if sys.argv[1]=='design':
     os.makedirs('refs',exist_ok=True); m=load('VoiceDesign'); rep={}
     for who,v in D['voices'].items():
         best=None
-        for t in range(3):
+        for t in range(6):
             w,sr=m.generate_voice_design(text=v['ref'],language='Russian',instruct=v['instruct'],max_new_tokens=220); w=trim(np.asarray(w[0]),sr); sf.write('/tmp/r.wav',w,sr)
-            h=heard('/tmp/r.wav'); r=likeness(v['ref'],h); p=pitch(w,sr); lo,hi=v['f0']; s=r-(0 if lo<=p<=hi else .15)
+            h=heard('/tmp/r.wav'); r=likeness(v['ref'],h); p=pitch(w,sr); lo,hi=v['f0']; s=r-(0 if lo<=p<=hi else .15+max(0,p-hi)/300)
             print(who,t,'match %.2f pitch %.0f len %.1f'%(r,p,len(w)/sr),h,flush=True)
             if best is None or s>best[0]: best=(s,w,sr,r,p)
             if s>.97: break

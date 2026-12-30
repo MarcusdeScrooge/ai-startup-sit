@@ -1,12 +1,12 @@
 name: Voices of the scenes
 on:
   push:
-    branches: ['nyd/voice-job']
+    branches: ['nyd/voice-job2']
     paths: ['assets/voice/**', '.github/voice.py', '.github/workflows/voice.yml']
 permissions:
   contents: write
 concurrency:
-  group: nyd-voice
+  group: nyd-voice2
   cancel-in-progress: true
 jobs:
   design:
@@ -27,7 +27,7 @@ jobs:
     timeout-minutes: 330
     strategy:
       fail-fast: false
-      matrix: {part: [0, 1, 2, 3, 4, 5]}
+      matrix: {part: [0, 1, 2]}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -36,7 +36,7 @@ jobs:
       - run: pip install -q torch torchaudio --index-url https://download.pytorch.org/whl/cpu && pip install -q qwen-tts faster-whisper librosa soundfile
       - uses: actions/download-artifact@v4
         with: {name: refs, path: refs}
-      - run: python .github/voice.py speak ${{ matrix.part }} 6
+      - run: python .github/voice.py speak ${{ matrix.part }} 3
       - uses: actions/upload-artifact@v4
         with: {name: 'out-${{ matrix.part }}', path: out}
   gather:
@@ -49,7 +49,7 @@ jobs:
         with: {path: all}
       - run: |
           mkdir -p all /tmp/keep/voice /tmp/keep/amb && cp assets/voice/lines.json /tmp/keep/ && find all -type f \( -name '*.wav' -o -name '*.json' \) -exec cp {} /tmp/keep/voice/ \;
-          for n in 0680 0608 2722 3099 3098 2573 0595 0155 1080; do curl -sSfL --proto =https --max-time 180 -o /tmp/keep/amb/$n.mp3 "https://bigsoundbank.com/UPLOAD/mp3/$n.mp3?v=d" || true; done
+          for n in 0595; do curl -sSfL --proto =https --max-time 180 -o /tmp/keep/amb/$n.mp3 "https://bigsoundbank.com/UPLOAD/mp3/$n.mp3?v=d" || true; done
           file /tmp/keep/amb/*; find /tmp/keep/amb -size -3k -delete
           git config user.name "nyd-asset-bot"; git config user.email "nyd-asset-bot@users.noreply.github.com"
-          git checkout --orphan nyd/voice && git rm -rq --cached . && rm -rf ./* .github && cp -r /tmp/keep/* . && git add voice amb && git commit -qm "Voices and ambience" && git push -f origin nyd/voice
+          git checkout --orphan nyd/voice2 && git rm -rq --cached . && rm -rf ./* .github && cp -r /tmp/keep/* . && git add voice amb && git commit -qm "Voices and ambience" && git push -f origin nyd/voice2
