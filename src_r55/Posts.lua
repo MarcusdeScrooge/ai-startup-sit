@@ -91,7 +91,7 @@ function Posts.install(G,R,o) -- o: knock(at,power,kind), eye() -> camera CFrame
         if b.hydrant then spout(q.foot) end
         lamps(q,true)
         list[#list+1]=q
-        o.knock(q.foot+V(0,2,0),math.clamp(pace/130,.3,1),nil)
+        o.knock(q.foot+V(0,2,0),math.clamp(pace/130,.3,1),nil) if G.tally then G.tally("posts") end
         if G.shards then G.shards(C(q.foot),V(0,1,0),V(0,.6,0),V(vx,0,vz)*.5,Color3.fromRGB(120,122,126),.3,false) end
     end
     local function stand(q)

@@ -791,9 +791,18 @@ function Atelier.seize(p) -- R85: the forbidden weapons go, their parts stay pai
     if #gone>0 then pr.rev=(pr.rev or 0)+1 dirty[p]=true publish(p) end
     return gone
 end
-local function bust(p,kind,who)
+-- R143: only the squad and the army take the forbidden weapons away: four or five stars, or an officer who is a player. A death by a
+-- gang, by another player, a fall or an ordinary patrol costs money and nothing else.
+function Atelier.takes(p,kind)
+    local k=Atelier.gang and Atelier.gang.last[p] local by=k and os.clock()-k.t<12 and k.p
+    if by then return Atelier.swat~=nil and Atelier.swat.on[by]~=nil end
+    if Atelier.swat and Atelier.swat.took[p] and os.clock()-Atelier.swat.took[p].t<12 then return true end
+    return kind~="blown" and stars(p)>=4
+end
+local function bust(p,kind,who,takes)
     if bustAt[p] and os.clock()-bustAt[p]<6 then return end
     bustAt[p]=os.clock()
+    if takes==nil then takes=Atelier.takes(p,kind) end
     p:SetAttribute("Getaway",nil) p:SetAttribute("NYDOwnDriving",nil)
     local cash=Economy.get(p)
     local fine=kind=="blown" and 0 or math.floor(cash*.1*(Atelier.ten and Atelier.ten.boost(p,"fine") or 1)) -- blown up by somebody: no fine
@@ -805,7 +814,7 @@ local function bust(p,kind,who)
     if Atelier.career and kind~="blown" then Atelier.career.event(p,"bust") end
     p:SetAttribute("OnFoot",false)
     p:SetAttribute("CarHealth",100)
-    footRemote:FireClient(p,"busted",kind,fine,who,officer and {} or Atelier.seize(p))
+    footRemote:FireClient(p,"busted",kind,fine,who,(officer or not takes) and {} or Atelier.seize(p))
     task.delay(.2,function() if p.Parent then pcall(function() p:LoadCharacter() end) end end)
 end
 local function pistol()
@@ -1112,8 +1121,9 @@ local function arm(p,character)
             -- R85: what was in his hand lies where he fell, and somebody else may take it
             local t=character:FindFirstChildWhichIsA("Tool") local k=t and t:GetAttribute("Kind") local r=character:FindFirstChild("HumanoidRootPart")
             if r and k and k~="pistol" and WEAPONS[k] and not WEAPONS[k].melee and not WEAPONS[k].pass and Atelier.guards and not p:GetAttribute("Ride") then pcall(Atelier.guards.drop,k,r.Position) end
+            local k=Atelier.gang and Atelier.gang.last[p] local by=k and os.clock()-k.t<12 and k.p.Parent and k.p or nil local takes=Atelier.takes(p,"wasted")
             if Atelier.gang then pcall(Atelier.gang.fell,p) end
-            bust(p,"wasted")
+            bust(p,"wasted",by and by.DisplayName,takes)
         end)
     end
     if Atelier.estate then task.spawn(function() task.wait(.25) if p.Character==character then Atelier.estate.arrive(p,true) end end) end
@@ -1309,6 +1319,7 @@ footRemote.OnServerEvent:Connect(function(p,op,arg,car0,how)
         if (root.Position-car).Magnitude>22 then return end
         toCar(p)
     elseif op=="seen" then Wanted.seen(p)
+    elseif op=="ram" then Atelier.ram(p,arg,how)
     elseif op=="repair" and not p:GetAttribute("OnFoot") then p:SetAttribute("CarHealth",100)
     elseif op=="hijack" and typeof(arg)=="Vector3" then
         -- The auction edition is never a stealable roadside model; its shared base asset remains mapped normally.
@@ -1398,6 +1409,18 @@ Force.share=function(p)
     if m and m.id and not m.armour then local l=profile[p] and profile[p].life local q=type(l)=="table" and type(l.mods)=="table" and l.mods[m.id] local on=type(q)=="table" and type(q.on)=="table" and q.on.armour -- R98: plates from the workshop
         if type(on)=="number" and Atelier.plates.PLATES[m.id] then k=Atelier.plates.shield({armour=on}) end end
     return k
+end
+-- R143: two players have run into one another and only one device has noticed it: the other one is told. Checked: both drive, they are
+-- close, the figures are those of a crash and not of a cannon. It changes nothing on the server: each device moves its own car.
+Atelier.ramAt=setmetatable({},{__mode="k"})
+function Atelier.ram(p,uid,q)
+    if type(uid)~="number" or type(q)~="table" or parked(p) then return end
+    local t=os.clock() if t-(Atelier.ramAt[p] or -9)<.3 then return end
+    local v=Players:GetPlayerByUserId(uid) if not v or v==p or parked(v) or p:GetAttribute("Peace") or v:GetAttribute("Peace") then return end
+    if not carAt[p] or not carAt[v] or (carAt[p]-carAt[v]).Magnitude>34+math.min(60,((Atelier.pace[p] or 0)+(Atelier.pace[v] or 0))*.2) then return end
+    local o={s=q.s==true} for k,m in pairs({r=9,a=20,c=230,x=170,z=170,w=4.2,nx=1,nz=1,m=9000}) do local n=q[k] if type(n)~="number" or n~=n then return end o[k]=math.clamp(n,-m,m) end
+    o.c=math.max(0,o.c) o.m=math.max(600,o.m) if (o.x^2+o.z^2)^.5>o.c*2.4+12 then return end
+    Atelier.ramAt[p]=t footRemote:FireClient(v,"ram",p.UserId,o) return true
 end
 function Atelier.hurtCar(v,amount,by)
     if parked(v) or amount<=0 then return end
@@ -1509,17 +1532,47 @@ function Atelier.report(p,id,pos)
     local f=type(id)=="number" and Atelier.air[id]
     if not f or f.p~=p or typeof(pos)~="Vector3" or pos~=pos then return end
     local best=1e9
-    for t=0,math.min(7,os.clock()-f.t0+.5),.02 do best=math.min(best,(Atelier.shoot.arc(f.origin,f.v,f.w.drop,t)-pos).Magnitude) end
+    if f.seek then local v,d=f.v,pos-f.now local k=math.clamp(d:Dot(v)/v:Dot(v),-.6,.6) best=(d-v*k).Magnitude*.6 else -- R143: a rocket that bends has no curve one could reckon
+    for t=0,math.min(7,os.clock()-f.t0+.5),.02 do best=math.min(best,(Atelier.shoot.arc(f.origin,f.v,f.w.drop,t)-pos).Magnitude) end end
     if best>9 or f.stop and (pos-f.origin).Magnitude>(f.stop-f.origin).Magnitude+9 then return end
     Atelier.detonate(f,pos)
 end
-function Atelier.launch(p,c,k,w,origin,dir,params)
+-- R143: a rocket that follows. The device of the shooter says ten times a second where its target is (street cars are known only there); the
+-- way, how sharply it can turn and the blast are decided here, and everybody is told each bend.
+function Atelier.steer(p,n,pos)
+    if typeof(pos)~="Vector3" or pos~=pos then return end
+    for _,f in pairs(Atelier.air) do if f.p==p and f.seek and f.seek.n==n then
+        local t=os.clock() local most=30+260*math.min(1,t-f.seek.t) if (pos-f.seek.at).Magnitude<=most then f.seek.at=pos f.seek.t=t end return true end end
+end
+function Atelier.seeker(f)
+    local w,params=f.w,f.params local at,v=f.origin,f.v.Unit*w.arc local way,told,last=0,0,os.clock() f.v=v f.now=at
+    while way<w.range*1.6 and os.clock()-f.t0<6 and not f.done do
+        task.wait(.033) local t=os.clock() local dt=math.min(.1,t-last) last=t
+        local to=f.seek.at-at
+        if to.Magnitude>1 then
+            local a,b=v.Unit,to.Unit local angle=math.acos(math.clamp(a:Dot(b),-1,1)) local most=w.agile*dt
+            if angle>.001 then v=a:Lerp(b,math.min(1,most/angle)).Unit*w.arc end
+        end
+        local step=v*dt
+        if to.Magnitude<step.Magnitude+5 and to.Unit:Dot(v.Unit)>.5 then Atelier.detonate(f,f.seek.at) return end
+        local hit=workspace:Raycast(at,step,params)
+        local contact=Force.rocket(f.p,f.k,at,hit and hit.Position or at+step)
+        if contact then Atelier.detonate(f,contact) return end
+        if hit then at=hit.Position+hit.Normal*.16 break end
+        at+=step way+=step.Magnitude f.now=at f.v=v
+        if t-told>.1 then told=t armsRemote:FireAllClients("bend",f.p.UserId,f.id,at,v) end
+    end
+    if f.done then return end
+    f.stop=at f.now=at task.wait(.2) Atelier.detonate(f,at)
+end
+function Atelier.launch(p,c,k,w,origin,dir,params,seek)
     Atelier.serial+=1
     local f={id=Atelier.serial,p=p,k=k,w=w,origin=origin,v=dir*w.arc+Vector3.new(0,(k=="grenade" or k=="molotov") and 20 or w.drop*(w.zero or 0)/w.arc/2,0),params=params,t0=os.clock()}
     Atelier.air[f.id]=f
     armsRemote:FireAllClients("fly",p.UserId,f.id,k,origin,f.v,w.drop)
     Wanted.add(p,k=="molotov" and .7 or 1,"rocket")
     shotEvent:Fire(p,origin,nil,origin+dir*6)
+    if seek and w.agile then f.seek={n=seek.n,at=seek.at,t=os.clock()} f.now=origin task.spawn(Atelier.seeker,f) return f end
     task.spawn(function()
         local at,way,t=origin,0,0
         while t<6.5 and way<w.range and not f.done do
@@ -1547,6 +1600,8 @@ do
         Atelier.guards=require(store:WaitForChild("Guards")).start({R=R,store=store,cops=require(script.Parent:WaitForChild("Cops")),players=Players,give=Atelier.pick,say=function(p,text) footRemote:FireClient(p,"note",text) end,
             against=function(p) local k=Atelier.gang and Atelier.gang.last[p] return k and os.clock()-k.t<15 and k.p.Parent and k.p or nil end})
         Atelier.convoy=require(store:WaitForChild("Convoy")).server({R=R,store=store,players=Players,Guards=Atelier.guards,teller=require(script.Parent:WaitForChild("Teller")),
+            rest=function(p) local l=profile[p] and profile[p].life local t=type(l)=="table" and tonumber(l.truck) or 0 return math.clamp(t+240-os.time(),0,240) end,
+            robbed=function(p) local pr=profile[p] if pr then if type(pr.life)~="table" then pr.life={} end pr.life.truck=os.time() pr.rev=(pr.rev or 0)+1 dirty[p]=true end end,
             wallet=function(p,sum,why) return Economy.add(p,sum,why) end,wanted=function(op,...) local f=Wanted[op] return f and f(...) end})
         Atelier.heist=require(store:WaitForChild("Heist")).server({R=R,store=store,players=Players,profile=profile,Force=Force,tide=require(script.Parent:WaitForChild("Teller")).door,
             json=function(t) return HttpService:JSONEncode(t) end,mark=Atelier.changed,spend=function(p,sum) return Economy.spend(p,sum,"black_market") end,
@@ -2198,7 +2253,7 @@ function _G.NYDArmsBuy(p,id)
 end
 end
 require(store:WaitForChild("Airport")).server(R)
-Atelier.copter=require(store:WaitForChild("Copter")).server({launch=function(...) return Atelier.launch(...) end,landed=function(p,x,y,z) if Atelier.trade then Atelier.trade.landed(p,x,y,z) end end,R=R,store=store,profile=profile,dirty=dirty,Economy=Economy,saveWallet=saveWallet,rootOf=rootOf,stars=stars,bust=bust,
+Atelier.copter=require(store:WaitForChild("Copter")).server({launch=function(...) return Atelier.launch(...) end,steer=function(...) return Atelier.steer(...) end,landed=function(p,x,y,z) if Atelier.trade then Atelier.trade.landed(p,x,y,z) end end,R=R,store=store,profile=profile,dirty=dirty,Economy=Economy,saveWallet=saveWallet,rootOf=rootOf,stars=stars,bust=bust,
     down=function(p,id) if Atelier.estate then Atelier.estate.fromRoof(p,id) end end})
 -- R100: businesses, air cargo, what happens in the city every half hour (module Trade)
 do local ok,res=pcall(function() local Life=require(store:WaitForChild("Life")) return require(store:WaitForChild("Trade")).server({R=R,store=store,Copter=require(store:WaitForChild("Copter")),players=function() return Players:GetPlayers() end,rootOf=rootOf,carAt=carAt,profile=profile,

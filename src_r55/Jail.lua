@@ -24,7 +24,7 @@ local function rgb(h) return Color3.fromRGB(floor(h/65536)%256,floor(h/256)%256,
 local function cash(n) return "$"..tostring(floor(n)):reverse():gsub("(%d%d%d)","%1,"):reverse():gsub("^,","") end
 Jail.cash=cash
 function Jail.clock(s) s=max(0,ceil(s)) return string.format("%d:%02d",floor(s/60),s%60) end
-function Jail.bail(left,why) if why=="cop" then return nil end return max(200,ceil(left*12/50)*50) end
+function Jail.bail(left,why) local cop=why=="cop" return max(cop and 25000 or 1500,ceil(left*(cop and 250 or 45)/100)*100) end -- R143: dearer; a quarter of an hour for an officer can be bought off too, for a fortune ($225,000 at the start)
 function Jail.base(R) return C(R.origin,0,0)*Jail.BLOCK end
 function Jail.side(R,k) return C(R.origin+Jail.AT[1]+k*Jail.HALF[1],0,Jail.AT[2]+8) end -- the middle of the weak piece in the west (-1) or east (1) wall
 function Jail.outside(R,pos) local x,z=pos.X-R.origin-Jail.AT[1],pos.Z-Jail.AT[2] return abs(x)>Jail.HALF[1]+4 or abs(z)>Jail.HALF[2]+4 end

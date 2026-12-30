@@ -268,8 +268,8 @@ end
         local pr=root:FindFirstChild("Hijack")
         if pr then return pr end
         pr=Instance.new("ProximityPrompt")
-        pr.Name="Hijack" pr.Style=Enum.ProximityPromptStyle.Custom pr.ActionText="Угнать" pr.ObjectText="Машина" pr.HoldDuration=.5
-        pr.MaxActivationDistance=11 pr.RequiresLineOfSight=false pr.Enabled=false
+        pr.Name="Hijack" pr.Style=Enum.ProximityPromptStyle.Custom pr.ActionText="Угнать" pr.ObjectText="Машина" pr.HoldDuration=.3 -- R143: .5 and 11 studs from the middle of the car: beside a long bonnet there was no button
+        pr.MaxActivationDistance=14 pr.RequiresLineOfSight=false pr.Enabled=false
         pr.Triggered:Connect(function()
             for _,b in ipairs(flow.cars) do
                 if b.obj==obj and b.cash then b.cash.hit=true return end
@@ -1605,7 +1605,7 @@ if b.kind~=0 and a.e and b.e==a.e and b.sign~=a.sign and not b.curve and not a.f
                         end
                     end
                 end
-                if boom then a.wreck=true a.wreckUntil=self.time+40 a.velocity=0 a.free=nil self:bail(a) end
+                if boom then if G.tally then G.tally("boom") end a.wreck=true a.wreckUntil=self.time+40 a.velocity=0 a.free=nil self:bail(a) end
                 return true,boom,nil,what,out
             end
         end
@@ -1982,6 +1982,35 @@ if b.kind~=0 and a.e and b.e==a.e and b.sign~=a.sign and not b.curve and not a.f
         if self.onKnock and a.obj then self.onKnock(Vector3.new((a.x+cv.x)/2,a.y+2,(a.z+cv.z)/2),push/115) end
         if push>70 then a.wreck=true a.wreckUntil=self.time+14 end
     end
+    -- R143: my car has met the car of another player. His device sees mine a moment later and somewhere else, so it may not notice the blow at
+    -- all: his car was whole on every screen. Now it is bent here at once, and his device is told what it has got.
+    local function fold(a,v,D,at,own,struck) -- a: {x,z,y,yaw,velocity,mass}, at: {cx,cz,nx,nz}, the normal looks from v to a
+        a.struck=struck a.struck.at=at a.struck.own=math.clamp(own,0,168) crumple(a,v,D) local rec=dents[a.obj] if rec then rec.met=true end
+    end
+    function flow:met(uid,a,b,v,closing,D)
+        local at=b.out if not at or not a.obj then return end
+        local mine,his=v.mass or 1550,b.mass or 1550 local w=v.hit or {}
+        b.obj=a.obj b.velocity=b.velocity or 0 fold(b,v,D,at,closing*math.max(.75,1.78*mine/(mine+his)),{x=w.x or 0,f=w.f or 1,power=w.force or .5,side=w.side})
+        if G.tally then G.tally("cars") end if not self.onBump then return end
+        local s,c=math.sin(b.yaw),math.cos(b.yaw) local ox,oz=at.cx-b.x,at.cz-b.z
+        local side=math.abs(at.nx*c+at.nz*s)>math.abs(at.nx*s-at.nz*c)
+        self.onBump(uid,{r=ox*c+oz*s,a=ox*s-oz*c,s=side,c=closing,x=at.vx-(a.vx or 0),z=at.vz-(a.vz or 0),w=at.w or 0,nx=at.nx,nz=at.nz,m=mine})
+    end
+    -- the word of his device about a blow that mine has not seen
+    function flow:rammed(uid,q,v,D)
+        local a=self.remote[uid] if a and self.time-(a.touched or -9)<.8 then return false end
+        if self.time<(self.protect or 0) or v.tumble or self.footMode or self.realCar then return false end
+        if a then a.touched=self.time a.peerAt=self.time+.45 end
+        local mine,his=v.mass or 1550,q.m local px,pf=math.clamp(q.r/3.4,-1,1),math.clamp(q.a/8,-1,1) local lever=q.s and pf or px
+        local power=.81*q.c*2*his/(his+mine)/(1+.24*lever*lever) local hit=false
+        if q.c>7 then hit=D.impact(v,power,q.s and (px<0 and -1 or 1) or px,q.s and math.clamp(pf,-.56,.56) or (pf>0 and 1 or -1),"traffic") end
+        local ux,uz=D.velocity(v) D.setVelocity(v,ux+q.x,uz+q.z) v.twist=math.clamp((v.twist or 0)+q.w,-3.4,3.4)
+        if a and a.obj and a.last and not a.boomed then
+            local p,look=a.last.Position,a.last.LookVector local s,c=math.sin(v.yaw),math.cos(v.yaw) local w=v.hit or {}
+            fold({x=p.X,y=p.Y,z=p.Z,yaw=math.atan2(look.X,-look.Z),velocity=0,mass=his,obj=a.obj},v,D,{cx=v.x+q.r*c+q.a*s,cz=v.z+q.r*s-q.a*c,nx=-q.nx,nz=-q.nz},q.c*math.max(.75,1.78*mine/(mine+his)),{x=0,f=1,power=w.force or .5})
+        end
+        return hit
+    end
     -- a patrol car (heavier than it looks) pushes a street car aside; how hard the blow was
     function flow:shove(cv,a,D)
         if a.kind==9 then return 0 end
@@ -2202,7 +2231,7 @@ if look==false then on=true elseif look and not unavailable(a)then move(self,a,v
                         a.hits=(a.hits or 0)+1
                         local mine,his=v.mass or 1550,a.mass or 1550
                         a.struck={x=v.hit.x,f=v.hit.f or 1,power=v.hit.force or .5,side=v.hit.side,at=a.out,own=math.clamp(closing*math.max(.75,1.78*mine/(mine+his)),0,168)}
-                        crumple(a,v,D)
+                        crumple(a,v,D) if a.hits==1 and G.tally then G.tally(a.kind==9 and "cops" or "cars") end
                         local power=math.clamp(v.hit.force or .5,0,1.4)
                         if a.kind==9 then if a.onHit then a.onHit() end if power>.85 then a.wreck=true a.wreckUntil=self.time+20 end
                         elseif power>.3 or a.hits>=2 then a.wreck=true a.wreckUntil=self.time+20 end
@@ -2289,11 +2318,13 @@ if G.driverPool and a.driverFrame then G.driverPool:pose(a,a.driverFrame,dt,G.qu
                 end
                 if a.hurt and G.trafficCrush then
                     a.hurt=nil
-                    if a.damage<(a.worst or 0) then G.trafficReset(a.obj) end
+                    if a.damage<(a.worst or 0) then G.trafficReset(a.obj) dents[a.obj]=nil end
                     a.worst=a.damage
                     local d,zones=a.damage,{}
                     for j=6,1,-1 do zones[j]=d%4/3 d=math.floor(d/4) end
-                    if a.damage>0 then G.trafficCrush(a.obj,zones) end
+                    -- R143: what this device has already bent in a blow stays as it is; the figures of its driver only add to it
+                    local rec,more=dents[a.obj],true if rec and rec.met then more=false for j=1,6 do if zones[j]>rec.dmg[j]+.34 then more=true end zones[j]=math.max(zones[j],rec.dmg[j]) end if more then rec.dmg=zones end end
+                    if a.damage>0 and more then G.trafficCrush(a.obj,zones) end
                 end
                 a.last=a.frame or a.last and a.last:Lerp(goal,math.min(1,dt*13)) or goal
                 -- R104: cars of players push one another: every device moves its own car, the other one weighs what it weighs
@@ -2303,7 +2334,7 @@ if G.driverPool and a.driverFrame then G.driverPool:pose(a,a.driverFrame,dt,G.qu
                         local b=a.box or {} a.box=b local look=a.last.LookVector local d=a.obj:GetAttribute("Kit") and G.V3 and G.V3[a.obj:GetAttribute("Kit")]
                         b.x,b.z,b.y,b.yaw,b.velocity,b.mass=at.X,at.Z,at.Y,math.atan2(look.X,-look.Z),(a.vx or 0)*look.X+(a.vz or 0)*look.Z,G.motors and G.motors[a.kind] and G.motors[a.kind].mass or 1550 b.dims=d and d.dims or nil b.free=b.free or {} b.free.vx,b.free.vz,b.free.w=a.vx or 0,a.vz or 0,0 b.out=nil
                         local hit,closing=D.contact(v,b,b.px and at.X-b.px-v.x+px or 0,b.pz and at.Z-b.pz-v.z+pz or 0)
-                        if closing>0 then contact=true end if hit and self.onBump then self.onBump(uid,v.hit and v.hit.force or .3) end
+                        if closing>0 then contact=true end if hit then a.touched=self.time end if hit and self.time>(a.peerAt or 0) then a.peerAt=self.time+.45 self:met(uid,a,b,v,closing,D) end
                         b.px,b.pz=at.X,at.Z
                     elseif a.box then a.box.px=nil end
                 end

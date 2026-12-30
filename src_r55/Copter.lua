@@ -15,7 +15,7 @@ Copter.models={
         text="Самый быстрый. Тонированные стёкла, места для всей компании"},
 }
 -- R91: the flying scooter of the special collection (module Perks). Not in the hall: it comes when it is called, wherever he stands
-Copter.BIKE={id="skybee",asset="r91_scooter",bike=true,title="SKYBEE",price=0,seats=1,top=215,fast=1.6,climb=60,turn=2.2,grip=2.1,radius=2.6,tall=5.2,length=12,eye=V(0,6.15,-.35),color=1,spool=.8,text="Летающий мопед"}
+Copter.BIKE={id="skybee",asset="r91_scooter",bike=true,about=true,title="SKYBEE",price=0,seats=1,top=215,fast=1.6,climb=60,turn=2.2,grip=2.1,radius=2.6,tall=5.2,length=12,eye=V(0,6.15,-.35),color=1,spool=.8,text="Летающий мопед"}
 -- R106: the jet ski of CORAL BAY (module Coral): lent for nothing at a landing stage. It is one more machine that a player steers from outside,
 -- so it uses all that the helicopters have: the wire, the seat, the stick. It moves on the water (Copter.glide).
 Copter.SKI={id="bayski",asset="bay_ski",bike=true,ski=true,title="BAY 9",price=0,seats=1,top=126,fast=1.42,climb=0,turn=2.6,grip=1.2,radius=2.6,tall=4,length=12,eye=V(0,5,.4),color=1,spool=.6,text="Гидроцикл"}
@@ -58,7 +58,7 @@ function Copter.read(s)
     return {id=id,m=byId[id],color=tonumber(color),x=tonumber(x),y=tonumber(y),z=tonumber(z),yaw=tonumber(yaw)}
 end
 -- R98: the rockets of the bike: four in the tubes, a new one every 2.2 seconds. The server fires them like every other rocket.
-Copter.ROCKET={title="РАКЕТА SKYBEE",damage=150,arc=520,drop=6,radius=13,range=900,zero=0}
+Copter.ROCKET={title="РАКЕТА SKYBEE",damage=150,arc=330,drop=6,radius=13,range=900,zero=0,agile=2.6} -- R143: agile: it follows its target, so many radians a second
 Copter.TUBES,Copter.RELOAD,Copter.PACE=4,2.2,.3
 function Copter.tubes(n,since) return min(Copter.TUBES,n+max(0,since)/Copter.RELOAD) end
 -- One step of a flight, checked: may it get from a to b in dt seconds?
@@ -193,7 +193,6 @@ function Copter.server(c)
         local root,hum=c.rootOf(p)
         if S.fly[p] or not o or not root or not hum or hum.Health<=0 or p:GetAttribute("OnFoot")~=true then return end
         if (root.Position-V(o.x,o.y+4,o.z)).Magnitude>26 then return end
-        if c.stars(p)>(o.m.bike and 2 or 0) then tell(p,"note","С РОЗЫСКОМ НЕ ВЗЛЕТЕТЬ. СНАЧАЛА ОТОРВИТЕСЬ ОТ ПОЛИЦИИ") return end
         pcall(function() hum:UnequipTools() end)
         S.fly[p]={m=o.m,id=o.id,color=o.color,x=o.x,y=o.y,z=o.z,yaw=o.yaw,t=os.clock(),bad=0}
         root.Anchored=true root.CFrame=C(o.x,o.y+4,o.z)
@@ -231,7 +230,7 @@ function Copter.server(c)
         release(p,C(x,y+3.4,z)*A(0,-yaw,0)*C(-f.m.radius-3.5,0,-4))
         if c.landed then c.landed(p,x-X,y,z) end
     end
-    function S.rocket(p,aim)
+    function S.rocket(p,aim,n)
         local f=S.fly[p]
         if not f or not f.m.bike or f.m.ski or not c.launch or typeof(aim)~="Vector3" or aim~=aim then return false end
         local t=os.clock() local n=Copter.tubes(f.tubes or Copter.TUBES,t-(f.tubesAt or 0))
@@ -241,7 +240,7 @@ function Copter.server(c)
         f.tubes,f.tubesAt,f.shotAt=n-1,t,t
         local params=RaycastParams.new() params.FilterDescendantsInstances={p.Character} params.RespectCanCollide=true
         local dir=d.Unit local wall=workspace:Raycast(from,dir*9,params)
-        c.launch(p,nil,"rocket",Copter.ROCKET,wall and wall.Position-dir*.6 or from+dir*9,dir,params)
+        c.launch(p,nil,"rocket",Copter.ROCKET,wall and wall.Position-dir*.6 or from+dir*9,dir,params,type(n)=="number" and n==n and {n=n,at=aim} or nil)
         return true
     end
     function S.cancel(p) -- leaves, dies: the machine goes home
@@ -253,7 +252,6 @@ function Copter.server(c)
     function S.ski(p,n) -- R106: a jet ski from stage n
         local w=Copter.stages[n] local root,hum=c.rootOf(p) if not w or S.fly[p] or not root or not hum or hum.Health<=0 or p:GetAttribute("OnFoot")~=true or p:GetAttribute("Jail") then return false end
         if (root.Position-V(X+w[1],w[2],w[3])).Magnitude>30 then return false end
-        if c.stars(p)>2 then tell(p,"note","С ПОГОНЕЙ НА ХВОСТЕ ГИДРОЦИКЛ НЕ ДАДУТ") return false end
         local h=shelf(p) if not h then return false end if not S.was[p] then S.was[p]={on=h.on,at=h.at} end
         h.own[Copter.SKI.id]=1 h.on=Copter.SKI.id h.at={w[4],Copter.SEA,w[5],w[6]} show(p)
         task.delay(.35,function() if p.Parent and S.was[p] and not S.fly[p] then S.board(p) if not S.fly[p] then S.dock(p) end end end) return true
@@ -289,7 +287,8 @@ function Copter.server(c)
         elseif op=="board" then S.board(p)
         elseif op=="land" then S.land(p,a,b,d,e)
         elseif op=="crash" then S.crash(p)
-        elseif op=="rocket" then S.rocket(p,a)
+        elseif op=="rocket" then S.rocket(p,a,b)
+        elseif op=="seek" and type(a)=="number" and c.steer then c.steer(p,a,b)
         elseif op=="skip" then S.skip(p)
         elseif op=="ready" then show(p) end
     end)
@@ -427,7 +426,7 @@ function Copter.visual(m,color,parent,G)
     local src=shelf and shelf:FindFirstChild(m.asset)
     local ref=src and src:FindFirstChild("REF",true)
     if not ref then return nil end
-    local k=.2/ref.Size.Y
+    local k=.2/ref.Size.Y local about=m.about and A(0,pi,0) or C()
     local u={m=m,model=Instance.new("Model"),parts={},rel={},frames={},spin=0,rate=0,paint={}}
     u.model.Name="Copter_"..m.id
     for _,o in ipairs(src:GetDescendants()) do
@@ -445,7 +444,7 @@ function Copter.visual(m,color,parent,G)
             end
             p.CastShadow=m.bike or p.Name=="Paint"
             p.Parent=u.model
-            u.parts[#u.parts+1]=p u.rel[#u.rel+1]=C((o.Position-ref.Position)*k)*o.CFrame.Rotation
+            u.parts[#u.parts+1]=p u.rel[#u.rel+1]=about*C((o.Position-ref.Position)*k)*o.CFrame.Rotation
             if p.Name=="Tail" then u.tail=u.rel[#u.rel].Position end
         end
     end
@@ -736,19 +735,21 @@ function Copter.client(c)
         local f=K.flying if not f or f.taxi then return end
         local cam=workspace.CurrentCamera.CFrame local from=V(f.s.x,f.s.y+2.6,f.s.z)
         local nose=A(0,-f.s.yaw,0).LookVector local look=(V(nose.X,0,nose.Z)+V(0,cam.LookVector.Y*.55+.02,0)).Unit
-        local best,bk
-        local function try(p,vel,wide,worth)
+        local best,bk,follow
+        local function try(p,vel,wide,worth,get)
             local d=p-from local l=d.Magnitude if l<16 or l>700 then return end
             if vel then p+=vel*(l/Copter.ROCKET.arc) d=p-from end
-            local a=math.acos(clamp(d.Unit:Dot(look),-1,1)) if a<wide and (not bk or a*worth<bk) then best,bk=p,a*worth end
+            local a=math.acos(clamp(d.Unit:Dot(look),-1,1)) if a<wide and (not bk or a*worth<bk) then best,bk,follow=p,a*worth,get end
         end
         local street=c.street or {}
-        for _,k in ipairs(street.cops or {}) do if not k.dead and k.v then try(V(k.v.x,(k.v.y or 0)+2.2,k.v.z),k.v.speed and V(sin(k.v.yaw),0,-cos(k.v.yaw))*k.v.speed,.42,.5) end end
-        local force=street.force for _,n in ipairs({"tank","tank2","air"}) do local u=force and force[n] if u and not u.down and u.frame then try(u.frame.Position+V(0,n=="air" and 0 or 4,0),nil,.45,.45) end end
-        for p,o in pairs(K.shown) do if p~=player and o.goal and p:GetAttribute("Flying") then try(o.goal.Position+V(0,3,0),o.speed,.42,.4) end end
-        for _,a in pairs(c.flow and c.flow.remote or {}) do if a.obj and not a.boomed then try(V(a.x,a.y+2.2,a.z),V(a.vx or 0,0,a.vz or 0),.42,.4) end end
-        for _,a in ipairs(c.flow and c.flow.cars or {}) do if a.obj and not (a.guns and a.guns.burnt) and a.x then try(V(a.x,(a.y or 0)+2,a.z),V(sin(a.yaw or 0),0,-cos(a.yaw or 0))*(a.velocity or 0),.3,1) end end
-        if best then return best,true end
+        for _,k in ipairs(street.cops or {}) do if not k.dead and k.v then try(V(k.v.x,(k.v.y or 0)+2.2,k.v.z),k.v.speed and V(sin(k.v.yaw),0,-cos(k.v.yaw))*k.v.speed,.5,.5,function() return not k.dead and k.v and V(k.v.x,(k.v.y or 0)+2.2,k.v.z) end) end end
+        local force=street.force for _,n in ipairs({"tank","tank2","air"}) do local u=force and force[n] if u and not u.down and u.frame then try(u.frame.Position+V(0,n=="air" and 0 or 4,0),nil,.5,.45,function() return not u.down and u.frame and u.frame.Position+V(0,n=="air" and 0 or 4,0) end) end end
+        for p,o in pairs(K.shown) do if p~=player and o.goal and p:GetAttribute("Flying") then try(o.goal.Position+V(0,3,0),o.speed,.5,.4,function() return p:GetAttribute("Flying") and o.goal and o.goal.Position+V(0,3,0) end) end end
+        for _,a in pairs(c.flow and c.flow.remote or {}) do if a.obj and not a.boomed then try(V(a.x,a.y+2.2,a.z),V(a.vx or 0,0,a.vz or 0),.5,.4,function() return a.obj and not a.boomed and V(a.x,a.y+2.2,a.z) end) end end
+        for _,a in ipairs(c.flow and c.flow.cars or {}) do if a.obj and not (a.guns and a.guns.burnt) and a.x then try(V(a.x,(a.y or 0)+2,a.z),V(sin(a.yaw or 0),0,-cos(a.yaw or 0))*(a.velocity or 0),.34,1,function() return a.obj and a.x and V(a.x,(a.y or 0)+2,a.z) end) end end
+        -- R143: people in the street who are players, on foot
+        for _,q in ipairs(game:GetService("Players"):GetPlayers()) do local r=q~=player and q:GetAttribute("OnFoot") and not q:GetAttribute("InApartment") and q.Character and q.Character:FindFirstChild("HumanoidRootPart") if r then try(r.Position,nil,.4,.6,function() return r.Parent and r.Position end) end end
+        if best then return best,true,follow end
         local rp=RaycastParams.new() rp.FilterDescendantsInstances={folder,player.Character} rp.RespectCanCollide=false
         local hit=workspace:Raycast(from+look*10,look*680,rp) return hit and hit.Position or from+look*680,false
     end
@@ -756,8 +757,9 @@ function Copter.client(c)
     function K.rocket()
         local f=K.flying if not f or not f.m.bike or f.m.ski or f.sent or f.s.ground then return false end
         local t=os.clock() local n=K.tubes() if n<1 or t-(f.shotAt or -9)<Copter.PACE then return false end
-        local aim=K.aim() if not aim then return false end
-        f.tubes,f.tubesAt,f.shotAt=n-1,t,t f.kick=1 net:FireServer("rocket",aim) K.shots=(K.shots or 0)+1
+        local aim,_,follow=K.aim() if not aim then return false end
+        K.shots=(K.shots or 0)+1 f.tubes,f.tubesAt,f.shotAt=n-1,t,t f.kick=1 net:FireServer("rocket",aim,follow and K.shots or nil)
+        if follow then local shot=K.shots task.spawn(function() for _=1,55 do task.wait(.1) local ok,at=pcall(follow) if not ok or not at then return end net:FireServer("seek",shot,at) end end) end
         return true
     end
     local axes={x=0,y=0,l=0,r=0}

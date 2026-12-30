@@ -4,7 +4,8 @@
 local Heist={}
 local V,C,A=Vector3.new,CFrame.new,CFrame.Angles
 local clamp,floor,min,max=math.clamp,math.floor,math.min,math.max
-Heist.POT={110000,160000} -- both halves together, in six bags
+Heist.POT={130000,185000} -- R143: a little more
+Heist.STORM={70000,100000} -- R143: without the seller and his gear: the guards are down, the door is melted with what lies in the guard room -- both halves together, in six bags
 Heist.BAGS,Heist.CARRY=6,3
 Heist.REST=900 -- seconds until the vault is full again
 Heist.ITEMS={
@@ -138,6 +139,23 @@ function Heist.server(c)
         c.tide.begin(s) update(s)
     end
     local function near(p,at,d) local pos,foot=place(p) return pos and foot and (pos-at).Magnitude<d end
+    -- R143: somebody has fought his way to the vault without the seller: alone or with a friend who stands in the hall. Before, the door did not
+    -- open whatever one did, and nobody said why.
+    function M.stormable(p)
+        local g=c.tide.group if not g then return "ХРАНИЛИЩЕ ЗАКРЫТО" end
+        for _,o in ipairs(M.crews) do if o.stage~="lobby" and o.stage~="ride" then return "БАНК СЕЙЧАС БЕРУТ ДРУГИЕ" end end
+        local wait=c.tide.closed() if wait>0 then return string.format("ХРАНИЛИЩЕ ПУСТОЕ ЕЩЁ %d МИН",math.ceil(wait/60)) end
+        if #g.men==0 or not g.cleared then local n=0 for _,a in ipairs(g.men) do if not a.dead and a.h.Health>0 then n+=1 end end if n>0 or #g.men==0 then return "СНАЧАЛА УБЕРИТЕ ОХРАНУ БАНКА",n>0 and "Осталось: "..n or nil end end
+    end
+    function M.storm(p)
+        local why,more=M.stormable(p) if why then say(p,why,more) return end if not near(p,M.panel,12) then return end
+        if M.of[p] then finish(M.of[p]) end
+        local b for _,q in ipairs(players:GetPlayers()) do if q~=p and not b and inside(q,-6,84) and not (q:GetAttribute("Swat")) then if M.of[q] then finish(M.of[q]) end b=q end end
+        local s={a=p,b=b,stage="work",storm=true,began=true,hack=3,drill=0,heat=0,left=Heist.BAGS,held={},home={},kit={},born=now(),t=now(),chars={},hide=math.random(#Heist.HIDE),police=now()+1}
+        s.bags=Heist.split(math.random(Heist.STORM[1],Heist.STORM[2])) for i,n in ipairs(s.bags) do s.bags[i]=floor(n) end
+        M.crews[#M.crews+1]=s M.of[p]=s if b then M.of[b]=s end
+        c.tide.begin(s) update(s) both(s,function(q) say(q,"ОХРАНЫ НЕТ. ПЛАВЬТЕ ДВЕРЬ","Держите бур у двери хранилища") end) return s
+    end
     M.panel,M.lock=f*V(7.7,3.4,54),f*V(0,3.4,54.6)
     function M.hack(p,round)
         local s=M.of[p] if not s or s.stage~="work" or round~=s.hack+1 or not Heist.next(s.hack,s.drill) then return end
@@ -272,7 +290,7 @@ function Heist.server(c)
         talk.Triggered:Connect(function(p) show(p) remote:FireClient(p,"market") end)
         local big=point("Minigun",market+V(9.5,2.6,9.4),"Миниган","Ящик Тени",0,9) big.Parent:SetAttribute("Perk","minigun") -- R91
         local go=point("Enter",f*V(0,3.6,2),"Начать ограбление","TIDE BANK",1,14) go.Triggered:Connect(function(p) M.enter(p) end)
-        local h=point("Hack",M.panel,"Взломать замок","Решётка хранилища",0,8) h.Triggered:Connect(function(p) local s=M.of[p] if not s or s.stage~="work" then say(p,"НУЖЕН НАПАРНИК И СНАРЯЖЕНИЕ","Ищите Тень на чёрном рынке") return end if not Heist.next(s.hack,s.drill) then say(p,s.hack>=3 and "ВСЕ ЗАМКИ СНЯТЫ" or "СНАЧАЛА БУР","Дверь должна поддаться") return end remote:FireClient(p,"hack",s.hack+1) end)
+        local h=point("Hack",M.panel,"Взломать замок","Решётка хранилища",0,8) h.Triggered:Connect(function(p) local s=M.of[p] if not s or s.stage=="lobby" or s.stage=="ride" and #c.tide.group.men>0 and c.tide.group.cleared then M.storm(p) return end if s.stage~="work" then return end if not Heist.next(s.hack,s.drill) then say(p,s.hack>=3 and "ВСЕ ЗАМКИ СНЯТЫ" or "СНАЧАЛА БУР","Дверь должна поддаться") return end remote:FireClient(p,"hack",s.hack+1) end)
         local d=point("Drill",M.lock,"Плавить дверь","Хранилище",0,8) d.Triggered:Connect(function(p) local s=M.of[p] if not s or s.stage~="work" then return end if s.drill>=Heist.limit(s.hack)-.001 then say(p,"СНАЧАЛА ЗАМОК НА ПАНЕЛИ") return end if s.user and s.user~=p then say(p,"БУР ЗАНЯТ") return end remote:FireClient(p,"drill") end)
         local rs=game:GetService("ReplicatedStorage") local t0=os.clock()
         while not rs:FindFirstChild("R68Officer") and os.clock()-t0<120 do task.wait(1) end
@@ -422,7 +440,7 @@ function Heist.client(c)
             local r=box(list,gx,gy,gw,rh,0x2A1D22,0,14) r.Name="Weapons"
             local q=Atlas.sign(r,"arms",0xFF7A66,46) q.Position=U(38,rh/2)
             text(r,72,rh/2-29,gw-72-150,24,"Оружие",17,paper,nil,black)
-            local d=wrap(text(r,72,rh/2-4,gw-72-148,38,"Автоматы, гранаты, РПГ. Выбудете: изымут",13,dim)) d.TextSize=13
+            local d=wrap(text(r,72,rh/2-4,gw-72-148,38,"Автоматы, гранаты, РПГ. Изымают только SWAT и армия",13,dim)) d.TextSize=13
             button(r,gw-142,rh/2-20,130,40,"ВЫБРАТЬ",16,0xFF7A66,0x14181F,function() close(shop) if G.openCatalog then G.openCatalog() end end).Name="Guns"
             gy+=rh+8
         end
@@ -585,8 +603,8 @@ function Heist.client(c)
             return "TIDE BANK",d<60 and "ВСТАНЬТЕ ВДВОЁМ У ВХОДА И НАЧНИТЕ" or "ДОБЕРИТЕСЬ ДО БАНКА ВДВОЁМ",d>=60 and floor(d*.28).." м" or nil,f*V(0,3,-6)
         elseif s.stage=="work" then
             local grid=Heist.next(s.hack,s.drill)
-            return grid and "ПАНЕЛЬ: ЗАМОК "..(s.hack+1).." ИЗ 3" or "ДВЕРЬ ХРАНИЛИЩА",grid and "ВЗЛОМАЙТЕ ПАНЕЛЬ СПРАВА ОТ ДВЕРИ" or s.jam and "БУР ОСТЫВАЕТ" or "НАПАРНИК ПРИКРЫВАЕТ",floor(s.drill*100).."%",grid and f*V(7.7,4,54) or f*V(0,4,55),s.drill
-        elseif s.stage=="vault" then return "ЗАБЕРИТЕ СУМКИ",(s.mine or 0)>=Heist.CARRY and "БОЛЬШЕ НЕ УНЕСТИ, ПРИКРОЙТЕ НАПАРНИКА" or "ВОЙДИТЕ В ХРАНИЛИЩЕ, ОСТАЛОСЬ:",(s.mine or 0)<Heist.CARRY and tostring(s.left) or nil,f*V(0,3,66)
+            return grid and "ПАНЕЛЬ: ЗАМОК "..(s.hack+1).." ИЗ 3" or "ДВЕРЬ ХРАНИЛИЩА",grid and "ВЗЛОМАЙТЕ ПАНЕЛЬ СПРАВА ОТ ДВЕРИ" or s.jam and "БУР ОСТЫВАЕТ" or s.mate and "НАПАРНИК ПРИКРЫВАЕТ" or "ДЕРЖИТЕ БУР, НО НЕ ПЕРЕГРЕЙТЕ",floor(s.drill*100).."%",grid and f*V(7.7,4,54) or f*V(0,4,55),s.drill
+        elseif s.stage=="vault" then return "ЗАБЕРИТЕ СУМКИ",(s.mine or 0)>=Heist.CARRY and (s.mate and "БОЛЬШЕ НЕ УНЕСТИ, ПРИКРОЙТЕ НАПАРНИКА" or "БОЛЬШЕ НЕ УНЕСТИ, УХОДИТЕ") or "ВОЙДИТЕ В ХРАНИЛИЩЕ, ОСТАЛОСЬ:",(s.mine or 0)<Heist.CARRY and tostring(s.left) or nil,f*V(0,3,66)
         elseif s.stage=="run" then
             local h=Heist.HIDE[s.hide or 1] local at=world(h[1]) local d=(V(at.X,pos.Y,at.Z)-pos).Magnitude
             if s.home then return "ЖДИТЕ НАПАРНИКА","СУМКИ НА МЕСТЕ",nil,nil end

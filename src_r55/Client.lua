@@ -279,8 +279,8 @@ local function spawn()
         local holder=car:FindFirstChildWhichIsA("BasePart",true)
         if holder then
             local pr=Instance.new("ProximityPrompt")
-            pr.Name="EnterCar" pr.Style=Enum.ProximityPromptStyle.Custom pr.ActionText="Сесть" pr.ObjectText="Ваша машина" pr.HoldDuration=.25
-            pr.MaxActivationDistance=12 pr.RequiresLineOfSight=false pr.Enabled=false
+            pr.Name="EnterCar" pr.Style=Enum.ProximityPromptStyle.Custom pr.ActionText="Сесть" pr.ObjectText="Ваша машина" pr.HoldDuration=0 -- R143: at once, and also from the bumper
+            pr.MaxActivationDistance=16 pr.RequiresLineOfSight=false pr.Enabled=false
             pr.Triggered:Connect(function() if G.onEnterCar then G.onEnterCar() end end)
             pr.Parent=holder
             G.enterPrompt=pr
@@ -1221,7 +1221,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-18) versionTag.TextSize=9 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R142" versionTag.Parent=hud
+versionTag.Text="NYD R143" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -1387,6 +1387,7 @@ if footRemote then
             ui:message(tostring(kind),3.2,now)
             return
         end
+        if op=="ram" then if not garage and not street.on and v and rig and type(fine)=="table" then G.safe("rammed",flow.rammed,flow,kind,fine,v,D) end return end
         if op=="takecar" then
             -- An own car leaves the car park or the dealership: it waits at the kerb and you are in it.
             local i,at=tonumber(kind),fine
@@ -1422,14 +1423,23 @@ if footRemote then
             setFoot(false)
             street.clearCops()
             -- R85: what happened, what it cost, what was taken away
-            local text=kind=="blown" and G.blownText(turn) or (kind=="wasted" and "ВЫ ВЫБЫЛИ" or "ВАС ПОЙМАЛИ").."   •   ШТРАФ $"..tostring(fine or 0)
+            local text=kind=="blown" and G.blownText(turn) or (kind=="wasted" and (type(turn)=="string" and turn~="" and "ВАС ВЫВЕЛ ИЗ СТРОЯ "..turn or "ВЫ ВЫБЫЛИ") or "ВАС ПОЙМАЛИ").."   •   ШТРАФ $"..(tostring(math.floor(tonumber(fine) or 0)):reverse():gsub("(%d%d%d)","%1,"):reverse():gsub("^,",""))
             local lost=type(gone)=="table" and #gone>0 and "ЗАПРЕЩЁННОЕ ОРУЖИЕ ИЗЪЯТО: "..(#gone>3 and #gone.." ШТ." or table.concat(gone,", ")) or nil
             if lost then task.delay(4.4,function() ui:message(lost,5,now) end) end
-            if G.estate then G.estate.veil(true,lost and text.."\n"..lost or text) task.delay(9,function() G.estate.veil(false) end)
+            local bill=G.bill() G.city={} local full=text..(bill and "\n\n"..bill or "")..(lost and "\n\n"..lost or "") G.lastVeil=full
+            if G.estate then G.estate.veil(true,full) task.delay(9,function() G.estate.veil(false) end)
             else G.homeCar() spawn() launch(false) end
             ui:message(text,4,now)
         end
     end)
+end
+-- R143: what one life has cost the city: counted on this device, shown when it ends
+G.BILL={cars={14500,"машин разбито"},boom={52000,"взорвано"},cops={68000,"полицейских машин"},posts={3800,"столбов и светофоров"}}
+G.city={}
+function G.tally(k,n) G.city[k]=(G.city[k] or 0)+(n or 1) end
+function G.bill()
+    local sum,t=0,{} for _,k in ipairs({"boom","cars","cops","posts"}) do local n=G.city[k] if n and n>0 then sum+=n*G.BILL[k][1] t[#t+1]=G.BILL[k][2]..": "..n end end
+    if sum>0 then return "УРОН, НАНЕСЁННЫЙ ГОРОДУ:  $"..(tostring(sum):reverse():gsub("(%d%d%d)","%1,"):reverse():gsub("^,","")).."\n"..table.concat(t,"   •   ") end
 end
 function G.blownText(who) return (type(who)=="string" and who~="" and "ВАШУ МАШИНУ ВЗОРВАЛ "..who or "ВАША МАШИНА ВЗОРВАЛАСЬ").."   •   ОНА СНОВА В ПАРКИНГЕ" end
 player:GetAttributeChangedSignal("OnFoot"):Connect(function() street.seat=nil setFoot(player:GetAttribute("OnFoot")==true) end)
@@ -1488,6 +1498,7 @@ flow.onKnock=function(at,power,kind,slip)
 end
 if R.space then module("Posts").install(G,R,{knock=function(...) flow.onKnock(...) end,eye=function() return camera.CFrame end,car=function() return not garage and not street.on and v or nil end}) end -- R81: lamp posts and signals give way
 G.patrols=function() return street.cops end
+flow.onBump=function(uid,q) if footRemote then footRemote:FireServer("ram",uid,q) end end -- R143
 flow.onHijack=function(a,obj)
     if not street.on then return end
     local _,hrp=character()

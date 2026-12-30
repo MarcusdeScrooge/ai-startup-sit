@@ -161,10 +161,18 @@ function B.equipped(pr,slot)
     local id=B.state(pr).equipped[slot]
     return id and B.available(B.byID[id]) and id or nil
 end
-function B.watch(parent,id,base,width,depth,attach,world)
+-- fit: "arm" on the body of an avatar, "cuff" in the hands before the camera. R143: the arm of an avatar is as thick as a leg, and a watch
+-- whose bracelet goes round it was as broad as the arm. Now the watch has its own measure and lies on the outer side; a band goes round.
+function B.watch(parent,id,base,width,depth,attach,world,fit)
     local list,meta=B.watchData(id,world or attach~=nil)
     if not list then return end
     local scale=math.clamp(math.max(width/meta.x,depth/meta.z)*1.045,.04,12)
+    local ring=base
+    if fit then
+        scale=width*(fit=="arm" and .56 or .68)
+        if fit=="arm" then base=base*A(0,math.pi/2,0) end
+        base=base*C(0,0,-(fit=="arm" and width or depth)*.5+.5*scale)
+    end
     local group=Instance.new("Model") group.Name="NYDWristwatch"
     group:SetAttribute("BoutiqueItem",id) group:SetAttribute("BoutiqueMeshCount",#list)
     for _,q in ipairs(list) do
@@ -184,6 +192,15 @@ function B.watch(parent,id,base,width,depth,attach,world)
         p.Anchored=not attach p.CanCollide=false p.CanTouch=false p.CanQuery=false p.Massless=true p.CastShadow=false
         if attach then local w=Instance.new("WeldConstraint") w.Part0=attach w.Part1=p w.Parent=p end
         p.Parent=group
+    end
+    if fit then
+        local tone=meta.metal.brushed or 0xB4B9C0
+        local function band(cf,size) local p=Instance.new("Part") p.Name="Band" p.Size=size p.CFrame=cf p.Color=rgb(tone) p.Material=M.Metal p.Reflectance=.08 p.Anchored=not attach p.CanCollide=false p.CanTouch=false p.CanQuery=false p.Massless=true p.CastShadow=false
+            if attach then local w=Instance.new("WeldConstraint") w.Part0=attach w.Part1=p w.Parent=p end p.Parent=group end
+        local h,t=scale*.4,.035*width
+        if fit=="arm" then
+            for _,k in ipairs({-1,1}) do band(ring*C(k*(width+t)/2,0,0),Vector3.new(t,h,depth+2*t)) band(ring*C(0,0,k*(depth+t)/2),Vector3.new(width,h,t)) end
+        else local n=12 local r=width*.5 for i=1,n do band(ring*A(0,i/n*math.pi*2,0)*C(0,0,-r),Vector3.new(2*r*math.tan(math.pi/n)*1.04,h,t)) end end
     end
     group.WorldPivot=base group.Parent=parent return group
 end
@@ -304,7 +321,7 @@ function B.apply(pr,c,p,appearance)
         if previous then previous:Destroy() end
         old.watch=nil
         if watch then
-            local model=B.watch(c,watch,wrist.CFrame*C(0,-wrist.Size.Y*.37,0),wrist.Size.X,wrist.Size.Z,wrist)
+            local model=B.watch(c,watch,wrist.CFrame*C(0,-wrist.Size.Y*.32,0),wrist.Size.X,wrist.Size.Z,wrist,nil,"arm")
             if model then old.watch={id=watch,model=model,wrist=wrist,size=wrist.Size} else watch=nil end
         end
     end

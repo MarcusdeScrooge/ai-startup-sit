@@ -213,12 +213,12 @@ local function strike(hit,pos,normal,part)
     local list=STRIKE[flesh and "wood" or kind] -- R102: a dull knock on somebody's vest
     oneShot(list[math.random(#list)],pos,flesh and .45 or .75,(flesh and .62 or .95)+math.random()*.1,260)
 end
-local function streak(from,to,done)
+local function streak(from,to,done,fat) -- fat: somebody else's bullet that flies at me (R143: a hair of light, nobody saw what had hit him)
     local d=to-from local len=d.Magnitude
     if len<.3 then if done then done() end return end
     local o=streaks.take()
     if o.done then o.done() end
-    o.p.Size=V3(.07,.07,min(5,len)) o.p.Transparency=.15
+    o.p.Size=fat and V3(.2,.2,min(22,len)) or V3(.07,.07,min(5,len)) o.p.Transparency=fat and 0 or .15
     o.from,o.dir,o.len,o.at,o.done=from,d.Unit,len,0,done
     live[o]=true
 end
@@ -796,14 +796,14 @@ local function wave(origin,radius,force,mine,depth,soft)
         if state.burnt then if near>.35 and G.boom then G.boom.throw(obj,{seed=math.random(),power=.55+.5*near}) end return end
         state.hp=(state.hp or 16)-force*near
         if state.hp<=0 then
-            state.burnt=true kills+=1 kill()
+            state.burnt=true kills+=1 kill() if mine==true and G.tally then G.tally("boom") end
             G.explodeCar(obj,{power=.8+.45*near,quiet=depth>0})
             local at=obj:GetPivot().Position+V3(0,2,0)
             if depth<4 then task.delay(.3+math.random()*.35,wave,at,9,15,mine,depth+1) end
         elseif near>.2 and not soft then pcall(G.wreckTraffic,obj,{near*.6,near*.6,near*.5,near*.5,near*.6,near*.6},delta.Unit*18*near,near*.8,origin) end
     end
     for _,a in ipairs(flow.cars) do if a.obj and not a.racer then a.guns=a.guns or {hp=a.cash and 1e9 or nil} if a.cash and (a.obj:GetPivot().Position-origin).Magnitude<radius+8 then a.cash.hit=true end hit(a.obj,a.guns,function() a.wreck=true a.wreckUntil=flow.time+40 a.velocity=0 a.free=nil if flow.bail then flow:bail(a) end end) end end
-    for _,cop in ipairs(A.patrols()) do if cop.model and cop.model.Parent then cop.guns=cop.guns or {hp=20} hit(cop.model,cop.guns,function() A.killCop(cop) if mine then remote:FireServer("copcar") end end) end end
+    for _,cop in ipairs(A.patrols()) do if cop.model and cop.model.Parent then cop.guns=cop.guns or {hp=20} hit(cop.model,cop.guns,function() A.killCop(cop) if mine then remote:FireServer("copcar") if G.tally then G.tally("cops") end end end) end end
     if mine==true and depth==0 and G.ride then G.ride.wave(origin,radius,force) end
     for _,m in ipairs(Peds.near and Peds.near(origin,radius+2) or {}) do
         local r=m.PrimaryPart
@@ -858,6 +858,10 @@ function A.fly(uid,id,kind,origin,v,drop)
     end
     if not body then body={parts={ghost(V3(.42,.42,.8),rgb(0x6A7248),Enum.Material.SmoothPlastic,Enum.PartType.Ball)},rel={CF()},group={"B"},cf={CF()}} end
     local f={t=0,at=origin} A.air[id]=f
+    function f.bend(at,way) -- R143: a rocket that follows: from here it goes that way
+        if f.done then return end local lag=f.at-at if lag.Magnitude>60 then lag=V3() end
+        origin,v,drop,f.t=at+lag*.5,way,0,0 f.at=origin
+    end
     function f.stop() if f.done then return end f.done=true stop() Guns.drop(body) end
     local world=RaycastParams.new() world.FilterDescendantsInstances={player.Character or bag,ny,bag,workspace:FindFirstChild("NYDBoom") or bag}
     local crowd=RaycastParams.new() crowd.FilterType=Enum.RaycastFilterType.Include crowd.FilterDescendantsInstances={ny}
@@ -900,6 +904,7 @@ if remote then remote.OnClientEvent:Connect(function(op,uid,origin,hitPos,hit,st
         local a=flow.remote and flow.remote[uid]
         if a and a.obj and a.obj.Parent and not a.boomed and typeof(origin)=="Vector3" and typeof(hitPos)=="Vector3" then flow:markFrom(a,origin,hitPos) end
     elseif op=="fly" then A.fly(uid,origin,hitPos,hit,struck,far_)
+    elseif op=="bend" then local f=A.air[origin] if f and f.bend and typeof(hitPos)=="Vector3" and typeof(hit)=="Vector3" then f.bend(hitPos,hit) end
     elseif op=="carboom" then A.carBoom(uid,origin,hitPos)
     elseif op=="mark" then A.hitMark(uid)
     elseif op=="catalog" then if G.openCatalog then G.openCatalog() end
@@ -919,7 +924,8 @@ if remote then remote.OnClientEvent:Connect(function(op,uid,origin,hitPos,hit,st
             if mine then street.confirm(origin,entry[1],entry[2],i>1,hit,params,struck,true,entry[4]) best=max(best,entry[3]==true and 1 or tonumber(entry[3]) or 0)
             elseif i==1 or (G.quality>=3 and dist<170) then
                 if i==1 then report(struck,origin,hit) if dist<260 then muzzleFlash(origin,false) end end
-                streak(origin,entry[1],function() if i==1 or math.random()<.3 then strike(entry[2],entry[1]) end end)
+                local me=player.Character and player.Character:FindFirstChild("HumanoidRootPart") local close=me and (me.Position-entry[1]).Magnitude<14
+                streak(origin,entry[1],function() if i==1 or close or math.random()<.3 then strike(entry[2],entry[1]) end end,close or dist<120)
             end
         end
         A.hitMark(best)
@@ -1039,7 +1045,7 @@ function A.hands(t,view,dt)
             v.watchID=id v.watchRetry=now+1
             if id~="" then
                 local Boutique=require(game:GetService("ReplicatedStorage"):WaitForChild("Apex"):WaitForChild("Boutique"))
-                v.watchModel=Boutique.watch(bag,id,CF(0,-500,0),v.wristSize,v.wristSize)
+                v.watchModel=Boutique.watch(bag,id,CF(0,-500,0),v.wristSize,v.wristSize,nil,nil,"cuff")
             end
         end
         if v.watchModel then v.watchModel:PivotTo(base_*(by and by.HL or CF())*v.watchCF) end
@@ -1066,6 +1072,13 @@ player:GetAttributeChangedSignal("HurtN"):Connect(function()
     if n==lastHurt then return end lastHurt=n
     S.hurt=min(1,S.hurt+.55)
     if G.shake then S.fovKick=min(3,S.fovKick+1.2) end
+    -- R143: the hit is seen on the body itself, from behind as well, and heard
+    local ch=player.Character
+    if ch and street.on then
+        local h=A.flash if not h or not h.Parent then h=Instance.new("Highlight") h.Name="NYDHit" h.FillColor=rgb(0xFF3B2E) h.OutlineTransparency=1 h.DepthMode=Enum.HighlightDepthMode.Occluded h.Parent=gui A.flash=h end
+        h.Adornee=ch h.Enabled=true h.FillTransparency=.35 local mine=n task.spawn(function() for i=1,6 do task.wait(.04) h.FillTransparency=.35+i*.1 end if lastHurt==mine then h.Enabled=false end end)
+        local r=ch:FindFirstChild("HumanoidRootPart") if r and os.clock()>(A.hurtSound or 0) then A.hurtSound=os.clock()+.09 oneShot(STRIKE.wood[1],r.Position,.8,.6,60) end
+    end
     local from=player:GetAttribute("HurtFrom")
     if typeof(from)=="Vector3" and street.on then
         local a

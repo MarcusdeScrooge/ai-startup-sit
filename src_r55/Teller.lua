@@ -7,8 +7,8 @@ local cooldown=300
 Teller.FEAR,Teller.CASH,Teller.PATIENCE,Teller.BONUS=2.2,5.5,4,.25
 -- R74, banks by size. sum: what lies in the till; cash: seconds until the bag is full; posts: guards (x,z in front of the counter, weapon)
 Teller.BANKS={
-    credit={sum={5000,9000},cash=11,rest=600,posts={{-9,9,"pistol"},{9.5,17,"shotgun"}}},
-    trust={sum={11000,18000},cash=16,rest=780,posts={{-7,5,"pistol"},{9.5,9,"rifle"},{-10,18,"shotgun"},{8,19,"rifle"}}},
+    credit={sum={6000,10500},cash=11,rest=600,posts={{-9,9,"pistol"},{9.5,17,"shotgun"}}},
+    trust={sum={13000,21000},cash=16,rest=780,posts={{-7,5,"pistol"},{9.5,9,"rifle"},{-10,18,"shotgun"},{8,19,"rifle"}}},
 }
 Teller.VAULT={posts={{-9,-6,"rifle"},{9,-6,"rifle"},{-12.5,20,"shotgun"},{12.5,27,"pistol"},{-12,47,"rifle"},{12.5,42,"rifle"}}}
 -- One step of a robbery. on: the weapon points at the cashier right now. Returns "alarm", "done" or "lost" when it happens.

@@ -67,7 +67,7 @@ function Convoy.server(c)
         local at=Guards.place(p)
         if not at or (at.X-x)^2+(at.Z-z)^2>260^2 then return end
         local s=M.open(p,x,z,yaw)
-        if s then p:SetAttribute("CashTruck",nil) M.due[p]=now()+lerp(Convoy.NEXT) end
+        if s then p:SetAttribute("CashTruck",nil) M.due[p]=now()+lerp(Convoy.NEXT) if c.robbed then c.robbed(p) end end
         return s
     end
     remote.OnServerEvent:Connect(function(p,op,a,b,d,e) if op=="hit" then M.hit(p,a,b,d,e) end end)
@@ -87,8 +87,8 @@ function Convoy.server(c)
     function M.step(t)
         for _,p in ipairs(players:GetPlayers()) do
             if p:GetAttribute("CashTruck")==nil then
-                M.due[p]=M.due[p] or t+lerp(Convoy.FIRST)
-                if t>=M.due[p] and p:GetAttribute("Cash")~=nil then M.offer(p) end
+                -- R143: whoever has had a truck lately and joins again waits as long as he would have waited here
+                if p:GetAttribute("Cash")~=nil then M.due[p]=M.due[p] or t+lerp(Convoy.FIRST)+(c.rest and c.rest(p) or 0) if t>=M.due[p] then M.offer(p) end end
             end
         end
         for i=#M.scenes,1,-1 do

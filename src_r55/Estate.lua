@@ -1432,7 +1432,6 @@ function Estate.server(c)
     end
     function ops.stow(p,id) -- R109: the car stands in the garage of a home one walks into: he gets out, it stays
         local f=type(id)=="string" and flats[id] local at=c.carAt[p] if not f or not f.data.walk or not at or not owns(p,id) or p:GetAttribute("OnFoot") or p:GetAttribute("NoCar") or not Walk.garage(f.data,at+V(0,1,0)) then return end
-        if c.stars(p)>0 then note(p,"СНАЧАЛА ОТОРВИТЕСЬ ОТ ПОЛИЦИИ") return end
         if c.hustle() and c.hustle().isHot(p) then note(p,"УГНАННУЮ МАШИНУ ЗДЕСЬ НЕ ОСТАВИТЬ  •  СДАЙТЕ ЕЁ СКУПЩИКУ") return end
         local base=f.data.base local q=base:PointToObjectSpace(at) local g=f.data.garage
         if E.leaveAt(p,base*C(math.clamp(q.X+(q.X>0 and f.data.gy and -8 or 6),g[1]+3,g[3]-3),(f.data.gy or 0)+3.4,math.clamp(q.Z,g[2]+4,g[4]-4))) and life(p).home~=id then life(p).home=id c.touch(p) share(p) end
@@ -1470,7 +1469,6 @@ function Estate.server(c)
     end
     local function garage(p,id)
         if p:GetAttribute("OnFoot") or p:GetAttribute("NoCar") then return end
-        if c.stars(p)>0 then note(p,"СНАЧАЛА ОТОРВИТЕСЬ ОТ ПОЛИЦИИ") return end
         if c.hustle() and c.hustle().isHot(p) then note(p,"УГНАННУЮ МАШИНУ В ПАРКИНГ НЕ ПУСТЯТ  •  СДАЙТЕ ЕЁ СКУПЩИКУ") return end
         if flats[id] and flats[id].data.garage then E.leaveAt(p,flats[id].room.byLift) return end
         enter(p,id,"park")
@@ -1483,7 +1481,7 @@ function Estate.server(c)
         local at=c.carAt[p]
         if f and at and owns(p,id) and (V(at.X-f.curb.X,0,at.Z-f.curb.Z)).Magnitude<40 then garage(p,id) end
     end
-    function ops.home(p) garage(p,p:GetAttribute("Home") or "studio") end
+    function ops.home(p) if c.stars(p)>0 then note(p,"С ПОГОНЕЙ ДОМОЙ ТОЛЬКО СВОИМ ХОДОМ  •  ЗАЕЗЖАЙТЕ В ПАРКИНГ") return end garage(p,p:GetAttribute("Home") or "studio") end
     function ops.dealer(p,id,what,motor) -- R78: what the visitor says to a seller of a showroom
         local d,i for _,q in ipairs(R.dealers) do if q.id==id then d=q end end for k,m in ipairs(Motors) do if m.id==motor then i=k end end
         local m=i and Motors[i] local root,pr=c.rootOf(p),profile[p]
@@ -1550,7 +1548,7 @@ function Estate.server(c)
                 if root and p:GetAttribute("OnFoot") and not p:GetAttribute("InParking") then
                     for _,f in ipairs(list) do
                         local now=p:GetAttribute("InApartment")
-                        local is if f.walk then is=Walk.inside(f,root.Position) if is and not now and c.stars(p)>0 then is=false end else is=Villa.inside(f,root.Position) end
+                        local is if f.walk then is=Walk.inside(f,root.Position) else is=Villa.inside(f,root.Position) end
                         if is and not now then p:SetAttribute("InApartment",f.id) elseif not is and now==f.id then p:SetAttribute("InApartment",false) end
                     end
                 end
@@ -1574,7 +1572,7 @@ function Estate.server(c)
             local function near(p) local root=c.rootOf(p) return p:GetAttribute("OnFoot") and root and (root.Position-rec.portal.door.Position).Magnitude<15 end
             outside.Triggered:Connect(function(p)
                 if not near(p) or not profile[p] then return end
-                if c.stars(p)>0 then note(p,"СНАЧАЛА ОТОРВИТЕСЬ ОТ ПОЛИЦИИ") return end
+                if c.stars(p)>0 and not owns(p,f.id) then note(p,"С РОЗЫСКОМ ЧУЖОЙ ДОМ НЕ ПОКАЖУТ") return end -- R143: home is open, also with the police behind
                 local handled=guests.enter(p,f.id) if handled then return end
                 if guests.isGuest(p) then note(p,"СНАЧАЛА ЗАВЕРШИТЕ ВИЗИТ") return end
                 if owns(p,f.id) then life(p).home=f.id c.touch(p) share(p)
@@ -1623,7 +1621,6 @@ function Estate.server(c)
                 T.prompt(inner,"Выйти на террасу","Бассейн и пляж",{key=Enum.KeyCode.E,dist=8}).Triggered:Connect(function(p) if p:GetAttribute("InApartment")==f.id then away(p) walk(p,f.base*C(14.5,3.4,-28)) end end)
                 T.prompt(outer,"Войти в дом",f.title,{key=Enum.KeyCode.E,dist=8}).Triggered:Connect(function(p)
                     local root=living(p) if not root or p:GetAttribute("OnFoot")~=true or (root.Position-outer.Position).Magnitude>12 or guests.isGuest(p) then return end
-                    if c.stars(p)>0 then note(p,"СНАЧАЛА ОТОРВИТЕСЬ ОТ ПОЛИЦИИ") return end
                     p:SetAttribute("InApartment",f.id) p:SetAttribute("InParking",false) walk(p,f.base*C(14.5,3.4,-17.6)*A(0,pi,0))
                 end)
                 local lastShow=-99
@@ -1644,7 +1641,6 @@ function Estate.server(c)
             local function up(p) -- R72: to the helideck of this house
                 local S=c.copter and c.copter() local spot=S and S.up(p,f.isle and p:GetAttribute("InParking") and "terminal" or f.id)
                 if not spot then return end
-                if c.stars(p)>0 then note(p,"СНАЧАЛА ОТОРВИТЕСЬ ОТ ПОЛИЦИИ") return end
                 away(p) walk(p,spot)
             end
             if f.room and not rec.room.roof and rec.park.toRoof then rec.park.toRoof:Destroy() rec.park.toRoof=nil end
@@ -1691,7 +1687,7 @@ function Estate.client(c)
     local gui=Instance.new("ScreenGui") gui.Name="NYDEstate" gui.IgnoreGuiInset=true gui.ResetOnSpawn=false gui.DisplayOrder=90
     gui.Parent=player:WaitForChild("PlayerGui")
     local veil=Instance.new("Frame") veil.Size=UDim2.fromScale(1,1) veil.BackgroundColor3=Color3.fromRGB(6,8,11) veil.BorderSizePixel=0 veil.BackgroundTransparency=1 veil.Parent=gui
-    local veilText=Instance.new("TextLabel") veilText.AnchorPoint=Vector2.new(.5,.5) veilText.Position=UDim2.fromScale(.5,.5) veilText.Size=UDim2.new(.9,0,0,110) veilText.TextWrapped=true veilText.LineHeight=1.5 veilText.BackgroundTransparency=1
+    local veilText=Instance.new("TextLabel") veilText.AnchorPoint=Vector2.new(.5,.5) veilText.Position=UDim2.fromScale(.5,.5) veilText.Size=UDim2.new(.9,0,.72,0) veilText.TextWrapped=true veilText.LineHeight=1.5 veilText.BackgroundTransparency=1
     veilText.Font=Enum.Font.GothamBold veilText.TextSize=20 veilText.TextColor3=Color3.fromRGB(225,232,240) veilText.TextTransparency=1 veilText.Text="" veilText.Parent=veil
     local veilTo,veilNow,veilAt=0,0,0
     function E.veil(on,text,hold) veilTo=on and 1 or 0 veilAt=os.clock()+(hold or 12) if on then veilNow=1 veilText.Text=text or "" veil.BackgroundTransparency=0 veilText.TextTransparency=0 end end
@@ -1823,7 +1819,7 @@ function Estate.client(c)
         if G.life and G.life.job and G.life.job.phase=="ride" then
             pressed=0 ui:message("СНАЧАЛА ЗАВЕРШИТЕ ИЛИ ОТМЕНИТЕ ЗАКАЗ",3,c.now()) return
         end
-        if (player:GetAttribute("Wanted") or 0)>0 then ui:message("СНАЧАЛА ОТОРВИТЕСЬ ОТ ПОЛИЦИИ",2.4,c.now()) return end
+        if (player:GetAttribute("Wanted") or 0)>0 then E.homeGate() ui:message("С ПОГОНЕЙ ДОМОЙ ТОЛЬКО СВОИМ ХОДОМ  •  ДОРОГА К ПАРКИНГУ НА КАРТЕ",3.4,c.now()) return end
         if G.life and (G.life.race or G.life.hot) then ui:message(G.life.race and "СНАЧАЛА ЗАКОНЧИТЕ ГОНКУ" or "УГНАННУЮ МАШИНУ В ПАРКИНГ НЕ ПУСТЯТ",2.4,c.now()) return end
         local g=E.homeGate()
         if os.clock()-pressed<5 then pressed=0 E.veil(true,g.f.title) task.delay(5,function() E.veil(false) end) net:FireServer("home") return end
@@ -2120,6 +2116,10 @@ function Estate.client(c)
     function E.floor(now)
         local id=player:GetAttribute("InApartment") local _,root=c.character()
         if type(id)~="string" or not street.on or not root or player:GetAttribute("InParking") then if held and held.Parent then held.Anchored=false end held=nil return end
+        -- R143: not in the homes one walks into: their floor is the ground of the street, the lowest big piece of the room was its ceiling, so he
+        -- was put back on the threshold in every frame and could neither go through the house nor out of it
+        if E.walkIn==nil then E.walkIn={} for _,f in ipairs(R.flats) do if f.walk then E.walkIn[f.id]=true end end end
+        if E.walkIn[id] then if held and held.Parent then held.Anchored=false end held=nil return end
         local b for _,q in ipairs(big) do if q.kind=="room" and q.id==id then b=q break end end
         if not b then return end
         local inside=b.m:GetAttribute("Inside") if typeof(inside)~="CFrame" then return end
