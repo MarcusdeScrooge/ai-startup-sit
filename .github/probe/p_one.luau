@@ -1,16 +1,18 @@
-local AES=game:GetService("AvatarEditorService") local AS=game:GetService("AssetService")
-for _,b in ipairs({321,337,238,239,761,276}) do local ok,d=pcall(AS.GetBundleDetailsAsync,AS,b) local t={} if ok then for _,i in ipairs(d.Items) do t[#t+1]=i.Type..":"..i.Id..":"..i.Name end end print("B",b,ok and d.Name or d,table.concat(t," | ")) end
-local seen={}
-for _,q in ipairs({"head","standard","classic","man","woman","casual","default","normal","male","female","face"}) do
- local p=CatalogSearchParams.new() p.CreatorName="Roblox" p.SearchKeyword=q p.BundleTypes={Enum.BundleType.DynamicHead} p.IncludeOffSale=true
- local ok,r=pcall(function() return AES:SearchCatalogAsync(p):GetCurrentPage() end) if ok then for _,x in ipairs(r) do seen[x.Id]=x.Name end else print(q,r) end task.wait(1)
+local P=game:GetService("Players") local AS=game:GetService("AssetService")
+for _,b in ipairs({321,337,238,239,126}) do
+ local ok,info=pcall(AS.GetBundleDetailsAsync,AS,b)
+ local outfit for _,i in ipairs(info.Items) do if i.Type=="UserOutfit" then outfit=outfit or i.Id end end
+ local ok,d=pcall(P.GetHumanoidDescriptionFromOutfitIdAsync,P,outfit) print(b,outfit,ok,not ok and d)
+ if ok then
+  for _,k in ipairs({"Head","Torso","LeftArm","RightArm","LeftLeg","RightLeg","HairAccessory","Shirt","Pants","Face","HeightScale","WidthScale","BodyTypeScale","ProportionScale","HeadScale","DepthScale","WaistAccessory","NeckAccessory","IdleAnimation","MoodAnimation"}) do io=(io or "")..k.."="..tostring(d[k]).." " end print(io) io=""
+  local ok,m=pcall(P.CreateHumanoidModelFromDescriptionAsync,P,d,Enum.HumanoidRigType.R15) print("model",ok,not ok and m)
+  if ok then local n=0
+   for _,p in ipairs(m:GetDescendants()) do if p:IsA("MeshPart") then n+=1
+    local e="" if n<=3 then local a,x=pcall(function() return AS:CreateEditableMeshAsync(p.MeshContent) end) e=a and ("EDITABLE v"..#x:GetVertices().." f"..#x:GetFaces()) or tostring(x):sub(1,120) end
+    print(p.Name,p.MeshId,p.TextureID,tostring(p.Size),e,p:FindFirstChildOfClass("SurfaceAppearance") and "SA" or "") end end
+   for _,c in ipairs(m:GetChildren()) do if c:IsA("Shirt") or c:IsA("Pants") then print(c.ClassName) end end
+   local h=m:FindFirstChildOfClass("Humanoid") print("hip",h.HipHeight) m:Destroy()
+  end end
 end
-local l={} for i,n in pairs(seen) do l[#l+1]=i..":"..n end table.sort(l) print("HEADS "..#l) for i=1,#l,16 do print(table.concat(l," | ",i,math.min(#l,i+15))) end
-seen={}
-for _,q in ipairs({"rthro","default","dylan","denny","lindsey","oakley","cindy","claire","roblox boy","roblox girl","linlin","kenneth","john","superstar","knight","rogue","casual","urban","street","cool","punk","biker","soldier","captain","sheriff","king","queen","sailor"}) do
- local p=CatalogSearchParams.new() p.CreatorName="Roblox" p.SearchKeyword=q p.BundleTypes={Enum.BundleType.BodyParts} p.IncludeOffSale=true
- local ok,r=pcall(function() return AES:SearchCatalogAsync(p):GetCurrentPage() end) if ok then for _,x in ipairs(r) do seen[x.Id]=x.Name end end task.wait(1)
-end
-l={} for i,n in pairs(seen) do l[#l+1]=i..":"..n end table.sort(l) print("BODIES "..#l) for i=1,#l,16 do print(table.concat(l," | ",i,math.min(#l,i+15))) end
 return "done"
--- 1798669290
+-- 1798669495
