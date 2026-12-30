@@ -71,6 +71,7 @@ function Phone.client(c)
         if kind=="today" then q(.1,.16,.8,.72,.14) q(.18,.38,.64,.42,.06,panel) q(.28,.06,.1,.2,.05) q(.62,.06,.1,.2,.05) q(.28,.48,.16,.16,.04)
         elseif kind=="stories" then q(.08,.14,.84,.56,.16) local t=q(.24,.56,.24,.24,.02) t.Rotation=45 for i=0,2 do q(.25+i*.2,.37,.1,.1,.05,panel) end
         elseif kind=="album" then q(.06,.1,.64,.6,.1) local t=q(.3,.3,.64,.6,.1) local e=Instance.new("UIStroke") e.Color=rgb(panel) e.Thickness=s*.06 e.Parent=t q(.42,.58,.4,.18,.05,panel)
+        elseif kind=="ten" then text(f,0,0,s,s,"10",s*.86,color,mid,heavy)
         elseif kind=="season" then text(f,0,-.04*s,s,s*1.1,"★",s,color,mid,heavy)
         elseif kind=="people" then q(.34,.1,.32,.32,.16) q(.18,.5,.64,.38,.18)
         else for i=0,2 do q(.12+i*.28,.6-i*.24,.2,.3+i*.24,.05) end end
@@ -712,10 +713,12 @@ function Phone.client(c)
             if r.on and not r.paint then text(b,w-130,0,102,40,"НОСИТЕ",11,amber,right,heavy) end
         end
     end
-    local TABS={{"today","СЕГОДНЯ"},{"season","СЕЗОН"},{"stories","ИСТОРИИ"},{"album","АЛЬБОМ"},{"people","ЛЮДИ"},{"levels","ПУТЬ"}}
+    local TABS={{"ten","ДЕСЯТКА"},{"today","СЕГОДНЯ"},{"season","СЕЗОН"},{"stories","ИСТОРИИ"},{"album","АЛЬБОМ"},{"people","ЛЮДИ"},{"levels","ПУТЬ"}}
     season=require(store:WaitForChild("Season")).client({G=G,player=player,Motors=Motors,palette=c.palette,net=function() return store:WaitForChild("SeasonNet",60) end,ui={box=box,text=text,para=para,button=button,scroll=scroll,rgb=rgb},
         tell=function(n) tell(n) end,draw=function() draw() end,open=function() return view~=nil and page=="season" end,close=function() K.close() end,chime=function() mix:chime() end}) K.season=season -- R114
     function pages.season(p,w,h) season.page(p,w,h) end
+    function pages.ten(p,w,h) if G.ten then G.ten.page(p,w,h,{box=box,text=text,para=para,button=button,scroll=scroll,close=function() K.close() end}) end end -- R138
+    function K.tenDraw() if view and page=="ten" then draw() end end
     function draw()
         if not view then return end
         if view.box then view.box:Destroy() end
@@ -740,12 +743,12 @@ function Phone.client(c)
                 if page=="stories" then readStories() end
                 if page=="people" and sub.people=="patrol" then K.refreshPatrol() elseif page=="people" and sub.people=="showcase" then K.openShowcase() end draw()
             end
-            if tall then q=button(b,10+(i-1)*64,PH-66,60,56,"",11,on and 0x3A2C18 or panel,paper,selectPage) glyph(q,t[1],19,7,22,on and amber or dim) text(q,0,34,60,16,t[2],9,on and paper or dim,mid)
-            else q=button(b,12,40+(i-1)*56,rail,48,"",12,on and 0x3A2C18 or panel,paper,selectPage) glyph(q,t[1],12,12,24,on and amber or dim) text(q,46,0,88,48,t[2],12,on and paper or dim) end
+            if tall then q=button(b,8+(i-1)*55,PH-66,52,56,"",11,on and 0x3A2C18 or panel,paper,selectPage) glyph(q,t[1],15,7,22,on and amber or dim) text(q,0,34,52,16,t[2],8,on and paper or dim,mid)
+            else q=button(b,12,38+(i-1)*47,rail,42,"",12,on and 0x3A2C18 or panel,paper,selectPage) glyph(q,t[1],12,9,24,on and amber or dim) text(q,46,0,88,42,t[2],12,on and paper or dim) end
             -- Opening the free-earning page no longer silently clears unread correspondence.
-            if t[1]=="season" and season.waiting()>0 then local badge=box(q,tall and 43 or rail-18,3,14,14,amber,0,99) badge.Name="SeasonWaiting" text(badge,0,0,14,14,season.waiting()>9 and "+" or tostring(season.waiting()),9,ink,mid,heavy) end
+            if t[1]=="season" and season.waiting()>0 then local badge=box(q,tall and 37 or rail-18,3,14,14,amber,0,99) badge.Name="SeasonWaiting" text(badge,0,0,14,14,season.waiting()>9 and "+" or tostring(season.waiting()),9,ink,mid,heavy) end
             if t[1]=="stories" and K.unread>0 then
-                local badge=box(q,tall and 43 or rail-18,3,14,14,0xFF5A45,0,99) badge.Name="StoriesUnread"
+                local badge=box(q,tall and 37 or rail-18,3,14,14,0xFF5A45,0,99) badge.Name="StoriesUnread"
                 text(badge,0,0,14,14,K.unread>9 and "+" or tostring(K.unread),9,0xFFFFFF,mid,heavy)
             end
         end
@@ -770,7 +773,7 @@ function Phone.client(c)
         if G.life then G.life.close() end
         if G.radio then G.radio.close() end
         local _,_,step=current()
-        page=which or (st and st.welcome=="pending" and "today") or (step and (step.kind=="goal" and "today" or "stories")) or "today"
+        page=which or (st and st.welcome=="pending" and "today") or G.ten and G.ten.s and G.ten.s.seen and "ten" or (step and (step.kind=="goal" and "today" or "stories")) or "today"
         if page=="stories" then sub.stories="letters" end
         if page=="people" and sub.people=="patrol" then K.refreshPatrol() elseif page=="people" and sub.people=="showcase" then K.openShowcase() end
         if street.on then street.menu=true street.clearInput() end

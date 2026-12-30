@@ -73,8 +73,8 @@ function Start.client(c)
     function on.money(sum) c.chime() c.say("ПЕРВЫЕ ДЕНЬГИ: +"..cash(sum),"КУПЮРЫ МЕЧЕНЫЕ  •  ЗА ВАМИ ПОЛИЦИЯ",5,GREEN) end
     local function free() c.go(nil) K.at=nil end
     function on.done(sum) free() c.chime() c.say("УШЛИ!  +"..cash(sum),"ЭТО ВАШ ПАРКИНГ, НАВЕРХУ ВАША КВАРТИРА",6,GREEN)
-        task.delay(9,function() c.say("ГОРОД ОТКРЫТ","МАШИНЫ У ДЯДЮШКИ МО ОТ $9,000  •  ВСЁ НА КАРТЕ",6,AMBER) end)
-        task.delay(18,function() if G.story and not K.saw and player:GetAttribute("OnFoot") and (player:GetAttribute("Wanted") or 0)==0 and not street.menu then c.ask({name="StartFilm",title="Как вы попали в этот город?",sub="Фильм о прилёте, полторы минуты",yes="СМОТРЕТЬ",no="ПОТОМ",sec=16},function(yes) if yes then G.story.play(false) end end) end end)
+        task.delay(9,function() if not G.ten then c.say("ГОРОД ОТКРЫТ","МАШИНЫ У ДЯДЮШКИ МО ОТ $9,000  •  ВСЁ НА КАРТЕ",6,AMBER) end end) -- R138: now a scene follows: who owns this city
+        task.delay(G.ten and 75 or 18,function() if G.story and not K.saw and player:GetAttribute("OnFoot") and (player:GetAttribute("Wanted") or 0)==0 and not street.menu then c.ask({name="StartFilm",title="Как вы попали в этот город?",sub="Фильм о прилёте, полторы минуты",yes="СМОТРЕТЬ",no="ПОТОМ",sec=16},function(yes) if yes then G.story.play(false) end end) end end)
     end
     function on.saved(sum) free() c.say("ВИНС ВАС ВЫТАЩИЛ","+"..cash(sum).."  •  В СЛЕДУЮЩИЙ РАЗ ЖМИТЕ БЫСТРЕЕ",6,AMBER) end
     function on.skip() free() c.say("ВЫ ДОМА","ГОРОД ОТКРЫТ  •  ВСЁ НА КАРТЕ И В ТЕЛЕФОНЕ",5,AMBER) end

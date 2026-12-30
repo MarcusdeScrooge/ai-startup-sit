@@ -1221,7 +1221,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-18) versionTag.TextSize=9 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R137" versionTag.Parent=hud
+versionTag.Text="NYD R138" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -2036,7 +2036,7 @@ local function render(delta)
     if G.trade then G.safe("trade",G.trade.tick,math.min(delta,.1)) end
     if G.gangs then G.safe("gangs",G.gangs.tick,math.min(delta,.1)) end
     if G.swat then G.safe("swat",G.swat.tick,math.min(delta,.1)) end if G.jail then G.safe("jail",G.jail.tick,camera.CFrame.Position,math.min(delta,.1)) end
-    if G.start then G.safe("start",G.start.tick,math.min(delta,.1)) end
+    if G.start then G.safe("start",G.start.tick,math.min(delta,.1)) end if G.ten then G.safe("ten",G.ten.tick,math.min(delta,.1)) end
     if G.gold then G.safe("gold",G.gold.tick,camera.CFrame.Position,math.min(delta,.1)) end
     if G.market then G.safe("market",G.market.tick,math.min(delta,.1)) end
     if G.cannon then G.safe("cannon",G.cannon.tick,math.min(delta,.1)) end
@@ -2157,7 +2157,7 @@ local function render(delta)
     if not (garage and G.studio) then near,contact=G.safe("traffic",flow.update,flow,v,dt,garage,D,index,palette[paint]) near=near or 0 end
     if not garage then
         if v.serial>0 and rig.serial~=v.serial then
-            mix:hit(v.hit.force,v.hit)
+            mix:hit(v.hit.force,v.hit) if G.atm then G.safe("atm",G.atm.ram,v,v.hit.force) end
             rig:pose(C(v.x,v.y+.027,v.z)*A(0,-v.yaw,0),v.pitch,v.roll,v.steer,v.spin,v.bob)
             G.safe("strike",effects.strike,effects,rig,v,D) rig.serial=v.serial
             if v.crashComplete then
@@ -2414,6 +2414,10 @@ do local ok,res=pcall(function() return module("Garage").client({G=G,R=R,player=
     bay=function(f,k) local E=module("Estate") return E.room(f)*E.bay(k) end}) end) if ok then G.garage=res else warn("[NYD] garage: "..tostring(res)) end end -- R116
 do local ok,res=pcall(function() return module("Burglar").client({Atlas=module("Atlas"),G=G,R=R,player=player,street=street,Park=module("LunaPark"),Rooms=module("Rooms"),Peds=module("Peds"),store=root,input=input,say=function(a,b,s,k) if street.on then arms.say(a,b,s,k) else ui:message(b and a.."  •  "..b or a,s or 3,now) end end,chime=function() mix:chime() end,go=function(q) if G.life then pcall(G.life.go,q,q~=nil) end end,
     carPos=function() if player:GetAttribute("NoCar") then return nil end return Vector3.new(v.x,v.y or 0,v.z),v.yaw end,fences=(function() local t={} for _,s in ipairs(module("Life").spots(R)) do if s.kind=="fence" then t[#t+1]=s.p end end return t end)()}) end) if ok then G.burglar=res else warn("[NYD] burglar: "..tostring(res)) end end -- R108
+-- R138: THE TEN (the thread of the whole game) and the cash machines
+do local ok,res=pcall(function() return module("Atm").client({G=G,R=R,store=root,player=player,sound=function(at,how) mix.crash(how=="ram" and "h" or "l",.8,1.05,at) mix.crash("d",.5,1.1,at) end}) end) if ok then G.atm=res else warn("[NYD] cash machines: "..tostring(res)) end end
+do local ok,res=pcall(function() return module("Ten").client({G=G,R=R,palette=palette,player=player,street=street,ui=ui,store=root,Motors=Motors,spots=module("Life").spots(R),say=function(a,b,s,k) if street.on then arms.say(a,b,s,k) else ui:message(b and a.."  •  "..b or a,s or 3,now) end end,chime=function() mix:chime() end,go=function(q) if G.life then pcall(G.life.go,q,q~=nil) end end,
+    where=function() local _,r=character() return street.on and r and r.Position or v and Vector3.new(v.x,v.y or 0,v.z) or Vector3.new(R.origin,0,0) end,slow=function() return v~=nil and math.abs(v.speed)<6 end,draw=function() if G.career and G.career.tenDraw then G.career.tenDraw() end end}) end) if ok then G.ten=res else warn("[NYD] the ten: "..tostring(res)) end end
 do local ok,res=pcall(function() return module("Start").client({veil=function(on,t,s) if G.estate then G.estate.veil(on,t,s) end end,G=G,R=R,player=player,street=street,ui=ui,store=root,input=input,say=function(a,b,s,k) if street.on then arms.say(a,b,s,k) else ui:message(b and a.."  •  "..b or a,s or 3,now) end end,chime=function() mix:chime() end,go=function(q) if G.life then pcall(G.life.go,q,q~=nil) end end,ask=G.ask2,
     car=function() return not garage and not visiting and not G.limbo and not street.on and v or nil end}) end) if ok then G.start=res else warn("[NYD] start: "..tostring(res)) end end -- R105
 do local ok,res=pcall(function() return module("Gold").client({G=G,R=R,D=D,player=player,street=street,flow=flow,store=root,scene=scene,Chase=module("Chase"),say=function(a,b,s,k) if street.on then arms.say(a,b,s,k) else ui:message(b and a.."  •  "..b or a,s or 3,now) end end,row=function(t) if G.gangs then G.gangs.row(t) end end,chime=function() mix:chime() end,
@@ -2482,7 +2486,7 @@ G.stow()
 render(1/12)
 -- R84: a passenger is put into his seat before the camera of Roblox looks for him, or the picture trembles at speed
 run:BindToRenderStep("NYDRide",Enum.RenderPriority.Camera.Value-1,function(dt) if G.ride and street.ride then G.rideDone=true G.safe("ride",G.ride.tick,math.min(dt,.1)) end end)
-run:BindToRenderStep("NewYorkDrive",Enum.RenderPriority.Camera.Value+2,function(dt) render(dt) if G.boom then G.boom.tick(math.min(dt,.1)) end end)
+run:BindToRenderStep("NewYorkDrive",Enum.RenderPriority.Camera.Value+2,function(dt) local t_=os.clock() render(dt) t_=os.clock()-t_ G.frameCost=(G.frameCost or 0)+t_ G.frameCount=(G.frameCount or 0)+1 if t_>(G.frameWorst or 0) then G.frameWorst=t_ end if G.boom then G.boom.tick(math.min(dt,.1)) end end)
 function G.saveLook() if G.stolen then return end if G.estateNet and spec and not spec.hidden then G.estateNet:FireServer("look",spec.id,paint,G.rims or 1) end end
 player:GetAttributeChangedSignal("NoCar"):Connect(function() if player:GetAttribute("NoCar") and not garage then G.stow() end end)
 task.spawn(function()
@@ -2604,6 +2608,7 @@ task.spawn(function()
             end
             local cam=workspace.CurrentCamera
             -- R96: the way to the server and what the device is busy with: ping, traffic of the net, processor, picture, drawing calls
+            do local long=0 for _,d in ipairs(frames) do if d>.05 then long+=1 end end part.long=long part.lua1=math.floor((G.frameCost or 0)/math.max(1,G.frameCount or 1)*10000) part.luaw=math.floor((G.frameWorst or 0)*1000) part.star=player:GetAttribute("Wanted") or 0 G.frameCost,G.frameCount,G.frameWorst=0,0,0 end -- R138: long frames, our own part of a frame (mean in .1 ms, worst in ms)
             pcall(function() part.ping=math.floor(player:GetNetworkPing()*1000) end)
             local stats=game:GetService("Stats")
             for k,q in pairs({kin={"DataReceiveKbps",1},kout={"DataSendKbps",1},cpu={"RenderCPUFrameTime",10000},gpu={"RenderGPUFrameTime",10000},draw={"SceneDrawcallCount",1},shad={"ShadowsDrawcallCount",1},tri={"SceneTriangleCount",.001},beat={"HeartbeatTime",10000}}) do

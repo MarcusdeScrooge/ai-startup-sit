@@ -27,23 +27,30 @@ def only(t):  # tests that are not asked for are left out of the script
         if not skip: o.append(l)
         if skip and re0.match(r'  end\)\s*$',l): skip=False
     return '\n'.join(o)
-MODS=['Kerb','Airport','Copter','Guards','Convoy','Atlas','Heist','Showroom','Yard','Market','Gang','Perks','Aurora','Winter','Newyear','Season','Garage','Luna','LunaPark','LunaData','Shells','Bodies','Panels','Swat','Jail','Gold','Start','Coral','CoralView','Hills','HillsView','Burglar','Walkin','Trade','Armour','Liberty','Story','Motors','Region','Dynamics','Geometry','Coachwork','CoachMesh','Peds','Venues','Midtown','Shell','Wreck','Scenery','Traffic','Mix','Display','Force','Cops','Teller','Life','Hustle','Shine','Villa','Estate','Radio','Guns','Boom','Lamps','Roll','Posts','Dents','Lock','Ride','Boutique','Arms','Skies','Motion','Photo','Opening','Moments','Water','Prompts','Radar','CabinData','Cabin','Chase','Rivals','Career','Phone','Rise','Works','Auction','RoomsData','Rooms']
+MODS=['Kerb','Ten','Atm','Airport','Copter','Guards','Convoy','Atlas','Heist','Showroom','Yard','Market','Gang','Perks','Aurora','Winter','Newyear','Season','Garage','Luna','LunaPark','LunaData','Shells','Bodies','Panels','Swat','Jail','Gold','Start','Coral','CoralView','Hills','HillsView','Burglar','Walkin','Trade','Armour','Liberty','Story','Motors','Region','Dynamics','Geometry','Coachwork','CoachMesh','Peds','Venues','Midtown','Shell','Wreck','Scenery','Traffic','Mix','Display','Force','Cops','Teller','Life','Hustle','Shine','Villa','Estate','Radio','Guns','Boom','Lamps','Roll','Posts','Dents','Lock','Ride','Boutique','Arms','Skies','Motion','Photo','Opening','Moments','Water','Prompts','Radar','CabinData','Cabin','Chase','Rivals','Career','Phone','Rise','Works','Auction','RoomsData','Rooms']
 def modules(big={}):
     # the modules travel packed (zstd + base64) and become real ModuleScripts in the engine: a script may have 1 MB at most
     import subprocess,json,tempfile
     src={}
     for m in MODS:
         if not os.path.exists(R+m+'.lua'): continue
-        src[m]=f'''return function(game,script,require,typeof,_G,SRV,FIRE,FIREALL,TRIG,BIND,BRIDGE,invokes) return (function()\n{bridge(rdmod(m)).replace("workspace.CurrentCamera","_G.NYDCAM()") if m in ("Aurora","Luna","LunaPark","Coral","CoralView","Hills","HillsView","Burglar","Walkin","Winter","Newyear","Season","Garage","Perks","Copter","Guards","Convoy","Ride","Heist","Showroom","Liberty","Force","Cops","Teller","Peds","Hustle","Estate","Radio","Villa","Career","Works","Boutique","Auction","Market","Gang","Trade","Swat","Jail","Gold","Start") else rdmod(m).replace("workspace.CurrentCamera","_G.NYDCAM()") if m in ("Chase","Life","Shine","Skies","Motion","Photo","Opening","Moments","Prompts","Phone","Rise","Lock") else rdmod(m)}\nend)() end'''
+        src[m]=f'''return function(game,script,require,typeof,_G,SRV,FIRE,FIREALL,TRIG,BIND,BRIDGE,invokes) return (function()\n{bridge(rdmod(m)).replace("workspace.CurrentCamera","_G.NYDCAM()") if m in ("Ten","Atm","Aurora","Luna","LunaPark","Coral","CoralView","Hills","HillsView","Burglar","Walkin","Winter","Newyear","Season","Garage","Perks","Copter","Guards","Convoy","Ride","Heist","Showroom","Liberty","Force","Cops","Teller","Peds","Hustle","Estate","Radio","Villa","Career","Works","Boutique","Auction","Market","Gang","Trade","Swat","Jail","Gold","Start") else rdmod(m).replace("workspace.CurrentCamera","_G.NYDCAM()") if m in ("Chase","Life","Shine","Skies","Motion","Photo","Opening","Moments","Prompts","Phone","Rise","Lock") else rdmod(m)}\nend)() end'''
     src.update(big)
     assert max(len(x) for x in src.values())<199990,{k:len(x) for k,x in src.items() if len(x)>150000}
     names=list(src); raw=''.join(src[n] for n in names).encode(); t=tempfile.NamedTemporaryFile().name; open(t+'.txt','wb').write(raw)
     js="const z=require('zlib'),f=require('fs');const b=f.readFileSync(process.argv[1]+'.txt');f.writeFileSync(process.argv[1]+'.z',z.zstdCompressSync(b,{pledgedSrcSize:b.length,params:{[z.constants.ZSTD_c_compressionLevel]:22,[z.constants.ZSTD_c_enableLongDistanceMatching]:1}}))"
     subprocess.run(['node','-e',js,t],check=True); import base64
     # base 85 instead of base 64 (R80): a script may have 1 MB and the modules alone took 720 KB of it
-    zb=open(t+'.z','rb').read(); z=base64.b85encode(zb+b'\0'*(-len(zb)%4)).decode()
+    # R138: base 120 (6 bytes in 7 signs) instead of base 85: 65 KB less; signs are all one-byte characters but the ones a Luau string or a file minds
+    zb=open(t+'.z','rb').read(); pad=zb+b'\0'*(-len(zb)%6); abc=[c for c in range(1,127) if c not in (10,13,26,27,34,92)]; assert len(abc)==120
+    z=[]
+    for i in range(0,len(pad),6):
+        v=int.from_bytes(pad[i:i+6],'little'); d=[]
+        for _ in range(7): v,r=divmod(v,120); d.append(abc[r])
+        z+=reversed(d)
+    z=bytes(z).decode('ascii')
     for e in ('.txt','.z'): os.remove(t+e)
-    o='local MODS={}\ndo local E=REAL:GetService("EncodingService") local function b85(s,size) local abc="0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz!#$%&()*+-;<=>?@^_`{|}~" local rev=buffer.create(256) for i=1,85 do buffer.writeu8(rev,abc:byte(i),i-1) end local r,src=buffer.readu8,buffer.fromstring(s) local n=#s//5 local out=buffer.create(n*4) for i=0,n-1 do local k=i*5 buffer.writeu32(out,i*4,bit32.byteswap((((r(rev,r(src,k))*85+r(rev,r(src,k+1)))*85+r(rev,r(src,k+2)))*85+r(rev,r(src,k+3)))*85+r(rev,r(src,k+4)))) end local cut=buffer.create(size) buffer.copy(cut,0,out,0,size) return cut end\n'
+    o='local MODS={}\ndo local E=REAL:GetService("EncodingService") local function b85(s,size) local rev=buffer.create(256) local k0=0 for c=1,126 do if c~=10 and c~=13 and c~=26 and c~=27 and c~=34 and c~=92 then buffer.writeu8(rev,c,k0) k0+=1 end end local r,src=buffer.readu8,buffer.fromstring(s) local n=#s//7 local out=buffer.create(n*6) for i=0,n-1 do local k=i*7 local v=0 for j=0,6 do v=v*120+r(rev,r(src,k+j)) end local hi=v//4294967296 buffer.writeu32(out,i*6,v-hi*4294967296) buffer.writeu16(out,i*6+4,hi) end local cut=buffer.create(size) buffer.copy(cut,0,out,0,size) return cut end\n'
     o+='local all=buffer.tostring(E:DecompressBuffer(b85("'+z+'",'+str(len(zb))+'),Enum.CompressionAlgorithm.Zstd)) local at=1\n'
     o+='local box=Instance.new("Folder") box.Name="NYDTestModules" box.Parent=REAL:GetService("ServerStorage")\n'
     o+='for _,q in ipairs({'+','.join('{"%s",%d}'%(n,len(src[n].encode())) for n in names)+'}) do local m=Instance.new("ModuleScript") m.Name=q[1] m.Source=all:sub(at,at+q[2]-1) at+=q[2] m.Parent=box if q[1]:sub(1,3)=="BIG" then MODS[q[1]]=function(...) return require(m)(...) end continue end MODS[q[1]]=function(game,script,req) return require(m)(game,script,req,typeof,_G,SRV,FIRE,FIREALL,TRIG,BIND,BRIDGE,invokes) end end end\n'

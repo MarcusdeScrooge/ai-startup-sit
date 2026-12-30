@@ -24,7 +24,7 @@ def ramp(g,X,Y,w,h): # transparency of a UIGradient at pixel centres
     t=np.clip(((X-w/2)*dx+(Y-h/2)*dy)/max(L,1e-6)+.5,0,1); k=g[1]
     return np.interp(t,[a[0] for a in k],[a[1] for a in k])
 def render(pic,guis):
-    vw=VW[pic.split('_')[0]]; S=1 if vw[0]>1000 else 2; W,H=vw[0]*S,vw[1]*S
+    vw=VW.get(pic.split('_')[0],VW['phone']); S=1 if vw[0]>1000 else 2; W,H=vw[0]*S,vw[1]*S
     top=np.array([118,146,170]);bot=np.array([70,76,84]); y=np.linspace(0,1,H)[:,None]; base=(top*(1-y)+bot*y)
     im=Image.fromarray(np.broadcast_to(base[:,None,:],(H,W,3)).astype('uint8')).convert('RGBA')
     d=ImageDraw.Draw(im); d.rectangle([W*.44,H*.42,W*.47,H*.7],fill=(60,58,66,255)); d.polygon([(0,H),(W*.35,H*.5),(W*.65,H*.5),(W,H)],fill=(58,62,68,255))

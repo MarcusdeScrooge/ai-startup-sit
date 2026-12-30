@@ -2078,7 +2078,14 @@ pilotX,pilotZ=v.x,v.z
         -- An unrendered neighbour included in the expanded planner also needs a fresh
         -- logical position. Beyond that envelope the original coarse updates remain.
         local fineRadius2=math.max(990,self.planRadius or 800)^2
-        for _,a in ipairs(self.cars) do
+        -- R138: forty actors were thought through in every frame, though only a dozen of them have a body one can see. Those without one take
+        -- their turn every third frame, with the time of all three.
+        local step=dt self.turn=((self.turn or 0)+1)%3
+        for i_,a in ipairs(self.cars) do
+            dt=step
+            if a.obj or a.kind==9 or a.free or a.wreck or self.test or garage or self.strict or self.time<(self.fill or 0) then if a.owed then dt=math.min(.3,step+a.owed) a.owed=nil end
+            elseif i_%3~=self.turn then a.owed=(a.owed or 0)+step continue
+            else dt=math.min(.3,step+(a.owed or 0)) a.owed=nil end
             local ax,az=a.x,a.z
             if a.free and ax then ax,az=ax-(a.free.mx or 0),az-(a.free.mz or 0) end
             local wasFar=ax and (ax-v.x)^2+(az-v.z)^2>fineRadius2 and not a.obj
@@ -2246,6 +2253,7 @@ a.driverFrame=at moved=true
 if G.driverPool and a.driverFrame then G.driverPool:pose(a,a.driverFrame,dt,G.quality,moved,dist)end
             end
         end
+        dt=step
         if not self.test and not garage and self.time>self.send then
             self.send=self.time+.115
             local tilt=v.tumble and not self.realCar and Roll.pack(v.tumble.frame,v.yaw) or nil -- R80: friends see how it rolls

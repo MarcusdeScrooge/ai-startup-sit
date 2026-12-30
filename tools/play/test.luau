@@ -21,6 +21,7 @@ do
   end
   if G.arms and G.arms.carView then G.arms.carView(2) cameraMode=1 end -- R117: the older checks look from behind the car; view117 looks at the new beginning
   if G.story then G.story.auto=G.story.playing or G.story.shown G.story.shown=true end -- the arrival of a new player would start in the middle of a test
+  if G.ten then G.ten.off=true end -- R138: its scenes and its line would come in the middle of other checks
   local function status(name) local ch=player.Character local p=ch and ch.HumanoidRootPart.Position
     report(name,"| foot",street.on,"limbo",G.limbo,"garage",garage,"room",player:GetAttribute("InApartment"),"park",player:GetAttribute("InParking"),"nocar",player:GetAttribute("NoCar"),"at",p and string.format("%d %d %d",p.X-R.origin,p.Y,p.Z),"car",index,string.format("%d %d",v.x-R.origin,v.z)) end
   local function shown_() local n,l=0,{} if G.estate then for k,s in pairs(G.estate.shown) do n+=1 l[#l+1]=k..":"..Motors[s.i].id end end table.sort(l) return n,table.concat(l," ") end
@@ -8382,6 +8383,62 @@ do
     S.g.v=0 S.g.s0=60*Go.SPEED S.g.t0=t0 S.show() frames(3) flow.protect=0 local b=K.boxes[3] place({x=b.x,y=0,z=b.z+46,yaw=0}) frames(2) local least,top_=1e9,0 for i=1,50 do v.speed=math.max(v.speed,i<12 and 80 or 0) frames(1,1/30) task.wait(1/60) least=math.min(least,math.abs(v.z-b.z)) end report("GOLD105 stops at",string.format("%.1f",least),"speed",math.floor(v.speed)) assert(least>10 and v.z>b.z,"it goes through the convoy")
     S.finish(t0,"empty") frames(4) assert(not next(K.bodies) and flow.convoy==nil,"it stays on the screen") S.tick=tick0 pr.cash=cash0 player:SetAttribute("Wanted",0) report("GOLD105 PASS")
   end)
+  guard("ten138",function() -- R138: the ten: jobs, scenes, duels, what they leave; the line, the page of the phone
+    local V=Vector3.new local X=R.origin local T=module("Ten") local S,K=H.atelier.ten,G.ten assert(S and K,"module missing") local pr=H.profile[me] local life0,cash0,own0=pr.life.ten,pr.cash,{treff=pr.owned.treff,sovereign=pr.owned.sovereign} local tick0=S.tick
+    -- a broken or an older save
+    local q=T.clean({n=99,m={-4,0/0,"x"}}) assert(q.n==10 and q.m[1]==0 and q.m[2]==0 and q.m[3]==0) q=T.clean(nil) assert(q.n==0 and not q.seen)
+    local sum=0 for i,b in ipairs(T.list) do assert(b.no==11-i and #b.jobs==3 and #b.say==2 and b.last and b.gain) sum+=b.pay local spec for _,m in ipairs(Motors) do if m.id==b.car then spec=m end end assert(spec,"no car "..b.car) for w_=1,60 do if G.kit3(spec.asset.."_v3") or G.kit3(spec.asset.."_t3") then break end task.wait(1) end assert(G.trafficModel3(spec.asset.."_v3",0x202020) or G.trafficModel3(spec.asset.."_t3",0x202020),"no body "..b.car)
+      local cf=K.place(b) assert(cf,"no place "..b.at) for _,j in ipairs(b.jobs) do if j.k~="escape" and j.k~="atm" then assert(K.near(j.k,cf.Position),"nowhere to do "..j.k) end end end report("TEN138 money of all ten",sum)
+    player:SetAttribute("NoCar",true) player:SetAttribute("InApartment",nil) player:SetAttribute("InParking",nil) player:SetAttribute("InStore",nil) player:SetAttribute("Wanted",0) flow.enabled=false
+    -- he stands on free ground, the scene has room
+    for i,b in ipairs(T.list) do local cf=K.place(b) onFoot(cf.Position+V(0,3,0)) local t0=os.clock() repeat frames(2) task.wait(.1) until os.clock()-t0>1.2 and (not G.cityLeft or G.cityLeft()<=0) or os.clock()-t0>9
+      local rp=OverlapParams.new() rp.FilterDescendantsInstances={player.Character} local bad={} for _,z in ipairs({-2.6,-8.6}) do for _,p in ipairs(workspace:GetPartBoundsInBox(cf*CFrame.new(z==-8.6 and -1.6 or 0,3.4,z),V(1.6,4.4,1.6),rp)) do if p.CanCollide and p.Transparency<.9 then bad[#bad+1]=p:GetFullName() end end end
+      local views={} for si,s in ipairs(K.meetShots(b)) do for _,k in ipairs({0,1}) do local c0=s.cam(k) local to=(cf*CFrame.new(0,4,-2.6)).Position local rq=RaycastParams.new() rq.FilterDescendantsInstances={player.Character} local h=workspace:Raycast(c0.Position,(to-c0.Position)*.97,rq) if h then views[#views+1]=si..":"..k.." "..h.Instance.Name end end end
+      report("TEN138 place",b.no,b.at,string.format("%.0f %.0f",cf.X-X,cf.Z),"in the way",#bad,table.concat(bad," | "):sub(1,160),"camera blocked",table.concat(views,", ")) end
+    -- jobs: each kind counts for the present one only; an old hand and an officer
+    S.tick=function() end pr.life.ten=nil S.push(me) wait_(.4) local t=S.state(me) assert(K.s and K.s.n==0 and me:GetAttribute("TenNo")==11)
+    pr.cash=1000 local help=pr.life.help pr.life.help=0 H.economy.add(me,100,"trust") assert(t.m[1]==0) H.economy.add(me,100,"robbery") assert(t.m[1]==1) H.economy.add(me,100,"robbery") assert(t.m[1]==1) H.economy.add(me,100,"fence") S.event(me,"escape",1) assert(t.m[3]==0 and t.m[2]==1)
+    -- the escape is seen by the server itself
+    S.tick=tick0 player:SetAttribute("Wanted",2) tick0() player:SetAttribute("Wanted",0) tick0() assert(T.done(T.of(0),t.m),"three jobs") H.economy.add(me,100,"swat") wait_(.4) assert(T.done(K.current(),K.s.m))
+    -- not from afar, not with the police behind him
+    onFoot(V(X-640,3,2600)) assert(not S.begin(me),"from afar") local cf=S.where(me) onFoot((cf*CFrame.new(-1.6,3,-8.6)).Position) wait_(.3) me:SetAttribute("OnFoot",true) player:SetAttribute("Wanted",1) assert(not S.begin(me),"with stars") player:SetAttribute("Wanted",0)
+    -- the line and the scene, as he sees them
+    K.off=nil K.s.seen=true K.wait=os.clock()+999 local a1,a2,a3=K.goal(cf.Position+V(9,0,0)) report("TEN138 line",a1,a2,a3) assert(a1 and a1:find("ЖДЁТ")) VIEW=Vector2.new(844,390) local shot,pics=shooter() frames(6) shot("line")
+    for _,z in ipairs({{"pro",1376,1032},{"phone",844,390},{"port",390,844}}) do VIEW=Vector2.new(z[2],z[3]) ui:layout(z[2],z[3]) frames(6) G.career.open("ten") frames(4) assert(G.career.test.view(),"the phone stays closed") shot(z[1].."_page",true) G.career.close() frames(2) end VIEW=Vector2.new(844,390) ui:layout(844,390)
+    local function scene(name,want) local seen_,most={},0 local t0=os.clock() local shots_=0 while not G.story.playing and os.clock()-t0<4 do task.wait() frames(1) end assert(G.story.playing,"no scene "..name) local last
+      while G.story.playing and os.clock()-t0<90 do frames(1,1/20) task.wait() local o=G.story.now() if o and not o.wait and o.t>1.6 and last~=o.i then last=o.i shots_+=1 shot(name..o.i) local n=0 for _,p in ipairs(o.set and o.set:GetDescendants() or {}) do if p:IsA("BasePart") then n+=1 end end most=math.max(most,n) end end
+      report("TEN138 scene",name,"shots",shots_,"parts on the stage",most,"over:",G.story.over,string.format("%.0f s",os.clock()-t0)) assert(shots_==want and G.story.over=="end","scene "..name) assert(not street.menu,"the controls did not come back") end
+    K.busy=false K.s.seen=true frames(4) assert(K.guest and K.guest.f.model.Parent,"nobody waits") do local p=K.guest.f.model:GetPivot().Position report("TEN138 he waits",(p-cf.Position)*V(1,0,1),p.Y) end frames(300) K.met=nil K.meet() frames(2) assert(K.busy) scene("meet",3) wait_(.8) local d=S.duel[me] assert(d and d.goal and me:GetAttribute("Wanted")==2,"no duel") assert(me:GetAttribute("NYDOwnDriving")=="treff","not his car") wait_(.5) report("TEN138 duel",me:GetAttribute("NYDOwnDriving"),K.goal(H.atelier.place and V(0,0,0) or V(0,0,0)))
+    -- caught: he may try again; the jobs stay done
+    H.wanted.bust(me,"busted") wait_(.6) assert(not S.duel[me] and T.done(T.of(0),t.m) and t.n==0,"after the arrest") pr.life.jail=nil me:SetAttribute("Jail",nil)
+    -- and home
+    wait_(2) for _,k_ in ipairs({"InParking","InApartment","InStore","Cuffed"}) do player:SetAttribute(k_,nil) end player:SetAttribute("Wanted",0) onFoot((cf*CFrame.new(-1.6,3,-8.6)).Position) wait_(.5) me:SetAttribute("OnFoot",true) assert(S.begin(me),"the second time") wait_(.6) pr.cash=5000 pr.owned.treff=nil local g=S.duel[me].goal S.duel[me].t-=20 H.carAt[me]=g+V(8,0,0) me:SetAttribute("OnFoot",false) S.tick()
+    assert(t.n==1 and pr.cash==8000 and pr.owned.treff and (me:GetAttribute("Wanted") or 0)==0 and t.m[1]==0,"the prize "..pr.cash.." "..t.n) K.wait=os.clock()+999 for i=1,60 do frames(2) task.wait(.1) if G.story.playing then break end end if not G.story.playing then report("TEN138 note: no scene of victory, foot",street.on,"menu",street.menu,"veil",G.estate and G.estate.veiled and G.estate.veiled()) else scene("won",2) end
+    -- what he left: the fence pays more; the others by their own ways
+    K.words.won=function() end -- the later victories come here in one second, their scenes would stand in a queue
+    pr.cash=0 H.economy.add(me,1000,"fence") local f1=pr.cash pr.cash=0 H.economy.add(me,1000,"radar") report("TEN138 fence",f1,"others",pr.cash) assert(f1>=1100 and pr.cash<1100)
+    player:SetAttribute("Wanted",0) for _,k_ in ipairs({"InParking","InApartment","InStore"}) do player:SetAttribute(k_,nil) end
+    local function start(n) t.n=n t.m={1e7,1e7,1e7} S.duel[me]=nil local cf_=S.where(me) onFoot((cf_*CFrame.new(-1.6,3,-8.6)).Position) wait_(.3) me:SetAttribute("OnFoot",true) player:SetAttribute("Wanted",0) assert(S.begin(me),"begin "..n) return S.duel[me] end
+    start(1) H.economy.add(me,1000,"robbery") assert(t.n==1 and S.duel[me].sum>=1000) H.economy.add(me,2000,"robbery") assert(t.n==2,"the duel for money")
+    start(2) S.event(me,"race",0,{id="race2",place=1}) assert(t.n==2) S.event(me,"race",0,{id="race1",place=2}) assert(t.n==2 and S.duel[me]) S.event(me,"race",0,{id="race1",place=1}) assert(t.n==3,"the race")
+    start(3) assert(me:GetAttribute("Wanted")==3) S.duel[me].t-=20 tick0() assert(t.n==3) player:SetAttribute("Wanted",0) tick0() assert(t.n==4,"the run")
+    start(5) S.duel[me].till=os.clock()-1 tick0() assert(t.n==5 and not S.duel[me],"time") start(9) t.m={1e7,1e7,1e7} pr.owned.sovereign=nil pr.cash=0 S.finish(me,true) assert(t.n==10 and pr.owned.sovereign and t.king and pr.cash==150000 and me:GetAttribute("Crown"),"the crown "..pr.cash) assert(S.boost(me,"robbery")>1.4 and S.boost(me,"search")<1 and S.boost(me,"fine")==.5 and S.boost(me,"fishing")==1) report("TEN138 boosts of a king: robbery",S.boost(me,"robbery"),"fence",S.boost(me,"fence"),"atm",S.boost(me,"atm"))
+    wait_(.5) assert(K.goal(V(X,0,0))==nil and not K.on()) VIEW=Vector2.new(844,390) G.career.open("ten") frames(3) shot("king_page",true) G.career.close() K.off=true if G.story.playing then G.story.stop("test") end
+    -- the first scene
+    t.n=0 t.m={0,0,0} t.seen=nil S.push(me) wait_(.4) player:SetAttribute("Wanted",0) onFoot(V(X-640+20,3,1200)) wait_(1) K.busy=false K.intro() scene("intro",5) wait_(.5) assert(t.seen==true,"it would come again")
+    K.off=true pr.life.ten=life0 pr.life.help=help pr.cash=cash0 for k_,x in pairs(own0) do pr.owned[k_]=x end me:SetAttribute("Crown",nil) S.push(me) _G.DUMP=table.concat(pics,"\n") report("TEN138 PASS")
+  end)
+  guard("atm138",function() -- R138: cash machines: they stand free, open by hand and by a car, once, and are mended
+    local V=Vector3.new local X=R.origin local M=module("Atm") local S,K=H.atelier.atm,G.atm assert(S and K,"module missing") for i=1,60 do if S.folder:GetAttribute("Ready") then break end wait_(.5) end wait_(1) local n=0 for _ in pairs(K.list) do n+=1 end report("ATM138 machines",#S.list,"seen by the device",n,"shops",#R.stores) assert(#S.list>=#R.stores*.7 and n==#S.list)
+    local pr=H.profile[me] local cash0=pr.cash local life0=pr.life.ten pr.life.ten=nil pr.life.help=0 player:SetAttribute("Wanted",0) player:SetAttribute("NoCar",true) for _,k_ in ipairs({"InParking","InApartment","InStore"}) do player:SetAttribute(k_,nil) end flow.enabled=false
+    for i,q in ipairs(S.list) do onFoot((q.cf*CFrame.new(0,3,-6)).Position) local t0=os.clock() repeat frames(2) task.wait(.1) until os.clock()-t0>.8 and (not G.cityLeft or G.cityLeft()<=0) or os.clock()-t0>8
+      local rp=OverlapParams.new() rp.FilterDescendantsInstances={S.folder,player.Character} local bad={} for _,p in ipairs(workspace:GetPartBoundsInBox(q.cf*CFrame.new(0,3.6,-1.9),V(2.6,5,1.6),rp)) do if p.Transparency<.95 and p.Name~="Glass" then bad[#bad+1]=p.Name end end local back=workspace:Raycast((q.cf*CFrame.new(0,3.6,0)).Position,-q.cf.LookVector*6)
+      report("ATM138 at",i,R.stores[q.shop].name,"before it",#bad,table.concat(bad," "):sub(1,90),"wall behind",back and string.format("%.1f %s",back.Distance,back.Instance.Name) or "NONE") end
+    local q=S.list[1] onFoot((q.cf*CFrame.new(0,3,-5)).Position) wait_(.4) me:SetAttribute("OnFoot",true) pr.cash=0 local go,far_=press("Вскрыть","Банкомат",12) for q_ in pairs(prompts) do if q_.Name=="Pry" then report("ATM138 a prompt",q_.ActionText,q_.ObjectText,q_:GetFullName()) break end end report("ATM138 prompt",far_,player.Character.HumanoidRootPart.Position,q.cf.Position) assert(go,"no prompt") go() wait_(.6) local sum=pr.cash report("ATM138 by hand",sum,"stars",me:GetAttribute("Wanted")) assert(sum>=M.MIN and sum<=M.MAX and (me:GetAttribute("Wanted") or 0)>=1 and not q.pr.Enabled) assert(not S.open(me,q,"pry") and pr.cash==sum) wait_(.5) assert(K.list[1].Screen.Color.R>.6,"the screen is not dark")
+    -- by car, by the own check of the wheel; not on foot, not from afar
+    local z=S.list[2] assert(K.near(z.cf.Position)==K.list[2].PrimaryPart.Position) remote("AtmNet"):FireServer("ram",2) wait_(.4) assert(z.till<os.clock(),"rammed on foot") me:SetAttribute("OnFoot",false) H.carAt[me]=z.cf.Position+V(200,0,0) wait_(1) remote("AtmNet"):FireServer("ram",2) wait_(.4) assert(z.till<os.clock(),"from afar") H.carAt[me]=z.cf.Position+V(6,0,0) wait_(1) pr.cash=0 local fake={x=z.cf.X+7,z=z.cf.Z,speed=10,was=70} K.at=nil assert(K.ram(fake,.6)) wait_(.5) report("ATM138 by car",pr.cash) assert(pr.cash>=M.MIN*M.RAM-10 and z.till>os.clock()) K.at=nil assert(not K.ram(fake,.6))
+    pr.cash=cash0 pr.life.ten=life0 player:SetAttribute("Wanted",0) report("ATM138 PASS")
+  end)
   guard("start105",function() -- R105: somebody new: in the car at once, a parcel, first money, the police, his own car park
     local V=Vector3.new local X=R.origin local St=module("Start") local S=H.atelier.start local K=G.start local pr=H.profile[me] assert(S and K,"module missing") local tick0=S.tick
     local cr=pr.life.career cr.welcome="pending" cr.seen.quick=nil cr.seen.arrival=nil cr.log={} cr.step=1 cr.run=nil pr.cash=2500 local steps={} local funnel=H.atelier.funnel
@@ -8609,6 +8666,21 @@ local flat=0
       local function words(t) local l={} for k,n in pairs(t) do l[#l+1]=k..(n>1 and "x"..n or "") end table.sort(l) return table.concat(l," ") end
       report("CARPARTS",a.obj.Name,tostring(a.asset),"kind",tostring(a.kind),"in sight",nu,"put below",nd,"small",small,"cast",cast,"bones",bones,"| UP",words(up),"| BELOW",words(down)) end end
     G.automatic=true
+  end)
+  guard("frame138",function() -- R138: what one frame of a phone is spent on: driving, standing on foot, a chase
+    G.autoTop=3 G.quality=2 flow.quality=2 G.automatic=false prefs() G.limbo=false index=1 spawn() for k_,q_ in pairs({OnFoot=false,NoCar=false,InApartment=false,InStore=false,InParking=false,Wanted=0}) do player:SetAttribute(k_,q_) end flow.enabled=true
+    local real={safe=G.safe} local cost={} G.safe=function(name,f,...) local t=os.clock() local r=table.pack(real.safe(name,f,...)) local d=os.clock()-t local c=cost[name] if not c then c={0,0} cost[name]=c end c[1]+=d c[2]=math.max(c[2],d) return table.unpack(r,1,r.n) end
+    local function sample(title,n,step) table.clear(cost) table.clear(G.heavy) local total,worst,over=0,0,0 local list={} for i=1,n do step(i) local t=os.clock() frames(1,1/45) local d=(os.clock()-t)*1000 total+=d worst=math.max(worst,d) if d>8 then over+=1 end list[i]=d if i%2==0 then task.wait() end end table.sort(list)
+      local rows={} for k,c in pairs(G.heavy) do rows[#rows+1]={k,c[1]/n*1000,c[2]*1000} end for k,c in pairs(cost) do if not G.heavy[k] then rows[#rows+1]={k,c[1]/n*1000,c[2]*1000} end end table.sort(rows,function(a,b) return a[2]>b[2] end) local w,known="",0 for i,r in ipairs(rows) do known+=r[2] if i<=26 then w..=string.format(" %s %.2f/%.0f",r[1],r[2],r[3]) end end
+      report("FRAME138",title,string.format("mean %.2f median %.2f p95 %.2f worst %.0f ms, over 8 ms: %d of %d, named %.2f",total/n,list[n//2],list[math.floor(n*.95)],worst,over,n,known),"|",w) end
+    local function w_(name,f) return function(...) local t=os.clock() local r=table.pack(f(...)) local d=os.clock()-t local c=G.heavy[name] if not c then c={0,0} G.heavy[name]=c end c[1]+=d c[2]=math.max(c[2],d) return table.unpack(r,1,r.n) end end
+    flow:profile(w_) for _,k in ipairs({"glide","glideAll","rollWheels","blinker","farCars","rollSpeed"}) do if G[k] then G[k]=w_("t."..k,G[k]) end end if G.driverPool then for _,k in ipairs({"pose","tick"}) do local f=G.driverPool[k] G.driverPool[k]=w_("t.driver "..k,f) end end
+    if rig.pose then rig.pose=w_("own rig",rig.pose) end D.step=w_("own physics",D.step) if ui.update then ui.update=w_("hud",ui.update) end if effects and effects.update then effects.update=w_("effects",effects.update) end if mix.update then mix.update=w_("mix",mix.update) end if show then show=w_("tiles",show) end
+    place({x=R.origin-640+13,y=0,z=2600,yaw=0}) for i=1,240 do v.speed=60 frames(1,1/45) if i%2==0 then task.wait() end end
+    sample("driving",600,function() v.speed=60 if v.z<700 then v.z=2600 end v.failed=false v.crashComplete=false end)
+    player:SetAttribute("Wanted",4) sample("chase",1500,function() v.speed=70 if v.z<700 then v.z=2600 end v.failed=false v.crashComplete=false flow.protect=flow.time+9 player:SetAttribute("CarHealth",100) end)
+    player:SetAttribute("Wanted",0) chase.clear() onFoot(Vector3.new(R.origin-500,3,1200)) sample("on foot",600,function() end)
+    G.safe=real.safe G.automatic=true report("FRAME138 PASS")
   end)
   guard("phone136",function() -- R136: far street cars leave out what nobody sees and get it back in the right place; the floor of the flat; a stolen car is taken at once
     G.limbo=false index=1 spawn() for k_,q_ in pairs({OnFoot=false,NoCar=false,InApartment=false,InStore=false,InParking=false,Wanted=0}) do player:SetAttribute(k_,q_) end flow.enabled=true

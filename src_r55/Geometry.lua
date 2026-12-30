@@ -2822,7 +2822,8 @@ local rest=rigid and p.HasSkinnedMesh
         if G.LAMP[e.cat] and e.cat~="A" then p:SetAttribute("Lamp",e.cat) end
         if e.kind=="door" then table.insert(rec.doors[e.side],{part=p,cf=e.cf,size=e.size}) end
         if e.caliperCorner then calipers[#calipers+1]={part=p,cf=e.cf,corner=e.caliperCorner} end
-        p.CanQuery=true
+        -- R138: a piece nobody can hit or bump into is not kept in the engine's map of space: moving it is then almost free
+        p.CanQuery=not (e.cat=="I" or e.cat=="N" or e.cat=="U" or e.cat=="E" or e.cat=="C" or e.cat=="A" or e.kind=="helm" or e.caliperCorner~=nil or e.cat=="K" and e.size.Magnitude<3)
         p.CanCollide=e.cat=="P" or e.cat=="K" or e.cat=="X"
 p.Parent=m
         local set
@@ -2849,7 +2850,7 @@ p.Parent=m
             dress(p,e,Color3.new(1,1,1)) if e.cat=="M" then p.CastShadow=false end
             if mods and G.dressMods then G.dressMods(p,e,mods,asset) end
             p.CFrame=origin*e.cf
-            p.CanQuery=true p.CanCollide=false
+            p.CanQuery=e.cat=="T" or e==rims[corner] p.CanCollide=false
 p.Parent=m
             made[#made+1]={part=p,cf=e.cf,size=e.size or p.Size,corner=corner}
             if e~=rims[corner] and e.cat~="T" then rec.far=rec.far or {} rec.far[#rec.far+1]={p,2} end

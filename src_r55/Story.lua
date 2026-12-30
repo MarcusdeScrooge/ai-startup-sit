@@ -187,7 +187,7 @@ function Story.client(c)
             local cam=workspace.CurrentCamera cam.CameraType=Enum.CameraType.Scriptable
             local at,fov=s.cam(smooth(k)) cam.CFrame=at cam.Focus=at*C(0,0,-30) cam.FieldOfView=fov or 56
             local line for _,q in ipairs(s.say or {}) do if t>=q[1] then line=q end end
-            who.Text=line and s.who or "" words.Text=line and line[2] or "" title.Text="" caption.Text=s.caption and t>1.2 and s.caption or ""
+            who.Text=line and s.who or "" words.Text=line and line[2] or "" title.Text=s.title or "" title.TextTransparency=s.title and 1-min(smooth((t-.7)/.7),smooth((s.len-.3-t)/.6)) or 1 title.TextStrokeTransparency=.6+.4*title.TextTransparency caption.Text=s.caption and t>1.2 and s.caption or ""
             black.BackgroundTransparency=min(clamp(t/.35,0,1),clamp((s.len-t)/.3,0,1))
             return
         end
@@ -291,6 +291,7 @@ function Story.client(c)
         if not ok then warn("[NYD] scene: "..tostring(err)) stop("error") return false end
         return true
     end
+    function K.pose(set,f,cf,pose,n,t) stand({set=set},f,cf,pose,n,t) end -- R138: somebody who waits in the street, outside of any film
     function K.stand(f,cf,pose,n,t) if run then stand(run,f,cf,pose,n,t) end end
     function K.skip() -- to the last shot; there: to the end
         local o=run if not o then return end
@@ -304,6 +305,7 @@ function Story.client(c)
         local o=run if not o then return end
         o.all+=dt
         if not street.on or o.all>210 then stop("late") return end
+        for _,g in ipairs(player.PlayerGui:GetChildren()) do if g:IsA("ScreenGui") and g~=gui and g.Enabled then g.Enabled=false hidden[#hidden+1]=g end end -- R138: what woke up during the film
         local list=o.list or Story.shots local last=#list
         local s=list[o.i]
         local ok,err=pcall(function()

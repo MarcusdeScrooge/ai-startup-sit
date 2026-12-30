@@ -6218,6 +6218,7 @@ function A.robTick()
     if G.swat and G.swat.busy() and not (G.start and G.start.on()) then local at=street.on and pos or c.car() if at and (mine==nil or G.swat.fear) then local a1,a2,far_,at_,part,col=G.swat.goal(at) if a1 then mine=true line(a1,a2,far_,at_,part,col) end end end -- R104
     if G.gold and mine==nil and (workspace:GetAttribute("NYDGold") or workspace:GetAttribute("NYDGoldAt")) then local at=street.on and pos or c.car() if at then local a1,a2,far_,at_,part,col=G.gold.goal(at) if a1 then mine=true line(a1,a2,far_,at_,part,col) end end end -- R105
     if mine==nil and G.gangs and pos and street.on then local a1,a2,far_,at_,part,col=G.gangs.goal(pos) if a1 then mine=true line(a1,a2,far_,at_,part,col) end end -- R90: the district one stands in
+    if mine==nil and not here and G.ten and G.ten.on() and not (G.life and (G.life.race or G.life.job)) then local at=street.on and pos or c.car() if at then local a1,a2,far_,at_,part,col=G.ten.goal(at) if a1 then mine=true line(a1,a2,far_,at_,part,col) end end end -- R138
     if mine==nil then line(nil) end
 end
 -- ===================================================================== every frame
@@ -6322,7 +6323,7 @@ function A.tick(dt,outside)
     fxTick(dt) A.layout()
     for _,f in pairs(A.air) do f.step(dt) end
     A.laser(outside and A.held() or nil)
-    if now>(A.slowAt or 0) then A.slowAt=now+.1 if street.on or job.sum or G.start and G.start.on() or G.swat and G.swat.busy() or workspace:GetAttribute("NYDGold") or workspace:GetAttribute("NYDGoldAt") then A.robTick() elseif goal.Visible then line(nil) end if street.on then A.manyAt=(A.manyAt or 0)+1 if A.manyAt%2==0 then lookUp() end if not A.jumpDone and A.mode=="touch" then pcall(jumpSkin) if A.manyAt%20==0 then A.jumpDone=true end end end end
+    if now>(A.slowAt or 0) then A.slowAt=now+.1 if street.on or job.sum or G.start and G.start.on() or G.swat and G.swat.busy() or G.ten and G.ten.on() or workspace:GetAttribute("NYDGold") or workspace:GetAttribute("NYDGoldAt") then A.robTick() elseif goal.Visible then line(nil) end if street.on then A.manyAt=(A.manyAt or 0)+1 if A.manyAt%2==0 then lookUp() end if not A.jumpDone and A.mode=="touch" then pcall(jumpSkin) if A.manyAt%20==0 then A.jumpDone=true end end end end
     starsTick(now)
     local ch,hrp,hum=character()
     local held=outside and A.held() or nil
@@ -10668,6 +10669,7 @@ function Phone.client(c)
         if kind=="today" then q(.1,.16,.8,.72,.14) q(.18,.38,.64,.42,.06,panel) q(.28,.06,.1,.2,.05) q(.62,.06,.1,.2,.05) q(.28,.48,.16,.16,.04)
         elseif kind=="stories" then q(.08,.14,.84,.56,.16) local t=q(.24,.56,.24,.24,.02) t.Rotation=45 for i=0,2 do q(.25+i*.2,.37,.1,.1,.05,panel) end
         elseif kind=="album" then q(.06,.1,.64,.6,.1) local t=q(.3,.3,.64,.6,.1) local e=Instance.new("UIStroke") e.Color=rgb(panel) e.Thickness=s*.06 e.Parent=t q(.42,.58,.4,.18,.05,panel)
+        elseif kind=="ten" then text(f,0,0,s,s,"10",s*.86,color,mid,heavy)
         elseif kind=="season" then text(f,0,-.04*s,s,s*1.1,"★",s,color,mid,heavy)
         elseif kind=="people" then q(.34,.1,.32,.32,.16) q(.18,.5,.64,.38,.18)
         else for i=0,2 do q(.12+i*.28,.6-i*.24,.2,.3+i*.24,.05) end end
@@ -11309,10 +11311,12 @@ function Phone.client(c)
             if r.on and not r.paint then text(b,w-130,0,102,40,"НОСИТЕ",11,amber,right,heavy) end
         end
     end
-    local TABS={{"today","СЕГОДНЯ"},{"season","СЕЗОН"},{"stories","ИСТОРИИ"},{"album","АЛЬБОМ"},{"people","ЛЮДИ"},{"levels","ПУТЬ"}}
+    local TABS={{"ten","ДЕСЯТКА"},{"today","СЕГОДНЯ"},{"season","СЕЗОН"},{"stories","ИСТОРИИ"},{"album","АЛЬБОМ"},{"people","ЛЮДИ"},{"levels","ПУТЬ"}}
     season=require(store:WaitForChild("Season")).client({G=G,player=player,Motors=Motors,palette=c.palette,net=function() return store:WaitForChild("SeasonNet",60) end,ui={box=box,text=text,para=para,button=button,scroll=scroll,rgb=rgb},
         tell=function(n) tell(n) end,draw=function() draw() end,open=function() return view~=nil and page=="season" end,close=function() K.close() end,chime=function() mix:chime() end}) K.season=season -- R114
     function pages.season(p,w,h) season.page(p,w,h) end
+    function pages.ten(p,w,h) if G.ten then G.ten.page(p,w,h,{box=box,text=text,para=para,button=button,scroll=scroll,close=function() K.close() end}) end end -- R138
+    function K.tenDraw() if view and page=="ten" then draw() end end
     function draw()
         if not view then return end
         if view.box then view.box:Destroy() end
@@ -11337,12 +11341,12 @@ function Phone.client(c)
                 if page=="stories" then readStories() end
                 if page=="people" and sub.people=="patrol" then K.refreshPatrol() elseif page=="people" and sub.people=="showcase" then K.openShowcase() end draw()
             end
-            if tall then q=button(b,10+(i-1)*64,PH-66,60,56,"",11,on and 0x3A2C18 or panel,paper,selectPage) glyph(q,t[1],19,7,22,on and amber or dim) text(q,0,34,60,16,t[2],9,on and paper or dim,mid)
-            else q=button(b,12,40+(i-1)*56,rail,48,"",12,on and 0x3A2C18 or panel,paper,selectPage) glyph(q,t[1],12,12,24,on and amber or dim) text(q,46,0,88,48,t[2],12,on and paper or dim) end
+            if tall then q=button(b,8+(i-1)*55,PH-66,52,56,"",11,on and 0x3A2C18 or panel,paper,selectPage) glyph(q,t[1],15,7,22,on and amber or dim) text(q,0,34,52,16,t[2],8,on and paper or dim,mid)
+            else q=button(b,12,38+(i-1)*47,rail,42,"",12,on and 0x3A2C18 or panel,paper,selectPage) glyph(q,t[1],12,9,24,on and amber or dim) text(q,46,0,88,42,t[2],12,on and paper or dim) end
             -- Opening the free-earning page no longer silently clears unread correspondence.
-            if t[1]=="season" and season.waiting()>0 then local badge=box(q,tall and 43 or rail-18,3,14,14,amber,0,99) badge.Name="SeasonWaiting" text(badge,0,0,14,14,season.waiting()>9 and "+" or tostring(season.waiting()),9,ink,mid,heavy) end
+            if t[1]=="season" and season.waiting()>0 then local badge=box(q,tall and 37 or rail-18,3,14,14,amber,0,99) badge.Name="SeasonWaiting" text(badge,0,0,14,14,season.waiting()>9 and "+" or tostring(season.waiting()),9,ink,mid,heavy) end
             if t[1]=="stories" and K.unread>0 then
-                local badge=box(q,tall and 43 or rail-18,3,14,14,0xFF5A45,0,99) badge.Name="StoriesUnread"
+                local badge=box(q,tall and 37 or rail-18,3,14,14,0xFF5A45,0,99) badge.Name="StoriesUnread"
                 text(badge,0,0,14,14,K.unread>9 and "+" or tostring(K.unread),9,0xFFFFFF,mid,heavy)
             end
         end
@@ -11367,7 +11371,7 @@ function Phone.client(c)
         if G.life then G.life.close() end
         if G.radio then G.radio.close() end
         local _,_,step=current()
-        page=which or (st and st.welcome=="pending" and "today") or (step and (step.kind=="goal" and "today" or "stories")) or "today"
+        page=which or (st and st.welcome=="pending" and "today") or G.ten and G.ten.s and G.ten.s.seen and "ten" or (step and (step.kind=="goal" and "today" or "stories")) or "today"
         if page=="stories" then sub.stories="letters" end
         if page=="people" and sub.people=="patrol" then K.refreshPatrol() elseif page=="people" and sub.people=="showcase" then K.openShowcase() end
         if street.on then street.menu=true street.clearInput() end
@@ -18638,7 +18642,7 @@ function Story.client(c)
             local cam=workspace.CurrentCamera cam.CameraType=Enum.CameraType.Scriptable
             local at,fov=s.cam(smooth(k)) cam.CFrame=at cam.Focus=at*C(0,0,-30) cam.FieldOfView=fov or 56
             local line for _,q in ipairs(s.say or {}) do if t>=q[1] then line=q end end
-            who.Text=line and s.who or "" words.Text=line and line[2] or "" title.Text="" caption.Text=s.caption and t>1.2 and s.caption or ""
+            who.Text=line and s.who or "" words.Text=line and line[2] or "" title.Text=s.title or "" title.TextTransparency=s.title and 1-min(smooth((t-.7)/.7),smooth((s.len-.3-t)/.6)) or 1 title.TextStrokeTransparency=.6+.4*title.TextTransparency caption.Text=s.caption and t>1.2 and s.caption or ""
             black.BackgroundTransparency=min(clamp(t/.35,0,1),clamp((s.len-t)/.3,0,1))
             return
         end
@@ -18742,6 +18746,7 @@ function Story.client(c)
         if not ok then warn("[NYD] scene: "..tostring(err)) stop("error") return false end
         return true
     end
+    function K.pose(set,f,cf,pose,n,t) stand({set=set},f,cf,pose,n,t) end -- R138: somebody who waits in the street, outside of any film
     function K.stand(f,cf,pose,n,t) if run then stand(run,f,cf,pose,n,t) end end
     function K.skip() -- to the last shot; there: to the end
         local o=run if not o then return end
@@ -18755,6 +18760,7 @@ function Story.client(c)
         local o=run if not o then return end
         o.all+=dt
         if not street.on or o.all>210 then stop("late") return end
+        for _,g in ipairs(player.PlayerGui:GetChildren()) do if g:IsA("ScreenGui") and g~=gui and g.Enabled then g.Enabled=false hidden[#hidden+1]=g end end -- R138: what woke up during the film
         local list=o.list or Story.shots local last=#list
         local s=list[o.i]
         local ok,err=pcall(function()
@@ -27562,8 +27568,8 @@ function Start.client(c)
     function on.money(sum) c.chime() c.say("ПЕРВЫЕ ДЕНЬГИ: +"..cash(sum),"КУПЮРЫ МЕЧЕНЫЕ  •  ЗА ВАМИ ПОЛИЦИЯ",5,GREEN) end
     local function free() c.go(nil) K.at=nil end
     function on.done(sum) free() c.chime() c.say("УШЛИ!  +"..cash(sum),"ЭТО ВАШ ПАРКИНГ, НАВЕРХУ ВАША КВАРТИРА",6,GREEN)
-        task.delay(9,function() c.say("ГОРОД ОТКРЫТ","МАШИНЫ У ДЯДЮШКИ МО ОТ $9,000  •  ВСЁ НА КАРТЕ",6,AMBER) end)
-        task.delay(18,function() if G.story and not K.saw and player:GetAttribute("OnFoot") and (player:GetAttribute("Wanted") or 0)==0 and not street.menu then c.ask({name="StartFilm",title="Как вы попали в этот город?",sub="Фильм о прилёте, полторы минуты",yes="СМОТРЕТЬ",no="ПОТОМ",sec=16},function(yes) if yes then G.story.play(false) end end) end end)
+        task.delay(9,function() if not G.ten then c.say("ГОРОД ОТКРЫТ","МАШИНЫ У ДЯДЮШКИ МО ОТ $9,000  •  ВСЁ НА КАРТЕ",6,AMBER) end end) -- R138: now a scene follows: who owns this city
+        task.delay(G.ten and 75 or 18,function() if G.story and not K.saw and player:GetAttribute("OnFoot") and (player:GetAttribute("Wanted") or 0)==0 and not street.menu then c.ask({name="StartFilm",title="Как вы попали в этот город?",sub="Фильм о прилёте, полторы минуты",yes="СМОТРЕТЬ",no="ПОТОМ",sec=16},function(yes) if yes then G.story.play(false) end end) end end)
     end
     function on.saved(sum) free() c.say("ВИНС ВАС ВЫТАЩИЛ","+"..cash(sum).."  •  В СЛЕДУЮЩИЙ РАЗ ЖМИТЕ БЫСТРЕЕ",6,AMBER) end
     function on.skip() free() c.say("ВЫ ДОМА","ГОРОД ОТКРЫТ  •  ВСЁ НА КАРТЕ И В ТЕЛЕФОНЕ",5,AMBER) end
@@ -29271,6 +29277,438 @@ function Kerb.new(G,R)
     return K
 end
 return Kerb
+]]></ProtectedString>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="NYD_Atm">
+        <Properties>
+          <string name="Name">Atm</string>
+          <ProtectedString name="Source"><![CDATA[-- R138. CASH MACHINES beside the shops: a job for one person and half a minute. On foot with a crowbar (hold the button) or with a car: a hard blow
+-- into the machine tears it open at once and pays a little more. An alarm, a star, notes in the wind; after some minutes the machine is mended.
+-- The machines belong to the server; what one sees and hears when one breaks is made on every device.
+local Atm={PRY=4.5,CLOSED=480,MIN=420,MAX=880,RAM=1.3,SPEED=42}
+local V,C,A=Vector3.new,CFrame.new,CFrame.Angles
+local pi=math.pi
+Atm.SIDE={-17.5,17.5,-14,14}
+function Atm.server(c) -- c: R,store,rootOf,carAt,pay(p,sum,why),crime(p),note(p,text),now
+    local R=c.R local now=c.now or os.clock local S={list={}} local rnd=Random.new()
+    local folder=Instance.new("Folder") folder.Name="NYDAtm"
+    local function part(m,name,size,cf,color,mat,more) local p=Instance.new("Part") p.Name=name p.Anchored=true p.Size=size p.CFrame=cf p.Color=Color3.fromRGB(color[1],color[2],color[3]) p.Material=mat or Enum.Material.Metal p.TopSurface=Enum.SurfaceType.Smooth p.BottomSurface=Enum.SurfaceType.Smooth p.CanTouch=false for k,x in pairs(more or {}) do p[k]=x end p.Parent=m return p end
+    local function build(cf,i)
+        local m=Instance.new("Model") m.Name="Atm"..i
+        local body=part(m,"Body",V(3,6.4,1.7),cf*C(0,3.2,0),{38,46,58})
+        part(m,"Face",V(2.7,3.2,.12),cf*C(0,3.9,-.86),{58,68,82},Enum.Material.SmoothPlastic,{CanCollide=false,CastShadow=false})
+        part(m,"Screen",V(1.6,1.1,.08),cf*C(0,4.7,-.94)*A(-.1,0,0),{88,214,190},Enum.Material.Neon,{CanCollide=false,CastShadow=false})
+        part(m,"Keys",V(1.1,.12,.7),cf*C(0,3.35,-1.1)*A(-.25,0,0),{150,158,168},Enum.Material.Metal,{CanCollide=false,CastShadow=false})
+        part(m,"Slot",V(1.5,.14,.1),cf*C(0,2.6,-.94),{12,14,18},Enum.Material.SmoothPlastic,{CanCollide=false,CastShadow=false})
+        local sign=part(m,"Sign",V(3.2,1,1.9),cf*C(0,6.9,0),{20,98,150},Enum.Material.SmoothPlastic,{CanCollide=false})
+        local g=Instance.new("SurfaceGui") g.Face=Enum.NormalId.Front g.SizingMode=Enum.SurfaceGuiSizingMode.PixelsPerStud g.PixelsPerStud=40 g.MaxDistance=140 g.LightInfluence=.25 local t=Instance.new("TextLabel") t.Size=UDim2.fromScale(1,1) t.BackgroundTransparency=1 t.Font=Enum.Font.GothamBlack t.TextScaled=true t.TextColor3=Color3.new(1,1,1) t.Text="CASH 24" t.Parent=g g.Parent=sign
+        local pr=Instance.new("ProximityPrompt") pr.Name="Pry" pr.ActionText="Вскрыть" pr.ObjectText="Банкомат" pr.HoldDuration=Atm.PRY pr.MaxActivationDistance=8 pr.RequiresLineOfSight=false pr.Style=Enum.ProximityPromptStyle.Custom pr.KeyboardKeyCode=Enum.KeyCode.E pr.Parent=body
+        m.PrimaryPart=body m:SetAttribute("Till",0) m.Parent=folder return m,pr
+    end
+    function S.open(p,q,how)
+        if q.till>now() then return false end q.till=now()+Atm.CLOSED q.m:SetAttribute("Till",workspace:GetServerTimeNow()+Atm.CLOSED) q.m:SetAttribute("How",how) q.pr.Enabled=false
+        task.delay(Atm.CLOSED,function() if q.till<=now()+1 then q.pr.Enabled=true end end)
+        local sum=rnd:NextInteger(Atm.MIN,Atm.MAX) if how=="ram" then sum=sum*Atm.RAM end sum=math.floor(sum/10)*10
+        c.pay(p,sum,"atm") c.crime(p) c.note(p,(how=="ram" and "ТАРАН!  +$" or "БАНКОМАТ ВСКРЫТ  +$")..sum.."  •  СИГНАЛИЗАЦИЯ") return true
+    end
+    -- free places beside the shops: nothing solid in the way, not before a door
+    local function free(cf)
+        local rp=OverlapParams.new() rp.FilterDescendantsInstances={folder} local n=0
+        for _,p in ipairs(workspace:GetPartBoundsInBox(cf*C(0,3.6,-2.6),V(3.4,5.6,3.6),rp)) do if p.CanCollide and p.Transparency<1 then n+=1 end end return n==0
+    end
+    function S.fill()
+        for i,s in ipairs(R.stores) do
+            local n=0 for _,x in ipairs(Atm.SIDE) do if n<1 then local cf=s.frame*C(x,.12,-1.35) if free(cf) then local m,pr=build(cf,#S.list+1) local q={m=m,pr=pr,cf=cf,till=0,shop=i} S.list[#S.list+1]=q n+=1
+                pr.Triggered:Connect(function(p) local r,h=c.rootOf(p) if p:GetAttribute("OnFoot") and r and h and h.Health>0 and (r.Position-cf.Position).Magnitude<13 then S.open(p,q,"pry") end end) end end end
+        end
+    end
+    local net=Instance.new("RemoteEvent") net.Name="AtmNet" net.Parent=c.store local last=setmetatable({},{__mode="k"})
+    net.OnServerEvent:Connect(function(p,op,i) if op~="ram" or type(i)~="number" or i~=i then return end if now()-(last[p] or -9)<1 then return end last[p]=now()
+        local q=S.list[i] local at=c.carAt[p] if not q or p:GetAttribute("OnFoot") or not at or ((at-q.cf.Position)*V(1,0,1)).Magnitude>30 then return end S.open(p,q,"ram") end)
+    folder.Parent=workspace S.folder=folder if not c.still then task.spawn(function() task.wait(4) local ok,err=pcall(S.fill) if not ok then warn("[NYD] cash machines: "..tostring(err)) end folder:SetAttribute("Ready",#S.list) end) end
+    return S
+end
+function Atm.client(c) -- c: G,R,store,player,sound(at,kind),shake
+    local G=c.G local K={list={}} local net,folder
+    local function look(m)
+        local open=(m:GetAttribute("Till") or 0)>workspace:GetServerTimeNow() local s,f=m:FindFirstChild("Screen"),m:FindFirstChild("Face") if not s or not f then return end
+        s.Color=open and Color3.fromRGB(196,44,36) or Color3.fromRGB(88,214,190) if not m:GetAttribute("Home") then m:SetAttribute("Home",f.CFrame) end local h=m:GetAttribute("Home")
+        f.CFrame=open and h*C(-1.35,0,0)*A(0,-1.9,0)*C(1.35,0,0) or h return open
+    end
+    local function burst(m)
+        local b=m.PrimaryPart if not b or (b.Position-workspace.CurrentCamera.CFrame.Position).Magnitude>260 then return end
+        local at=Instance.new("Attachment") at.Position=V(0,-.5,-1) at.Parent=b
+        local function emit(tex,n,life,speed,size,color,acc,spread,light) local e=Instance.new("ParticleEmitter") e.Enabled=false e.Texture=tex e.Lifetime=NumberRange.new(life*.6,life) e.Speed=NumberRange.new(speed*.4,speed) e.Size=NumberSequence.new(size) e.Color=ColorSequence.new(color) e.Acceleration=acc e.SpreadAngle=Vector2.new(spread,spread) e.Rotation=NumberRange.new(0,360) e.RotSpeed=NumberRange.new(-220,220) e.LightEmission=light or 0 e.EmissionDirection=Enum.NormalId.Front e.Drag=1.2 e.Parent=at e:Emit(n) end
+        emit("rbxasset://textures/particles/sparkles_main.dds",26,.6,26,.35,Color3.fromRGB(255,206,120),V(0,-30,0),50,1)
+        for i=1,(G.quality or 2)>=2 and 16 or 8 do -- notes in the wind
+            local p=Instance.new("Part") p.Name="Note" p.Size=V(.62,.03,.3) p.Color=Color3.fromRGB(122+math.random(0,30),166,118) p.Material=Enum.Material.SmoothPlastic p.CanCollide=false p.CanQuery=false p.CanTouch=false p.CastShadow=false p.Anchored=false p.Massless=true
+            p.CFrame=b.CFrame*C(0,-.6,-1.4)*A(math.random()*3,math.random()*3,0) p.Parent=workspace p.AssemblyLinearVelocity=(b.CFrame.LookVector*(9+math.random()*9)+V(math.random()-.5,1.1+math.random(),math.random()-.5)*9) p.AssemblyAngularVelocity=V(math.random()-.5,math.random()-.5,math.random()-.5)*30
+            local f=Instance.new("BodyForce") f.Force=V(0,p:GetMass()*workspace.Gravity*.9,0) f.Parent=p game:GetService("Debris"):AddItem(p,3.4)
+        end
+        c.sound(b.Position,m:GetAttribute("How")) game:GetService("Debris"):AddItem(at,3)
+    end
+    local function add(m) local i=tonumber(m.Name:match("%d+")) if not i then return end task.spawn(function() local t0=os.clock() while not m:FindFirstChild("Keys") and os.clock()-t0<20 do task.wait(.2) end look(m) end)
+        K.list[i]=m m:GetAttributeChangedSignal("Till"):Connect(function() if look(m) then burst(m) task.delay(math.max(1,(m:GetAttribute("Till") or 0)-workspace:GetServerTimeNow()+1),function() look(m) end) end end) end
+    task.spawn(function() net=c.store:WaitForChild("AtmNet",120) folder=workspace:WaitForChild("NYDAtm",120) if not folder then return end K.folder=folder for _,m in ipairs(folder:GetChildren()) do add(m) end folder.ChildAdded:Connect(add) end)
+    function K.near(at) local best,bd for _,m in pairs(K.list) do local b=m.PrimaryPart if b and (m:GetAttribute("Till") or 0)<=workspace:GetServerTimeNow() then local d=((b.Position-at)*V(1,0,1)).Magnitude if not bd or d<bd then best,bd=b.Position,d end end end return best end
+    -- the driven car met something hard: was it a machine
+    function K.ram(v,force) if not net or os.clock()-(K.at or -9)<1 or (v.was or math.abs(v.speed))<Atm.SPEED*.5 and (force or 0)<.25 then return end
+        for i,m in pairs(K.list) do local b=m.PrimaryPart if b and (m:GetAttribute("Till") or 0)<=workspace:GetServerTimeNow() then local x,z=b.Position.X-v.x,b.Position.Z-v.z if x*x+z*z<14.5^2 then K.at=os.clock() net:FireServer("ram",i) return true end end end end
+    return K
+end
+return Atm
+]]></ProtectedString>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="NYD_Ten">
+        <Properties>
+          <string name="Name">Ten</string>
+          <ProtectedString name="Source"><![CDATA[-- R138. THE TEN: what one does in this city, and why. Ten people own it; the last of them took the garage of Vince and with it the share of
+-- the player. Whoever is new is nobody, number eleven. For each of the ten: three jobs (they are done with everything the city already has:
+-- tills, stolen cars, races, houses, the truck, the police), a meeting (a scene), a duel. A beaten one leaves money, a favour for ever and
+-- his place in the list. The server alone counts; everything is kept in pr.life.ten = {n = beaten, m = {jobs done}, seen, king}.
+local Ten={}
+local V,C,A=Vector3.new,CFrame.new,CFrame.Angles
+local floor,min,max,pi=math.floor,math.min,math.max,math.pi
+-- jobs: k what counts, n how often, s stars at least, win; word: the line on the screen
+local function job(k,n,word,more) local t=more or {} t.k,t.n,t.word=k,n,word return t end
+-- type of the duel: car (bring his car home with the police behind you), run (get rid of the police), cash (earn it in time), race (win it)
+Ten.list={ -- from the last to the first
+    {no=10,name="ТОММИ ШНУРОК",role="перекупает краденое",at="dealer_yard",who=3,color=0xE3A81C,car="treff",keep=true,pay=3000,
+        jobs={job("robbery",1,"Ограбить кассу"),job("fence",1,"Угнать и сдать машину"),job("escape",1,"Уйти от полиции",{s=2})},
+        duel={kind="car",stars=2,time=210,word="ДОВЕЗИТЕ ЕГО МАШИНУ ДО СВОЕГО ПАРКИНГА"},
+        say={"Это ты вычистил кассу на моей улице? Милый почерк.","Доедешь до дома на моей тачке, забирай насовсем."},
+        gain={"fence",1.10,"Скупщик платит на 10 % больше"},last="Машину я и так хотел менять."},
+    {no=9,name="МАДАМ ЛУ",role="держит все кассы Шестой авеню",at="store6",who=8,color=0xC2436B,car="miravo",pay=5000,
+        jobs={job("robbery",3,"Ограбить три кассы"),job("atm",2,"Вскрыть два банкомата"),job("race",1,"Доехать до финиша в гонке")},
+        duel={kind="cash",need=2500,time=420,word="ДОБУДЬТЕ $2,500 ГРАБЕЖОМ"},
+        say={"Двенадцать магазинов платят мне за тишину. А ты шумишь.","Семь минут. Собери мою дневную выручку, и улица твоя."},
+        gain={"robbery",1.15,"Кассы дают на 15 % больше"},last="Ладно. Хоть кто-то работает руками."},
+    {no=8,name="БРАТ КЛАКСОН",role="король ночных гонок",at="race1",who=5,color=0xE0622E,car="skyr",pay=7000,
+        jobs={job("race",1,"Выиграть гонку",{win=true}),job("escape",2,"Дважды уйти от полиции",{s=2}),job("fence",2,"Сдать две угнанные машины")},
+        duel={kind="race",race="race1",time=600,word="ВЫИГРАЙТЕ ГОНКУ НА ТАЙМС-СКВЕР"},
+        say={"На Таймс-сквер есть одно правило: первым приезжаю я.","Становись на линию. Проиграешь, будешь мыть мне диски."},
+        gain={"race",1.15,"Призы гонок на 15 % больше"},last="Мне просто светофор не понравился."},
+    {no=7,name="САПЁР ГАС",role="у него своя полиция",at="shop1",who=2,color=0x6B705C,car="rampart",pay=10000,
+        jobs={job("robbery",4,"Ограбить четыре кассы"),job("escape",1,"Уйти от полиции с тремя звёздами",{s=3}),job("atm",4,"Вскрыть четыре банкомата")},
+        duel={kind="run",stars=3,time=300,word="ОТОРВИТЕСЬ ОТ ПОЛИЦИИ"},
+        say={"Один мой звонок, и за тобой едет полгорода.","Я уже позвонил. Беги."},
+        gain={"search",.85,"Полиция теряет вас быстрее на 15 %"},last="Перезвоню им, скажу, что ошибся номером."},
+    {no=6,name="ГОСПОЖА БЛИК",role="у неё всё, что пропало из домов",at="store3",who=10,color=0x9A62D6,car="suprema",pay=14000,
+        jobs={job("burglary",3,"Сбыть добычу из трёх домов"),job("fence",2,"Сдать две угнанные машины"),job("race",1,"Выиграть гонку",{win=true})},
+        duel={kind="car",stars=3,time=240,word="ДОВЕЗИТЕ ЕЁ МАШИНУ ДО СВОЕГО ПАРКИНГА"},
+        say={"Серьги твоей соседки давно лежат у меня.","Камни в багажнике. Провезёшь мимо постов, и я ухожу."},
+        gain={"burglary",1.15,"Добыча из домов дороже на 15 %"},last="Оставлю себе только те, что поменьше."},
+    {no=5,name="КАПИТАН РИФ",role="порт и всё, что плывёт ночью",at="fence1",who=6,color=0x3E7FB8,car="gelande",pay=20000,
+        jobs={job("crime",15000,"Добыть $15,000 на делах",{sum=true}),job("escape",2,"Дважды уйти с тремя звёздами",{s=3}),job("atm",6,"Вскрыть шесть банкоматов")},
+        duel={kind="cash",need=9000,time=600,word="ДОБУДЬТЕ $9,000 НА ДЕЛАХ"},
+        say={"Через мой пирс идёт всё, у чего нет документов.","Корабль ждёт десять минут. Собери на билет."},
+        gain={"fine",.5,"Штраф при аресте вдвое меньше"},last="Море большое. Найду другой пирс."},
+    {no=4,name="НЕОН",role="ей платят все клубы",at="aurora",who=12,color=0x2FD0C8,car="aervelto",pay=28000,
+        jobs={job("race",3,"Выиграть три гонки",{win=true}),job("jump",1,"Приземлиться с парашютом в круг"),job("fence",3,"Сдать три угнанные машины")},
+        duel={kind="race",race="race3",time=720,word="ВЫИГРАЙТЕ «БОЛЬШОЙ КРУГ»"},
+        say={"Этот город красив только на скорости. Остальное реклама.","Большой круг. Без отговорок."},
+        gain={"paycheck",2,"Зарплата города вдвое больше"},last="Красиво едешь. Почти как я."},
+    {no=3,name="ГЕНЕРАЛ ХОЛТ",role="его броневики возят чужие деньги",at="arms",who=4,color=0x7B8794,car="kaban",pay=40000,
+        jobs={job("escape",1,"Уйти от спецназа с четырьмя звёздами",{s=4}),job("crime",30000,"Добыть $30,000 на делах",{sum=true}),job("burglary",4,"Сбыть добычу из четырёх домов")},
+        duel={kind="run",stars=4,time=360,word="ОТОРВИТЕСЬ ОТ СПЕЦНАЗА"},
+        say={"Тридцать лет службы. Таких, как ты, я видел сотни.","Мои люди уже внизу. Покажи, чему научился."},
+        gain={"atm",1.25,"Банкоматы дают на 25 % больше"},last="Отставить. Пусть идёт."},
+    {no=2,name="МИСТЕР КРОСС",role="считает деньги Короля",at="bank",who=7,color=0xC39A45,car="regent",pay=60000,
+        jobs={job("crime",50000,"Добыть $50,000 на делах",{sum=true}),job("escape",2,"Дважды уйти с четырьмя звёздами",{s=4}),job("fence",4,"Сдать четыре угнанные машины")},
+        duel={kind="car",stars=4,time=270,word="ДОВЕЗИТЕ ЕГО БУХГАЛТЕРИЮ ДОМОЙ"},
+        say={"Ты стоишь ровно столько, сколько о тебе знают. Я знаю всё.","Книги Короля в моей машине. Возьмёшь, и он тебя заметит."},
+        gain={"crime",1.10,"Все дела приносят на 10 % больше"},last="Дебет с кредитом сошлись. Не в мою пользу."},
+    {no=1,name="КОРОЛЬ",role="город принадлежит ему",at="home_parktower",who=1,color=0xF2C14E,car="sovereign",keep=true,pay=150000,
+        jobs={job("crime",100000,"Добыть $100,000 на делах",{sum=true}),job("escape",1,"Уйти от армии с пятью звёздами",{s=5}),job("race",3,"Выиграть три гонки",{win=true})},
+        duel={kind="car",stars=5,time=330,word="УГОНИТЕ МАШИНУ КОРОЛЯ ДОМОЙ"},
+        say={"Одиннадцатый. В гараже твоего друга теперь прачечная.","Вот моя машина. Доедешь до дома, и город твой."},
+        gain={"crime",1.15,"Корона: все дела приносят ещё на 15 % больше"},last="Окна выходят на парк. Поливай цветы."},
+}
+Ten.CRIME={robbery=true,tide_vault=true,fence=true,gold=true,burglary=true,atm=true,turf=true}
+Ten.REACH=24
+function Ten.of(n) return Ten.list[(n or 0)+1] end -- n beaten: who is next
+function Ten.clean(t)
+    t=type(t)=="table" and t or {} local n=type(t.n)=="number" and t.n==t.n and math.clamp(floor(t.n),0,10) or 0 local m={}
+    for i=1,3 do local x=type(t.m)=="table" and t.m[i] m[i]=type(x)=="number" and x==x and math.clamp(floor(x),0,1e7) or 0 end
+    return {n=n,m=m,seen=t.seen==true,king=t.king==true}
+end
+function Ten.done(b,m) if not b then return false end for i,q in ipairs(b.jobs) do if (m[i] or 0)<q.n then return false end end return true end
+-- where he stands (on the pavement, looking at the road)
+function Ten.place(R,spots,b)
+    local p for _,s in ipairs(spots) do if s.id==b.at then p=s.p end end if not p then return end
+    p=V(p.X,0,p.Z) local e,_,t=R.near(p.X,p.Z) local q=e and V(e.a.x+e.dx*t,0,e.a.z+e.dz*t) or p+V(0,0,-10)
+    if (q-p).Magnitude<1 then q=p+V(0,0,-10) end return CFrame.lookAt(p,q)
+end
+local function cash(n) return "$"..tostring(floor(n)):reverse():gsub("(%d%d%d)","%1,"):reverse():gsub("^,","") end
+Ten.cash=cash
+local function up(s) return (s:gsub("[%z\1-\127\194-\244][\128-\191]*",function(c) local n=utf8.codepoint(c) if n>=0x430 and n<=0x44F then return utf8.char(n-32) elseif n==0x451 then return utf8.char(0x401) end return c:upper() end)) end -- string.upper knows only Latin letters
+Ten.up=up
+-- ================================================================================================ server
+-- c: R,store,spots,players(),life(p),touch(p),pay(p,sum,why),stars(p),setStars(p,n),give(p,id,pos,yaw),curb(cf),gate(p),park(p),own(p,id) -> new,
+-- rootOf,carAt,mates(p) -> list,starting(p),officer(p),crown(p),now
+function Ten.server(c)
+    local R=c.R local now=c.now or os.clock local S={duel=setmetatable({},{__mode="k"}),peak=setmetatable({},{__mode="k"})} local net
+    local met=setmetatable({},{__mode="k"}) local clean=setmetatable({},{__mode="k"}) -- what has been looked over since it was loaded
+    local function tell(p,...) if net then net:FireClient(p,...) end end
+    local function state(p) local l=c.life(p) if not l then return end if l.ten==nil or clean[l]~=l.ten then l.ten=Ten.clean(l.ten) clean[l]=l.ten end return l.ten end
+    S.state=state
+    function S.push(p)
+        local t=state(p) if not t then return end local d=S.duel[p]
+        p:SetAttribute("TenNo",11-t.n)
+        tell(p,"state",{n=t.n,m=t.m,seen=t.seen,duel=d and {left=d.till-now(),sum=d.sum,goal=d.goal,kind=d.b.duel.kind} or nil})
+    end
+    function S.boost(p,why) -- what the beaten ones left behind
+        local l=c.life(p) local t=l and l.ten local n=type(t)=="table" and t.n or 0 if type(n)~="number" or n<=0 then return 1 end
+        local k=1 for i=1,min(n,10) do local g=Ten.list[i].gain if g[1]==why or g[1]=="crime" and Ten.CRIME[why] then k*=g[2] end end return k
+    end
+    local function finish(p,ok,why)
+        local d=S.duel[p] if not d then return end S.duel[p]=nil local t=state(p) if not t then return end
+        if not ok then tell(p,"lost",why,d.b.no) S.push(p) return end
+        c.setStars(p,0) t.n+=1 t.m={0,0,0} met[p]=nil if t.n>=10 then t.king=true if c.crown then c.crown(p) end end c.touch(p)
+        local new=d.b.keep and c.own(p,d.b.car) or false
+        c.pay(p,d.b.pay,"ten") if d.b.duel.kind=="car" then c.park(p) end
+        tell(p,"won",d.b.no,d.b.pay,new) S.push(p)
+    end
+    S.finish=finish
+    local function count(p,kind,amount,x)
+        local t=state(p) local b=t and Ten.of(t.n) if not b then return end
+        local d=S.duel[p]
+        if d then
+            if d.b.duel.kind=="cash" and Ten.CRIME[kind] then d.sum+=amount or 0 if d.sum>=d.b.duel.need then finish(p,true) else S.push(p) end
+            elseif d.b.duel.kind=="race" and kind=="race" and x and x.id==d.b.duel.race then if x.place==1 then finish(p,true) else tell(p,"again") end end
+            return
+        end
+        if c.starting and c.starting(p) then return end
+        for i,q in ipairs(b.jobs) do
+            local fits=q.k==kind or q.k=="crime" and Ten.CRIME[kind]
+            if fits and q.s and (amount or 0)<q.s then fits=false end
+            if fits and q.win and not (x and x.place==1) then fits=false end
+            if fits and t.m[i]<q.n then
+                t.m[i]=min(q.n,t.m[i]+(q.sum and floor(amount or 0) or 1)) c.touch(p)
+                local all=Ten.done(b,t.m) tell(p,"mark",i,t.m[i],q.n,all) S.push(p) if kind~="crime" and q.k~="crime" then break end
+            end
+        end
+    end
+    -- everything that brings money, and what does not: kind, dollars (or stars), more. Friends of one crew who are near share the job.
+    function S.event(p,kind,amount,x)
+        if kind=="arrest" then -- on the other side of the law an arrest stands for any job
+            local t=state(p) local b=t and Ten.of(t.n) if not b or S.duel[p] then return end
+            for i,q in ipairs(b.jobs) do if t.m[i]<q.n then t.m[i]=q.sum and min(q.n,t.m[i]+5000) or t.m[i]+1 c.touch(p) tell(p,"mark",i,t.m[i],q.n,Ten.done(b,t.m)) S.push(p) return end end return
+        end
+        count(p,kind,amount,x)
+        if kind~="race" and kind~="escape" then for _,q in ipairs(c.mates and c.mates(p) or {}) do if q~=p then count(q,kind,amount,x) end end end
+    end
+    function S.bust(p) S.peak[p]=0 if S.duel[p] then finish(p,false,"bust") end end
+    function S.where(p) local t=state(p) local b=t and Ten.of(t.n) return b and Ten.place(R,c.spots,b),b end
+    -- the duel begins after the scene
+    function S.begin(p)
+        local t=state(p) local cf,b=S.where(p) if not b or S.duel[p] or not Ten.done(b,t.m) then return false end
+        local r=c.rootOf(p) if not r or not p:GetAttribute("OnFoot") or c.stars(p)>0 then return false end
+        if ((r.Position-cf.Position)*V(1,0,1)).Magnitude>Ten.REACH+14 then return false end
+        local q=b.duel local d={b=b,t=now(),till=now()+q.time,sum=0} S.peak[p]=0
+        if q.kind=="car" then local pos,yaw=c.curb(cf) if not c.give(p,b.car,pos,yaw) then return false end d.goal=c.gate(p) d.from=now() end
+        S.duel[p]=d if q.stars then c.setStars(p,q.stars) end met[p]=b.no tell(p,"duel",b.no) S.push(p) return true
+    end
+    local function flat(a) return a*V(1,0,1) end
+    function S.tick()
+        local t=now()
+        for _,p in ipairs(c.players()) do
+            local w=c.stars(p) local was=S.peak[p] or 0
+            if w>was then S.peak[p]=w elseif w==0 and was>0 then S.peak[p]=0 if not (S.duel[p]) then S.event(p,"escape",was) end end
+            local d=S.duel[p]
+            if d then
+                local q=d.b.duel
+                if q.kind=="run" and w==0 and t-d.t>6 then finish(p,true)
+                elseif q.kind=="car" then local at=c.carAt[p] if p:GetAttribute("OnFoot") then d.foot=(d.foot or 0)+.5 if d.foot>25 then finish(p,false,"left") end else d.foot=0 if at and d.goal and flat(at-d.goal).Magnitude<46 and t-d.t>8 then finish(p,true) end end end
+                if S.duel[p] and t>d.till then finish(p,false,"late") end
+            end
+        end
+    end
+    net=Instance.new("RemoteEvent") net.Name="TenNet" net.Parent=c.store S.net=net
+    local asked=setmetatable({},{__mode="k"})
+    net.OnServerEvent:Connect(function(p,op)
+        if asked[p] and now()-asked[p]<.25 and op~="go" then return end asked[p]=now()
+        if op=="hello" then S.push(p) elseif op=="seen" then local t=state(p) if t and not t.seen then t.seen=true c.touch(p) end
+        elseif op=="go" then if not S.begin(p) then tell(p,"no") end
+        elseif op=="quit" and S.duel[p] then finish(p,false,"quit") end
+    end)
+    if not c.still then task.spawn(function() while true do task.wait(.5) local ok,err=pcall(S.tick) if not ok then warn("[NYD] ten: "..tostring(err)) task.wait(4) end end end) end
+    return S
+end
+-- ================================================================================================ client
+-- c: G,R,player,street,ui,store,spots,Motors,say(title,sub,sec,color),chime(),go(place),car(),ui kit for the page (from Phone)
+function Ten.client(c)
+    local G,R,player,street=c.G,c.R,c.player,c.street local K={s=nil,Ten=Ten} local net local GOLD,RED,GREEN=0xF2C14E,0xFF6A5C,0x9BE36C
+    local spots=c.spots local byId={} for _,s in ipairs(spots) do byId[s.id]=s end
+    local function current() return K.s and Ten.of(K.s.n) end K.current=current
+    local function place(b) b=b or current() if not b then return end K.at=K.at or {} local q=K.at[b.no] if q==nil then q=Ten.place(R,spots,b) or false K.at[b.no]=q end return q or nil end K.place=place
+    -- the nearest place where a job can be done
+    local KIND={robbery=function(s) return s.kind=="store" and s.shop~="credit" and s.shop~="trust" end,fence=function(s) return s.kind=="fence" end,race=function(s) return s.kind=="race" end,burglary=function(s) return s.id=="house0" end,jump=function(s) return s.kind=="jump" end}
+    function K.near(kind,at)
+        if kind=="atm" then return G.atm and G.atm.near(at) end
+        local f=KIND[kind=="crime" and "robbery" or kind] if not f then return end local best,bd for _,s in ipairs(spots) do if f(s) then local d=((s.p-at)*V(1,0,1)).Magnitude if not bd or d<bd then best,bd=s.p,d end end end return best
+    end
+    local function metres(d) return floor(d*.28+.5).." м" end
+    local function flat(a,b) return ((a-b)*V(1,0,1)).Magnitude end
+    function K.left() return K.till and max(0,K.till-os.clock()) or 0 end
+    function K.duelling() return K.s~=nil and K.s.duel~=nil end
+    function K.goal(at) -- title, line, how far, where, part, colour
+        local b=current() if not b then return end local d=K.s.duel
+        if d then
+            local left=K.left() local clock=string.format("%d:%02d",floor(left/60),floor(left%60)) local q=b.duel
+            if q.kind=="car" then return q.word,"ОСТАЛОСЬ "..clock,d.goal and metres(flat(d.goal,at)) or "",d.goal,nil,RED end
+            if q.kind=="cash" then return q.word,cash(d.sum or 0).." ИЗ "..cash(q.need),clock,K.near("robbery",at),min(1,(d.sum or 0)/q.need),GOLD end
+            if q.kind=="race" then local s=byId[q.race] return q.word,"ОСТАЛОСЬ "..clock,s and metres(flat(s.p,at)) or "",s and s.p,nil,GOLD end
+            return q.word,"ПОКА НЕ ПОГАСНУТ ЗВЁЗДЫ",clock,nil,nil,RED
+        end
+        if Ten.done(b,K.s.m) then
+            local cf=place(b) if not cf then return end local far=flat(cf.Position,at)
+            return b.name.." ЖДЁТ ВАС",far<60 and (street.on and ((player:GetAttribute("Wanted") or 0)>0 and "СНАЧАЛА УЙДИТЕ ОТ ПОЛИЦИИ" or "ПОДОЙДИТЕ К НЕМУ") or "ВЫЙДИТЕ ИЗ МАШИНЫ") or "ПОЕДИНОК ЗА ЕГО МЕСТО",metres(far),cf.Position,nil,GOLD
+        end
+        for i,q in ipairs(b.jobs) do local m=K.s.m[i] or 0 if m<q.n then
+            local to=K.near(q.k,at) local got=q.sum and cash(m).." ИЗ "..cash(q.n) or m.." ИЗ "..q.n
+            return up(q.word),"№"..b.no.." "..b.name.."  •  "..got,to and metres(flat(to,at)) or "",to,nil,nil
+        end end
+    end
+    -- in the car the line comes when something has changed, when one stands, and in a duel
+    function K.on() if K.off or not current() or player:GetAttribute("Start")~=nil or player:GetAttribute("StartFilm")~=nil then return false end return K.duelling() or Ten.done(current(),K.s.m) or os.clock()<(K.fresh or 0) or c.slow() end
+    -- ---------- the scenes
+    local function people() local f=game:GetService("ReplicatedStorage"):FindFirstChild("MidtownPeople") return f and f:GetChildren() or {} end
+    local function copy(ch)
+        if not ch or not G.driverPool then return end local was=ch.Archivable ch.Archivable=true local ok,q=pcall(function() return ch:Clone() end) ch.Archivable=was if not ok or not q then return end
+        for _,d in ipairs(q:GetDescendants()) do if d:IsA("Tool") or d:IsA("LuaSourceContainer") or d:IsA("BillboardGui") or d:IsA("Sound") or d:IsA("ForceField") then d:Destroy() elseif d:IsA("BasePart") then d.LocalTransparencyModifier=0 end end
+        local rec=G.driverPool:figure(q) q:Destroy() return rec
+    end
+    local function film(list,b,after)
+        if not (G.story and G.story.film) then after() return end
+        local boss,hero,vince,car,cf local over=false local o={}
+        o.start=function(set) o.set=set
+            hero=copy(player.Character) or people()[2] and G.driverPool:figure(people()[2]) local cast=game:GetService("ReplicatedStorage"):FindFirstChild("NYDCast") local v=cast and cast:FindFirstChild("Vince") vince=v and G.driverPool:figure(v)
+            if b then local l=people() local m=l[(b.who-1)%max(1,#l)+1] boss=m and G.driverPool:figure(m) cf=place(b)
+                local spec for _,m_ in ipairs(c.Motors) do if m_.id==b.car then spec=m_ end end if spec and G.trafficModel3 then o.build=function() local paint=c.palette[spec.color] or 0x15171C car=G.trafficModel3(spec.asset.."_v3",paint) or G.trafficModel3(spec.asset.."_t3",paint) end o.build() end end end
+        o.frame=function(s,t)
+            local function put(f,at,look,pose,n) if f and at then G.story.stand(f,CFrame.lookAt(at,V(look.X,at.Y,look.Z)),pose or "stand",n,t) end end
+            if cf then
+                if not car and o.build and t<.2 then o.build() end
+                if car then if s.car then car.Parent=o.set car:PivotTo(cf*C(9.5,.06,-11.5)*A(0,pi/2,0)) else car.Parent=nil end end
+                if s.boss then put(boss,(cf*C(0,.3,-2.6)).Position,(cf*C(-1.6,0,-9)).Position) end
+                if s.hero then put(hero,(cf*C(-1.6,.3,-8.6)).Position,(cf*C(0,0,-2.6)).Position) end
+            end
+            if s.pair then put(vince,s.pair[1],s.pair[2]) put(hero,s.pair[2],s.pair[1]) end
+        end
+        o.hide=function() for _,q in ipairs({boss or false,hero or false,vince or false}) do if q and q.model.Parent then q.model.Parent=nil end end end
+        o.done=function() for _,q in ipairs({boss or false,hero or false,vince or false}) do if q then pcall(function() q.model:Destroy() end) end end if car then pcall(function() car:Destroy() end) end if not over then over=true task.defer(after) end end
+        if not G.story.film(list,o) and not over then over=true after() end
+    end
+    K.film=film
+    local function lerp(a,b,k) return a:Lerp(b,k) end
+    function K.meetShots(b)
+        local cf=place(b) local function eye(a1,a2,l1,l2,fov) return function(k) return CFrame.lookAt((cf*C(lerp(a1,a2,k))).Position,(cf*C(lerp(l1,l2,k))).Position),fov end end
+        return {
+            {at=cf.Position,len=4.4,car=true,boss=true,title="№"..b.no.."   "..b.name,caption=up(b.role),cam=eye(V(-34,24,-46),V(-15,8,-27),V(2,5,0),V(1,3.6,-3),52)},
+            {at=cf.Position,len=5.6,car=true,boss=true,hero=true,who=b.name,cam=eye(V(-4.4,4.7,-10.5),V(-3.4,4.5,-9.4),V(.2,4.1,-2.6),V(.1,4.2,-2.6),44),say={{.5,b.say[1]}}},
+            {at=cf.Position,len=5.4,car=true,boss=true,hero=true,who=b.name,cam=eye(V(5.4,3.6,-8.6),V(6.4,3.4,-7.4),V(-.6,4,-3.4),V(-.8,4,-4),50),say={{.4,b.say[2]}}},
+        }
+    end
+    function K.introShots()
+        local X=R.origin local function spot(id,x,z) local s=byId[id] return s and s.p or V(X+x,0,z) end
+        local tower=spot("home_parktower",800,900) local bank=spot("bank",-640,2300) local home=spot("home_studio",-431,1121)
+        local function high(p,a,b,l1,l2,fov) return function(k) return CFrame.lookAt(p+lerp(a,b,k),p+lerp(l1,l2,k)),fov end end
+        local e,_,t=R.near(home.X,home.Z) local road=e and V(e.a.x+e.dx*t,0,e.a.z+e.dz*t) or home+V(0,0,-20) local d=(road-home) d=d.Magnitude>1 and d.Unit or V(0,0,-1) local side=V(-d.Z,0,d.X)
+        local v,h=home+d*3+side*2.6+V(0,.3,0),home+d*3-side*2.6+V(0,.3,0)
+        return {
+            {at=tower,len=6.4,who="ВИНС",cam=high(tower,V(-420,250,520),V(-330,215,380),V(0,120,0),V(0,150,0),56),say={{.6,"Знаешь, чей это город? Не мэра и не полиции."},{3.6,"Он принадлежит десяти людям."}}},
+            {at=bank,len=5.6,who="ВИНС",cam=high(bank,V(60,34,-70),V(34,22,-66),V(0,14,10),V(0,10,8),54),say={{.4,"Кассы, гонки, порт. У каждого свой кусок."}}},
+            {at=tower,len=6,who="ВИНС",cam=high(tower,V(30,5,-46),V(24,7,-40),V(0,40,0),V(0,130,0),64),say={{.4,"Наверху живёт Король."},{2.4,"Он забрал мой гараж. И твою долю тоже."}}},
+            {at=home,len=7.6,who="ВИНС",pair={v,h},cam=high(home,d*13+side*4+V(0,4.6,0),d*11.5+side*1.5+V(0,4.5,0),d*3+V(0,4,0),d*3+V(0,4,0),46),say={{.3,"Мне уже поздно лезть наверх."},{2.5,"А ты здесь никто. Номер одиннадцать."},{5,"Начни с десятого. И не останавливайся."}}},
+            {at=tower,len=3.6,title="ДЕСЯТКА",caption="СНИМИ ИХ ОДНОГО ЗА ДРУГИМ",cam=high(tower,V(-260,190,300),V(-240,200,280),V(0,150,0),V(0,150,0),50)},
+        }
+    end
+    function K.wonShots(b)
+        local cf=place(b) local function eye(a1,a2,l1,l2,fov) return function(k) return CFrame.lookAt((cf*C(lerp(a1,a2,k))).Position,(cf*C(lerp(l1,l2,k))).Position),fov end end
+        return {{at=cf.Position,len=4.6,boss=true,who=b.name,cam=eye(V(-3.6,4.6,-9.6),V(-4.6,5,-12),V(.1,4.2,-2.6),V(0,4,-2.6),44),say={{.4,b.last}}},
+            {at=cf.Position,len=4.4,boss=true,title="№"..b.no.." ВЫЧЕРКНУТ",caption=up(b.gain[3]),cam=eye(V(-16,8,-28),V(-32,22,-46),V(0,4,-2),V(0,5,0),52)}}
+    end
+    local function intro() if K.busy then return end K.busy=true film(K.introShots(),nil,function() K.busy=false if K.s then K.s.seen=true end K.fresh=os.clock()+25 if net then net:FireServer("seen") end local b=current() if b then c.say("№"..b.no.."  "..b.name,"ТРИ ДЕЛА, ПОТОМ ПОЕДИНОК  •  СПИСОК В ТЕЛЕФОНЕ",7,GOLD) end end) end
+    K.intro=intro
+    function K.meet()
+        local b=current() if K.busy or not b or K.duelling() or not Ten.done(b,K.s.m) then return end K.busy=true
+        local function go() K.busy=false K.wait=os.clock()+4 if net then net:FireServer("go") end end
+        if K.met==b.no then go() return end K.met=b.no film(K.meetShots(b),b,go)
+    end
+    -- ---------- what the server says
+    local on={} K.words=on
+    function on.state(s) local d=s.duel K.s=s K.till=d and os.clock()+d.left or nil if c.draw then c.draw() end end
+    function on.mark(i,n,of,all) local b=current() if not b then return end K.fresh=os.clock()+14 local q=b.jobs[i] c.chime()
+        if all then c.say("№"..b.no.."  "..b.name.." ЖДЁТ ВАС","ВСЕ ТРИ ДЕЛА СДЕЛАНЫ  •  ТЕПЕРЬ ПОЕДИНОК",7,GOLD) local cf=place(b) if cf then c.go({kind="mark",icon="★",name=b.name,p=cf.Position}) end
+        else c.say(n>=of and "ДЕЛО СДЕЛАНО" or up(q.word),(q.sum and cash(n).." ИЗ "..cash(of) or n.." ИЗ "..of).."  •  №"..b.no.." "..b.name,4.5,n>=of and GREEN or GOLD) end end
+    function on.duel(no) local b=current() if not b then return end c.go(nil) c.say(b.duel.word,"ВРЕМЯ ПОШЛО",5,RED) if b.duel.kind=="race" and byId[b.duel.race] then c.go({kind="mark",icon="★",name="СТАРТ",p=byId[b.duel.race].p}) end end
+    function on.again() c.say("НЕ ПЕРВЫЙ","ПОКА ИДЁТ ВРЕМЯ, МОЖНО ЕЩЁ РАЗ",4,RED) end
+    function on.no() K.wait=os.clock()+3 end
+    function on.lost(why,no) K.till=nil c.say("№"..no.." ОСТАЛСЯ НА МЕСТЕ",(why=="late" and "ВРЕМЯ ВЫШЛО" or why=="bust" and "ВАС ВЗЯЛИ" or why=="left" and "ВЫ БРОСИЛИ МАШИНУ" or "ВЫ ОТКАЗАЛИСЬ").."  •  МОЖНО ПОПРОБОВАТЬ СНОВА",6,RED) end
+    function on.won(no,pay,new)
+        local b for _,q in ipairs(Ten.list) do if q.no==no then b=q end end if not b then return end c.go(nil) K.fresh=os.clock()+30
+        task.spawn(function()
+            local t0=os.clock() repeat task.wait(.3) until street.on and not street.menu and not (G.estate and G.estate.veiled and G.estate.veiled()) and os.clock()-t0>1.6 or os.clock()-t0>14
+            K.busy=true film(K.wonShots(b),b,function() K.busy=false c.chime() c.say("№"..no.." ВЫЧЕРКНУТ  •  +"..cash(pay),(new and "ЕГО МАШИНА ТЕПЕРЬ ВАША  •  " or "")..up(b.gain[3]),8,GOLD)
+                if no==1 then task.delay(8,function() c.say("ГОРОД ВАШ","ДЕСЯТКИ БОЛЬШЕ НЕТ  •  ЕСТЬ ТОЛЬКО ВЫ",9,GOLD) end) else local n=current() if n then task.delay(8.5,function() c.say("СЛЕДУЮЩИЙ: №"..n.no.."  "..n.name,up(n.role),6,GOLD) end) end end end)
+        end)
+    end
+    task.spawn(function() net=c.store:WaitForChild("TenNet",120) K.net=net if net then net.OnClientEvent:Connect(function(op,...) if on[op] then on[op](...) end end) net:FireServer("hello") end end)
+    -- he waits there in person
+    local folder
+    local function guest()
+        local b=current() local want=b and not K.duelling() and not (G.story and G.story.playing) and Ten.done(b,K.s.m) and b or nil local cf=want and place(want) local eye=c.where()
+        if cf and flat(eye,cf.Position)>240 then want=nil end
+        if K.guest and (not want or K.guest.b~=want) then K.guest.f.model:Destroy() K.guest=nil end
+        if not want or not (G.driverPool and G.story and G.story.pose) then return end
+        if not K.guest then local l=people() local m=l[(want.who-1)%max(1,#l)+1] local f=m and G.driverPool:figure(m) if not f then return end if not folder then folder=Instance.new("Folder") folder.Name="NYDTen" folder.Parent=workspace end K.guest={b=want,f=f,t=0} end
+        local g=K.guest if g.drawn and flat(eye,cf.Position)>90 then return end g.drawn=true local t=os.clock() local near=flat(eye,cf.Position)<60
+        G.story.pose(folder,g.f,CFrame.lookAt((cf*C(0,.3,-2.6)).Position,(cf*C(0,.3,-12)).Position),near and t%7<1.8 and "wave" or "stand",nil,t)
+    end
+    local stood=0
+    function K.tick(dt)
+        if not K.s or K.busy or K.off then return end
+        guest()
+        local quiet=street.on and not street.menu and player:GetAttribute("Start")==nil and player:GetAttribute("StartFilm")==nil and not player:GetAttribute("InStore") and (player:GetAttribute("Wanted") or 0)==0 and not G.opening and not (G.life and (G.life.race or G.life.job))
+        if not K.s.seen then if quiet and G.story and G.story.film and not G.story.playing and not player:GetAttribute("InApartment") and not (G.career and G.career.state and G.career.state.arrival and not G.story.shown) then stood+=dt if stood>6 then stood=0 intro() end else stood=0 end return end
+        if quiet and not K.duelling() and os.clock()>(K.wait or 0) then local b=current() if b and Ten.done(b,K.s.m) then
+            local ch=player.Character local r=ch and ch:FindFirstChild("HumanoidRootPart") local cf=place(b) if r and cf and flat(r.Position,cf.Position)<Ten.REACH and math.abs(r.Position.Y-cf.Position.Y)<14 then K.meet() end end end
+    end
+    -- ---------- the page of the phone
+    function K.page(p,w,h,u)
+        local s=K.s if not s then u.para(p,4,10,300,40,"Список загружается…",14,0x8FA0B0) return end
+        local b=current() local dim,paper,panel=0x8FA0B0,0xF1F5FB,0x18202B
+        u.text(p,0,0,w,24,b and "ДЕСЯТКА: ВЫ №"..(11-s.n) or "ДЕСЯТКА: ГОРОД ВАШ",17,paper,Enum.TextXAlignment.Left,Enum.Font.GothamBlack)
+        local y=32
+        if b then
+            local hot=u.box(p,0,y,w,150,panel,0,16) u.box(hot,0,14,5,122,b.color,0,3)
+            u.text(hot,18,8,w-36,22,"№"..b.no.."  "..b.name,18,b.color,Enum.TextXAlignment.Left,Enum.Font.GothamBlack) u.text(hot,18,30,w-36,16,b.role,12,dim)
+            for i,q in ipairs(b.jobs) do local m=s.m[i] or 0 local ok=m>=q.n
+                u.text(hot,18,48+(i-1)*21,w-170,20,(ok and "✓  " or "•  ")..q.word,13,ok and 0x9BE36C or paper) u.text(hot,w-150,48+(i-1)*21,134,20,q.sum and cash(m).." / "..cash(q.n) or m.." / "..q.n,13,ok and 0x9BE36C or dim,Enum.TextXAlignment.Right) end
+            local all=Ten.done(b,s.m)
+            u.text(hot,18,118,w-190,22,"Награда "..cash(b.pay)..(b.keep and " + машина" or ""),13,0xF2C14E)
+            if s.duel then u.button(hot,w-160,112,146,32,"СДАТЬСЯ",12,0x5A2A2A,paper,function() if net then net:FireServer("quit") end u.close() end)
+            else u.button(hot,w-160,112,146,32,all and "К ПОЕДИНКУ" or "ПОКАЗАТЬ, ГДЕ",12,0xF2C14E,0x12161C,function()
+                local at=c.where() local to if all then local cf=place(b) to=cf and cf.Position else for i,q in ipairs(b.jobs) do if not to and (s.m[i] or 0)<q.n then to=K.near(q.k,at) end end end
+                u.close() if to then c.go({kind="mark",icon="★",name=all and b.name or "ДЕЛО",p=to}) else c.say("ПОЛУЧИТЕ ЗВЁЗДЫ И УЙДИТЕ","ЛЮБОЕ ОГРАБЛЕНИЕ ПРИВЕДЁТ ПОЛИЦИЮ",5,GOLD) end end) end
+            y+=160
+        end
+        local list=u.scroll(p,0,y,w,h-y) local k=0
+        for i=10,1,-1 do local q=Ten.list[i] local out=i<=s.n local now_=i==s.n+1 local far=i>s.n+3
+            local r=u.box(list,0,k*38,w-12,34,now_ and 0x3A2C18 or panel,out and .5 or 0,10) k+=1
+            u.text(r,12,0,44,34,"№"..q.no,14,out and dim or q.color,Enum.TextXAlignment.Left,Enum.Font.GothamBlack)
+            u.text(r,60,0,w*.46,34,far and not out and "НЕИЗВЕСТНО" or q.name,13,out and dim or paper,Enum.TextXAlignment.Left,Enum.Font.GothamBold)
+            u.text(r,w*.5,0,w*.5-26,34,out and "ВЫЧЕРКНУТ  •  "..q.gain[3] or far and "" or q.role,11,dim,Enum.TextXAlignment.Right)
+            if out then u.box(r,56,17,(utf8.len(q.name) or 8)*9,2,0xFF6A5C,.1) end
+        end
+        list.CanvasSize=UDim2.fromOffset(0,k*38) list.CanvasPosition=Vector2.new(0,b and max(0,(b.no-3)*38) or 0)
+    end
+    return K
+end
+return Ten
 ]]></ProtectedString>
         </Properties>
       </Item>
@@ -33929,7 +34367,8 @@ local rest=rigid and p.HasSkinnedMesh
         if G.LAMP[e.cat] and e.cat~="A" then p:SetAttribute("Lamp",e.cat) end
         if e.kind=="door" then table.insert(rec.doors[e.side],{part=p,cf=e.cf,size=e.size}) end
         if e.caliperCorner then calipers[#calipers+1]={part=p,cf=e.cf,corner=e.caliperCorner} end
-        p.CanQuery=true
+        -- R138: a piece nobody can hit or bump into is not kept in the engine's map of space: moving it is then almost free
+        p.CanQuery=not (e.cat=="I" or e.cat=="N" or e.cat=="U" or e.cat=="E" or e.cat=="C" or e.cat=="A" or e.kind=="helm" or e.caliperCorner~=nil or e.cat=="K" and e.size.Magnitude<3)
         p.CanCollide=e.cat=="P" or e.cat=="K" or e.cat=="X"
 p.Parent=m
         local set
@@ -33956,7 +34395,7 @@ p.Parent=m
             dress(p,e,Color3.new(1,1,1)) if e.cat=="M" then p.CastShadow=false end
             if mods and G.dressMods then G.dressMods(p,e,mods,asset) end
             p.CFrame=origin*e.cf
-            p.CanQuery=true p.CanCollide=false
+            p.CanQuery=e.cat=="T" or e==rims[corner] p.CanCollide=false
 p.Parent=m
             made[#made+1]={part=p,cf=e.cf,size=e.size or p.Size,corner=corner}
             if e~=rims[corner] and e.cat~="T" then rec.far=rec.far or {} rec.far[#rec.far+1]={p,2} end
@@ -44287,7 +44726,14 @@ pilotX,pilotZ=v.x,v.z
         -- An unrendered neighbour included in the expanded planner also needs a fresh
         -- logical position. Beyond that envelope the original coarse updates remain.
         local fineRadius2=math.max(990,self.planRadius or 800)^2
-        for _,a in ipairs(self.cars) do
+        -- R138: forty actors were thought through in every frame, though only a dozen of them have a body one can see. Those without one take
+        -- their turn every third frame, with the time of all three.
+        local step=dt self.turn=((self.turn or 0)+1)%3
+        for i_,a in ipairs(self.cars) do
+            dt=step
+            if a.obj or a.kind==9 or a.free or a.wreck or self.test or garage or self.strict or self.time<(self.fill or 0) then if a.owed then dt=math.min(.3,step+a.owed) a.owed=nil end
+            elseif i_%3~=self.turn then a.owed=(a.owed or 0)+step continue
+            else dt=math.min(.3,step+(a.owed or 0)) a.owed=nil end
             local ax,az=a.x,a.z
             if a.free and ax then ax,az=ax-(a.free.mx or 0),az-(a.free.mz or 0) end
             local wasFar=ax and (ax-v.x)^2+(az-v.z)^2>fineRadius2 and not a.obj
@@ -44455,6 +44901,7 @@ a.driverFrame=at moved=true
 if G.driverPool and a.driverFrame then G.driverPool:pose(a,a.driverFrame,dt,G.quality,moved,dist)end
             end
         end
+        dt=step
         if not self.test and not garage and self.time>self.send then
             self.send=self.time+.115
             local tilt=v.tumble and not self.realCar and Roll.pack(v.tumble.frame,v.yaw) or nil -- R80: friends see how it rolls
@@ -47603,10 +48050,12 @@ function Economy.add(p,amount,reason)
         if p.Parent then Atelier.foot:FireClient(p,"note","НОВИЧОК: ОПЛАТА ВДВОЕ, +$"..more..(pr.life.help>0 and "  •  ОСТАЛОСЬ $"..pr.life.help or "  •  ДАЛЬШЕ САМИ")) end
     end
     if amount>0 and Atelier.trade then amount=math.floor(amount*Atelier.trade.boost(reason)) end -- R100: the event of the half hour
+    if amount>0 and Atelier.ten then amount=math.floor(amount*Atelier.ten.boost(p,reason)) end -- R138: what the beaten ones of THE TEN left behind
     pr.cash=math.clamp(math.floor(pr.cash+amount),0,1e9)
     pr.rev=(pr.rev or 0)+1
     dirty[p]=true publish(p)
     if amount>0 and Atelier.season then local ok,err=pcall(Atelier.season.earned,p,amount,reason) if not ok then warn("[NYD] season: "..tostring(err)) end end -- R114
+    if amount>0 and Atelier.ten then local kind=(reason=="swat" or reason=="bounty") and "arrest" or Atelier.ten.CRIME[reason] and reason if kind then local ok,err=pcall(Atelier.ten.event,p,kind,amount) if not ok then warn("[NYD] ten: "..tostring(err)) end end end -- R138
     if Atelier.career and amount>0 and (reason=="robbery" or reason=="tide_vault") then Atelier.career.event(p,reason=="robbery" and reason or "vault",amount) end -- R55
     return pr.cash
 end
@@ -47741,7 +48190,7 @@ net.OnServerEvent:Connect(function(p,x,y,z,b,g,index,paint,damage,tilt)
         if type(y)=="table" and #perfQueue<200 then
             local function num(k) return type(y[k])=="number" and math.clamp(y[k],0,100000) or 0 end
             table.insert(perfQueue,{t=os.time(),v=game.PlaceVersion,fps=num("fps"),low=num("low"),mem=num("mem"),q=num("q"),
-                touch=y.touch==true,h=num("h"),car=type(y.car)=="string" and y.car:sub(1,20) or "",foot=y.foot==true,x=type(y.x)=="number" and y.x==y.x and math.clamp(y.x,-20000,20000) or 0,z=type(y.z)=="number" and y.z==y.z and math.clamp(y.z,-20000,20000) or 0,slow=type(y.slow)=="string" and y.slow:sub(1,90) or nil,n=#Players:GetPlayers(),sv=math.floor(serverPace*10)/10,part=(function() local o={} if type(y.part)=="table" then for _,k in ipairs({"tex","mesh","inst","lua","snd","phy","script","gui","ping","kin","kout","cpu","gpu","draw","shad","tri","beat"}) do local w=y.part[k] if type(w)=="number" and w==w then o[k]=math.floor(math.clamp(w,0,100000)) end end end return o end)()})
+                touch=y.touch==true,h=num("h"),car=type(y.car)=="string" and y.car:sub(1,20) or "",foot=y.foot==true,x=type(y.x)=="number" and y.x==y.x and math.clamp(y.x,-20000,20000) or 0,z=type(y.z)=="number" and y.z==y.z and math.clamp(y.z,-20000,20000) or 0,slow=type(y.slow)=="string" and y.slow:sub(1,90) or nil,n=#Players:GetPlayers(),sv=math.floor(serverPace*10)/10,part=(function() local o={} if type(y.part)=="table" then for _,k in ipairs({"tex","mesh","inst","lua","snd","phy","script","gui","ping","kin","kout","cpu","gpu","draw","shad","tri","beat","long","lua1","luaw","star"}) do local w=y.part[k] if type(w)=="number" and w==w then o[k]=math.floor(math.clamp(w,0,100000)) end end end return o end)()})
         end
         return
     end
@@ -47803,7 +48252,7 @@ local collisionAt,earnWindow={},{}
 local function stars(p) return math.clamp(p:GetAttribute("Wanted") or 0,0,5) end
 -- R55: after a new star witnesses report for some seconds where the suspect is; the search starts only after that
 local SEARCH_GRACE=22 -- R133: 12; the first car needs longer to arrive
-local function searchTime(n,p) return (14+7*n)*(p and p:GetAttribute("Masked") and .66 or 1) end -- masked faces are looked for less long
+local function searchTime(n,p) return (14+7*n)*(p and p:GetAttribute("Masked") and .66 or 1)*(p and Atelier.ten and Atelier.ten.boost(p,"search") or 1) end -- masked faces are looked for less long
 local function setStars(p,n)
     n=math.clamp(math.floor(n),0,5)
     local old=stars(p)
@@ -47836,7 +48285,7 @@ local function bust(p,kind,who)
     bustAt[p]=os.clock()
     p:SetAttribute("Getaway",nil) p:SetAttribute("NYDOwnDriving",nil)
     local cash=Economy.get(p)
-    local fine=kind=="blown" and 0 or math.floor(cash*.1) -- blown up by somebody: no fine
+    local fine=kind=="blown" and 0 or math.floor(cash*.1*(Atelier.ten and Atelier.ten.boost(p,"fine") or 1)) -- blown up by somebody: no fine
     local officer=Atelier.swat~=nil and Atelier.swat.on[p]~=nil local soft=Atelier.start~=nil and Atelier.start.caught(p) if officer or soft then fine=0 end officer=officer or soft -- R104: the squad pays for its own
     if Atelier.swat and Atelier.jail and not officer then local ok,sec,why,by=pcall(Atelier.swat.term,p,kind) if ok and sec then Atelier.jail.sentence(p,sec,why,by) end end
     if fine>0 then Economy.spend(p,fine,kind) end
@@ -48641,6 +49090,20 @@ do
             give=function(p,id,pos,yaw) return Atelier.estate and Atelier.estate.give(p,id,pos,yaw) end,park=function(p) Atelier.estate.enter(p,p:GetAttribute("Home") or "studio","park") end,home=function(p) Atelier.estate.arrive(p) end,
             gate=function(p) local E=require(store:WaitForChild("Estate")) local id=p:GetAttribute("Home") or "studio" for _,f in ipairs(R.flats) do if f.id==id then return (E.curb(R,E.gate(f),f)) end end end,
             pay=function(p,sum,why) return Economy.add(p,sum,why) end,setStars=setStars,funnel=Atelier.funnel})
+        -- R138: THE TEN and the cash machines
+        local TenM=require(store:WaitForChild("Ten")) local spots=require(store:WaitForChild("Life")).spots(R) local EstateM=require(store:WaitForChild("Estate"))
+        Atelier.ten=TenM.server({R=R,store=store,spots=spots,players=function() return Players:GetPlayers() end,life=function(p) local pr=profile[p] if not pr then return end if type(pr.life)~="table" then pr.life={} end return pr.life end,
+            touch=function(p) local pr=profile[p] if pr then pr.rev=(pr.rev or 0)+1 dirty[p]=true end end,pay=function(p,sum,why) return Economy.add(p,sum,why) end,stars=stars,setStars=setStars,rootOf=rootOf,carAt=carAt,
+            give=function(p,id,pos,yaw) return Atelier.estate and Atelier.estate.give(p,id,pos,yaw) end,curb=function(cf) return EstateM.curb(R,cf) end,park=function(p) Atelier.estate.enter(p,p:GetAttribute("Home") or "studio","park") end,
+            gate=function(p) local id=p:GetAttribute("Home") or "studio" for _,f in ipairs(R.flats) do if f.id==id then return (EstateM.curb(R,EstateM.gate(f),f)) end end end,
+            own=function(p,id) local pr=profile[p] if not pr or pr.readOnly or pr.owned[id] then return false end pr.owned[id]=true pr.rev=(pr.rev or 0)+1 dirty[p]=true publish(p) return true end,
+            starting=function(p) return Atelier.start~=nil and Atelier.start.on[p]~=nil end,crown=function(p) p:SetAttribute("Crown",true) end,
+            mates=function(p) local g=p:GetAttribute("Gang") local a=rootOf(p) local out={} if not g or not a then return out end local at=not p:GetAttribute("OnFoot") and carAt[p] or a.Position
+                for _,q in ipairs(Players:GetPlayers()) do if q~=p and q:GetAttribute("Gang")==g then local b=rootOf(q) local to=b and (not q:GetAttribute("OnFoot") and carAt[q] or b.Position) if to and (to-at).Magnitude<420 then out[#out+1]=q end end end return out end})
+        Atelier.ten.CRIME=TenM.CRIME
+        local career=Atelier.career if career then local was=career.event career.event=function(p,kind,a,b,...)
+            if kind=="race" then Atelier.ten.event(p,"race",0,{id=a,place=b}) elseif kind=="jump" then Atelier.ten.event(p,"jump",0) elseif kind=="bust" then Atelier.ten.bust(p) end return was(p,kind,a,b,...) end end
+        Atelier.atm=require(store:WaitForChild("Atm")).server({R=R,store=store,rootOf=rootOf,carAt=carAt,pay=function(p,sum,why) return Economy.add(p,sum,why) end,crime=function(p) Wanted.add(p,1,"atm") end,note=function(p,t) footRemote:FireClient(p,"note",t) end})
     end)
     if not ok then warn("[NYD] start: "..tostring(err)) end
 end
@@ -50447,7 +50910,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-18) versionTag.TextSize=9 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R137" versionTag.Parent=hud
+versionTag.Text="NYD R138" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -51262,7 +51725,7 @@ local function render(delta)
     if G.trade then G.safe("trade",G.trade.tick,math.min(delta,.1)) end
     if G.gangs then G.safe("gangs",G.gangs.tick,math.min(delta,.1)) end
     if G.swat then G.safe("swat",G.swat.tick,math.min(delta,.1)) end if G.jail then G.safe("jail",G.jail.tick,camera.CFrame.Position,math.min(delta,.1)) end
-    if G.start then G.safe("start",G.start.tick,math.min(delta,.1)) end
+    if G.start then G.safe("start",G.start.tick,math.min(delta,.1)) end if G.ten then G.safe("ten",G.ten.tick,math.min(delta,.1)) end
     if G.gold then G.safe("gold",G.gold.tick,camera.CFrame.Position,math.min(delta,.1)) end
     if G.market then G.safe("market",G.market.tick,math.min(delta,.1)) end
     if G.cannon then G.safe("cannon",G.cannon.tick,math.min(delta,.1)) end
@@ -51383,7 +51846,7 @@ local function render(delta)
     if not (garage and G.studio) then near,contact=G.safe("traffic",flow.update,flow,v,dt,garage,D,index,palette[paint]) near=near or 0 end
     if not garage then
         if v.serial>0 and rig.serial~=v.serial then
-            mix:hit(v.hit.force,v.hit)
+            mix:hit(v.hit.force,v.hit) if G.atm then G.safe("atm",G.atm.ram,v,v.hit.force) end
             rig:pose(C(v.x,v.y+.027,v.z)*A(0,-v.yaw,0),v.pitch,v.roll,v.steer,v.spin,v.bob)
             G.safe("strike",effects.strike,effects,rig,v,D) rig.serial=v.serial
             if v.crashComplete then
@@ -51640,6 +52103,10 @@ do local ok,res=pcall(function() return module("Garage").client({G=G,R=R,player=
     bay=function(f,k) local E=module("Estate") return E.room(f)*E.bay(k) end}) end) if ok then G.garage=res else warn("[NYD] garage: "..tostring(res)) end end -- R116
 do local ok,res=pcall(function() return module("Burglar").client({Atlas=module("Atlas"),G=G,R=R,player=player,street=street,Park=module("LunaPark"),Rooms=module("Rooms"),Peds=module("Peds"),store=root,input=input,say=function(a,b,s,k) if street.on then arms.say(a,b,s,k) else ui:message(b and a.."  •  "..b or a,s or 3,now) end end,chime=function() mix:chime() end,go=function(q) if G.life then pcall(G.life.go,q,q~=nil) end end,
     carPos=function() if player:GetAttribute("NoCar") then return nil end return Vector3.new(v.x,v.y or 0,v.z),v.yaw end,fences=(function() local t={} for _,s in ipairs(module("Life").spots(R)) do if s.kind=="fence" then t[#t+1]=s.p end end return t end)()}) end) if ok then G.burglar=res else warn("[NYD] burglar: "..tostring(res)) end end -- R108
+-- R138: THE TEN (the thread of the whole game) and the cash machines
+do local ok,res=pcall(function() return module("Atm").client({G=G,R=R,store=root,player=player,sound=function(at,how) mix.crash(how=="ram" and "h" or "l",.8,1.05,at) mix.crash("d",.5,1.1,at) end}) end) if ok then G.atm=res else warn("[NYD] cash machines: "..tostring(res)) end end
+do local ok,res=pcall(function() return module("Ten").client({G=G,R=R,palette=palette,player=player,street=street,ui=ui,store=root,Motors=Motors,spots=module("Life").spots(R),say=function(a,b,s,k) if street.on then arms.say(a,b,s,k) else ui:message(b and a.."  •  "..b or a,s or 3,now) end end,chime=function() mix:chime() end,go=function(q) if G.life then pcall(G.life.go,q,q~=nil) end end,
+    where=function() local _,r=character() return street.on and r and r.Position or v and Vector3.new(v.x,v.y or 0,v.z) or Vector3.new(R.origin,0,0) end,slow=function() return v~=nil and math.abs(v.speed)<6 end,draw=function() if G.career and G.career.tenDraw then G.career.tenDraw() end end}) end) if ok then G.ten=res else warn("[NYD] the ten: "..tostring(res)) end end
 do local ok,res=pcall(function() return module("Start").client({veil=function(on,t,s) if G.estate then G.estate.veil(on,t,s) end end,G=G,R=R,player=player,street=street,ui=ui,store=root,input=input,say=function(a,b,s,k) if street.on then arms.say(a,b,s,k) else ui:message(b and a.."  •  "..b or a,s or 3,now) end end,chime=function() mix:chime() end,go=function(q) if G.life then pcall(G.life.go,q,q~=nil) end end,ask=G.ask2,
     car=function() return not garage and not visiting and not G.limbo and not street.on and v or nil end}) end) if ok then G.start=res else warn("[NYD] start: "..tostring(res)) end end -- R105
 do local ok,res=pcall(function() return module("Gold").client({G=G,R=R,D=D,player=player,street=street,flow=flow,store=root,scene=scene,Chase=module("Chase"),say=function(a,b,s,k) if street.on then arms.say(a,b,s,k) else ui:message(b and a.."  •  "..b or a,s or 3,now) end end,row=function(t) if G.gangs then G.gangs.row(t) end end,chime=function() mix:chime() end,
@@ -51708,7 +52175,7 @@ G.stow()
 render(1/12)
 -- R84: a passenger is put into his seat before the camera of Roblox looks for him, or the picture trembles at speed
 run:BindToRenderStep("NYDRide",Enum.RenderPriority.Camera.Value-1,function(dt) if G.ride and street.ride then G.rideDone=true G.safe("ride",G.ride.tick,math.min(dt,.1)) end end)
-run:BindToRenderStep("NewYorkDrive",Enum.RenderPriority.Camera.Value+2,function(dt) render(dt) if G.boom then G.boom.tick(math.min(dt,.1)) end end)
+run:BindToRenderStep("NewYorkDrive",Enum.RenderPriority.Camera.Value+2,function(dt) local t_=os.clock() render(dt) t_=os.clock()-t_ G.frameCost=(G.frameCost or 0)+t_ G.frameCount=(G.frameCount or 0)+1 if t_>(G.frameWorst or 0) then G.frameWorst=t_ end if G.boom then G.boom.tick(math.min(dt,.1)) end end)
 function G.saveLook() if G.stolen then return end if G.estateNet and spec and not spec.hidden then G.estateNet:FireServer("look",spec.id,paint,G.rims or 1) end end
 player:GetAttributeChangedSignal("NoCar"):Connect(function() if player:GetAttribute("NoCar") and not garage then G.stow() end end)
 task.spawn(function()
@@ -51830,6 +52297,7 @@ task.spawn(function()
             end
             local cam=workspace.CurrentCamera
             -- R96: the way to the server and what the device is busy with: ping, traffic of the net, processor, picture, drawing calls
+            do local long=0 for _,d in ipairs(frames) do if d>.05 then long+=1 end end part.long=long part.lua1=math.floor((G.frameCost or 0)/math.max(1,G.frameCount or 1)*10000) part.luaw=math.floor((G.frameWorst or 0)*1000) part.star=player:GetAttribute("Wanted") or 0 G.frameCost,G.frameCount,G.frameWorst=0,0,0 end -- R138: long frames, our own part of a frame (mean in .1 ms, worst in ms)
             pcall(function() part.ping=math.floor(player:GetNetworkPing()*1000) end)
             local stats=game:GetService("Stats")
             for k,q in pairs({kin={"DataReceiveKbps",1},kout={"DataSendKbps",1},cpu={"RenderCPUFrameTime",10000},gpu={"RenderGPUFrameTime",10000},draw={"SceneDrawcallCount",1},shad={"ShadowsDrawcallCount",1},tri={"SceneTriangleCount",.001},beat={"HeartbeatTime",10000}}) do
@@ -51920,6 +52388,12 @@ print("[NYD] Ready",#R.edges,"road segments",#Motors,"cars")
       </Item>
     </Item>
   </Item>
+
+
+
+
+
+
 
 
 

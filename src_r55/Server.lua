@@ -561,10 +561,12 @@ function Economy.add(p,amount,reason)
         if p.Parent then Atelier.foot:FireClient(p,"note","НОВИЧОК: ОПЛАТА ВДВОЕ, +$"..more..(pr.life.help>0 and "  •  ОСТАЛОСЬ $"..pr.life.help or "  •  ДАЛЬШЕ САМИ")) end
     end
     if amount>0 and Atelier.trade then amount=math.floor(amount*Atelier.trade.boost(reason)) end -- R100: the event of the half hour
+    if amount>0 and Atelier.ten then amount=math.floor(amount*Atelier.ten.boost(p,reason)) end -- R138: what the beaten ones of THE TEN left behind
     pr.cash=math.clamp(math.floor(pr.cash+amount),0,1e9)
     pr.rev=(pr.rev or 0)+1
     dirty[p]=true publish(p)
     if amount>0 and Atelier.season then local ok,err=pcall(Atelier.season.earned,p,amount,reason) if not ok then warn("[NYD] season: "..tostring(err)) end end -- R114
+    if amount>0 and Atelier.ten then local kind=(reason=="swat" or reason=="bounty") and "arrest" or Atelier.ten.CRIME[reason] and reason if kind then local ok,err=pcall(Atelier.ten.event,p,kind,amount) if not ok then warn("[NYD] ten: "..tostring(err)) end end end -- R138
     if Atelier.career and amount>0 and (reason=="robbery" or reason=="tide_vault") then Atelier.career.event(p,reason=="robbery" and reason or "vault",amount) end -- R55
     return pr.cash
 end
@@ -699,7 +701,7 @@ net.OnServerEvent:Connect(function(p,x,y,z,b,g,index,paint,damage,tilt)
         if type(y)=="table" and #perfQueue<200 then
             local function num(k) return type(y[k])=="number" and math.clamp(y[k],0,100000) or 0 end
             table.insert(perfQueue,{t=os.time(),v=game.PlaceVersion,fps=num("fps"),low=num("low"),mem=num("mem"),q=num("q"),
-                touch=y.touch==true,h=num("h"),car=type(y.car)=="string" and y.car:sub(1,20) or "",foot=y.foot==true,x=type(y.x)=="number" and y.x==y.x and math.clamp(y.x,-20000,20000) or 0,z=type(y.z)=="number" and y.z==y.z and math.clamp(y.z,-20000,20000) or 0,slow=type(y.slow)=="string" and y.slow:sub(1,90) or nil,n=#Players:GetPlayers(),sv=math.floor(serverPace*10)/10,part=(function() local o={} if type(y.part)=="table" then for _,k in ipairs({"tex","mesh","inst","lua","snd","phy","script","gui","ping","kin","kout","cpu","gpu","draw","shad","tri","beat"}) do local w=y.part[k] if type(w)=="number" and w==w then o[k]=math.floor(math.clamp(w,0,100000)) end end end return o end)()})
+                touch=y.touch==true,h=num("h"),car=type(y.car)=="string" and y.car:sub(1,20) or "",foot=y.foot==true,x=type(y.x)=="number" and y.x==y.x and math.clamp(y.x,-20000,20000) or 0,z=type(y.z)=="number" and y.z==y.z and math.clamp(y.z,-20000,20000) or 0,slow=type(y.slow)=="string" and y.slow:sub(1,90) or nil,n=#Players:GetPlayers(),sv=math.floor(serverPace*10)/10,part=(function() local o={} if type(y.part)=="table" then for _,k in ipairs({"tex","mesh","inst","lua","snd","phy","script","gui","ping","kin","kout","cpu","gpu","draw","shad","tri","beat","long","lua1","luaw","star"}) do local w=y.part[k] if type(w)=="number" and w==w then o[k]=math.floor(math.clamp(w,0,100000)) end end end return o end)()})
         end
         return
     end
@@ -761,7 +763,7 @@ local collisionAt,earnWindow={},{}
 local function stars(p) return math.clamp(p:GetAttribute("Wanted") or 0,0,5) end
 -- R55: after a new star witnesses report for some seconds where the suspect is; the search starts only after that
 local SEARCH_GRACE=22 -- R133: 12; the first car needs longer to arrive
-local function searchTime(n,p) return (14+7*n)*(p and p:GetAttribute("Masked") and .66 or 1) end -- masked faces are looked for less long
+local function searchTime(n,p) return (14+7*n)*(p and p:GetAttribute("Masked") and .66 or 1)*(p and Atelier.ten and Atelier.ten.boost(p,"search") or 1) end -- masked faces are looked for less long
 local function setStars(p,n)
     n=math.clamp(math.floor(n),0,5)
     local old=stars(p)
@@ -794,7 +796,7 @@ local function bust(p,kind,who)
     bustAt[p]=os.clock()
     p:SetAttribute("Getaway",nil) p:SetAttribute("NYDOwnDriving",nil)
     local cash=Economy.get(p)
-    local fine=kind=="blown" and 0 or math.floor(cash*.1) -- blown up by somebody: no fine
+    local fine=kind=="blown" and 0 or math.floor(cash*.1*(Atelier.ten and Atelier.ten.boost(p,"fine") or 1)) -- blown up by somebody: no fine
     local officer=Atelier.swat~=nil and Atelier.swat.on[p]~=nil local soft=Atelier.start~=nil and Atelier.start.caught(p) if officer or soft then fine=0 end officer=officer or soft -- R104: the squad pays for its own
     if Atelier.swat and Atelier.jail and not officer then local ok,sec,why,by=pcall(Atelier.swat.term,p,kind) if ok and sec then Atelier.jail.sentence(p,sec,why,by) end end
     if fine>0 then Economy.spend(p,fine,kind) end
@@ -1599,6 +1601,20 @@ do
             give=function(p,id,pos,yaw) return Atelier.estate and Atelier.estate.give(p,id,pos,yaw) end,park=function(p) Atelier.estate.enter(p,p:GetAttribute("Home") or "studio","park") end,home=function(p) Atelier.estate.arrive(p) end,
             gate=function(p) local E=require(store:WaitForChild("Estate")) local id=p:GetAttribute("Home") or "studio" for _,f in ipairs(R.flats) do if f.id==id then return (E.curb(R,E.gate(f),f)) end end end,
             pay=function(p,sum,why) return Economy.add(p,sum,why) end,setStars=setStars,funnel=Atelier.funnel})
+        -- R138: THE TEN and the cash machines
+        local TenM=require(store:WaitForChild("Ten")) local spots=require(store:WaitForChild("Life")).spots(R) local EstateM=require(store:WaitForChild("Estate"))
+        Atelier.ten=TenM.server({R=R,store=store,spots=spots,players=function() return Players:GetPlayers() end,life=function(p) local pr=profile[p] if not pr then return end if type(pr.life)~="table" then pr.life={} end return pr.life end,
+            touch=function(p) local pr=profile[p] if pr then pr.rev=(pr.rev or 0)+1 dirty[p]=true end end,pay=function(p,sum,why) return Economy.add(p,sum,why) end,stars=stars,setStars=setStars,rootOf=rootOf,carAt=carAt,
+            give=function(p,id,pos,yaw) return Atelier.estate and Atelier.estate.give(p,id,pos,yaw) end,curb=function(cf) return EstateM.curb(R,cf) end,park=function(p) Atelier.estate.enter(p,p:GetAttribute("Home") or "studio","park") end,
+            gate=function(p) local id=p:GetAttribute("Home") or "studio" for _,f in ipairs(R.flats) do if f.id==id then return (EstateM.curb(R,EstateM.gate(f),f)) end end end,
+            own=function(p,id) local pr=profile[p] if not pr or pr.readOnly or pr.owned[id] then return false end pr.owned[id]=true pr.rev=(pr.rev or 0)+1 dirty[p]=true publish(p) return true end,
+            starting=function(p) return Atelier.start~=nil and Atelier.start.on[p]~=nil end,crown=function(p) p:SetAttribute("Crown",true) end,
+            mates=function(p) local g=p:GetAttribute("Gang") local a=rootOf(p) local out={} if not g or not a then return out end local at=not p:GetAttribute("OnFoot") and carAt[p] or a.Position
+                for _,q in ipairs(Players:GetPlayers()) do if q~=p and q:GetAttribute("Gang")==g then local b=rootOf(q) local to=b and (not q:GetAttribute("OnFoot") and carAt[q] or b.Position) if to and (to-at).Magnitude<420 then out[#out+1]=q end end end return out end})
+        Atelier.ten.CRIME=TenM.CRIME
+        local career=Atelier.career if career then local was=career.event career.event=function(p,kind,a,b,...)
+            if kind=="race" then Atelier.ten.event(p,"race",0,{id=a,place=b}) elseif kind=="jump" then Atelier.ten.event(p,"jump",0) elseif kind=="bust" then Atelier.ten.bust(p) end return was(p,kind,a,b,...) end end
+        Atelier.atm=require(store:WaitForChild("Atm")).server({R=R,store=store,rootOf=rootOf,carAt=carAt,pay=function(p,sum,why) return Economy.add(p,sum,why) end,crime=function(p) Wanted.add(p,1,"atm") end,note=function(p,t) footRemote:FireClient(p,"note",t) end})
     end)
     if not ok then warn("[NYD] start: "..tostring(err)) end
 end
