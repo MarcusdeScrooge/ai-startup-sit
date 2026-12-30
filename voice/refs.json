@@ -1,0 +1,18 @@
+{
+ "big": {
+  "match": 1.0,
+  "pitch": 111
+ },
+ "reef": {
+  "match": 1.0,
+  "pitch": 93
+ },
+ "holt": {
+  "match": 1.0,
+  "pitch": 102
+ },
+ "cross": {
+  "match": 1.0,
+  "pitch": 88
+ }
+}
