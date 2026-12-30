@@ -1,0 +1,62 @@
+{
+ "vince": {
+  "match": 1.0,
+  "pitch": 110
+ },
+ "big": {
+  "match": 1.0,
+  "pitch": 231
+ },
+ "voss": {
+  "match": 1.0,
+  "pitch": 258
+ },
+ "shadow": {
+  "match": 1.0,
+  "pitch": 102
+ },
+ "mask": {
+  "match": 1.0,
+  "pitch": 312
+ },
+ "tommy": {
+  "match": 1.0,
+  "pitch": 174
+ },
+ "lu": {
+  "match": 1.0,
+  "pitch": 207
+ },
+ "klaxon": {
+  "match": 0.993,
+  "pitch": 251
+ },
+ "gus": {
+  "match": 1.0,
+  "pitch": 130
+ },
+ "blik": {
+  "match": 1.0,
+  "pitch": 231
+ },
+ "reef": {
+  "match": 1.0,
+  "pitch": 255
+ },
+ "neon": {
+  "match": 1.0,
+  "pitch": 193
+ },
+ "holt": {
+  "match": 0.932,
+  "pitch": 250
+ },
+ "cross": {
+  "match": 1.0,
+  "pitch": 221
+ },
+ "king": {
+  "match": 1.0,
+  "pitch": 109
+ }
+}
