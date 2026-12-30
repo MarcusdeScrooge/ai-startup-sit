@@ -104,7 +104,7 @@ function Life.spots(R)
         elseif poi.icon=="Б" then add("bank","bank","TIDE BANK","Дело для двоих. Начните у Тени на чёрном рынке",poi.p) end
     end
     add("aurora","food","AURORA","Ресторан в башне: столики у окна, аквариум, рояль. Место, где собираются. Вход пешком",R.aurora.door*V(0,0,-6))
-    for _,site in ipairs(R.boutiques) do add("boutique_"..site.boutique,"style",site.name,site.boutique=="relic" and "Готика, кожа и серебро. Вход пешком" or "Часы: от стальных до золотых. Вход пешком",site.frame*V(0,0,-6)) end
+    for _,site in ipairs(R.boutiques) do add("boutique_"..site.boutique,"style",site.name,site.boutique=="relic" and "Готика, кожа и серебро. Вход пешком" or site.boutique=="crowe" and "Костюмы, смокинги, шляпы. Как у боссов. Вход пешком" or "Часы: от стальных до золотых. Вход пешком",site.frame*V(0,0,-6)) end
     for _,d in ipairs(R.dealers) do local g=R.greens[d.lot] add("dealer_"..d.id,"dealer",d.name,d.desc,V(X+g[1]+34,0,(g[2]+g[4])/2),{dealer=d}) end
     for _,site in ipairs(R.stores) do add("store"..site.id,"store",site.name,(site.kind=="credit" or site.kind=="trust") and (site.kind=="trust" and "Крупный банк: четыре охранника" or "Небольшой банк: двое охранников") or site.label..". Касса, перекус",site.frame*V(0,0,-6),{shop=site.kind}) end
     local function wall(x,z,turn) return C(X+x,0,z)*A(0,turn*pi/2,0) end

@@ -2,47 +2,48 @@
 -- no game. So there are no lists: Vince calls, there is one job, it is done with the hands (a fight, a stolen car, a race), then away from the
 -- police and paid. A beaten one leaves money, a favour for ever and his place. Kept in pr.life.ten = {n = beaten, m (old), seen, king}.
 local Ten={}
+local Cast=require(script.Parent:WaitForChild("Cast")) -- R144: how they look
 local V,C,A=Vector3.new,CFrame.new,CFrame.Angles
 local floor,min,max,pi=math.floor,math.min,math.max,math.pi
 -- kinds of a job: hit (him and his guards, then away from the police), car (bring his car home with the police behind you), race (win it)
 Ten.list={ -- from the last to the first
-    {no=10,name="ТОММИ ШНУРОК",role="перекупает краденое",at="dealer_yard",who=3,color=0xE3A81C,car="treff",keep=true,pay=3000,
+    {no=10,name="ТОММИ ШНУРОК",role="перекупает краденое",at="dealer_yard",who=3,cast="Tommy",color=0xE3A81C,car="treff",keep=true,pay=3000,
         duel={kind="hit",men=2,look="thug",guns={"pistol"},stars=2,time=720,word="РАЗБЕРИТЕСЬ С ТОММИ"},
         say={"Это ты вычистил кассу на моей улице? Милый почерк.","Ребята, покажите ему выход."},call="Томми продаёт наши тачки и не делится. Съезди, объясни.",
         gain={"fence",1.10,"Скупщик платит на 10 % больше"},last="Машину я и так хотел менять."},
-    {no=9,name="МАДАМ ЛУ",role="держит все кассы Шестой авеню",at="store6",who=8,color=0xC2436B,car="miravo",pay=5000,
+    {no=9,name="МАДАМ ЛУ",role="держит все кассы Шестой авеню",at="store6",who=8,cast="Lou",color=0xC2436B,car="miravo",pay=5000,
         duel={kind="car",stars=2,time=240,word="УГОНИТЕ МАШИНУ МАДАМ ЛУ НА БАЗУ"},
         say={"Двенадцать магазинов платят мне за тишину. А ты шумишь.","Мою машину? С места не тронешься."},call="Лу любит свою машину больше людей. Пригони её к нам.",
         gain={"robbery",1.15,"Кассы дают на 15 % больше"},last="Ладно. Хоть кто-то работает руками."},
-    {no=8,name="БРАТ КЛАКСОН",role="король ночных гонок",at="race1",who=5,color=0xE0622E,car="skyr",pay=7000,
+    {no=8,name="БРАТ КЛАКСОН",role="король ночных гонок",at="race1",who=5,cast="Klaxon",color=0xE0622E,car="skyr",pay=7000,
         duel={kind="race",race="race1",time=600,word="ВЫИГРАЙТЕ ГОНКУ НА ТАЙМС-СКВЕР"},
         say={"На Таймс-сквер есть одно правило: первым приезжаю я.","Становись на линию. Проиграешь, будешь мыть мне диски."},call="Клаксон при всех сказал, что он быстрее тебя.",
         gain={"race",1.15,"Призы гонок на 15 % больше"},last="Мне просто светофор не понравился."},
-    {no=7,name="САПЁР ГАС",role="у него своя полиция",at="shop1",who=2,color=0x6B705C,car="rampart",pay=10000,
+    {no=7,name="САПЁР ГАС",role="у него своя полиция",at="shop1",who=2,cast="Gus",color=0x6B705C,car="rampart",pay=10000,
         duel={kind="hit",men=3,look="guard",guns={"pistol","shotgun"},stars=3,time=720,word="РАЗБЕРИТЕСЬ С САПЁРОМ"},
         say={"Один мой звонок, и за тобой едет полгорода.","Я уже позвонил."},call="Гас сдаёт наших полиции. Пора ему замолчать.",
         gain={"search",.85,"Полиция теряет вас быстрее на 15 %"},last="Перезвоню им, скажу, что ошибся номером."},
-    {no=6,name="ГОСПОЖА БЛИК",role="у неё всё, что пропало из домов",at="store3",who=10,color=0x9A62D6,car="suprema",pay=14000,
+    {no=6,name="ГОСПОЖА БЛИК",role="у неё всё, что пропало из домов",at="store3",who=10,cast="Blik",color=0x9A62D6,car="suprema",pay=14000,
         duel={kind="car",stars=3,time=240,word="УГОНИТЕ ЕЁ МАШИНУ НА БАЗУ"},
         say={"Серьги твоей соседки давно лежат у меня.","Камни в багажнике. Провезёшь мимо постов, и я ухожу."},call="У Блик полный багажник чужих камней. Пригони его.",
         gain={"burglary",1.15,"Добыча из домов дороже на 15 %"},last="Оставлю себе только те, что поменьше."},
-    {no=5,name="КАПИТАН РИФ",role="порт и всё, что плывёт ночью",at="fence1",who=6,color=0x3E7FB8,car="gelande",pay=20000,
+    {no=5,name="КАПИТАН РИФ",role="порт и всё, что плывёт ночью",at="fence1",who=6,cast="Rif",color=0x3E7FB8,car="gelande",pay=20000,
         duel={kind="hit",men=4,look="thug",guns={"rifle","shotgun","pistol"},stars=3,time=720,word="РАЗБЕРИТЕСЬ С КАПИТАНОМ"},
         say={"Через мой пирс идёт всё, у чего нет документов.","Кроме тебя. Ты дальше пирса не пройдёшь."},call="Риф закрыл нам порт. У охраны автоматы, готовься.",
         gain={"fine",.5,"Штраф при аресте вдвое меньше"},last="Море большое. Найду другой пирс."},
-    {no=4,name="НЕОН",role="ей платят все клубы",at="aurora",who=12,color=0x2FD0C8,car="aervelto",pay=28000,
+    {no=4,name="НЕОН",role="ей платят все клубы",at="aurora",who=12,cast="Neon",color=0x2FD0C8,car="aervelto",pay=28000,
         duel={kind="race",race="race3",time=720,word="ВЫИГРАЙТЕ «БОЛЬШОЙ КРУГ»"},
         say={"Этот город красив только на скорости. Остальное реклама.","Большой круг. Без отговорок."},call="Неон ставит город на «Большой круг». Забери у неё город.",
         gain={"paycheck",2,"Зарплата города вдвое больше"},last="Красиво едешь. Почти как я."},
-    {no=3,name="ГЕНЕРАЛ ХОЛТ",role="его броневики возят чужие деньги",at="arms",who=4,color=0x7B8794,car="kaban",pay=40000,
+    {no=3,name="ГЕНЕРАЛ ХОЛТ",role="его броневики возят чужие деньги",at="arms",who=4,cast="Holt",color=0x7B8794,car="kaban",pay=40000,
         duel={kind="hit",men=5,look="armor",guns={"rifle","rifle","shotgun"},stars=4,time=780,word="РАЗБЕРИТЕСЬ С ГЕНЕРАЛОМ"},
         say={"Тридцать лет службы. Таких, как ты, я видел сотни.","Огонь!"},call="Холт это уже армия. Возьми броню и друзей.",
         gain={"atm",1.25,"Банкоматы дают на 25 % больше"},last="Отставить. Пусть идёт."},
-    {no=2,name="МИСТЕР КРОСС",role="считает деньги Короля",at="bank",who=7,color=0xC39A45,car="regent",pay=60000,
+    {no=2,name="МИСТЕР КРОСС",role="считает деньги Короля",at="bank",who=7,cast="Cross",color=0xC39A45,car="regent",pay=60000,
         duel={kind="car",stars=4,time=270,word="УГОНИТЕ ЕГО МАШИНУ С КНИГАМИ"},
         say={"Ты стоишь ровно столько, сколько о тебе знают. Я знаю всё.","Книги Короля в моей машине. Возьмёшь, и он тебя заметит."},call="У Кросса в машине вся бухгалтерия Короля. Укради её.",
         gain={"crime",1.10,"Все дела приносят на 10 % больше"},last="Дебет с кредитом сошлись. Не в мою пользу."},
-    {no=1,name="КОРОЛЬ",role="город принадлежит ему",at="home_parktower",who=1,color=0xF2C14E,car="sovereign",keep=true,pay=150000,
+    {no=1,name="КОРОЛЬ",role="город принадлежит ему",at="home_parktower",who=1,cast="King",color=0xF2C14E,car="sovereign",keep=true,pay=150000,
         duel={kind="hit",men=6,look="body",guns={"rifle","rifle","shotgun","pistol"},stars=5,time=900,word="КОРОЛЬ. ПОСЛЕДНИЙ"},
         say={"Одиннадцатый. В гараже твоего друга теперь прачечная.","Дальше этой двери ещё никто не прошёл."},call="Это он. Король. Другого звонка не будет.",
         gain={"crime",1.15,"Корона: все дела приносят ещё на 15 % больше"},last="Окна выходят на парк. Поливай цветы."},
@@ -115,7 +116,7 @@ function Ten.server(c)
         if q.kind=="hit" then
             local g=S.hits[b.no] if g and (g.gone or g.over) then g=nil end
             if not g then
-                local posts={{cf=cf*C(0,3.4,-2.6),gun=q.guns[1],look=b.no==1 and "body" or q.look}} for i=1,q.men do local side=i%2==0 and 1 or -1 posts[i+1]={cf=cf*C(side*(3.4+2.6*floor((i+1)/2)),3.4,-3.4-(i%3)*1.6),gun=q.guns[(i-1)%#q.guns+1],look=q.look} end
+                local posts={{cf=cf*C(0,3.4,-2.6),gun=q.guns[1],look="body",who=b.cast}} for i=1,q.men do local side=i%2==0 and 1 or -1 posts[i+1]={cf=cf*C(side*(3.4+2.6*floor((i+1)/2)),3.4,-3.4-(i%3)*1.6),gun=q.guns[(i-1)%#q.guns+1],look=q.look} end
                 g=c.guard({at=cf.Position+V(0,3,0),posts=posts,reach=13,hear=90,cap=max(1,q.stars-1),stars=0,near=420,once=true,tag="",look=q.look,onDown=function(g_,a)
                     if a.i~=1 then return end g_.over=true for p_,e in pairs(S.duel) do if e.g==g_ and not e.down then e.down=now() c.setStars(p_,max(c.stars(p_),q.stars)) tell(p_,"down",b.no) S.push(p_) end end end})
                 g.boss=b S.hits[b.no]=g
@@ -192,7 +193,7 @@ function Ten.client(c)
         local boss,hero,vince,car,cf local over=false local o={amb=b and ({fence1="sea",arms="block",dealer_yard="block"})[b.at] or "street",score="dread"}
         o.start=function(set) o.set=set
             hero=copy(player.Character) or people()[2] and G.driverPool:figure(people()[2]) local cast=game:GetService("ReplicatedStorage"):FindFirstChild("NYDCast") local v=cast and cast:FindFirstChild("Vince") vince=v and G.driverPool:figure(v)
-            if b then local l=people() local m=l[(b.who-1)%max(1,#l)+1] boss=m and G.driverPool:figure(m) cf=place(b)
+            if b then local l=people() local m=Cast.find(b.cast) or l[(b.who-1)%max(1,#l)+1] boss=m and G.driverPool:figure(m) cf=place(b)
                 local spec for _,m_ in ipairs(c.Motors) do if m_.id==b.car then spec=m_ end end if spec and G.trafficModel3 then o.build=function() local paint=c.palette[spec.color] or 0x15171C car=G.trafficModel3(spec.asset.."_v3",paint) or G.trafficModel3(spec.asset.."_t3",paint) end o.build() end end end
         o.frame=function(s,t)
             local function put(f,at,look,pose,n) if f and at then G.story.stand(f,CFrame.lookAt(at,V(look.X,at.Y,look.Z)),pose or "stand",n,t) end end
@@ -261,7 +262,7 @@ function Ten.client(c)
         if cf and flat(eye,cf.Position)>240 then want=nil end
         if K.guest and (not want or K.guest.b~=want) then K.guest.f.model:Destroy() K.guest=nil end
         if not want or not (G.driverPool and G.story and G.story.pose) then return end
-        if not K.guest then local l=people() local m=l[(want.who-1)%max(1,#l)+1] local f=m and G.driverPool:figure(m) if not f then return end if not folder then folder=Instance.new("Folder") folder.Name="NYDTen" folder.Parent=workspace end K.guest={b=want,f=f,t=0} end
+        if not K.guest then local l=people() local m=Cast.find(want.cast) if not m then return end local f=m and G.driverPool:figure(m) if not f then return end if not folder then folder=Instance.new("Folder") folder.Name="NYDTen" folder.Parent=workspace end K.guest={b=want,f=f,t=0} end
         local g=K.guest if g.drawn and flat(eye,cf.Position)>90 then return end g.drawn=true local t=os.clock() local near=flat(eye,cf.Position)<60
         G.story.pose(folder,g.f,CFrame.lookAt((cf*C(0,.3,-2.6)).Position,(cf*C(0,.3,-12)).Position),near and t%7<1.8 and "wave" or "stand",nil,t)
     end

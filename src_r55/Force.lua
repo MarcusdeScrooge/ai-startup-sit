@@ -61,7 +61,7 @@ Force.looks={
     army={health=195,vest=0x4A4F36,cloth=0x565C40,legs=0x4B5138,helmet=0x434A31,mask=0x5A5F45,tag="АРМИЯ"},
     dealer={health=100,cloth=0x2B2D33,legs=0x1C1E22,helmet=0x17181B,mask=0x17181B,tag=""},
     thug={health=105,cloth=0x6B2A26,legs=0x23262C,mask=0x1B1D21,plain=true,tag=""}, -- R90: people of the districts
-    body={health=240,cloth=0x1C1F25,legs=0x15171B,plain=true,suit=true,tag=""}, -- R91: a bodyguard in a dark suit
+    body={health=240,cloth=0x1C1F25,legs=0x15171B,plain=true,suit=true,wear="tux",tag=""}, -- R91: a bodyguard in a dark suit
     guard={health=130,vest=0x1C2A44,cloth=0x55606B,legs=0x23272D,helmet=nil,tag="ОХРАНА"},
 }
 Force.assets={{"r73_swat",116201699153782},{"r73_cash",88635211915267},{"r68_air",91848249559964},{"r68_tank",107129880071659},{"r68_vest",140471389148059}}
@@ -535,11 +535,12 @@ function Force.equip(a,gun,store)
     kit.Name="Service" kit.Parent=a.m a.kit=kit
 end
 local function hx(n) return rgb(math.floor(n/65536)%256,math.floor(n/256)%256,n%256) end
-function Force.outfit(m,look) -- the same figure as a patrol officer, a man in a vest, SWAT or a soldier
+function Force.outfit(m,look,who) -- who: somebody of module Cast (R144), in his own suit. The rest: the same figure as a patrol officer, a man in a vest, SWAT or a soldier
     local q=Force.looks[look] or Force.looks.police
     local h=m:FindFirstChildOfClass("Humanoid") if h then h.MaxHealth=q.health h.Health=q.health end
     m:SetAttribute("Look",look)
-    if not q.cloth then return q end
+    if not q.cloth and not who then return q end
+    if who then q=Force.looks.body end
     local cloth,legs=hx(q.cloth),hx(q.legs)
     local b=m:FindFirstChildOfClass("BodyColors")
     if b then b.TorsoColor3=cloth b.LeftArmColor3=cloth b.RightArmColor3=cloth b.LeftLegColor3=legs b.RightLegColor3=legs end
@@ -555,11 +556,15 @@ function Force.outfit(m,look) -- the same figure as a patrol officer, a man in a
         elseif p.Name=="Badge" and (q.helmet or q.plain) then p.Transparency=1
         elseif p.Name=="Tag" then local g=p:FindFirstChildOfClass("SurfaceGui") local t=g and g:FindFirstChildOfClass("TextLabel") if t then t.Text=q.tag end p.Color=legs end
     end
+    local Cast=require(script.Parent.Cast) local face=who and Cast.byId[who] local dressed=Cast.dress(m,face and face.suit or q.wear or "")
+    if dressed then for _,n in ipairs({"Belt","Tag"}) do local p=m:FindFirstChild(n) if p then p.Transparency=1 end end end
+    if face then m:SetAttribute("Cast",who) if b then b.HeadColor3=hx(face.skin) end local hd=m:FindFirstChild("Head") if hd then hd.Color=hx(face.skin) end pcall(Cast.adorn,m,face,require(script.Parent.Boutique),true) end
     if q.suit and m:FindFirstChild("UpperTorso") and m:FindFirstChild("Head") then -- R91: white shirt, tie, lapels, dark glasses
         local function bit(to,x,y,z,w,h,d,color,turn,mat) local p=Instance.new("Part") p.Name="Suit" p.Size=V(w,h,d) p.Color=hx(color) p.Material=mat or Enum.Material.Fabric p.CanCollide=false p.CanTouch=false p.CanQuery=false p.Massless=true p.CastShadow=false p.TopSurface=Enum.SurfaceType.Smooth p.BottomSurface=Enum.SurfaceType.Smooth
             p.CFrame=to.CFrame*C(x,y,z)*A(0,0,turn or 0) p.Parent=m local j=Instance.new("WeldConstraint") j.Part0=to j.Part1=p j.Parent=p end
         local u,h_=m.UpperTorso,m.Head local z,top=-u.Size.Z/2,u.Size.Y/2
-        bit(u,0,top-.46,z-.005,.44,.9,.03,0xF2F3F5) bit(u,0,top-.5,z-.025,.13,.86,.03,0x5E1220) for _,s in ipairs({-1,1}) do bit(u,s*.23,top-.5,z-.03,.2,1.04,.05,0x111317,s*.26) end bit(u,.52,top-.42,z-.012,.3,.07,.03,0xF2F3F5)
+        if not dressed then bit(u,0,top-.46,z-.005,.44,.9,.03,0xF2F3F5) bit(u,0,top-.5,z-.025,.13,.86,.03,0x5E1220) for _,s in ipairs({-1,1}) do bit(u,s*.23,top-.5,z-.03,.2,1.04,.05,0x111317,s*.26) end bit(u,.52,top-.42,z-.012,.3,.07,.03,0xF2F3F5) end
+        if face and face.glasses then return q end
         local e=-math.min(h_.Size.Z,1.2)/2 bit(h_,0,.14,e-.05,1.04,.07,.05,0x0B0C0E,0,Enum.Material.SmoothPlastic) for _,s in ipairs({-1,1}) do bit(h_,s*.26,.09,e-.05,.42,.24,.06,0x0B0C0E,0,Enum.Material.Glass) bit(h_,s*.6,.14,e+.32,.04,.07,.74,0x0B0C0E,0,Enum.Material.SmoothPlastic) end
     end
     if q.mask then

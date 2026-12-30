@@ -83,6 +83,7 @@ for i,lot in ipairs(NY.patrolLots) do
 end
 print("[NYD] building walls",walls)
 
+task.spawn(function() require(store:WaitForChild("Cast")).prepare(require(store:WaitForChild("Boutique"))) end) -- R144: Vince and the others in their suits
 task.spawn(function() require(store:WaitForChild("Peds")).prepare() end)
 task.spawn(function() require(script.Parent:WaitForChild("Cops")).start(store) end)
 require(script.Parent:WaitForChild("Teller")).start(store)

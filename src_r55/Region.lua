@@ -320,7 +320,8 @@ boutique(47,198,814,1,"relic","STERLING SAINTS",104,{44,17.5,30})
 boutique(48,198,950,1,"time","CORONEX",76,{42,13.5,28})
 pinNY("Coral Bay","ИСТ-РИВЕР","Пляж, отели, гидроциклы и автосходка",3560,890,90)
 pinNY("Apex Island","ГУДЗОН","Автодром: круг на время, стант-арена и драг-полоса",-3470,1850,270)
-R.salons[3]={lot=145,boutique="palisade",name="PALISADE",front=CFrame.new(-10256,0,1127.4)*TURN,room=CFrame.new(-10287,63,1172)*TURN,inner={38,13,27}}
+boutique(52,198,1520,1,"crowe","CARDINAL & CROWE",104,{42,14,30}) -- R144: suits
+R.salons[#R.salons+1]={lot=145,boutique="palisade",name="PALISADE",front=CFrame.new(-10256,0,1127.4)*TURN,room=CFrame.new(-10287,63,1172)*TURN,inner={38,13,27}}
 
 -- R49 apartments. Every flat is a real storey of a real building: Midtown leaves that storey of the tower open and the
 -- server builds the flat into it (nothing floats above a roof any more). turn: which side of the tower the panorama

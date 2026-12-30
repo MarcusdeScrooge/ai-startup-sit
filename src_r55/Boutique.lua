@@ -5,11 +5,13 @@ local B={}
 local C,V,A=CFrame.new,Vector3.new,CFrame.Angles
 local M=Enum.Material
 local function rgb(h) return Color3.fromRGB(math.floor(h/65536)%256,math.floor(h/256)%256,h%256) end
+local Cast=require(script.Parent:WaitForChild("Cast"))
 -- Reviewed Marine and Meridian replacements only; OLD rejected watch assets are never loaded.
 -- Each new macro/world pair stays unavailable until both model IDs are moderated.
-B.ASSETS={{"fashion_watch_marine",87686666163449},{"fashion_watch_marine_world",99108649850205},{"fashion_watch_meridian",104899584219549},{"fashion_watch_meridian_world",85385592071178},{"r87_wear",95197593769464}}
+B.ASSETS={{"fashion_watch_marine",87686666163449},{"fashion_watch_marine_world",99108649850205},{"fashion_watch_meridian",104899584219549},{"fashion_watch_meridian_world",85385592071178},{"r87_wear",95197593769464},Cast.KIT}
 -- pictures: clothes drawn by tools/fashion/clothes.py, dials and bezels by tools/fashion/dials.py
 B.TEXTURES={relic_knit=80787026568986,relic_jacket=86727358786661,relic_ivory=71235982658522,relic_scarlet=75600946098564,relic_jeans=101724284126310,relic_trouser=74875885529885,relic_wash=126356621415932,look_1_1=121830025860509,look_1_2=128130907731187,look_1_3=103431012643364,look_1_4=81936460414274,look_1_5=109036623625898,look_1_6=71208045949174,look_1_7=138806520710593,look_2_1=85766668678142,look_2_2=93480787744183,look_2_3=70660813461126,look_2_4=81569455896405}
+for id,s in pairs(Cast.SUITS) do B.TEXTURES["crowe_"..id]=s[1] B.TEXTURES["crowe_"..id.."_p"]=s[2] end -- R144: jackets and trousers of CARDINAL & CROWE
 B.DIALS={marine_black={77714604925699},cavalier={136902492867534},marine_royal={121603986141102},marine_gold={125700739898036},vertige={130235215828532,107975349724357},gmt_night={120777828050409,71147630363330},gmt_gold={92006763104019,75894704947135},frost={118828190536495,125125762945695}}
 B.loadedTextures={}
 B.texturesPending=0
@@ -28,7 +30,7 @@ end
 -- gear: the place in the wardrobe where the save keeps the things of PALISADE (pr.owned, pr.gear). Sold since R31: ids and prices stay.
 B.ITEMS={}
 local function add(shop,house,slot,list)
-    for _,q in ipairs(list) do B.ITEMS[#B.ITEMS+1]={id=q[1],shop=shop,slot=slot,title=house.." / "..q[2],desc=q[3],price=q[4],color=q[5],sign=q[6],frame=q[7],gear=shop=="palisade" and ({shirt="style1",pants="style2",cap="style3",glasses="style4"})[slot] or nil} end
+    for _,q in ipairs(list) do B.ITEMS[#B.ITEMS+1]={id=q[1],shop=shop,slot=slot,title=house.." / "..q[2],desc=q[3],price=q[4],color=q[5],sign=q[6],frame=q[7],pair=q.pair,hidden=q.hidden,hat=q.hat,gear=shop=="palisade" and ({shirt="style1",pants="style2",cap="style3",glasses="style4"})[slot] or nil} end
 end
 local SAINTS,PALISADE,CORONEX="STERLING SAINTS","PALISADE","CORONEX"
 add("relic",SAINTS,"shirt",{{"relic_ivory","Лонгслив Chapel","Кремовый лонгслив: старые буквы, круг из крестов, кресты по рукавам",2800},{"relic_knit","Худи Nocturne","Чёрное худи, большой крест на спине, серебряные кресты по рукавам",4200},
@@ -45,11 +47,22 @@ add("palisade",PALISADE,"shirt",{{"look_1_6","Футболка Cliffs","Бела
 add("palisade",PALISADE,"pants",{{"look_2_2","Брюки Графит","Тонкая полоска, чёрные туфли",350},{"look_2_4","Спортивные Side","Чёрные с лампасом",380},{"look_2_1","Карго Песок","Накладные карманы, белые кроссовки",450},{"look_2_3","Деним Индиго","Джинсы с подворотом, коралловые кроссовки",550}})
 add("palisade",PALISADE,"cap",{{"look_3_1","Кепка Коралл","Шесть клиньев, буква P",240,0xE36151,0xF5EFE2},{"look_3_2","Кепка Молоко","Шесть клиньев, буква P",240,0xECE7DA,0xE36151},{"look_3_3","Кепка Тень","Чёрная, знак в тон",300,0x191C24,0x4A505E}})
 add("palisade",PALISADE,"glasses",{{"look_4_1","Очки Дым","Чёрная оправа, дымчатые стёкла",320,0x3A4252},{"look_4_2","Очки Янтарь","Чёрная оправа, янтарные стёкла",420,0x9B5736}})
+-- R144: a suit is one purchase: the jacket stands in the list, its trousers go with it (pair) and are not listed (hidden)
+local CROWE="CARDINAL & CROWE"
+for _,q in ipairs({{"graphite","Костюм «Графит»","Тонкая меловая полоска, бордовый галстук",24000},{"midnight","Костюм «Полночь»","Тёмно-синий, чёрная рубашка без галстука. Такой носит Винс",32000},{"check","Костюм «Клетка»","Коричневая шерсть в клетку, рыжие туфли. Любимый у Косты",38000},{"chester","Тройка «Честер»","Серая тройка, жилет и цепочка для часов. Как у мистера Кросса",55000},
+    {"tux","Смокинг","Чёрный, атласные лацканы, бабочка",75000},{"marine","Двубортный «Адмирал»","Золотые пуговицы, якорь, белые брюки. Как у капитана Рифа",85000},{"ivory","Белый смокинг","Слоновая кость, чёрные лацканы, роза в петлице",95000},{"don","Двубортный «Дон»","Чёрный в широкую полоску, белый галстук. Как у Бига",140000},
+    {"violet","Костюм «Аметист»","Фиолетовый шёлк, золотая брошь. Как у госпожи Блик",160000},{"velvet","Бархатный смокинг","Бордовый бархат, чёрный атлас. Как у мадам Лу",190000},{"neon","Костюм «Неон»","Чёрный со светящимся кантом. Как у Неон",220000},{"general","Мундир «Генерал»","Эполеты, ремни, орденские планки. Как у генерала Холта",260000},{"royal","Костюм «Корона»","Золотой узор по чёрному шёлку. Такой носит Король",500000}}) do
+    add("crowe",CROWE,"shirt",{{"crowe_"..q[1],q[2],q[3],q[4],pair="crowe_"..q[1].."_p"}})
+    add("crowe",CROWE,"pants",{{"crowe_"..q[1].."_p",q[2],q[3],q[4],hidden=true}})
+end
+add("crowe",CROWE,"cap",{{"crowe_fedora","Шляпа «Ночная»","Чёрный фетр, бордовая лента",4500,0x1B1C21,0x7A1626,hat=true},{"crowe_fedora_sand","Шляпа «Песок»","Светлый фетр, чёрная лента",4800,0xC9B08A,0x1B1C21,hat=true},{"crowe_fedora_white","Шляпа «Белая»","Белый фетр, чёрная лента",6500,0xEFEAE0,0x17181C,hat=true}})
+add("crowe",CROWE,"glasses",{{"crowe_glasses","Очки «Босс»","Золотая оправа, чёрные стёкла",3800,0x0B0C0E,nil,0xE2B65A},{"crowe_glasses_smoke","Очки «Архив»","Серебряная оправа, дымчатые стёкла",3200,0x59616D,nil,0xC4C8CF}})
 B.byID={}
 for _,i in ipairs(B.ITEMS) do B.byID[i.id]=i end
 -- the figures on the plinths of the rooms (marks look1..3 of the room): real avatars in real clothes
 B.LOOKS={
     relic={{"relic_knit","relic_jeans","relic_chain"},{"relic_jacket","relic_wash","relic_glasses"},{"relic_ivory","relic_trouser","relic_cap"}},
+    crowe={{"crowe_ivory","crowe_ivory_p"},{"crowe_don","crowe_don_p"},{"crowe_royal","crowe_royal_p"}},
     palisade={{"look_1_5","look_2_4","look_3_3"},{"look_1_4","look_2_3","look_4_2"},{"look_1_3","look_2_1","look_3_2"}},
 }
 local cached=setmetatable({},{__mode="k"})
@@ -84,6 +97,12 @@ function B.wearSource()
     return ref and ref.Size.X>0 and src or nil,ref
 end
 function B.accessory(parent,body,item,attach)
+    if item.hat then -- a hat of felt from the kit of the story
+        local src,ref=Cast.kit() local h=body and body:FindFirstChild("Head") if not src or not h then return end
+        local at,size=Cast.head(h) if h.Size.Y<h.Size.X*1.25 then at,size=h.CFrame,h.Size*1.02 end
+        for _,a in ipairs(body:GetChildren()) do if a:IsA("Accessory") and a.AccessoryType==Enum.AccessoryType.Hair then size*=1.1 break end end
+        Cast.pieces(parent,src,ref,h,at,size,{H=item.color,J=item.sign},not attach) return
+    end
     local src,ref=B.wearSource() local base=body and (item.slot=="chain" and (body:FindFirstChild("UpperTorso") or body:FindFirstChild("Torso")) or item.slot~="chain" and body:FindFirstChild("Head"))
     if not src or not base then return end
     local k,turn,cap=.2/ref.Size.X,A(0,math.pi,0),item.slot=="cap"
@@ -104,9 +123,10 @@ function B.accessory(parent,body,item,attach)
     end
 end
 function B.available(i)
+    if i.hat then return Cast.kit()~=nil end
     if PIECES[i.slot] then return B.wearSource()~=nil end
     if i.slot=="watch" then return B.watchData(i.id)~=nil and B.watchData(i.id,true)~=nil end
-    return B.loadedTextures[i.id]==true
+    return B.loadedTextures[i.id]==true and (not i.pair or B.loadedTextures[i.pair]==true)
 end
 -- Explicit asset check: the actual ShirtTemplate/PantsTemplate (not just a positive numeric ID).
 -- Run only on the four owned texture images, in parallel, outside joining/remote invocations.
@@ -209,6 +229,7 @@ B.GEAR={shirt="style1",pants="style2",cap="style3",glasses="style4"}
 function B.has(pr,i) if i.gear then return pr.owned[i.id]==true end return B.state(pr).owned[i.id]==true end
 function B.worn(pr,i) if i.gear then return pr.gear[i.gear]==i.id end return B.state(pr).equipped[i.slot]==i.id end
 function B.put(pr,i,on)
+    if i.pair then local q=B.byID[i.pair] if on then B.state(pr).owned[q.id]=true B.put(pr,q,true) elseif B.worn(pr,q) then B.put(pr,q,false) end end
     local s=B.state(pr)
     if i.gear then pr.gear[i.gear]=on and i.id or nil if on and s.equipped[i.slot] then s.equipped[i.slot]=nil end
     else s.equipped[i.slot]=on and i.id or nil if on and B.GEAR[i.slot] then pr.gear[B.GEAR[i.slot]]=nil end end
@@ -369,12 +390,12 @@ function B.server(ctx)
     local function siteFor(id) for _,s in ipairs(ctx.R.salons) do if s.boutique==id then return s end end end
     local function catalogue(pr,site)
         local items={} local moreSoon=false
-        for _,i in ipairs(B.ITEMS) do if i.shop==site.boutique then
+        for _,i in ipairs(B.ITEMS) do if i.shop==site.boutique and not i.hidden then
             local available,owned=B.available(i),B.has(pr,i)
             -- A wristwatch never appears here until BOTH reviewed sources are approved and loaded.
             -- Historic ownership/equip metadata remains in the save, but no rejected label leaks.
             if available or i.slot~="watch" and owned then
-                items[#items+1]={id=i.id,slot=i.slot,title=i.title,desc=i.desc,price=i.price,color=i.color,owned=owned,active=B.worn(pr,i),available=available}
+                items[#items+1]={id=i.id,slot=i.slot,title=i.title,desc=i.desc,price=i.price,color=i.color,pair=i.pair,owned=owned,active=B.worn(pr,i),available=available}
             elseif i.slot=="watch" then moreSoon=true end
         end end
         return {items=items,title=site.name,shop=site.boutique,cash=pr.cash,temporary=pr.readOnly==true,moreSoon=moreSoon}
@@ -392,7 +413,7 @@ function B.server(ctx)
             return catalogue(pr,site)
         end
         if type(id)~="string" or #id>32 then return nil end
-        local item=B.byID[id] if not item or item.shop~=shop then return nil end
+        local item=B.byID[id] if not item or item.shop~=shop or item.hidden then return nil end
         if op~="buy" and op~="equip" and op~="remove" then return nil end
         local now=os.clock() if now-(last[p] or -10)<.2 then return "wait" end last[p]=now
         if pr.readOnly then asked[p]=nil return "temporary" end
@@ -457,7 +478,7 @@ function B.server(ctx)
             local clerk=src:Clone() clerk.Name="Продавец" local h=clerk:FindFirstChildOfClass("Humanoid") if not h then return end
             h.DisplayDistanceType=Enum.HumanoidDisplayDistanceType.None h.MaxHealth=1e9 h.Health=1e9 clerk.HumanoidRootPart.Anchored=true
             clerk:PivotTo(Rooms.mark("room_"..key,site.room,"clerk"))
-            for _,id in ipairs(key=="relic" and {"relic_scarlet","relic_trouser","relic_chain"} or key=="palisade" and {"look_1_6","look_2_3","look_3_1"} or {}) do local i=B.byID[id]
+            for _,id in ipairs(key=="relic" and {"relic_scarlet","relic_trouser","relic_chain"} or key=="palisade" and {"look_1_6","look_2_3","look_3_1"} or key=="crowe" and {"crowe_chester","crowe_chester_p"} or {}) do local i=B.byID[id]
                 if PIECES[i.slot] then B.accessory(clerk,clerk,i,true) else textile(clerk,i.slot,id) end
             end
             clerk.Parent=model
@@ -614,8 +635,10 @@ function B.client(ctx)
     local LOOK={
         relic={base=0x111216,panel=0x1C1D23,on=0x33353F,ink=0xF1F2F5,sub=0x9A9DA8,accent=0xD3D6DC,press=0x15161B,view=0x2A2B33,font=Enum.Font.GrenzeGotisch,size=31,name="Sterling Saints"},
         time={base=0x10211B,panel=0x19312A,on=0x2A4B40,ink=0xF7F0E1,sub=0xA6B5A9,accent=0xE0BB74,press=0x14211B,view=0x24332D,font=Enum.Font.Bodoni,size=29},
+        crowe={base=0x12231C,panel=0x1B3229,on=0x2F5243,ink=0xF6EFDF,sub=0xA9B8AC,accent=0xE0BD74,press=0x14211B,view=0x2A3C33,font=Enum.Font.Bodoni,size=24},
         palisade={base=0xF5EDE0,panel=0xE8DDCB,on=0xF6B69F,ink=0x24262A,sub=0x73695D,accent=0xDF5B39,press=0xFFF6E9,view=0xD5CCBD,font=Enum.Font.GothamBlack,size=24},
     }
+    local NAMES={crowe={shirt="Костюмы",cap="Шляпы"}}
     local TABS={shirt="Верх",pants="Низ",cap="Кепки",glasses="Очки",chain="Цепи",watch="Часы"}
     local tab
     local function dollars(n) local t=tostring(math.floor(n)):reverse():gsub("(%d%d%d)","%1,"):reverse():gsub("^,","") return "$"..t end
@@ -665,7 +688,7 @@ function B.client(ctx)
         end
         local rx,rw=portrait and 16 or vx+2,portrait and W-32 or vw-4 local ny=vy+vh+6 -- the thing itself: name, price, words
         if #slots>1 then local w=(lw-30-(#slots-1)*5)/#slots for n,slot in ipairs(slots) do
-            local b=button(frame,"Tab_"..slot,TABS[slot] or slot,12+(n-1)*(w+5),ty,w,34,slot==tab and T.accent or T.panel,slot==tab and T.press or T.ink,13)
+            local b=button(frame,"Tab_"..slot,NAMES[data.shop] and NAMES[data.shop][slot] or TABS[slot] or slot,12+(n-1)*(w+5),ty,w,34,slot==tab and T.accent or T.panel,slot==tab and T.press or T.ink,13)
             b.Activated:Connect(function() if tab==slot then return end tab=slot for q,i in ipairs(data.items) do if i.slot==slot then selected=q break end end clearConfirmation() notice="" draw() end)
         end end
         local list=box(frame,"Catalogue",12,ly,lw-24,lh,nil,"ScrollingFrame") list.ScrollBarThickness=3 list.ScrollBarImageColor3=rgb(T.sub) list.ScrollingDirection=Enum.ScrollingDirection.Y list.Active=true
@@ -682,7 +705,7 @@ function B.client(ctx)
         local view=box(frame,"Preview",vx,vy,vw,vh,T.view,"ViewportFrame",12) view.ClipsDescendants=true
         view.Ambient=rgb(0xC9C6C0) view.LightColor=rgb(0xFFF6E5) view.LightDirection=V(-.6,-1,-.8)
         local cam=Instance.new("Camera") cam.FieldOfView=35 cam.Parent=view view.CurrentCamera=cam
-        local model,full,angle=nil,false,math.pi-.1
+        local model,full,angle=nil,item.pair~=nil,math.pi-.1
         local function rotate(delta)
             if not model then return end angle+=delta
             local size=view.AbsoluteSize local cf=B.previewCamera(B.previewPoints(model,item.slot,full),angle,size.X>4 and size.Y>4 and size.X/size.Y or vw/vh)
@@ -698,9 +721,9 @@ function B.client(ctx)
                     if obj:IsA("LuaSourceContainer") or obj:IsA("Tool") or obj.Name=="NYDStyle" then obj:Destroy()
                     elseif obj:IsA("BasePart") then obj.Anchored=true obj.CanCollide=false end
                 end
-                for _,obj in ipairs(rig:GetChildren()) do if obj:IsA("Accessory") and occludes(obj,item.slot=="shirt",item.slot=="pants") then obj:Destroy() end end
+                for _,obj in ipairs(rig:GetChildren()) do if obj:IsA("Accessory") and occludes(obj,item.slot=="shirt",item.slot=="pants" or item.pair~=nil) then obj:Destroy() end end
                 rig:PivotTo(C()) rig.Parent=world model=rig
-                if item.slot=="shirt" or item.slot=="pants" then textile(rig,item.slot,item.id) else B.accessory(rig,rig,item) end
+                if item.slot=="shirt" or item.slot=="pants" then textile(rig,item.slot,item.id) if item.pair then textile(rig,"pants",item.pair) end else B.accessory(rig,rig,B.byID[item.id] or item) end
             end
         end
         if not model then write(view,"Empty","Модель ещё загружается",0,vh/2-14,vw,28,T.ink,15,nil,Enum.TextXAlignment.Center)
@@ -711,7 +734,7 @@ function B.client(ctx)
             left.Activated:Connect(function() rotate(-.5) end)
             right.Activated:Connect(function() rotate(.5) end)
             if item.slot~="watch" then
-                local mode=button(controls,"PreviewMode","ОБРАЗ",vw/2-52,2,104,44,T.base,T.ink,13) mode.BackgroundTransparency=.25
+                local mode=button(controls,"PreviewMode",full and "ДЕТАЛИ" or "ОБРАЗ",vw/2-52,2,104,44,T.base,T.ink,13) mode.BackgroundTransparency=.25
                 modeToggle=function() full=not full mode.Text=full and "ДЕТАЛИ" or "ОБРАЗ" rotate(0) end
                 mode.Activated:Connect(modeToggle)
             end

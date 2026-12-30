@@ -172,4 +172,4 @@ def aurora():
     doors(r, O.at(0, .05, ZW+.1), 6.2, 9.4, seen(OUT+'aurora.png', (1100, 100, 1560, 560)), 'steel', BR, BR, bars=2)
     r.mark('door', O([0, 5, ZW+1.8])); r.mark('out', O([0, 3.4, 9.])); r.solid(O.at(0, 7, ZW+.2), 7.4, 14, .5); [r.solid(O.at(sx*6.6, 6.6, -.4), 6., 13.2, 2.4) for sx in (-1, 1)]; r.solid(O.at(0, 11.4, 2.7), 9.4, 1.5, 6.4)
     finish(r, 'front_aurora', [((0, 6, 26), (0, 7, 0), 62), ((-9, 5.6, 15), (0, 6.4, 0), 66), ((5, 5.5, 13), (0, 7, 0), 66), ((0, 5, 9), (0, 7.6, 0), 80)], dens=24, pages=3)
-globals()[sys.argv[1]]()
+if __name__ == "__main__": globals()[sys.argv[1]]()

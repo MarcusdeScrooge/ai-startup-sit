@@ -7037,7 +7037,7 @@ do
         local mdl=assert(folder:FindFirstChild("Boutique_"..site.boutique)) local prompt=assert(mdl:FindFirstChild("BoutiqueCounter",true))
         prompts[prompt](me) task.wait(.5) frames(4)
         local ui=assert(pg:FindFirstChild("NYDBoutique"),"real preview screen unavailable") local shell=ui:FindFirstChild("Boutique")
-        for _,id in ipairs(site.boutique=="relic" and {"relic_knit","relic_jeans"} or {"cavalier","vertige"}) do
+        for _,id in ipairs(site.boutique=="relic" and {"relic_knit","relic_jeans"} or site.boutique=="crowe" and {} or {"cavalier","vertige"}) do
           assert(gp.select(id),"actual product not found "..id) task.wait(.12) frames(2)
           shell=assert(ui:FindFirstChild("Boutique"))
           local view=assert(shell:FindFirstChild("Preview")) local ctl=assert(shell:FindFirstChild("PreviewControls")) local a=view.Size.X.Offset/view.Size.Y.Offset
@@ -7178,7 +7178,7 @@ do
   guard("boutiqueclothes",function()
     local B=module("Boutique")
     local pr=H.profile[me] assert(pr and not pr.readOnly,"profile unavailable")
-    assert(#R.boutiques==2 and #R.stores==11,"boutique accidentally registered as robbery target")
+    assert(#R.boutiques==3 and #R.stores==11,"boutique accidentally registered as robbery target")
     local folder=workspace:FindFirstChild("NYDBoutiques") assert(folder,"missing boutiques")
     local relic=R.boutiques[1]
     local function pos(s) return (s.room*CFrame.new(0,3.2,-5)).Position end
@@ -9736,10 +9736,10 @@ local flat=0
       local figs=0 t=os.clock() while figs<#(B.LOOKS[key] or {}) and os.clock()-t<40 do figs=0 for _,w in ipairs(m:GetChildren()) do if w.Name:find("^Lookbook_") then figs+=1 end end task.wait(.3) end assert(figs==#(B.LOOKS[key] or {}),"figures "..figs)
       -- the counter opens the catalogue; every thing is bought, worn, shown
       ch:PivotTo(site.room*CFrame.new(0,3.2,-5.4)) live_(.3) local count,spent=0,0 pr.cash=2000000 player:SetAttribute("Cash",2000000) task.wait(.4)
-      local shopItems={} for _,i in ipairs(B.ITEMS) do if i.shop==key then shopItems[#shopItems+1]=i if i.gear then pr.owned[i.id]=nil if pr.gear[i.gear]==i.id then pr.gear[i.gear]=nil end else local s=B.state(pr) s.owned[i.id]=nil if s.equipped[i.slot]==i.id then s.equipped[i.slot]=nil end end end end
+      local shopItems={} for _,i in ipairs(B.ITEMS) do if i.shop==key and not i.hidden then shopItems[#shopItems+1]=i if i.gear then pr.owned[i.id]=nil if pr.gear[i.gear]==i.id then pr.gear[i.gear]=nil end else local s=B.state(pr) s.owned[i.id]=nil if s.equipped[i.slot]==i.id then s.equipped[i.slot]=nil end end end end
       for _,vw in ipairs({V(844,390),V(390,844)}) do VIEW=Vector2.new(vw.X,vw.Y) frames(2) prompts[(q_("BoutiqueCounter"))](me) task.wait(.4) frames(2) local ui=pg:FindFirstChild("NYDBoutique") assert(ui,"no catalogue "..key) shot((vw.X>vw.Y and "phone_" or "port_")..key) G.boutique.close() frames(2) task.wait(.35) end
       local C0=pr.cash for _,i in ipairs(shopItems) do task.wait(.25) local a,token=f(me,"buy",key,i.id) assert(a=="confirm" and token,"no question before paying "..i.id.." "..tostring(a)) task.wait(.25) local b=f(me,"buy",key,i.id,token) assert(type(b)=="table" and B.has(pr,i) and B.worn(pr,i),"not bought "..i.id.." "..tostring(b)) spent+=i.price count+=1
-        local c=player.Character if i.slot=="shirt" or i.slot=="pants" then local x=c:FindFirstChildOfClass(i.slot=="shirt" and "Shirt" or "Pants") assert(x and x[(i.slot=="shirt" and "Shirt" or "Pants").."Template"]=="rbxassetid://"..B.TEXTURES[i.id],"not on the body "..i.id)
+        local c=player.Character if i.slot=="shirt" or i.slot=="pants" then local x=c:FindFirstChildOfClass(i.slot=="shirt" and "Shirt" or "Pants") assert(x and x[(i.slot=="shirt" and "Shirt" or "Pants").."Template"]=="rbxassetid://"..B.TEXTURES[i.id],"not on the body "..i.id) if i.pair then local q=c:FindFirstChildOfClass("Pants") assert(q and q.PantsTemplate=="rbxassetid://"..B.TEXTURES[i.pair] and B.has(pr,B.byID[i.pair]),"no trousers with "..i.id) end
         elseif i.slot=="watch" then local w=c:FindFirstChild("NYDWristwatch") assert(w and w:GetAttribute("BoutiqueItem")==i.id,"no watch on the wrist "..i.id) local pic=false for _,q in ipairs(w:GetChildren()) do if q:IsA("MeshPart") and q.TextureID=="rbxassetid://"..B.DIALS[i.id][1] then pic=true end end assert(pic,"dial of another watch "..i.id)
         else local bag=c:FindFirstChild("NYDStyle") local n,base=0,c:FindFirstChild(i.slot=="chain" and "UpperTorso" or "Head") for _,q in ipairs(bag:GetChildren()) do if (q.Position-base.Position).Magnitude<base.Size.Magnitude then n+=1 end end assert(n>=2,"nothing worn "..i.id.." "..n) end end
       assert(C0-pr.cash==spent,"paid "..(C0-pr.cash).." for "..spent) report("BOUTIQUES87",key,"bought and worn",count,"for",spent,"figures",figs,"clerk",clerk:FindFirstChildOfClass("Shirt") and clerk:FindFirstChildOfClass("Shirt").ShirtTemplate or "own suit")
@@ -9748,6 +9748,26 @@ local flat=0
     -- a jacket of one house takes the place of the other's, both stay owned
     assert(B.state(pr).equipped.shirt==nil and pr.gear.style1=="look_1_4" and B.dressed(pr,"shirt")=="look_1_4") B.put(pr,B.byID.relic_jacket,true) assert(pr.gear.style1==nil and B.dressed(pr,"shirt")=="relic_jacket" and pr.owned.look_1_4)
     pr.owned,pr.gear,pr.life.boutique,pr.cash=own0,gear0,box0,cash0 player:SetAttribute("Cash",cash0) H.atelier.style(pr,player.Character,me) _G.DUMP=table.concat(pics,"\n") live_(1) report("BOUTIQUES87 PASS")
+  end)
+  guard("cast144",function() -- R144: the people of the story in suits of their own, the shop where such suits hang, the boss in the street
+    local V=Vector3.new local Ca=module("Cast") local rs=REAL:GetService("ReplicatedStorage") local t0=os.clock() local shelf
+    repeat task.wait(.5) shelf=rs:FindFirstChild("NYDCast") until shelf and shelf:GetAttribute("Ready") or os.clock()-t0>90 assert(shelf,"no shelf")
+    local function done() for _,q in ipairs(Ca.LIST) do local m=shelf:FindFirstChild(q.id) if m and (q.hat or q.cap or q.coat or q.glasses or q.chain) and not m:GetAttribute("Adorned") then return false end end return true end
+    while not done() and os.clock()-t0<200 do task.wait(.5) end
+    for _,q in ipairs(Ca.LIST) do
+      local m=assert(shelf:FindFirstChild(q.id),"nobody "..q.id) local s,p=m:FindFirstChildOfClass("Shirt"),m:FindFirstChildOfClass("Pants") assert(s and p and s.ShirtTemplate=="rbxassetid://"..Ca.SUITS[q.suit][1] and p.PantsTemplate=="rbxassetid://"..Ca.SUITS[q.suit][2],"without a suit "..q.id)
+      local f=G.driverPool:figure(m) assert(f,"no figure "..q.id) local worn,lo,hi=0,V(9e9,9e9,9e9),V(-9e9,-9e9,-9e9) for _,x in ipairs(f.parts) do if x.Name=="Atelier" then worn+=1 end end
+      G.driverPool:set(f,CFrame.new(0,500,0)) for _,x in ipairs(f.parts) do local z=x.Size/2 for _,n in ipairs({V(1,1,1),V(-1,-1,-1),V(1,-1,1),V(-1,1,-1)}) do local w=x.CFrame*(n*z) lo=V(math.min(lo.X,w.X),math.min(lo.Y,w.Y),math.min(lo.Z,w.Z)) hi=V(math.max(hi.X,w.X),math.max(hi.Y,w.Y),math.max(hi.Z,w.Z)) end end
+      local far=0 for _,x in ipairs(f.parts) do far=math.max(far,(x.Position-f.root.Position).Magnitude) end
+      report("CAST144",q.id,"parts",#f.parts,"worn",worn,m:GetAttribute("Adorned"),string.format("tall %.2f feet %.2f wide %.2f far %.2f lift %.2f",hi.Y-lo.Y,lo.Y-500,hi.X-lo.X,far,f.lift),"head",m.Head:IsA("MeshPart") and m.Head.TextureID~="")
+      assert(worn==(m:GetAttribute("Adorned") or 0) and #f.parts==16+worn+#(q.hair or {}),"lost on the way "..q.id) assert(math.abs(lo.Y-500+f.lift)<.75,"stands in the ground or in the air "..q.id) assert(far<4.5,"something hangs in the air "..q.id) f.model:Destroy()
+    end
+    -- somebody who fights in his suit
+    local src=rs:WaitForChild("R68Officer",30) local m=src:Clone() local Fo=module("Force") m.Parent=workspace Fo.outfit(m,"body","Rif") local n=0 for _,p in ipairs(m:GetChildren()) do if p.Name=="Atelier" then n+=1 end end
+    report("CAST144 fighter",m:FindFirstChildOfClass("Shirt") and m:FindFirstChildOfClass("Shirt").ShirtTemplate,"pieces",n,"part suit",m:FindFirstChild("Suit")~=nil) assert(m:FindFirstChildOfClass("Shirt").ShirtTemplate=="rbxassetid://"..Ca.SUITS.marine[1] and n==4) m:Destroy()
+    m=src:Clone() Fo.outfit(m,"body") assert(m:FindFirstChildOfClass("Shirt").ShirtTemplate=="rbxassetid://"..Ca.SUITS.tux[1]) m:Destroy() m=src:Clone() Fo.outfit(m,"swat") assert(not m:FindFirstChildOfClass("Shirt")) m:Destroy()
+    local Te=module("Ten") for _,b in ipairs(Te.list) do assert(Ca.byId[b.cast],b.name) end
+    report("CAST144 PASS")
   end)
   guard("black85",function() -- R85: what no shop may sell, where it is sold, what happens to it with the life
     local V=Vector3.new local pr=H.profile[me] local W,A=H.WEAPONS,H.atelier local shot,pics=shooter() local GN,He=module("Guns"),module("Heist") local X=V(R.origin,0,0)

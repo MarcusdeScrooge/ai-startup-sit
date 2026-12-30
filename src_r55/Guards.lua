@@ -29,7 +29,7 @@ end
 local function man(g,post,i)
     local src=rs:FindFirstChild("R68Officer") if not src then return end
     local m=src:Clone() m.Name="Guard" m:SetAttribute("Guard",true) m:SetAttribute("Cap",g.cap)
-    local look=Force.outfit(m,post.look or g.look or "guard")
+    local look=Force.outfit(m,post.look or g.look or "guard",post.who)
     if g.tag then local t=m:FindFirstChild("Tag") t=t and t:FindFirstChildWhichIsA("TextLabel",true) if t then t.Text=g.tag end end
     local h,r=m:FindFirstChildOfClass("Humanoid"),m.HumanoidRootPart
     h.BreakJointsOnDeath=false h.DisplayDistanceType=Enum.HumanoidDisplayDistanceType.None

@@ -11,7 +11,7 @@ Night.PAY=5000
 Night.CAR="aervelto" -- the car of Voss
 Night.LEAST=14 -- seconds: nobody is through with it sooner
 Night.UP=37 -- from the floor of the flat to the roof over its front (measured: night139)
-Night.CREW={{name="БИГ",look="dealer",gun="rifle"},{name="КОСТА",look="thug",gun="shotgun"}}
+Night.CREW={{name="БИГ",look="body",who="Big",gun="rifle"},{name="КОСТА",look="body",who="Kosta",gun="shotgun"}}
 -- places in the frame of the flat (x along the glass, z to the back wall); several for each: the first that is free is taken
 Night.GUARDS={{gun="pistol",at={{0,-13},{4,-12},{-6,-14}}},{gun="pistol",at={{8,0},{7,4},{4,-2}}},{gun="shotgun",at={{-15,12},{-13,14},{-18,13}}},{gun="rifle",at={{4,12},{0,10},{8,12}}},{gun="rifle",at={{34,4},{33,8},{33,0}}}}
 Night.BOSS={gun="pistol",at={{40,14},{37,12},{36,15},{42,17},{38,-17}}}
@@ -74,7 +74,7 @@ function Night.client(c)
     end
     local function man(o,cf) -- o: name,look,gun,hp,side ("they" or "we")
         local src=rs:FindFirstChild("R68Officer") if not src then return end
-        local m=src:Clone() m.Name="Night_"..o.side c.Force.outfit(m,o.look)
+        local m=src:Clone() m.Name="Night_"..o.side c.Force.outfit(m,o.look,o.who)
         for _,d in ipairs(m:GetDescendants()) do if d:IsA("BillboardGui") then d:Destroy() end end
         local h,r=m:FindFirstChildOfClass("Humanoid"),m.HumanoidRootPart h.BreakJointsOnDeath=false h.DisplayDistanceType=Enum.HumanoidDisplayDistanceType.None h.HealthDisplayType=Enum.HumanoidHealthDisplayType.AlwaysOff h.MaxHealth=1e6 h.Health=1e6 h.AutoRotate=false h.WalkSpeed=15
         r.Anchored=false m:PivotTo(cf) m.Parent=folder
@@ -180,6 +180,7 @@ function Night.client(c)
         local f=G.driverPool:figure(q) q:Destroy() return f
     end
     local function extra(i) local f=rs:FindFirstChild("MidtownPeople") local l=f and f:GetChildren() or {} local m=l[(i-1)%max(1,#l)+1] return m and G.driverPool:figure(m) end
+    local function cast(id,i) local f=rs:FindFirstChild("NYDCast") local m=f and f:FindFirstChild(id) return m and G.driverPool:figure(m) or extra(i) end -- R144
     local function vince() local f=rs:FindFirstChild("NYDCast") local m=f and f:FindFirstChild("Vince") return m and G.driverPool:figure(m) end
     local function film(list,cast,frame,after,h,amb,score,goes)
         local figs,over={},false local o={amb=amb,score=score,after=goes}
@@ -203,7 +204,7 @@ function Night.client(c)
         if f.model.Parent~=set then f.model.Parent=set end G.driverPool:set(f,cf)
     end
     function K.rope(after)
-        film(K.ropeShots(),{function() return person(player.Character) or extra(2) end,function() return extra(9) end,function() return extra(4) end},function(s,t,k,figs,set)
+        film(K.ropeShots(),{function() return person(player.Character) or extra(2) end,function() return cast("Big",9) end,function() return cast("Kosta",4) end},function(s,t,k,figs,set)
             for i,x in ipairs({-3,-10,4}) do local f=figs[i]
                 local r=ropes[i] if not r or not r.Parent then r=Instance.new("Part") r.Name="Rope" r.Anchored=true r.CanCollide=false r.CanQuery=false r.CastShadow=false r.Color=hx(0x1B1D21) r.Material=Enum.Material.Fabric ropes[i]=r end r.Parent=set r.Size=V(.14,U+2,.14) r.CFrame=base*C(x,(U+2)/2,-24.4)
                 if s.id=="edge" then local z=min(-19-t*3.4,-19) local y=t<.9 and U+.2 or U+.2-(t-.9)^2*2.6 if t<.9 then G.story.stand(f,base*C(x,U+.2,-18.6-t),"walk",t*8+i,t) else hang(f,base*C(x,y+3,max(z,-24))*A(0,pi,0),t,i,set) end
@@ -219,7 +220,7 @@ function Night.client(c)
         {id="title",at=p,len=3.4,title="ЭТО ВАША БАЗА",caption="SKYLINE PENTHOUSE",cam=eye(V(-96,46,-190),V(-104,50,-202),V(-3,10,0),V(-3,12,0),50)},
     } end
     function K.morning(after)
-        film(K.baseShots(),{hero=function() return person(player.Character) or extra(2) end,vince=vince,a=function() return extra(9) end,b=function() return extra(4) end},function(s,t,k,figs)
+        film(K.baseShots(),{hero=function() return person(player.Character) or extra(2) end,vince=vince,a=function() return cast("Big",9) end,b=function() return cast("Kosta",4) end},function(s,t,k,figs)
             local st=G.story.stand
             if s.id=="view" or s.id=="city" or s.id=="title" then st(figs.hero,base*C(-1.2,0,-31.5),"stand",nil,t) st(figs.vince,s.id=="view" and t>5.4 and CFrame.lookAt(at(-5,0,-31),at(-1.2,0,-31.5)) or base*C(-5,0,-31),"stand",nil,t+.7) end
             if s.id=="crew" then st(figs.a,CFrame.lookAt(at(0,0,3),at(6,0,-12)),t>1 and t<3 and "wave" or "stand",nil,t) st(figs.b,CFrame.lookAt(at(3.4,0,6),at(6,0,-12)),"stand",nil,t+1.3) end
@@ -232,13 +233,13 @@ function Night.client(c)
         -- the roof of the city is made on the device and may be late: a floor of our own under his feet
         for _,q in ipairs({{0,U-.3,-9,70,.6,26},{0,U+4,-21.8,70,9,.6}}) do local p=Instance.new("Part") p.Name="Floor" p.Anchored=true p.Transparency=1 p.CanQuery=q[5]<1 p.CastShadow=false p.Size=V(q[4],q[5],q[6]) p.CFrame=base*C(q[1],q[2],q[3]) p.Parent=folder end
     end
-    local function crew(y,z) for i,q in ipairs(Night.CREW) do local a=man({name=q.name,look=q.look,gun=q.gun,side="we"},base*C(i==1 and -8 or 3,y+3.2,z)) if a then a.n=i end end end
+    local function crew(y,z) for i,q in ipairs(Night.CREW) do local a=man({name=q.name,look=q.look,who=q.who,gun=q.gun,side="we"},base*C(i==1 and -8 or 3,y+3.2,z)) if a then a.n=i end end end
     local function storm() -- they stand on the terrace, the glass is gone
         for _,a in ipairs(K.list) do pcall(function() a.m:Destroy() end) end table.clear(K.list) for _,p in ipairs(folder:GetChildren()) do if p.Name=="Floor" then p:Destroy() end end
         local root,hum=body() if not root then return end root.Anchored=false root.CFrame=base*C(-3,3.4,-27)*A(0,pi,0) root.AssemblyLinearVelocity=Vector3.zero workspace.CurrentCamera.CFrame=CFrame.lookAt(root.Position+V(0,1.5,0),at(0,4,-10))
         crew(0,-28) if G.voice then G.voice.amb("roof") G.voice.score("dread") end shatter(true) K.stage="fight" K.at=os.clock() K.loud=nil K.left=0 K.total=0
         for _,g in ipairs(Night.GUARDS) do local q=spot(g.at) if man({name="",look="guard",gun=g.gun,side="they",hp=90},base*C(q[1],3.2,q[2])) then K.left+=1 K.total+=1 end end
-        local q=spot(Night.BOSS.at) K.boss=man({name="ВОСС",look="body",gun=Night.BOSS.gun,side="they",hp=230,boss=true},base*C(q[1],3.2,q[2]))
+        local q=spot(Night.BOSS.at) K.boss=man({name="ВОСС",look="body",who="Voss",gun=Night.BOSS.gun,side="they",hp=230,boss=true},base*C(q[1],3.2,q[2]))
         if net then net:FireServer("down") end if G.arms and G.arms.arsenal then local l=G.arms.arsenal() pcall(G.arms.equip,l.rifle and "rifle" or l.pistol and "pistol") end
         K.talk("БИГ","Работаем!",1.4) K.talk("ВИНС","Восс в дальней комнате. Сначала охрана.") task.delay(.9,function() K.alarm() end)
     end

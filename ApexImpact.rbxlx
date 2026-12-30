@@ -206,7 +206,7 @@ function Life.spots(R)
         elseif poi.icon=="Б" then add("bank","bank","TIDE BANK","Дело для двоих. Начните у Тени на чёрном рынке",poi.p) end
     end
     add("aurora","food","AURORA","Ресторан в башне: столики у окна, аквариум, рояль. Место, где собираются. Вход пешком",R.aurora.door*V(0,0,-6))
-    for _,site in ipairs(R.boutiques) do add("boutique_"..site.boutique,"style",site.name,site.boutique=="relic" and "Готика, кожа и серебро. Вход пешком" or "Часы: от стальных до золотых. Вход пешком",site.frame*V(0,0,-6)) end
+    for _,site in ipairs(R.boutiques) do add("boutique_"..site.boutique,"style",site.name,site.boutique=="relic" and "Готика, кожа и серебро. Вход пешком" or site.boutique=="crowe" and "Костюмы, смокинги, шляпы. Как у боссов. Вход пешком" or "Часы: от стальных до золотых. Вход пешком",site.frame*V(0,0,-6)) end
     for _,d in ipairs(R.dealers) do local g=R.greens[d.lot] add("dealer_"..d.id,"dealer",d.name,d.desc,V(X+g[1]+34,0,(g[2]+g[4])/2),{dealer=d}) end
     for _,site in ipairs(R.stores) do add("store"..site.id,"store",site.name,(site.kind=="credit" or site.kind=="trust") and (site.kind=="trust" and "Крупный банк: четыре охранника" or "Небольшой банк: двое охранников") or site.label..". Касса, перекус",site.frame*V(0,0,-6),{shop=site.kind}) end
     local function wall(x,z,turn) return C(X+x,0,z)*A(0,turn*pi/2,0) end
@@ -14934,11 +14934,13 @@ local B={}
 local C,V,A=CFrame.new,Vector3.new,CFrame.Angles
 local M=Enum.Material
 local function rgb(h) return Color3.fromRGB(math.floor(h/65536)%256,math.floor(h/256)%256,h%256) end
+local Cast=require(script.Parent:WaitForChild("Cast"))
 -- Reviewed Marine and Meridian replacements only; OLD rejected watch assets are never loaded.
 -- Each new macro/world pair stays unavailable until both model IDs are moderated.
-B.ASSETS={{"fashion_watch_marine",87686666163449},{"fashion_watch_marine_world",99108649850205},{"fashion_watch_meridian",104899584219549},{"fashion_watch_meridian_world",85385592071178},{"r87_wear",95197593769464}}
+B.ASSETS={{"fashion_watch_marine",87686666163449},{"fashion_watch_marine_world",99108649850205},{"fashion_watch_meridian",104899584219549},{"fashion_watch_meridian_world",85385592071178},{"r87_wear",95197593769464},Cast.KIT}
 -- pictures: clothes drawn by tools/fashion/clothes.py, dials and bezels by tools/fashion/dials.py
 B.TEXTURES={relic_knit=80787026568986,relic_jacket=86727358786661,relic_ivory=71235982658522,relic_scarlet=75600946098564,relic_jeans=101724284126310,relic_trouser=74875885529885,relic_wash=126356621415932,look_1_1=121830025860509,look_1_2=128130907731187,look_1_3=103431012643364,look_1_4=81936460414274,look_1_5=109036623625898,look_1_6=71208045949174,look_1_7=138806520710593,look_2_1=85766668678142,look_2_2=93480787744183,look_2_3=70660813461126,look_2_4=81569455896405}
+for id,s in pairs(Cast.SUITS) do B.TEXTURES["crowe_"..id]=s[1] B.TEXTURES["crowe_"..id.."_p"]=s[2] end -- R144: jackets and trousers of CARDINAL & CROWE
 B.DIALS={marine_black={77714604925699},cavalier={136902492867534},marine_royal={121603986141102},marine_gold={125700739898036},vertige={130235215828532,107975349724357},gmt_night={120777828050409,71147630363330},gmt_gold={92006763104019,75894704947135},frost={118828190536495,125125762945695}}
 B.loadedTextures={}
 B.texturesPending=0
@@ -14957,7 +14959,7 @@ end
 -- gear: the place in the wardrobe where the save keeps the things of PALISADE (pr.owned, pr.gear). Sold since R31: ids and prices stay.
 B.ITEMS={}
 local function add(shop,house,slot,list)
-    for _,q in ipairs(list) do B.ITEMS[#B.ITEMS+1]={id=q[1],shop=shop,slot=slot,title=house.." / "..q[2],desc=q[3],price=q[4],color=q[5],sign=q[6],frame=q[7],gear=shop=="palisade" and ({shirt="style1",pants="style2",cap="style3",glasses="style4"})[slot] or nil} end
+    for _,q in ipairs(list) do B.ITEMS[#B.ITEMS+1]={id=q[1],shop=shop,slot=slot,title=house.." / "..q[2],desc=q[3],price=q[4],color=q[5],sign=q[6],frame=q[7],pair=q.pair,hidden=q.hidden,hat=q.hat,gear=shop=="palisade" and ({shirt="style1",pants="style2",cap="style3",glasses="style4"})[slot] or nil} end
 end
 local SAINTS,PALISADE,CORONEX="STERLING SAINTS","PALISADE","CORONEX"
 add("relic",SAINTS,"shirt",{{"relic_ivory","Лонгслив Chapel","Кремовый лонгслив: старые буквы, круг из крестов, кресты по рукавам",2800},{"relic_knit","Худи Nocturne","Чёрное худи, большой крест на спине, серебряные кресты по рукавам",4200},
@@ -14974,11 +14976,22 @@ add("palisade",PALISADE,"shirt",{{"look_1_6","Футболка Cliffs","Бела
 add("palisade",PALISADE,"pants",{{"look_2_2","Брюки Графит","Тонкая полоска, чёрные туфли",350},{"look_2_4","Спортивные Side","Чёрные с лампасом",380},{"look_2_1","Карго Песок","Накладные карманы, белые кроссовки",450},{"look_2_3","Деним Индиго","Джинсы с подворотом, коралловые кроссовки",550}})
 add("palisade",PALISADE,"cap",{{"look_3_1","Кепка Коралл","Шесть клиньев, буква P",240,0xE36151,0xF5EFE2},{"look_3_2","Кепка Молоко","Шесть клиньев, буква P",240,0xECE7DA,0xE36151},{"look_3_3","Кепка Тень","Чёрная, знак в тон",300,0x191C24,0x4A505E}})
 add("palisade",PALISADE,"glasses",{{"look_4_1","Очки Дым","Чёрная оправа, дымчатые стёкла",320,0x3A4252},{"look_4_2","Очки Янтарь","Чёрная оправа, янтарные стёкла",420,0x9B5736}})
+-- R144: a suit is one purchase: the jacket stands in the list, its trousers go with it (pair) and are not listed (hidden)
+local CROWE="CARDINAL & CROWE"
+for _,q in ipairs({{"graphite","Костюм «Графит»","Тонкая меловая полоска, бордовый галстук",24000},{"midnight","Костюм «Полночь»","Тёмно-синий, чёрная рубашка без галстука. Такой носит Винс",32000},{"check","Костюм «Клетка»","Коричневая шерсть в клетку, рыжие туфли. Любимый у Косты",38000},{"chester","Тройка «Честер»","Серая тройка, жилет и цепочка для часов. Как у мистера Кросса",55000},
+    {"tux","Смокинг","Чёрный, атласные лацканы, бабочка",75000},{"marine","Двубортный «Адмирал»","Золотые пуговицы, якорь, белые брюки. Как у капитана Рифа",85000},{"ivory","Белый смокинг","Слоновая кость, чёрные лацканы, роза в петлице",95000},{"don","Двубортный «Дон»","Чёрный в широкую полоску, белый галстук. Как у Бига",140000},
+    {"violet","Костюм «Аметист»","Фиолетовый шёлк, золотая брошь. Как у госпожи Блик",160000},{"velvet","Бархатный смокинг","Бордовый бархат, чёрный атлас. Как у мадам Лу",190000},{"neon","Костюм «Неон»","Чёрный со светящимся кантом. Как у Неон",220000},{"general","Мундир «Генерал»","Эполеты, ремни, орденские планки. Как у генерала Холта",260000},{"royal","Костюм «Корона»","Золотой узор по чёрному шёлку. Такой носит Король",500000}}) do
+    add("crowe",CROWE,"shirt",{{"crowe_"..q[1],q[2],q[3],q[4],pair="crowe_"..q[1].."_p"}})
+    add("crowe",CROWE,"pants",{{"crowe_"..q[1].."_p",q[2],q[3],q[4],hidden=true}})
+end
+add("crowe",CROWE,"cap",{{"crowe_fedora","Шляпа «Ночная»","Чёрный фетр, бордовая лента",4500,0x1B1C21,0x7A1626,hat=true},{"crowe_fedora_sand","Шляпа «Песок»","Светлый фетр, чёрная лента",4800,0xC9B08A,0x1B1C21,hat=true},{"crowe_fedora_white","Шляпа «Белая»","Белый фетр, чёрная лента",6500,0xEFEAE0,0x17181C,hat=true}})
+add("crowe",CROWE,"glasses",{{"crowe_glasses","Очки «Босс»","Золотая оправа, чёрные стёкла",3800,0x0B0C0E,nil,0xE2B65A},{"crowe_glasses_smoke","Очки «Архив»","Серебряная оправа, дымчатые стёкла",3200,0x59616D,nil,0xC4C8CF}})
 B.byID={}
 for _,i in ipairs(B.ITEMS) do B.byID[i.id]=i end
 -- the figures on the plinths of the rooms (marks look1..3 of the room): real avatars in real clothes
 B.LOOKS={
     relic={{"relic_knit","relic_jeans","relic_chain"},{"relic_jacket","relic_wash","relic_glasses"},{"relic_ivory","relic_trouser","relic_cap"}},
+    crowe={{"crowe_ivory","crowe_ivory_p"},{"crowe_don","crowe_don_p"},{"crowe_royal","crowe_royal_p"}},
     palisade={{"look_1_5","look_2_4","look_3_3"},{"look_1_4","look_2_3","look_4_2"},{"look_1_3","look_2_1","look_3_2"}},
 }
 local cached=setmetatable({},{__mode="k"})
@@ -15013,6 +15026,12 @@ function B.wearSource()
     return ref and ref.Size.X>0 and src or nil,ref
 end
 function B.accessory(parent,body,item,attach)
+    if item.hat then -- a hat of felt from the kit of the story
+        local src,ref=Cast.kit() local h=body and body:FindFirstChild("Head") if not src or not h then return end
+        local at,size=Cast.head(h) if h.Size.Y<h.Size.X*1.25 then at,size=h.CFrame,h.Size*1.02 end
+        for _,a in ipairs(body:GetChildren()) do if a:IsA("Accessory") and a.AccessoryType==Enum.AccessoryType.Hair then size*=1.1 break end end
+        Cast.pieces(parent,src,ref,h,at,size,{H=item.color,J=item.sign},not attach) return
+    end
     local src,ref=B.wearSource() local base=body and (item.slot=="chain" and (body:FindFirstChild("UpperTorso") or body:FindFirstChild("Torso")) or item.slot~="chain" and body:FindFirstChild("Head"))
     if not src or not base then return end
     local k,turn,cap=.2/ref.Size.X,A(0,math.pi,0),item.slot=="cap"
@@ -15033,9 +15052,10 @@ function B.accessory(parent,body,item,attach)
     end
 end
 function B.available(i)
+    if i.hat then return Cast.kit()~=nil end
     if PIECES[i.slot] then return B.wearSource()~=nil end
     if i.slot=="watch" then return B.watchData(i.id)~=nil and B.watchData(i.id,true)~=nil end
-    return B.loadedTextures[i.id]==true
+    return B.loadedTextures[i.id]==true and (not i.pair or B.loadedTextures[i.pair]==true)
 end
 -- Explicit asset check: the actual ShirtTemplate/PantsTemplate (not just a positive numeric ID).
 -- Run only on the four owned texture images, in parallel, outside joining/remote invocations.
@@ -15138,6 +15158,7 @@ B.GEAR={shirt="style1",pants="style2",cap="style3",glasses="style4"}
 function B.has(pr,i) if i.gear then return pr.owned[i.id]==true end return B.state(pr).owned[i.id]==true end
 function B.worn(pr,i) if i.gear then return pr.gear[i.gear]==i.id end return B.state(pr).equipped[i.slot]==i.id end
 function B.put(pr,i,on)
+    if i.pair then local q=B.byID[i.pair] if on then B.state(pr).owned[q.id]=true B.put(pr,q,true) elseif B.worn(pr,q) then B.put(pr,q,false) end end
     local s=B.state(pr)
     if i.gear then pr.gear[i.gear]=on and i.id or nil if on and s.equipped[i.slot] then s.equipped[i.slot]=nil end
     else s.equipped[i.slot]=on and i.id or nil if on and B.GEAR[i.slot] then pr.gear[B.GEAR[i.slot]]=nil end end
@@ -15298,12 +15319,12 @@ function B.server(ctx)
     local function siteFor(id) for _,s in ipairs(ctx.R.salons) do if s.boutique==id then return s end end end
     local function catalogue(pr,site)
         local items={} local moreSoon=false
-        for _,i in ipairs(B.ITEMS) do if i.shop==site.boutique then
+        for _,i in ipairs(B.ITEMS) do if i.shop==site.boutique and not i.hidden then
             local available,owned=B.available(i),B.has(pr,i)
             -- A wristwatch never appears here until BOTH reviewed sources are approved and loaded.
             -- Historic ownership/equip metadata remains in the save, but no rejected label leaks.
             if available or i.slot~="watch" and owned then
-                items[#items+1]={id=i.id,slot=i.slot,title=i.title,desc=i.desc,price=i.price,color=i.color,owned=owned,active=B.worn(pr,i),available=available}
+                items[#items+1]={id=i.id,slot=i.slot,title=i.title,desc=i.desc,price=i.price,color=i.color,pair=i.pair,owned=owned,active=B.worn(pr,i),available=available}
             elseif i.slot=="watch" then moreSoon=true end
         end end
         return {items=items,title=site.name,shop=site.boutique,cash=pr.cash,temporary=pr.readOnly==true,moreSoon=moreSoon}
@@ -15321,7 +15342,7 @@ function B.server(ctx)
             return catalogue(pr,site)
         end
         if type(id)~="string" or #id>32 then return nil end
-        local item=B.byID[id] if not item or item.shop~=shop then return nil end
+        local item=B.byID[id] if not item or item.shop~=shop or item.hidden then return nil end
         if op~="buy" and op~="equip" and op~="remove" then return nil end
         local now=os.clock() if now-(last[p] or -10)<.2 then return "wait" end last[p]=now
         if pr.readOnly then asked[p]=nil return "temporary" end
@@ -15386,7 +15407,7 @@ function B.server(ctx)
             local clerk=src:Clone() clerk.Name="Продавец" local h=clerk:FindFirstChildOfClass("Humanoid") if not h then return end
             h.DisplayDistanceType=Enum.HumanoidDisplayDistanceType.None h.MaxHealth=1e9 h.Health=1e9 clerk.HumanoidRootPart.Anchored=true
             clerk:PivotTo(Rooms.mark("room_"..key,site.room,"clerk"))
-            for _,id in ipairs(key=="relic" and {"relic_scarlet","relic_trouser","relic_chain"} or key=="palisade" and {"look_1_6","look_2_3","look_3_1"} or {}) do local i=B.byID[id]
+            for _,id in ipairs(key=="relic" and {"relic_scarlet","relic_trouser","relic_chain"} or key=="palisade" and {"look_1_6","look_2_3","look_3_1"} or key=="crowe" and {"crowe_chester","crowe_chester_p"} or {}) do local i=B.byID[id]
                 if PIECES[i.slot] then B.accessory(clerk,clerk,i,true) else textile(clerk,i.slot,id) end
             end
             clerk.Parent=model
@@ -15543,8 +15564,10 @@ function B.client(ctx)
     local LOOK={
         relic={base=0x111216,panel=0x1C1D23,on=0x33353F,ink=0xF1F2F5,sub=0x9A9DA8,accent=0xD3D6DC,press=0x15161B,view=0x2A2B33,font=Enum.Font.GrenzeGotisch,size=31,name="Sterling Saints"},
         time={base=0x10211B,panel=0x19312A,on=0x2A4B40,ink=0xF7F0E1,sub=0xA6B5A9,accent=0xE0BB74,press=0x14211B,view=0x24332D,font=Enum.Font.Bodoni,size=29},
+        crowe={base=0x12231C,panel=0x1B3229,on=0x2F5243,ink=0xF6EFDF,sub=0xA9B8AC,accent=0xE0BD74,press=0x14211B,view=0x2A3C33,font=Enum.Font.Bodoni,size=24},
         palisade={base=0xF5EDE0,panel=0xE8DDCB,on=0xF6B69F,ink=0x24262A,sub=0x73695D,accent=0xDF5B39,press=0xFFF6E9,view=0xD5CCBD,font=Enum.Font.GothamBlack,size=24},
     }
+    local NAMES={crowe={shirt="Костюмы",cap="Шляпы"}}
     local TABS={shirt="Верх",pants="Низ",cap="Кепки",glasses="Очки",chain="Цепи",watch="Часы"}
     local tab
     local function dollars(n) local t=tostring(math.floor(n)):reverse():gsub("(%d%d%d)","%1,"):reverse():gsub("^,","") return "$"..t end
@@ -15594,7 +15617,7 @@ function B.client(ctx)
         end
         local rx,rw=portrait and 16 or vx+2,portrait and W-32 or vw-4 local ny=vy+vh+6 -- the thing itself: name, price, words
         if #slots>1 then local w=(lw-30-(#slots-1)*5)/#slots for n,slot in ipairs(slots) do
-            local b=button(frame,"Tab_"..slot,TABS[slot] or slot,12+(n-1)*(w+5),ty,w,34,slot==tab and T.accent or T.panel,slot==tab and T.press or T.ink,13)
+            local b=button(frame,"Tab_"..slot,NAMES[data.shop] and NAMES[data.shop][slot] or TABS[slot] or slot,12+(n-1)*(w+5),ty,w,34,slot==tab and T.accent or T.panel,slot==tab and T.press or T.ink,13)
             b.Activated:Connect(function() if tab==slot then return end tab=slot for q,i in ipairs(data.items) do if i.slot==slot then selected=q break end end clearConfirmation() notice="" draw() end)
         end end
         local list=box(frame,"Catalogue",12,ly,lw-24,lh,nil,"ScrollingFrame") list.ScrollBarThickness=3 list.ScrollBarImageColor3=rgb(T.sub) list.ScrollingDirection=Enum.ScrollingDirection.Y list.Active=true
@@ -15611,7 +15634,7 @@ function B.client(ctx)
         local view=box(frame,"Preview",vx,vy,vw,vh,T.view,"ViewportFrame",12) view.ClipsDescendants=true
         view.Ambient=rgb(0xC9C6C0) view.LightColor=rgb(0xFFF6E5) view.LightDirection=V(-.6,-1,-.8)
         local cam=Instance.new("Camera") cam.FieldOfView=35 cam.Parent=view view.CurrentCamera=cam
-        local model,full,angle=nil,false,math.pi-.1
+        local model,full,angle=nil,item.pair~=nil,math.pi-.1
         local function rotate(delta)
             if not model then return end angle+=delta
             local size=view.AbsoluteSize local cf=B.previewCamera(B.previewPoints(model,item.slot,full),angle,size.X>4 and size.Y>4 and size.X/size.Y or vw/vh)
@@ -15627,9 +15650,9 @@ function B.client(ctx)
                     if obj:IsA("LuaSourceContainer") or obj:IsA("Tool") or obj.Name=="NYDStyle" then obj:Destroy()
                     elseif obj:IsA("BasePart") then obj.Anchored=true obj.CanCollide=false end
                 end
-                for _,obj in ipairs(rig:GetChildren()) do if obj:IsA("Accessory") and occludes(obj,item.slot=="shirt",item.slot=="pants") then obj:Destroy() end end
+                for _,obj in ipairs(rig:GetChildren()) do if obj:IsA("Accessory") and occludes(obj,item.slot=="shirt",item.slot=="pants" or item.pair~=nil) then obj:Destroy() end end
                 rig:PivotTo(C()) rig.Parent=world model=rig
-                if item.slot=="shirt" or item.slot=="pants" then textile(rig,item.slot,item.id) else B.accessory(rig,rig,item) end
+                if item.slot=="shirt" or item.slot=="pants" then textile(rig,item.slot,item.id) if item.pair then textile(rig,"pants",item.pair) end else B.accessory(rig,rig,B.byID[item.id] or item) end
             end
         end
         if not model then write(view,"Empty","Модель ещё загружается",0,vh/2-14,vw,28,T.ink,15,nil,Enum.TextXAlignment.Center)
@@ -15640,7 +15663,7 @@ function B.client(ctx)
             left.Activated:Connect(function() rotate(-.5) end)
             right.Activated:Connect(function() rotate(.5) end)
             if item.slot~="watch" then
-                local mode=button(controls,"PreviewMode","ОБРАЗ",vw/2-52,2,104,44,T.base,T.ink,13) mode.BackgroundTransparency=.25
+                local mode=button(controls,"PreviewMode",full and "ДЕТАЛИ" or "ОБРАЗ",vw/2-52,2,104,44,T.base,T.ink,13) mode.BackgroundTransparency=.25
                 modeToggle=function() full=not full mode.Text=full and "ДЕТАЛИ" or "ОБРАЗ" rotate(0) end
                 mode.Activated:Connect(modeToggle)
             end
@@ -16161,7 +16184,7 @@ Force.looks={
     army={health=195,vest=0x4A4F36,cloth=0x565C40,legs=0x4B5138,helmet=0x434A31,mask=0x5A5F45,tag="АРМИЯ"},
     dealer={health=100,cloth=0x2B2D33,legs=0x1C1E22,helmet=0x17181B,mask=0x17181B,tag=""},
     thug={health=105,cloth=0x6B2A26,legs=0x23262C,mask=0x1B1D21,plain=true,tag=""}, -- R90: people of the districts
-    body={health=240,cloth=0x1C1F25,legs=0x15171B,plain=true,suit=true,tag=""}, -- R91: a bodyguard in a dark suit
+    body={health=240,cloth=0x1C1F25,legs=0x15171B,plain=true,suit=true,wear="tux",tag=""}, -- R91: a bodyguard in a dark suit
     guard={health=130,vest=0x1C2A44,cloth=0x55606B,legs=0x23272D,helmet=nil,tag="ОХРАНА"},
 }
 Force.assets={{"r73_swat",116201699153782},{"r73_cash",88635211915267},{"r68_air",91848249559964},{"r68_tank",107129880071659},{"r68_vest",140471389148059}}
@@ -16635,11 +16658,12 @@ function Force.equip(a,gun,store)
     kit.Name="Service" kit.Parent=a.m a.kit=kit
 end
 local function hx(n) return rgb(math.floor(n/65536)%256,math.floor(n/256)%256,n%256) end
-function Force.outfit(m,look) -- the same figure as a patrol officer, a man in a vest, SWAT or a soldier
+function Force.outfit(m,look,who) -- who: somebody of module Cast (R144), in his own suit. The rest: the same figure as a patrol officer, a man in a vest, SWAT or a soldier
     local q=Force.looks[look] or Force.looks.police
     local h=m:FindFirstChildOfClass("Humanoid") if h then h.MaxHealth=q.health h.Health=q.health end
     m:SetAttribute("Look",look)
-    if not q.cloth then return q end
+    if not q.cloth and not who then return q end
+    if who then q=Force.looks.body end
     local cloth,legs=hx(q.cloth),hx(q.legs)
     local b=m:FindFirstChildOfClass("BodyColors")
     if b then b.TorsoColor3=cloth b.LeftArmColor3=cloth b.RightArmColor3=cloth b.LeftLegColor3=legs b.RightLegColor3=legs end
@@ -16655,11 +16679,15 @@ function Force.outfit(m,look) -- the same figure as a patrol officer, a man in a
         elseif p.Name=="Badge" and (q.helmet or q.plain) then p.Transparency=1
         elseif p.Name=="Tag" then local g=p:FindFirstChildOfClass("SurfaceGui") local t=g and g:FindFirstChildOfClass("TextLabel") if t then t.Text=q.tag end p.Color=legs end
     end
+    local Cast=require(script.Parent.Cast) local face=who and Cast.byId[who] local dressed=Cast.dress(m,face and face.suit or q.wear or "")
+    if dressed then for _,n in ipairs({"Belt","Tag"}) do local p=m:FindFirstChild(n) if p then p.Transparency=1 end end end
+    if face then m:SetAttribute("Cast",who) if b then b.HeadColor3=hx(face.skin) end local hd=m:FindFirstChild("Head") if hd then hd.Color=hx(face.skin) end pcall(Cast.adorn,m,face,require(script.Parent.Boutique),true) end
     if q.suit and m:FindFirstChild("UpperTorso") and m:FindFirstChild("Head") then -- R91: white shirt, tie, lapels, dark glasses
         local function bit(to,x,y,z,w,h,d,color,turn,mat) local p=Instance.new("Part") p.Name="Suit" p.Size=V(w,h,d) p.Color=hx(color) p.Material=mat or Enum.Material.Fabric p.CanCollide=false p.CanTouch=false p.CanQuery=false p.Massless=true p.CastShadow=false p.TopSurface=Enum.SurfaceType.Smooth p.BottomSurface=Enum.SurfaceType.Smooth
             p.CFrame=to.CFrame*C(x,y,z)*A(0,0,turn or 0) p.Parent=m local j=Instance.new("WeldConstraint") j.Part0=to j.Part1=p j.Parent=p end
         local u,h_=m.UpperTorso,m.Head local z,top=-u.Size.Z/2,u.Size.Y/2
-        bit(u,0,top-.46,z-.005,.44,.9,.03,0xF2F3F5) bit(u,0,top-.5,z-.025,.13,.86,.03,0x5E1220) for _,s in ipairs({-1,1}) do bit(u,s*.23,top-.5,z-.03,.2,1.04,.05,0x111317,s*.26) end bit(u,.52,top-.42,z-.012,.3,.07,.03,0xF2F3F5)
+        if not dressed then bit(u,0,top-.46,z-.005,.44,.9,.03,0xF2F3F5) bit(u,0,top-.5,z-.025,.13,.86,.03,0x5E1220) for _,s in ipairs({-1,1}) do bit(u,s*.23,top-.5,z-.03,.2,1.04,.05,0x111317,s*.26) end bit(u,.52,top-.42,z-.012,.3,.07,.03,0xF2F3F5) end
+        if face and face.glasses then return q end
         local e=-math.min(h_.Size.Z,1.2)/2 bit(h_,0,.14,e-.05,1.04,.07,.05,0x0B0C0E,0,Enum.Material.SmoothPlastic) for _,s in ipairs({-1,1}) do bit(h_,s*.26,.09,e-.05,.42,.24,.06,0x0B0C0E,0,Enum.Material.Glass) bit(h_,s*.6,.14,e+.32,.04,.07,.74,0x0B0C0E,0,Enum.Material.SmoothPlastic) end
     end
     if q.mask then
@@ -19120,7 +19148,7 @@ end
 local function man(g,post,i)
     local src=rs:FindFirstChild("R68Officer") if not src then return end
     local m=src:Clone() m.Name="Guard" m:SetAttribute("Guard",true) m:SetAttribute("Cap",g.cap)
-    local look=Force.outfit(m,post.look or g.look or "guard")
+    local look=Force.outfit(m,post.look or g.look or "guard",post.who)
     if g.tag then local t=m:FindFirstChild("Tag") t=t and t:FindFirstChildWhichIsA("TextLabel",true) if t then t.Text=g.tag end end
     local h,r=m:FindFirstChildOfClass("Humanoid"),m.HumanoidRootPart
     h.BreakJointsOnDeath=false h.DisplayDistanceType=Enum.HumanoidDisplayDistanceType.None
@@ -23109,6 +23137,12 @@ return {
         neon={},
         live={{p={-3.35,9.2,1.8},c="ffd9a0",r=14,b=1.1,night=true},{p={3.35,9.2,1.8},c="ffd9a0",r=14,b=1.1,night=true},{p={0,9.4,3.2},c="ffd49a",r=20,b=1.6,night=true}},
         marks={["door"]={0,5,0.2,0},["out"]={0,3.4,9,0}}},
+    front_crowe={asset=87740305794749,
+        solids={{p={0,7.5,-0.75},s={126,15,1.7}},{p={-34.25,7,-0.1},s={57.5,14,2.8}},{p={34.25,7,-0.1},s={57.5,14,2.8}}},
+        glass={{p={-29.5,6.45,1.18},s={12.4,9.1,0.06},c="d2dfe4",a=0.86},{p={-14.2,6.45,1.18},s={12.4,9.1,0.06},c="d2dfe4",a=0.86},{p={14.2,6.45,1.18},s={12.4,9.1,0.06},c="d2dfe4",a=0.86},{p={29.5,6.45,1.18},s={12.4,9.1,0.06},c="d2dfe4",a=0.86}},
+        neon={},
+        live={{p={-55.6,9.2,1.4},c="ffe0b4",r=10,b=0.9,night=true},{p={-43.4,9.2,1.4},c="ffe0b4",r=10,b=0.9,night=true},{p={43.4,9.2,1.4},c="ffe0b4",r=10,b=0.9,night=true},{p={55.6,9.2,1.4},c="ffe0b4",r=10,b=0.9,night=true},{p={-29.5,8.9,0.2},c="ffe6c4",r=13,b=1,night=true},{p={-14.2,8.9,0.2},c="ffe6c4",r=13,b=1,night=true},{p={14.2,8.9,0.2},c="ffe6c4",r=13,b=1,night=true},{p={29.5,8.9,0.2},c="ffe6c4",r=13,b=1,night=true},{p={0,8.6,1},c="ffe6c4",r=15,b=1.2,night=true},{p={-6.6,7.4,2.8},c="ffe0b4",r=13,b=1.2,night=true},{p={6.6,7.4,2.8},c="ffe0b4",r=13,b=1.2,night=true}},
+        marks={["door"]={0,5,-0.2,0},["out"]={0,3.4,5.5,0}}},
     front_palisade={asset=85531981426739,
         solids={{p={0,7,-1.4},s={6.2,14,0.5}},{p={0,12.75,-0.05},s={25,3.1,3.1}},{p={-7.8,7,-0.1},s={9.4,14,3}},{p={7.8,7,-0.1},s={9.4,14,3}}},
         glass={{p={-7.65,6.2,1.18},s={6.8,9.4,0.06},c="d2dfe4",a=0.86},{p={7.65,6.2,1.18},s={6.8,9.4,0.06},c="d2dfe4",a=0.86}},
@@ -23307,6 +23341,12 @@ return {
         neon={},
         live={{p={-16,8,7},c="ffe8cc",r=26,b=0.55,night=false},{p={-16,8,-9},c="ffe8cc",r=26,b=0.55,night=false},{p={16,8,9},c="ffe8cc",r=26,b=0.55,night=false},{p={16,8,-9},c="ffe8cc",r=26,b=0.55,night=false},{p={0,8,4},c="ffe8cc",r=26,b=0.55,night=false},{p={35,8,3},c="ffe8cc",r=26,b=0.55,night=false},{p={-16,21,7},c="ffe8cc",r=26,b=0.55,night=false},{p={16,21,8},c="ffe8cc",r=26,b=0.55,night=false},{p={16,21,-8},c="ffe8cc",r=26,b=0.55,night=false},{p={0,21,0},c="ffe8cc",r=26,b=0.55,night=false}},
         marks={["car1"]={31,0,2.2,3.1416},["car2"]={40.2,0,2.2,3.1416},["lift"]={29.6,3.4,-5.6,0},["in"]={-3,3.2,12,0},["bed"]={-16.4,17.2,7,0},["wardrobe"]={-10.6,17.4,1.2,1.5708}}},
+    room_crowe={asset=128320393139588,
+        solids={{p={-13.4,5.4,-14},s={10.8,10.8,2.1}},{p={13.4,5.4,-14},s={10.8,10.8,2.1}},{p={0,1.95,-9.3},s={13.9,3.9,3.1}},{p={-20.1,5.2,8.4},s={8,10.4,1.9},y=1.5708},{p={-20.1,5.2,-0.4},s={8,10.4,1.9},y=1.5708},{p={-20.8,5.4,-9.6},s={5.4,10.6,0.5},y=1.5708},{p={20.1,5.2,-8.4},s={8,10.4,1.9},y=-1.5708},{p={20.1,5.2,0.4},s={8,10.4,1.9},y=-1.5708},{p={20.8,5.4,9.6},s={5.4,10.6,0.5},y=-1.5708},{p={14.4,5,14.7},s={7.2,10,0.8},y=3.14159},{p={-14.4,5,14.7},s={7.2,10,0.8},y=3.14159},{p={-10.6,0.4,-6.6},s={3.23,0.8,3.23}},{p={10.6,0.4,-6.6},s={3.23,0.8,3.23}},{p={0,0.4,3.6},s={4.08,0.8,4.08}},{p={-11.4,1.1,5.6},s={7,2.2,3.4},y=1.5708},{p={11.4,1.1,5.6},s={7,2.2,3.4},y=-1.5708},{p={-6.6,1.3,-2.6},s={3.5,2.6,2.3}},{p={-15.6,3,11.6},s={1.6,6,1.4},y=2.2},{p={6.6,1.3,-2.6},s={3.5,2.6,2.3}},{p={15.6,3,11.6},s={1.6,6,1.4},y=-2.2},{p={0,-0.5,0},s={44,1,32}},{p={0,14.5,0},s={44,1,32}},{p={0,7,15.4},s={42,14,0.8}},{p={0,7,-15.3},s={42,14,1}},{p={-21.4,7,0},s={0.8,14,30}},{p={21.4,7,0},s={0.8,14,30}}},
+        glass={},
+        neon={},
+        live={{p={0,10,2},c="ffe2b4",r=24,b=0.5,night=false},{p={-14,8.5,0},c="ffe2b4",r=16,b=0.32,night=false},{p={14,8.5,0},c="ffe2b4",r=16,b=0.32,night=false}},
+        marks={["terminal"]={0,4.4,-8.5,0},["clerk"]={0,3.2,-12.3,3.1416},["out"]={0,4,14.1,0},["in"]={0,3.2,11,0},["look1"]={-10.6,3.8,-6.6,3.1416},["look2"]={10.6,3.8,-6.6,3.1416},["look3"]={0,3.8,3.6,3.1416}}},
     room_palisade={asset=126012732236761,
         solids={{p={0,1.88,-8.6},s={10.9,3.76,2.9}},{p={-17.8,1.2,8.2},s={7.2,2.4,2.5},y=1.5708},{p={-17.8,1.2,0},s={7.2,2.4,2.5},y=1.5708},{p={-17.8,1.2,-8.2},s={7.2,2.4,2.5},y=1.5708},{p={18.3,4.8,-3.6},s={14.4,9.6,1.5},y=-1.5708},{p={18.6,4.8,8.2},s={6.8,9.6,1},y=-1.5708},{p={13.2,4.5,11.9},s={6.4,9,3.4},y=3.14159},{p={-13.2,4.5,11.9},s={6.4,9,3.4},y=3.14159},{p={-6.4,1.27,3.4},s={5.6,2.54,3.4}},{p={6.4,1.27,3.4},s={5.6,2.54,3.4}},{p={-11.2,0.36,-8.4},s={3.2,0.72,3.2}},{p={11.2,0.36,-8.4},s={3.2,0.72,3.2}},{p={0,0.36,4},s={3.2,0.72,3.2}},{p={16.9,0.7,-11.2},s={1.5,1.4,1.5}},{p={-16.9,0.7,-11.4},s={1.5,1.4,1.5}},{p={0,-0.5,0},s={40,1,29}},{p={0,13.5,0},s={40,1,29}},{p={0,6.5,13.9},s={38,13,0.8}},{p={0,6.5,-13.5},s={38,13,1.6}},{p={-19.4,6.5,0},s={0.8,13,27}},{p={19.4,6.5,0},s={0.8,13,27}}},
         glass={},
@@ -29448,47 +29488,48 @@ return Atm
 -- no game. So there are no lists: Vince calls, there is one job, it is done with the hands (a fight, a stolen car, a race), then away from the
 -- police and paid. A beaten one leaves money, a favour for ever and his place. Kept in pr.life.ten = {n = beaten, m (old), seen, king}.
 local Ten={}
+local Cast=require(script.Parent:WaitForChild("Cast")) -- R144: how they look
 local V,C,A=Vector3.new,CFrame.new,CFrame.Angles
 local floor,min,max,pi=math.floor,math.min,math.max,math.pi
 -- kinds of a job: hit (him and his guards, then away from the police), car (bring his car home with the police behind you), race (win it)
 Ten.list={ -- from the last to the first
-    {no=10,name="ТОММИ ШНУРОК",role="перекупает краденое",at="dealer_yard",who=3,color=0xE3A81C,car="treff",keep=true,pay=3000,
+    {no=10,name="ТОММИ ШНУРОК",role="перекупает краденое",at="dealer_yard",who=3,cast="Tommy",color=0xE3A81C,car="treff",keep=true,pay=3000,
         duel={kind="hit",men=2,look="thug",guns={"pistol"},stars=2,time=720,word="РАЗБЕРИТЕСЬ С ТОММИ"},
         say={"Это ты вычистил кассу на моей улице? Милый почерк.","Ребята, покажите ему выход."},call="Томми продаёт наши тачки и не делится. Съезди, объясни.",
         gain={"fence",1.10,"Скупщик платит на 10 % больше"},last="Машину я и так хотел менять."},
-    {no=9,name="МАДАМ ЛУ",role="держит все кассы Шестой авеню",at="store6",who=8,color=0xC2436B,car="miravo",pay=5000,
+    {no=9,name="МАДАМ ЛУ",role="держит все кассы Шестой авеню",at="store6",who=8,cast="Lou",color=0xC2436B,car="miravo",pay=5000,
         duel={kind="car",stars=2,time=240,word="УГОНИТЕ МАШИНУ МАДАМ ЛУ НА БАЗУ"},
         say={"Двенадцать магазинов платят мне за тишину. А ты шумишь.","Мою машину? С места не тронешься."},call="Лу любит свою машину больше людей. Пригони её к нам.",
         gain={"robbery",1.15,"Кассы дают на 15 % больше"},last="Ладно. Хоть кто-то работает руками."},
-    {no=8,name="БРАТ КЛАКСОН",role="король ночных гонок",at="race1",who=5,color=0xE0622E,car="skyr",pay=7000,
+    {no=8,name="БРАТ КЛАКСОН",role="король ночных гонок",at="race1",who=5,cast="Klaxon",color=0xE0622E,car="skyr",pay=7000,
         duel={kind="race",race="race1",time=600,word="ВЫИГРАЙТЕ ГОНКУ НА ТАЙМС-СКВЕР"},
         say={"На Таймс-сквер есть одно правило: первым приезжаю я.","Становись на линию. Проиграешь, будешь мыть мне диски."},call="Клаксон при всех сказал, что он быстрее тебя.",
         gain={"race",1.15,"Призы гонок на 15 % больше"},last="Мне просто светофор не понравился."},
-    {no=7,name="САПЁР ГАС",role="у него своя полиция",at="shop1",who=2,color=0x6B705C,car="rampart",pay=10000,
+    {no=7,name="САПЁР ГАС",role="у него своя полиция",at="shop1",who=2,cast="Gus",color=0x6B705C,car="rampart",pay=10000,
         duel={kind="hit",men=3,look="guard",guns={"pistol","shotgun"},stars=3,time=720,word="РАЗБЕРИТЕСЬ С САПЁРОМ"},
         say={"Один мой звонок, и за тобой едет полгорода.","Я уже позвонил."},call="Гас сдаёт наших полиции. Пора ему замолчать.",
         gain={"search",.85,"Полиция теряет вас быстрее на 15 %"},last="Перезвоню им, скажу, что ошибся номером."},
-    {no=6,name="ГОСПОЖА БЛИК",role="у неё всё, что пропало из домов",at="store3",who=10,color=0x9A62D6,car="suprema",pay=14000,
+    {no=6,name="ГОСПОЖА БЛИК",role="у неё всё, что пропало из домов",at="store3",who=10,cast="Blik",color=0x9A62D6,car="suprema",pay=14000,
         duel={kind="car",stars=3,time=240,word="УГОНИТЕ ЕЁ МАШИНУ НА БАЗУ"},
         say={"Серьги твоей соседки давно лежат у меня.","Камни в багажнике. Провезёшь мимо постов, и я ухожу."},call="У Блик полный багажник чужих камней. Пригони его.",
         gain={"burglary",1.15,"Добыча из домов дороже на 15 %"},last="Оставлю себе только те, что поменьше."},
-    {no=5,name="КАПИТАН РИФ",role="порт и всё, что плывёт ночью",at="fence1",who=6,color=0x3E7FB8,car="gelande",pay=20000,
+    {no=5,name="КАПИТАН РИФ",role="порт и всё, что плывёт ночью",at="fence1",who=6,cast="Rif",color=0x3E7FB8,car="gelande",pay=20000,
         duel={kind="hit",men=4,look="thug",guns={"rifle","shotgun","pistol"},stars=3,time=720,word="РАЗБЕРИТЕСЬ С КАПИТАНОМ"},
         say={"Через мой пирс идёт всё, у чего нет документов.","Кроме тебя. Ты дальше пирса не пройдёшь."},call="Риф закрыл нам порт. У охраны автоматы, готовься.",
         gain={"fine",.5,"Штраф при аресте вдвое меньше"},last="Море большое. Найду другой пирс."},
-    {no=4,name="НЕОН",role="ей платят все клубы",at="aurora",who=12,color=0x2FD0C8,car="aervelto",pay=28000,
+    {no=4,name="НЕОН",role="ей платят все клубы",at="aurora",who=12,cast="Neon",color=0x2FD0C8,car="aervelto",pay=28000,
         duel={kind="race",race="race3",time=720,word="ВЫИГРАЙТЕ «БОЛЬШОЙ КРУГ»"},
         say={"Этот город красив только на скорости. Остальное реклама.","Большой круг. Без отговорок."},call="Неон ставит город на «Большой круг». Забери у неё город.",
         gain={"paycheck",2,"Зарплата города вдвое больше"},last="Красиво едешь. Почти как я."},
-    {no=3,name="ГЕНЕРАЛ ХОЛТ",role="его броневики возят чужие деньги",at="arms",who=4,color=0x7B8794,car="kaban",pay=40000,
+    {no=3,name="ГЕНЕРАЛ ХОЛТ",role="его броневики возят чужие деньги",at="arms",who=4,cast="Holt",color=0x7B8794,car="kaban",pay=40000,
         duel={kind="hit",men=5,look="armor",guns={"rifle","rifle","shotgun"},stars=4,time=780,word="РАЗБЕРИТЕСЬ С ГЕНЕРАЛОМ"},
         say={"Тридцать лет службы. Таких, как ты, я видел сотни.","Огонь!"},call="Холт это уже армия. Возьми броню и друзей.",
         gain={"atm",1.25,"Банкоматы дают на 25 % больше"},last="Отставить. Пусть идёт."},
-    {no=2,name="МИСТЕР КРОСС",role="считает деньги Короля",at="bank",who=7,color=0xC39A45,car="regent",pay=60000,
+    {no=2,name="МИСТЕР КРОСС",role="считает деньги Короля",at="bank",who=7,cast="Cross",color=0xC39A45,car="regent",pay=60000,
         duel={kind="car",stars=4,time=270,word="УГОНИТЕ ЕГО МАШИНУ С КНИГАМИ"},
         say={"Ты стоишь ровно столько, сколько о тебе знают. Я знаю всё.","Книги Короля в моей машине. Возьмёшь, и он тебя заметит."},call="У Кросса в машине вся бухгалтерия Короля. Укради её.",
         gain={"crime",1.10,"Все дела приносят на 10 % больше"},last="Дебет с кредитом сошлись. Не в мою пользу."},
-    {no=1,name="КОРОЛЬ",role="город принадлежит ему",at="home_parktower",who=1,color=0xF2C14E,car="sovereign",keep=true,pay=150000,
+    {no=1,name="КОРОЛЬ",role="город принадлежит ему",at="home_parktower",who=1,cast="King",color=0xF2C14E,car="sovereign",keep=true,pay=150000,
         duel={kind="hit",men=6,look="body",guns={"rifle","rifle","shotgun","pistol"},stars=5,time=900,word="КОРОЛЬ. ПОСЛЕДНИЙ"},
         say={"Одиннадцатый. В гараже твоего друга теперь прачечная.","Дальше этой двери ещё никто не прошёл."},call="Это он. Король. Другого звонка не будет.",
         gain={"crime",1.15,"Корона: все дела приносят ещё на 15 % больше"},last="Окна выходят на парк. Поливай цветы."},
@@ -29561,7 +29602,7 @@ function Ten.server(c)
         if q.kind=="hit" then
             local g=S.hits[b.no] if g and (g.gone or g.over) then g=nil end
             if not g then
-                local posts={{cf=cf*C(0,3.4,-2.6),gun=q.guns[1],look=b.no==1 and "body" or q.look}} for i=1,q.men do local side=i%2==0 and 1 or -1 posts[i+1]={cf=cf*C(side*(3.4+2.6*floor((i+1)/2)),3.4,-3.4-(i%3)*1.6),gun=q.guns[(i-1)%#q.guns+1],look=q.look} end
+                local posts={{cf=cf*C(0,3.4,-2.6),gun=q.guns[1],look="body",who=b.cast}} for i=1,q.men do local side=i%2==0 and 1 or -1 posts[i+1]={cf=cf*C(side*(3.4+2.6*floor((i+1)/2)),3.4,-3.4-(i%3)*1.6),gun=q.guns[(i-1)%#q.guns+1],look=q.look} end
                 g=c.guard({at=cf.Position+V(0,3,0),posts=posts,reach=13,hear=90,cap=max(1,q.stars-1),stars=0,near=420,once=true,tag="",look=q.look,onDown=function(g_,a)
                     if a.i~=1 then return end g_.over=true for p_,e in pairs(S.duel) do if e.g==g_ and not e.down then e.down=now() c.setStars(p_,max(c.stars(p_),q.stars)) tell(p_,"down",b.no) S.push(p_) end end end})
                 g.boss=b S.hits[b.no]=g
@@ -29638,7 +29679,7 @@ function Ten.client(c)
         local boss,hero,vince,car,cf local over=false local o={amb=b and ({fence1="sea",arms="block",dealer_yard="block"})[b.at] or "street",score="dread"}
         o.start=function(set) o.set=set
             hero=copy(player.Character) or people()[2] and G.driverPool:figure(people()[2]) local cast=game:GetService("ReplicatedStorage"):FindFirstChild("NYDCast") local v=cast and cast:FindFirstChild("Vince") vince=v and G.driverPool:figure(v)
-            if b then local l=people() local m=l[(b.who-1)%max(1,#l)+1] boss=m and G.driverPool:figure(m) cf=place(b)
+            if b then local l=people() local m=Cast.find(b.cast) or l[(b.who-1)%max(1,#l)+1] boss=m and G.driverPool:figure(m) cf=place(b)
                 local spec for _,m_ in ipairs(c.Motors) do if m_.id==b.car then spec=m_ end end if spec and G.trafficModel3 then o.build=function() local paint=c.palette[spec.color] or 0x15171C car=G.trafficModel3(spec.asset.."_v3",paint) or G.trafficModel3(spec.asset.."_t3",paint) end o.build() end end end
         o.frame=function(s,t)
             local function put(f,at,look,pose,n) if f and at then G.story.stand(f,CFrame.lookAt(at,V(look.X,at.Y,look.Z)),pose or "stand",n,t) end end
@@ -29707,7 +29748,7 @@ function Ten.client(c)
         if cf and flat(eye,cf.Position)>240 then want=nil end
         if K.guest and (not want or K.guest.b~=want) then K.guest.f.model:Destroy() K.guest=nil end
         if not want or not (G.driverPool and G.story and G.story.pose) then return end
-        if not K.guest then local l=people() local m=l[(want.who-1)%max(1,#l)+1] local f=m and G.driverPool:figure(m) if not f then return end if not folder then folder=Instance.new("Folder") folder.Name="NYDTen" folder.Parent=workspace end K.guest={b=want,f=f,t=0} end
+        if not K.guest then local l=people() local m=Cast.find(want.cast) if not m then return end local f=m and G.driverPool:figure(m) if not f then return end if not folder then folder=Instance.new("Folder") folder.Name="NYDTen" folder.Parent=workspace end K.guest={b=want,f=f,t=0} end
         local g=K.guest if g.drawn and flat(eye,cf.Position)>90 then return end g.drawn=true local t=os.clock() local near=flat(eye,cf.Position)<60
         G.story.pose(folder,g.f,CFrame.lookAt((cf*C(0,.3,-2.6)).Position,(cf*C(0,.3,-12)).Position),near and t%7<1.8 and "wave" or "stand",nil,t)
     end
@@ -29768,7 +29809,7 @@ Night.PAY=5000
 Night.CAR="aervelto" -- the car of Voss
 Night.LEAST=14 -- seconds: nobody is through with it sooner
 Night.UP=37 -- from the floor of the flat to the roof over its front (measured: night139)
-Night.CREW={{name="БИГ",look="dealer",gun="rifle"},{name="КОСТА",look="thug",gun="shotgun"}}
+Night.CREW={{name="БИГ",look="body",who="Big",gun="rifle"},{name="КОСТА",look="body",who="Kosta",gun="shotgun"}}
 -- places in the frame of the flat (x along the glass, z to the back wall); several for each: the first that is free is taken
 Night.GUARDS={{gun="pistol",at={{0,-13},{4,-12},{-6,-14}}},{gun="pistol",at={{8,0},{7,4},{4,-2}}},{gun="shotgun",at={{-15,12},{-13,14},{-18,13}}},{gun="rifle",at={{4,12},{0,10},{8,12}}},{gun="rifle",at={{34,4},{33,8},{33,0}}}}
 Night.BOSS={gun="pistol",at={{40,14},{37,12},{36,15},{42,17},{38,-17}}}
@@ -29831,7 +29872,7 @@ function Night.client(c)
     end
     local function man(o,cf) -- o: name,look,gun,hp,side ("they" or "we")
         local src=rs:FindFirstChild("R68Officer") if not src then return end
-        local m=src:Clone() m.Name="Night_"..o.side c.Force.outfit(m,o.look)
+        local m=src:Clone() m.Name="Night_"..o.side c.Force.outfit(m,o.look,o.who)
         for _,d in ipairs(m:GetDescendants()) do if d:IsA("BillboardGui") then d:Destroy() end end
         local h,r=m:FindFirstChildOfClass("Humanoid"),m.HumanoidRootPart h.BreakJointsOnDeath=false h.DisplayDistanceType=Enum.HumanoidDisplayDistanceType.None h.HealthDisplayType=Enum.HumanoidHealthDisplayType.AlwaysOff h.MaxHealth=1e6 h.Health=1e6 h.AutoRotate=false h.WalkSpeed=15
         r.Anchored=false m:PivotTo(cf) m.Parent=folder
@@ -29937,6 +29978,7 @@ function Night.client(c)
         local f=G.driverPool:figure(q) q:Destroy() return f
     end
     local function extra(i) local f=rs:FindFirstChild("MidtownPeople") local l=f and f:GetChildren() or {} local m=l[(i-1)%max(1,#l)+1] return m and G.driverPool:figure(m) end
+    local function cast(id,i) local f=rs:FindFirstChild("NYDCast") local m=f and f:FindFirstChild(id) return m and G.driverPool:figure(m) or extra(i) end -- R144
     local function vince() local f=rs:FindFirstChild("NYDCast") local m=f and f:FindFirstChild("Vince") return m and G.driverPool:figure(m) end
     local function film(list,cast,frame,after,h,amb,score,goes)
         local figs,over={},false local o={amb=amb,score=score,after=goes}
@@ -29960,7 +30002,7 @@ function Night.client(c)
         if f.model.Parent~=set then f.model.Parent=set end G.driverPool:set(f,cf)
     end
     function K.rope(after)
-        film(K.ropeShots(),{function() return person(player.Character) or extra(2) end,function() return extra(9) end,function() return extra(4) end},function(s,t,k,figs,set)
+        film(K.ropeShots(),{function() return person(player.Character) or extra(2) end,function() return cast("Big",9) end,function() return cast("Kosta",4) end},function(s,t,k,figs,set)
             for i,x in ipairs({-3,-10,4}) do local f=figs[i]
                 local r=ropes[i] if not r or not r.Parent then r=Instance.new("Part") r.Name="Rope" r.Anchored=true r.CanCollide=false r.CanQuery=false r.CastShadow=false r.Color=hx(0x1B1D21) r.Material=Enum.Material.Fabric ropes[i]=r end r.Parent=set r.Size=V(.14,U+2,.14) r.CFrame=base*C(x,(U+2)/2,-24.4)
                 if s.id=="edge" then local z=min(-19-t*3.4,-19) local y=t<.9 and U+.2 or U+.2-(t-.9)^2*2.6 if t<.9 then G.story.stand(f,base*C(x,U+.2,-18.6-t),"walk",t*8+i,t) else hang(f,base*C(x,y+3,max(z,-24))*A(0,pi,0),t,i,set) end
@@ -29976,7 +30018,7 @@ function Night.client(c)
         {id="title",at=p,len=3.4,title="ЭТО ВАША БАЗА",caption="SKYLINE PENTHOUSE",cam=eye(V(-96,46,-190),V(-104,50,-202),V(-3,10,0),V(-3,12,0),50)},
     } end
     function K.morning(after)
-        film(K.baseShots(),{hero=function() return person(player.Character) or extra(2) end,vince=vince,a=function() return extra(9) end,b=function() return extra(4) end},function(s,t,k,figs)
+        film(K.baseShots(),{hero=function() return person(player.Character) or extra(2) end,vince=vince,a=function() return cast("Big",9) end,b=function() return cast("Kosta",4) end},function(s,t,k,figs)
             local st=G.story.stand
             if s.id=="view" or s.id=="city" or s.id=="title" then st(figs.hero,base*C(-1.2,0,-31.5),"stand",nil,t) st(figs.vince,s.id=="view" and t>5.4 and CFrame.lookAt(at(-5,0,-31),at(-1.2,0,-31.5)) or base*C(-5,0,-31),"stand",nil,t+.7) end
             if s.id=="crew" then st(figs.a,CFrame.lookAt(at(0,0,3),at(6,0,-12)),t>1 and t<3 and "wave" or "stand",nil,t) st(figs.b,CFrame.lookAt(at(3.4,0,6),at(6,0,-12)),"stand",nil,t+1.3) end
@@ -29989,13 +30031,13 @@ function Night.client(c)
         -- the roof of the city is made on the device and may be late: a floor of our own under his feet
         for _,q in ipairs({{0,U-.3,-9,70,.6,26},{0,U+4,-21.8,70,9,.6}}) do local p=Instance.new("Part") p.Name="Floor" p.Anchored=true p.Transparency=1 p.CanQuery=q[5]<1 p.CastShadow=false p.Size=V(q[4],q[5],q[6]) p.CFrame=base*C(q[1],q[2],q[3]) p.Parent=folder end
     end
-    local function crew(y,z) for i,q in ipairs(Night.CREW) do local a=man({name=q.name,look=q.look,gun=q.gun,side="we"},base*C(i==1 and -8 or 3,y+3.2,z)) if a then a.n=i end end end
+    local function crew(y,z) for i,q in ipairs(Night.CREW) do local a=man({name=q.name,look=q.look,who=q.who,gun=q.gun,side="we"},base*C(i==1 and -8 or 3,y+3.2,z)) if a then a.n=i end end end
     local function storm() -- they stand on the terrace, the glass is gone
         for _,a in ipairs(K.list) do pcall(function() a.m:Destroy() end) end table.clear(K.list) for _,p in ipairs(folder:GetChildren()) do if p.Name=="Floor" then p:Destroy() end end
         local root,hum=body() if not root then return end root.Anchored=false root.CFrame=base*C(-3,3.4,-27)*A(0,pi,0) root.AssemblyLinearVelocity=Vector3.zero workspace.CurrentCamera.CFrame=CFrame.lookAt(root.Position+V(0,1.5,0),at(0,4,-10))
         crew(0,-28) if G.voice then G.voice.amb("roof") G.voice.score("dread") end shatter(true) K.stage="fight" K.at=os.clock() K.loud=nil K.left=0 K.total=0
         for _,g in ipairs(Night.GUARDS) do local q=spot(g.at) if man({name="",look="guard",gun=g.gun,side="they",hp=90},base*C(q[1],3.2,q[2])) then K.left+=1 K.total+=1 end end
-        local q=spot(Night.BOSS.at) K.boss=man({name="ВОСС",look="body",gun=Night.BOSS.gun,side="they",hp=230,boss=true},base*C(q[1],3.2,q[2]))
+        local q=spot(Night.BOSS.at) K.boss=man({name="ВОСС",look="body",who="Voss",gun=Night.BOSS.gun,side="they",hp=230,boss=true},base*C(q[1],3.2,q[2]))
         if net then net:FireServer("down") end if G.arms and G.arms.arsenal then local l=G.arms.arsenal() pcall(G.arms.equip,l.rifle and "rifle" or l.pistol and "pistol") end
         K.talk("БИГ","Работаем!",1.4) K.talk("ВИНС","Восс в дальней комнате. Сначала охрана.") task.delay(.9,function() K.alarm() end)
     end
@@ -30343,6 +30385,146 @@ function Pay.client(c)
     return K
 end
 return Pay
+]]></ProtectedString>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="NYD_Cast">
+        <Properties>
+          <string name="Name">Cast</string>
+          <ProtectedString name="Source"><![CDATA[-- R144: the people of the story in clothes of their own: Vince, his friends and the ten on the list. Suits are pictures drawn by
+-- tools/fashion/suits.py (the same ones hang in CARDINAL & CROWE), hats, caps and the coat over the shoulders are meshes of
+-- tools/fashion/castkit.py. The server builds the figures once and lays them on a shelf; every device takes its copies from there.
+local Cast={}
+local C,V=CFrame.new,Vector3.new
+local function rgb(h) return Color3.fromRGB(math.floor(h/65536)%256,math.floor(h/256)%256,h%256) end
+Cast.KIT={"r144_cast",92011283767005}
+Cast.SUITS={ -- jacket, trousers
+    graphite={92858878502841,77291850622930},midnight={133101502908913,82172147266042},check={74440022524001,111446146635517},chester={131592769408333,126348842450144},
+    tux={113460606116253,119252431653735},ivory={78806249874769,119252431653735},marine={136637743362343,90136355822088},don={85362572213475,139349182587028},
+    velvet={108455582965452,119252431653735},violet={101011312720982,96255507166850},neon={97088266225954,114003681496183},general={117326059508850,138303645436501},royal={74667364139750,95752971388896},
+    rider={86727358786661,74875885529885}, -- the leather of STERLING SAINTS
+}
+-- Roblox's own bodies: smooth shoulders and legs that every classic suit fits, and a head with a real face
+local MAN={Head=71693744825093,Torso=86500008,LeftArm=86500054,RightArm=86500036,LeftLeg=86500064,RightLeg=86500078}
+local LADY={Head=15093243863,Torso=86499666,LeftArm=86499716,RightArm=86499698,LeftLeg=86499753,RightLeg=86499793}
+local SHORT,SLICK,BEARD,BOB,LONG="2490665888","65941340","12795989885","2492675286","3814481268"
+-- hair={id,colour or nil for its own}, hat/cap/coat/fur/glasses/chain: pieces, w and h: how broad and how tall
+Cast.LIST={
+    {id="Vince",suit="midnight",skin=0xD9A684,hair={{SHORT,0x241C18}},w=.96,h=.97},
+    {id="Big",suit="don",skin=0x6E4530,hair={{BEARD,0x17120F}},glasses={0x0B0C0E,0x15171C},w=1.16,h=1.02,chain=0xE2B65A},
+    {id="Kosta",suit="check",skin=0xD2A07A,hair={{SHORT,0x3A2A20},{BEARD,0x3A2A20}},w=.98,h=.95},
+    {id="Voss",suit="velvet",skin=0xE2B99A,hair={{SLICK,0xA9ACB2}},w=1,h=.99,coat={0x17181C,0x6A1230}},
+    {id="Tommy",suit="check",skin=0xE0AE88,hat={0x4A3222,0xD8A23C},w=.9,h=.92},
+    {id="Lou",lady=true,suit="velvet",skin=0xEBC3A2,hair={{BOB,0x1B1516}},hat={0x5A1028,0x17171B},coat={0x17171B,0x6A1230},fur=0x2A2326,w=.95,h=.97,chain=0xE2B65A},
+    {id="Klaxon",suit="rider",skin=0xC98F66,hair={{SHORT,0xC8401E}},glasses={0xE0622E,0x15171C},w=.94,h=.95},
+    {id="Gus",suit="graphite",skin=0xD9A27C,hair={{BEARD,0x6A4632}},cap={0x2A2F2A,0x17181A,0x0C0D10,0xB9BCC2},w=1.18,h=.98},
+    {id="Blik",lady=true,suit="violet",skin=0xF0CDB0,hair={{LONG,0x2A1B3D}},glasses={0x4A2A72,0xE2B65A},w=.94,h=1,chain=0xE2B65A},
+    {id="Rif",suit="marine",skin=0xB97F5C,hair={{BEARD,0xB9BCC2}},cap={0xF1EFE8,0x16181F,0x0C0D10,0xD8B25A},w=1.06,h=1},
+    {id="Neon",lady=true,suit="neon",skin=0xD9B79C,hair={{BOB,0x37D8D2}},glasses={0x0E3A3C,0x37D8D2},w=.92,h=1},
+    {id="Holt",suit="general",skin=0xD6A483,cap={0x3D4630,0x23281B,0x0C0D10,0xD8B25A},glasses={0x16181A,0xB9BCC2},w=1.12,h=1.03,coat={0x333B28,0x8A2430}},
+    {id="Cross",suit="chester",skin=0xE8C3A4,hair={{SHORT,0xC4C8CC}},glasses={0xAFC6D2,0xE2B65A},w=.92,h=.98,chain=nil},
+    {id="King",suit="royal",skin=0xD9A684,hair={{SLICK,0xF1EFE8}},glasses={0x0B0C0E,0xE2B65A},coat={0xECE6D6,0xB08A3C},fur=0xF6F2E8,chain=0xF0CF7A,w=1.08,h=1.04},
+}
+Cast.byId={} for _,q in ipairs(Cast.LIST) do Cast.byId[q.id]=q end
+-- a suit on a body: shirt and trousers of the picture. Nothing happens while the suit has no picture.
+function Cast.dress(m,suit)
+    local s=Cast.SUITS[suit] if not s or not s[1] or s[1]<=0 then return false end
+    for _,o in ipairs(m:GetChildren()) do if o:IsA("ShirtGraphic") then o:Destroy() end end
+    for i,class in ipairs({"Shirt","Pants"}) do if (s[i] or 0)>0 then
+        local o=m:FindFirstChildOfClass(class) if not o then o=Instance.new(class) o.Parent=m end
+        o[class.."Template"]="rbxassetid://"..s[i] o.Color3=Color3.new(1,1,1)
+    end end
+    return true
+end
+function Cast.kit()
+    local s=game:GetService("ReplicatedStorage"):FindFirstChild("NYDAssets") local src=s and s:FindFirstChild(Cast.KIT[1]) local ref=src and src:FindFirstChild("REF",true)
+    return ref and ref.Size.X>0 and src or nil,ref
+end
+-- meshes of a kit for a box: at (its middle), size, tones by the first letter of the name of a mesh
+function Cast.pieces(parent,src,ref,base,at,size,tones,anchored)
+    local k,turn,n=.2/ref.Size.X,CFrame.Angles(0,math.pi,0),0
+    for _,q in ipairs(src:GetDescendants()) do if q:IsA("MeshPart") and q~=ref then
+        local t=tones[q.Name:sub(1,1)]
+        if t then
+            local r=turn*ref.CFrame:ToObjectSpace(q.CFrame) local p=q:Clone() p:ClearAllChildren()
+            p.Size=q.Size*k*size p.CFrame=at*C(r.Position*k*size)*r.Rotation p.Name="Atelier" p.Color=rgb(type(t)=="table" and t[1] or t) p.Material=type(t)=="table" and t[2] or Enum.Material.Fabric p.TextureID=""
+            p.CanCollide=false p.CanTouch=false p.CanQuery=false p.Massless=true p.CastShadow=false p.Anchored=anchored==true
+            if not anchored then local w=Instance.new("WeldConstraint") w.Part0=base w.Part1=p w.Parent=p end
+            p.Parent=parent n+=1
+        end
+    end end
+    return n
+end
+local Metal,Smooth=Enum.Material.Metal,Enum.Material.SmoothPlastic
+-- the boxes of a head: a head of Roblox carries its neck and ears in its size, so they are measured from the crown and the face
+function Cast.head(h,lady)
+    local top=h:FindFirstChild("HatAttachment") local y=top and top.Position.Y or h.Size.Y*.5 local u=h.Size
+    if lady then return h.CFrame*C(0,y-.52*u.Y,0),V(u.X*1.12,u.Y*1.0,u.Z*1.06),h.CFrame*C(0,y-.67*u.Y,0),V(u.X*.86,u.Y*1.0,u.Z*.90) end
+    return h.CFrame*C(0,y-.46*u.Y,.01),V(u.X*1.0,u.Y*.78,u.Z*.95),h.CFrame*C(0,y-.53*u.Y,0),V(u.X*.93,u.Y*.88,u.Z*1.0)
+end
+-- what he wears besides the suit; needs the kits of the shelf, so it comes when they have arrived
+function Cast.adorn(m,q,B,light) -- light: without the coat, for somebody who fights
+    local h,u=m:FindFirstChild("Head"),m:FindFirstChild("UpperTorso") if not h or not u then return 0 end local n=0
+    local hatAt,hatSize,eyeAt,eyeSize=Cast.head(h,q.lady) local src,ref=Cast.kit()
+    if src then
+        if q.hat then n+=Cast.pieces(m,src,ref,h,hatAt,hatSize,{H=q.hat[1],J=q.hat[2]}) end
+        if q.cap then n+=Cast.pieces(m,src,ref,h,hatAt,hatSize,{Q=q.cap[1],R=q.cap[2],Z={q.cap[3],Smooth},E={q.cap[4],Metal}}) end
+        if q.coat and not light then n+=Cast.pieces(m,src,ref,u,u.CFrame,u.Size,{G=q.coat[1],U=q.coat[2],Y=q.fur}) end
+    end
+    local wear,wref=B.wearSource()
+    if wear then
+        if q.glasses then n+=Cast.pieces(m,wear,wref,h,eyeAt,eyeSize,{F={q.glasses[2],q.glasses[2]~=0x15171C and Metal or Smooth},L={q.glasses[1],Smooth}}) end
+        if q.chain then n+=Cast.pieces(m,wear,wref,u,u.CFrame,u.Size*1.03,{N={q.chain,Metal}}) end
+    end
+    return n
+end
+function Cast.build(q)
+    local players=game:GetService("Players") local d=Instance.new("HumanoidDescription") local skin=rgb(q.skin)
+    d.HeadColor=skin d.LeftArmColor=skin d.RightArmColor=skin d.TorsoColor=rgb(0x1B1D22) d.LeftLegColor=d.TorsoColor d.RightLegColor=d.TorsoColor
+    d.BodyTypeScale=.65 d.ProportionScale=0 d.HeightScale=q.h or 1 d.WidthScale=q.w or 1 d.DepthScale=1
+    for k,v in pairs(q.lady and LADY or MAN) do d[k]=v end
+    local list={} for _,x in ipairs(q.hair or {}) do list[#list+1]=x[1] end d.HairAccessory=table.concat(list,",")
+    local function make() return players:CreateHumanoidModelFromDescriptionAsync(d,Enum.HumanoidRigType.R15) end
+    local ok,m=pcall(make)
+    if not ok then d.HairAccessory="" ok,m=pcall(make) end
+    if not ok then for k in pairs(MAN) do d[k]=0 end ok,m=pcall(make) end -- a plain body in the same suit
+    d:Destroy()
+    if not ok or not m or not m:FindFirstChild("HumanoidRootPart") then return nil end
+    for _,p in ipairs(m:GetDescendants()) do
+        if p:IsA("BasePart") then p.Anchored=p.Name=="HumanoidRootPart" p.CanCollide=false p.CanTouch=false
+        elseif p:IsA("LuaSourceContainer") then p:Destroy() end
+    end
+    for _,a in ipairs(m:GetChildren()) do if a:IsA("Accessory") then
+        local handle=a:FindFirstChild("Handle") local face=a.Name:find("Facial",1,true)~=nil local tone for _,x in ipairs(q.hair or {}) do if face==(x[1]==BEARD) then tone=x[2] end end
+        if handle and handle:IsA("MeshPart") and tone then handle.TextureID="" for _,x in ipairs(handle:GetChildren()) do if x:IsA("SurfaceAppearance") or x:IsA("BaseWrap") then x:Destroy() end end handle.Color=rgb(tone) handle.Material=Enum.Material.Fabric end
+    end end
+    for _,n in ipairs({"UpperTorso","LowerTorso","LeftUpperArm","LeftLowerArm","RightUpperArm","RightLowerArm","LeftUpperLeg","LeftLowerLeg","RightUpperLeg","RightLowerLeg"}) do local p=m:FindFirstChild(n) if p and p:IsA("MeshPart") then p.TextureID="" end end
+    m.PrimaryPart=m.HumanoidRootPart m.Name=q.id Cast.dress(m,q.suit) return m
+end
+-- server
+function Cast.prepare(B)
+    local rs=game:GetService("ReplicatedStorage") if rs:FindFirstChild("NYDCast") then return end
+    local shelf=Instance.new("Folder") shelf.Name="NYDCast" shelf.Parent=rs
+    task.spawn(function()
+        for _,q in ipairs(Cast.LIST) do
+            local m=Cast.build(q)
+            if m then
+                m.Parent=shelf
+                if q.hat or q.cap or q.coat or q.glasses or q.chain then task.spawn(function()
+                    local t=os.clock() while (not Cast.kit() or not B.wearSource()) and os.clock()-t<240 do task.wait(1) end
+                    if m.Parent then -- a figure on a shelf keeps the places of its last moment in the world
+                        m:PivotTo(C(0,2600,0)) m.Parent=workspace task.wait(.1) local ok,n=pcall(Cast.adorn,m,q,B) m.Parent=shelf m:SetAttribute("Adorned",ok and n or 0) if not ok then warn("[NYD] cast: "..q.id.." "..tostring(n)) end
+                    end
+                end) end
+            else warn("[NYD] cast: no figure for "..q.id) end
+            task.wait(.2)
+        end
+        shelf:SetAttribute("Ready",true)
+    end)
+end
+-- any device: the figure of the story, nil while it is not there
+function Cast.find(id) local s=game:GetService("ReplicatedStorage"):FindFirstChild("NYDCast") return s and s:FindFirstChild(id) end
+return Cast
 ]]></ProtectedString>
         </Properties>
       </Item>
@@ -30962,7 +31144,8 @@ boutique(47,198,814,1,"relic","STERLING SAINTS",104,{44,17.5,30})
 boutique(48,198,950,1,"time","CORONEX",76,{42,13.5,28})
 pinNY("Coral Bay","ИСТ-РИВЕР","Пляж, отели, гидроциклы и автосходка",3560,890,90)
 pinNY("Apex Island","ГУДЗОН","Автодром: круг на время, стант-арена и драг-полоса",-3470,1850,270)
-R.salons[3]={lot=145,boutique="palisade",name="PALISADE",front=CFrame.new(-10256,0,1127.4)*TURN,room=CFrame.new(-10287,63,1172)*TURN,inner={38,13,27}}
+boutique(52,198,1520,1,"crowe","CARDINAL & CROWE",104,{42,14,30}) -- R144: suits
+R.salons[#R.salons+1]={lot=145,boutique="palisade",name="PALISADE",front=CFrame.new(-10256,0,1127.4)*TURN,room=CFrame.new(-10287,63,1172)*TURN,inner={38,13,27}}
 
 -- R49 apartments. Every flat is a real storey of a real building: Midtown leaves that storey of the tower open and the
 -- server builds the flat into it (nothing floats above a roof any more). turn: which side of the tower the panorama
@@ -37710,23 +37893,6 @@ function Peds.prepare()
     end
     local function rgb(c) return Color3.fromRGB(math.floor(c/65536),math.floor(c/256)%256,c%256) end
     local players=game:GetService("Players")
-    task.spawn(function() -- R71: Vince of the arrival: a black jacket, jeans, short hair
-        local d=Instance.new("HumanoidDescription")
-        local jacket,face=rgb(0x1C1D21),rgb(0xD9A684)
-        d.HeadColor=face d.TorsoColor=jacket d.LeftArmColor=jacket d.RightArmColor=jacket d.LeftLegColor=rgb(0x2C3A50) d.RightLegColor=d.LeftLegColor
-        d.HeightScale=1.03 d.WidthScale=1 d.HairAccessory="376526888"
-        local ok,m=pcall(function() return players:CreateHumanoidModelFromDescriptionAsync(d,Enum.HumanoidRigType.R15) end)
-        if not ok then d.HairAccessory="" ok,m=pcall(function() return players:CreateHumanoidModelFromDescriptionAsync(d,Enum.HumanoidRigType.R15) end) end
-        d:Destroy()
-        if not ok or not m or not m:FindFirstChild("HumanoidRootPart") then warn("[NYD] story: no figure for Vince") return end
-        for _,q in ipairs(m:GetDescendants()) do
-            if q:IsA("BasePart") then q.Anchored=q.Name=="HumanoidRootPart" q.CanCollide=false q.CanTouch=false
-            elseif q:IsA("LuaSourceContainer") then q:Destroy() end
-        end
-        for _,n in ipairs({"LeftHand","RightHand"}) do local q=m:FindFirstChild(n) if q then q:SetAttribute("Skin",face) end end
-        m.PrimaryPart=m.HumanoidRootPart m.Name="Vince"
-        local cast=Instance.new("Folder") cast.Name="NYDCast" m.Parent=cast cast.Parent=game:GetService("ReplicatedStorage")
-    end)
     task.spawn(function() -- R78: the sellers of the showrooms (module Showroom): dark suits, plain hair
         local cast=Instance.new("Folder") cast.Name="NYDSellerCast" cast.Parent=game:GetService("ReplicatedStorage")
         for i,q in ipairs({{0x20262F,0x1B2027,0xE0B08C,"376526888",1.02,1},{0x343A46,0x22262E,0xC99672,"48474294",.97,.92},{0x2B2A33,0x1E1D24,0x8A583F,"63690008",1.04,1}}) do
@@ -37738,7 +37904,7 @@ function Peds.prepare()
             if ok and m and m:FindFirstChild("HumanoidRootPart") then
                 for _,p in ipairs(m:GetDescendants()) do if p:IsA("BasePart") then p.Anchored=p.Name=="HumanoidRootPart" p.CanCollide=false p.CanTouch=false elseif p:IsA("LuaSourceContainer") then p:Destroy() end end
                 for _,n in ipairs({"LeftHand","RightHand"}) do local p=m:FindFirstChild(n) if p then p:SetAttribute("Skin",face) end end
-                m.PrimaryPart=m.HumanoidRootPart m.Name="Seller"..i m.Parent=cast
+                m.PrimaryPart=m.HumanoidRootPart m.Name="Seller"..i require(script.Parent.Cast).dress(m,({"graphite","midnight","tux"})[i]) m.Parent=cast
             else warn("[NYD] showrooms: no figure "..i) end
         end
     end)
@@ -48145,6 +48311,7 @@ for i,lot in ipairs(NY.patrolLots) do
 end
 print("[NYD] building walls",walls)
 
+task.spawn(function() require(store:WaitForChild("Cast")).prepare(require(store:WaitForChild("Boutique"))) end) -- R144: Vince and the others in their suits
 task.spawn(function() require(store:WaitForChild("Peds")).prepare() end)
 task.spawn(function() require(script.Parent:WaitForChild("Cops")).start(store) end)
 require(script.Parent:WaitForChild("Teller")).start(store)
@@ -51655,7 +51822,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-18) versionTag.TextSize=9 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R143" versionTag.Parent=hud
+versionTag.Text="NYD R144" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -53148,6 +53315,14 @@ print("[NYD] Ready",#R.edges,"road segments",#Motors,"cars")
       </Item>
     </Item>
   </Item>
+
+
+
+
+
+
+
+
 
 
 

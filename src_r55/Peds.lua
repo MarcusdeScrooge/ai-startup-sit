@@ -44,23 +44,6 @@ function Peds.prepare()
     end
     local function rgb(c) return Color3.fromRGB(math.floor(c/65536),math.floor(c/256)%256,c%256) end
     local players=game:GetService("Players")
-    task.spawn(function() -- R71: Vince of the arrival: a black jacket, jeans, short hair
-        local d=Instance.new("HumanoidDescription")
-        local jacket,face=rgb(0x1C1D21),rgb(0xD9A684)
-        d.HeadColor=face d.TorsoColor=jacket d.LeftArmColor=jacket d.RightArmColor=jacket d.LeftLegColor=rgb(0x2C3A50) d.RightLegColor=d.LeftLegColor
-        d.HeightScale=1.03 d.WidthScale=1 d.HairAccessory="376526888"
-        local ok,m=pcall(function() return players:CreateHumanoidModelFromDescriptionAsync(d,Enum.HumanoidRigType.R15) end)
-        if not ok then d.HairAccessory="" ok,m=pcall(function() return players:CreateHumanoidModelFromDescriptionAsync(d,Enum.HumanoidRigType.R15) end) end
-        d:Destroy()
-        if not ok or not m or not m:FindFirstChild("HumanoidRootPart") then warn("[NYD] story: no figure for Vince") return end
-        for _,q in ipairs(m:GetDescendants()) do
-            if q:IsA("BasePart") then q.Anchored=q.Name=="HumanoidRootPart" q.CanCollide=false q.CanTouch=false
-            elseif q:IsA("LuaSourceContainer") then q:Destroy() end
-        end
-        for _,n in ipairs({"LeftHand","RightHand"}) do local q=m:FindFirstChild(n) if q then q:SetAttribute("Skin",face) end end
-        m.PrimaryPart=m.HumanoidRootPart m.Name="Vince"
-        local cast=Instance.new("Folder") cast.Name="NYDCast" m.Parent=cast cast.Parent=game:GetService("ReplicatedStorage")
-    end)
     task.spawn(function() -- R78: the sellers of the showrooms (module Showroom): dark suits, plain hair
         local cast=Instance.new("Folder") cast.Name="NYDSellerCast" cast.Parent=game:GetService("ReplicatedStorage")
         for i,q in ipairs({{0x20262F,0x1B2027,0xE0B08C,"376526888",1.02,1},{0x343A46,0x22262E,0xC99672,"48474294",.97,.92},{0x2B2A33,0x1E1D24,0x8A583F,"63690008",1.04,1}}) do
@@ -72,7 +55,7 @@ function Peds.prepare()
             if ok and m and m:FindFirstChild("HumanoidRootPart") then
                 for _,p in ipairs(m:GetDescendants()) do if p:IsA("BasePart") then p.Anchored=p.Name=="HumanoidRootPart" p.CanCollide=false p.CanTouch=false elseif p:IsA("LuaSourceContainer") then p:Destroy() end end
                 for _,n in ipairs({"LeftHand","RightHand"}) do local p=m:FindFirstChild(n) if p then p:SetAttribute("Skin",face) end end
-                m.PrimaryPart=m.HumanoidRootPart m.Name="Seller"..i m.Parent=cast
+                m.PrimaryPart=m.HumanoidRootPart m.Name="Seller"..i require(script.Parent.Cast).dress(m,({"graphite","midnight","tux"})[i]) m.Parent=cast
             else warn("[NYD] showrooms: no figure "..i) end
         end
     end)
