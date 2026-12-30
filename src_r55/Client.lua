@@ -1221,7 +1221,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-18) versionTag.TextSize=9 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R140" versionTag.Parent=hud
+versionTag.Text="NYD R141" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -2416,6 +2416,7 @@ do local ok,res=pcall(function() return module("Garage").client({G=G,R=R,player=
 do local ok,res=pcall(function() return module("Burglar").client({Atlas=module("Atlas"),G=G,R=R,player=player,street=street,Park=module("LunaPark"),Rooms=module("Rooms"),Peds=module("Peds"),store=root,input=input,say=function(a,b,s,k) if street.on then arms.say(a,b,s,k) else ui:message(b and a.."  •  "..b or a,s or 3,now) end end,chime=function() mix:chime() end,go=function(q) if G.life then pcall(G.life.go,q,q~=nil) end end,
     carPos=function() if player:GetAttribute("NoCar") then return nil end return Vector3.new(v.x,v.y or 0,v.z),v.yaw end,fences=(function() local t={} for _,s in ipairs(module("Life").spots(R)) do if s.kind=="fence" then t[#t+1]=s.p end end return t end)()}) end) if ok then G.burglar=res else warn("[NYD] burglar: "..tostring(res)) end end -- R108
 -- R138: THE TEN (the thread of the whole game) and the cash machines
+do local ok,res=pcall(function() return module("Pay").client({player=player,store=root,chime=function() mix:chime() end,say=function(a,b,s) if street.on then arms.say(a,b,s) else ui:message(b and a.."  •  "..b or a,s or 4,os.clock()) end end}) end) if ok then G.pay=res else warn("[NYD] pay: "..tostring(res)) end end
 do local ok,res=pcall(function() return module("Atm").client({G=G,R=R,store=root,player=player,sound=function(at,how) mix.crash(how=="ram" and "h" or "l",.8,1.05,at) mix.crash("d",.5,1.1,at) end}) end) if ok then G.atm=res else warn("[NYD] cash machines: "..tostring(res)) end end
 do local ok,res=pcall(function() return module("Night").client({G=G,R=R,player=player,street=street,store=root,ui=ui,input=input,Force=module("Force"),Motors=Motors,light=light,say=function(a,b,s,k) if street.on then arms.say(a,b,s,k) else ui:message(b and a.."  •  "..b or a,s or 3,now) end end,chime=function() mix:chime() end,
     veil=function(on,t,s) if G.estate then G.estate.veil(on,t,s) end end,glass=function(at) mix.crash("g",1,1,at) mix.crash("d",.7,1.15,at) end}) end) if ok then G.firstNight=res else warn("[NYD] the first night: "..tostring(res)) end end -- R139

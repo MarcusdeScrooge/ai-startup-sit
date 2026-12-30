@@ -271,7 +271,7 @@ function Phone.client(c)
     local function header(p,w,msg,note_) text(p,0,0,w,24,msg,17,paper,left,heavy) if note_ then text(p,w-260,0,260,24,note_,12,dim,right) end end
     local function tabs(p,w,key,list,height_)
         local n=#list local bw=(w-(n-1)*8)/n
-        for i,t in ipairs(list) do local on=sub[key]==t[1] button(p,(i-1)*(bw+8),0,bw,height_ or 36,t[2],12,on and amber or line,on and ink or paper,function() sub[key]=t[1] K.pick=nil K.at=nil if key=="people" and t[1]=="patrol" then K.refreshPatrol() elseif key=="people" and t[1]=="showcase" then K.openShowcase() end draw() end) end
+        for i,t in ipairs(list) do local on=sub[key]==t[1] button(p,(i-1)*(bw+8),0,bw,height_ or 36,t[2],12,on and amber or line,on and ink or paper,function() sub[key]=t[1] if G.pay then G.pay.pick(nil) end K.pick=nil K.at=nil if key=="people" and t[1]=="patrol" then K.refreshPatrol() elseif key=="people" and t[1]=="showcase" then K.openShowcase() end draw() end) end
     end
     local function scroll(p,x,y,w,h,tallness)
         local s=box(p,x,y,w,h,ink,1,nil,"ScrollingFrame") s.ScrollBarThickness=4 s.ScrollBarImageColor3=rgb(dim) s.ScrollingDirection=Enum.ScrollingDirection.Y s.CanvasSize=UDim2.fromOffset(0,tallness or 0)
@@ -512,7 +512,7 @@ function Phone.client(c)
         s.CanvasPosition=Vector2.new(0,K.at or 0)
     end
     function pages.people(p,w,h)
-        tabs(p,w,"people",{{"gang","БАНДА"},{"swat","SWAT"},{"list","ЛЮДИ"},{"guests","ГОСТИ"},{"showcase","АВТО"}},50)
+        tabs(p,w,"people",{{"gang","БАНДА"},{"swat","SWAT"},{"list","ИГРОКИ"},{"guests","ГОСТИ"},{"showcase","АВТО"}},50)
         p=box(p,0,56,w,h-56,ink,1) h-=56
         if sub.people=="gang" then
             if G.gangs then G.gangs.page(p,w,h,{box=box,text=text,para=para,button=button,scroll=scroll,tall=tall,left=left,mid=mid,heavy=heavy,draw=function() if view and page=="people" and sub.people=="gang" then draw() end end,close=function() K.close() end,
@@ -636,6 +636,8 @@ function Phone.client(c)
             end
             return
         end
+        local pay=G.pay -- R141: money from hand to hand
+        if pay and pay.to then pay.page(p,w,h,{box=box,text=text,para=para,button=button,tall=tall,left=left,mid=mid,heavy=heavy,draw=function() if view and page=="people" and sub.people=="list" then draw() end end,colors={panel=panel,line=line,ink=ink,paper=paper,dim=dim,mint=mint,amber=amber}}) return end
         local all={player} for _,q in ipairs(Players:GetPlayers()) do if q~=player then all[#all+1]=q end end
         table.sort(all,function(a,b) if a==player or b==player then return a==player and b~=player end return (a:GetAttribute("Level") or 1)>(b:GetAttribute("Level") or 1) end)
         header(p,w,"СЕЙЧАС В ГОРОДЕ",plural(#all,"человек","человека","человек"))
@@ -644,11 +646,13 @@ function Phone.client(c)
         for i,q in ipairs(all) do
             local r=box(s,0,(i-1)*60,w-12,54,q==player and 0x2A2114 or panel,0,14)
             local a=box(r,10,8,38,38,tint[(q.UserId or 0)%#tint+1],0,99) text(a,0,0,38,38,tostring(q:GetAttribute("Level") or 1),15,0xFFFFFF,mid,heavy)
-            local half=tall and w-76 or w*.5-60
+            local give=pay and q~=player and 104 or 0
+            if give>0 then button(r,w-118,7,98,40,"ДАТЬ $",13,amber,ink,function() pay.pick(q) draw() end).Name="PayTo_"..q.UserId end
+            local half=tall and w-76-give or w*.5-60-give/2
             text(r,60,8,half,19,q.DisplayName,14,paper) text(r,60,28,half,17,q:GetAttribute("Title") or "НОВИЧОК",11,amber,left,heavy)
             if not tall then
                 local home=wish(q:GetAttribute("Home") or "studio") local car=wish(q:GetAttribute("LastCar") or "kanzo")
-                text(r,w*.5,8,w*.5-26,19,home or "",12,paper,right) text(r,w*.5,28,w*.5-26,17,car or "",12,dim,right)
+                local x=w*.5-give/2 text(r,x,8,w*.5-26-give/2,19,home or "",12,paper,right) text(r,x,28,w*.5-26-give/2,17,car or "",12,dim,right)
             end
         end
     end
@@ -739,7 +743,7 @@ function Phone.client(c)
             local on=page==t[1] or page=="wish" and t[1]=="today"
             local q
             local function selectPage()
-                page=t[1] K.pick=nil K.at=nil
+                page=t[1] K.pick=nil K.at=nil if G.pay then G.pay.pick(nil) end
                 if page=="stories" then readStories() end
                 if page=="people" and sub.people=="patrol" then K.refreshPatrol() elseif page=="people" and sub.people=="showcase" then K.openShowcase() end draw()
             end
@@ -765,7 +769,7 @@ function Phone.client(c)
         local fresh=name and view.box:FindFirstChild(name,true)
         if fresh and position then fresh.CanvasPosition=position end
     end
-    function K.close() if view then if page=="people" and sub.people=="showcase" and G.estate then G.estate.showcaseClear() end view.root:Destroy() view=nil K.sure=nil street.menu=false end end
+    function K.close() if view then if G.pay then G.pay.pick(nil) G.pay.closed() end if page=="people" and sub.people=="showcase" and G.estate then G.estate.showcaseClear() end view.root:Destroy() view=nil K.sure=nil street.menu=false end end
     function K.open(which)
         local garage,visiting=c.state()
         if view then K.close() return end

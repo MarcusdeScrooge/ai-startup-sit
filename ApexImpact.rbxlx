@@ -10871,7 +10871,7 @@ function Phone.client(c)
     local function header(p,w,msg,note_) text(p,0,0,w,24,msg,17,paper,left,heavy) if note_ then text(p,w-260,0,260,24,note_,12,dim,right) end end
     local function tabs(p,w,key,list,height_)
         local n=#list local bw=(w-(n-1)*8)/n
-        for i,t in ipairs(list) do local on=sub[key]==t[1] button(p,(i-1)*(bw+8),0,bw,height_ or 36,t[2],12,on and amber or line,on and ink or paper,function() sub[key]=t[1] K.pick=nil K.at=nil if key=="people" and t[1]=="patrol" then K.refreshPatrol() elseif key=="people" and t[1]=="showcase" then K.openShowcase() end draw() end) end
+        for i,t in ipairs(list) do local on=sub[key]==t[1] button(p,(i-1)*(bw+8),0,bw,height_ or 36,t[2],12,on and amber or line,on and ink or paper,function() sub[key]=t[1] if G.pay then G.pay.pick(nil) end K.pick=nil K.at=nil if key=="people" and t[1]=="patrol" then K.refreshPatrol() elseif key=="people" and t[1]=="showcase" then K.openShowcase() end draw() end) end
     end
     local function scroll(p,x,y,w,h,tallness)
         local s=box(p,x,y,w,h,ink,1,nil,"ScrollingFrame") s.ScrollBarThickness=4 s.ScrollBarImageColor3=rgb(dim) s.ScrollingDirection=Enum.ScrollingDirection.Y s.CanvasSize=UDim2.fromOffset(0,tallness or 0)
@@ -11112,7 +11112,7 @@ function Phone.client(c)
         s.CanvasPosition=Vector2.new(0,K.at or 0)
     end
     function pages.people(p,w,h)
-        tabs(p,w,"people",{{"gang","БАНДА"},{"swat","SWAT"},{"list","ЛЮДИ"},{"guests","ГОСТИ"},{"showcase","АВТО"}},50)
+        tabs(p,w,"people",{{"gang","БАНДА"},{"swat","SWAT"},{"list","ИГРОКИ"},{"guests","ГОСТИ"},{"showcase","АВТО"}},50)
         p=box(p,0,56,w,h-56,ink,1) h-=56
         if sub.people=="gang" then
             if G.gangs then G.gangs.page(p,w,h,{box=box,text=text,para=para,button=button,scroll=scroll,tall=tall,left=left,mid=mid,heavy=heavy,draw=function() if view and page=="people" and sub.people=="gang" then draw() end end,close=function() K.close() end,
@@ -11236,6 +11236,8 @@ function Phone.client(c)
             end
             return
         end
+        local pay=G.pay -- R141: money from hand to hand
+        if pay and pay.to then pay.page(p,w,h,{box=box,text=text,para=para,button=button,tall=tall,left=left,mid=mid,heavy=heavy,draw=function() if view and page=="people" and sub.people=="list" then draw() end end,colors={panel=panel,line=line,ink=ink,paper=paper,dim=dim,mint=mint,amber=amber}}) return end
         local all={player} for _,q in ipairs(Players:GetPlayers()) do if q~=player then all[#all+1]=q end end
         table.sort(all,function(a,b) if a==player or b==player then return a==player and b~=player end return (a:GetAttribute("Level") or 1)>(b:GetAttribute("Level") or 1) end)
         header(p,w,"СЕЙЧАС В ГОРОДЕ",plural(#all,"человек","человека","человек"))
@@ -11244,11 +11246,13 @@ function Phone.client(c)
         for i,q in ipairs(all) do
             local r=box(s,0,(i-1)*60,w-12,54,q==player and 0x2A2114 or panel,0,14)
             local a=box(r,10,8,38,38,tint[(q.UserId or 0)%#tint+1],0,99) text(a,0,0,38,38,tostring(q:GetAttribute("Level") or 1),15,0xFFFFFF,mid,heavy)
-            local half=tall and w-76 or w*.5-60
+            local give=pay and q~=player and 104 or 0
+            if give>0 then button(r,w-118,7,98,40,"ДАТЬ $",13,amber,ink,function() pay.pick(q) draw() end).Name="PayTo_"..q.UserId end
+            local half=tall and w-76-give or w*.5-60-give/2
             text(r,60,8,half,19,q.DisplayName,14,paper) text(r,60,28,half,17,q:GetAttribute("Title") or "НОВИЧОК",11,amber,left,heavy)
             if not tall then
                 local home=wish(q:GetAttribute("Home") or "studio") local car=wish(q:GetAttribute("LastCar") or "kanzo")
-                text(r,w*.5,8,w*.5-26,19,home or "",12,paper,right) text(r,w*.5,28,w*.5-26,17,car or "",12,dim,right)
+                local x=w*.5-give/2 text(r,x,8,w*.5-26-give/2,19,home or "",12,paper,right) text(r,x,28,w*.5-26-give/2,17,car or "",12,dim,right)
             end
         end
     end
@@ -11339,7 +11343,7 @@ function Phone.client(c)
             local on=page==t[1] or page=="wish" and t[1]=="today"
             local q
             local function selectPage()
-                page=t[1] K.pick=nil K.at=nil
+                page=t[1] K.pick=nil K.at=nil if G.pay then G.pay.pick(nil) end
                 if page=="stories" then readStories() end
                 if page=="people" and sub.people=="patrol" then K.refreshPatrol() elseif page=="people" and sub.people=="showcase" then K.openShowcase() end draw()
             end
@@ -11365,7 +11369,7 @@ function Phone.client(c)
         local fresh=name and view.box:FindFirstChild(name,true)
         if fresh and position then fresh.CanvasPosition=position end
     end
-    function K.close() if view then if page=="people" and sub.people=="showcase" and G.estate then G.estate.showcaseClear() end view.root:Destroy() view=nil K.sure=nil street.menu=false end end
+    function K.close() if view then if G.pay then G.pay.pick(nil) G.pay.closed() end if page=="people" and sub.people=="showcase" and G.estate then G.estate.showcaseClear() end view.root:Destroy() view=nil K.sure=nil street.menu=false end end
     function K.open(which)
         local garage,visiting=c.state()
         if view then K.close() return end
@@ -30172,6 +30176,107 @@ return Voice
 ]]></ProtectedString>
         </Properties>
       </Item>
+      <Item class="ModuleScript" referent="NYD_Pay">
+        <Properties>
+          <string name="Name">Pay</string>
+          <ProtectedString name="Source"><![CDATA[-- R141. MONEY FROM ONE PLAYER TO ANOTHER: phone, "ЛЮДИ", "ИГРОКИ". The device only says to whom and how much; everything is decided here.
+-- First the sum leaves the sender and his save is confirmed, only then the other one gets it: a crash or a jump to another server cannot make
+-- the same dollars twice. No multipliers (events, the ten, the season) touch it. Limits keep farms of new accounts out.
+local Pay={MIN=100,MAX=100000,DAY=500000,LEVEL=3,GAP=1.5,TOP=1e9}
+local floor,min,max=math.floor,math.min,math.max
+Pay.CHIPS={100,1000,5000,10000,50000}
+function Pay.day(t) return floor((t+10800)/86400) end -- a new day at midnight in Moscow
+function Pay.cash(n) return "$"..(tostring(floor(n)):reverse():gsub("(%d%d%d)","%1,"):reverse():gsub("^,","")) end
+local cash=Pay.cash
+-- ===================================================================== server
+-- c: store,players(),profile,move(p,change) without multipliers,save(p) true when the store has it,time() seconds since 1970,now(),still
+function Pay.server(c)
+    local S={busy=setmetatable({},{__mode="k"}),last=setmetatable({},{__mode="k"}),done=setmetatable({},{__mode="k"})}
+    local now,time=c.now or os.clock,c.time or os.time
+    local net,feed
+    if not c.still then net=Instance.new("RemoteFunction") net.Name="PayNet" feed=Instance.new("RemoteEvent") feed.Name="PayFeed" feed.Parent=c.store end
+    local function tell(p,...) if c.tell then c.tell(p,...) elseif feed then feed:FireClient(p,...) end end
+    local function book(p) -- what he has sent today
+        local pr=c.profile[p] if not pr then return end if type(pr.life)~="table" then pr.life={} end local b=pr.life.pay local d=Pay.day(time())
+        if type(b)~="table" or b.d~=d or type(b.n)~="number" or b.n~=b.n then b={d=d,n=0} pr.life.pay=b end return b
+    end
+    local function shut(pr) return not pr or pr.readOnly or pr.finalized or pr.auctionTxn end
+    function S.view(p,ok,why)
+        local b=book(p) local pr=c.profile[p] local t={ok=ok,why=why,left=b and max(0,Pay.DAY-b.n) or 0,cash=pr and pr.cash or 0}
+        if (p:GetAttribute("Level") or 1)<Pay.LEVEL and not (pr and pr.boss) then t.shut="Переводы открываются с "..Pay.LEVEL.." уровня" elseif shut(pr) then t.shut="Кошелёк сейчас недоступен, попробуйте позже" end return t
+    end
+    local function send(p,uid,sum)
+        local pr=c.profile[p] local v=S.view(p) if v.shut then return S.view(p,false,v.shut) end
+        if type(sum)~="number" or sum~=sum or sum~=floor(sum) or sum<Pay.MIN then return S.view(p,false,"Не меньше "..cash(Pay.MIN)) end
+        if sum>Pay.MAX then return S.view(p,false,"За один раз не больше "..cash(Pay.MAX)) end
+        local q for _,o in ipairs(c.players()) do if o.UserId==uid then q=o end end
+        if not q or q==p then return S.view(p,false,"Игрок уже вышел") end
+        local qr=c.profile[q] if shut(qr) then return S.view(p,false,"Игрок пока не может получить деньги") end
+        if qr.cash+sum>Pay.TOP then return S.view(p,false,"У игрока больше не помещается") end
+        if sum>v.left then return S.view(p,false,"На сегодня осталось "..cash(v.left)) end
+        if pr.cash<sum then return S.view(p,false,"Не хватает денег") end
+        local b=book(p) b.n+=sum c.move(p,-sum)
+        local kept=c.save(p) -- takes a moment; anything may happen meanwhile
+        local function back(why) if c.profile[p]==pr then local b2=book(p) b2.n=max(0,b2.n-sum) c.move(p,sum) end return S.view(p,false,why) end
+        if not kept then return back("Банк не ответил. Деньги остались у вас") end
+        if c.profile[q]~=qr or shut(qr) or qr.cash+sum>Pay.TOP then return back("Игрок вышел. Деньги остались у вас") end
+        c.move(q,sum) task.spawn(c.save,q) tell(q,p.DisplayName,sum) return S.view(p,true,q.DisplayName.." получил "..cash(sum))
+    end
+    function S.call(p,op,uid,sum,key)
+        if op=="view" then return S.view(p) end if op~="send" or type(uid)~="number" or type(key)~="string" or #key>24 then return end
+        local d=S.done[p] if d and d.key==key then return d.r end -- the same press twice is one transfer
+        if S.busy[p] or now()-(S.last[p] or -9)<Pay.GAP then return S.view(p,false,"Секунду…") end S.busy[p]=true S.last[p]=now()
+        local ok,r=pcall(send,p,uid,sum) S.busy[p]=nil if not ok then warn("[NYD] pay: "..tostring(r)) return S.view(p,false,"Не получилось, попробуйте ещё раз") end
+        if r.ok then S.done[p]={key=key,r=r} end return r
+    end
+    if net then net.OnServerInvoke=function(p,...) return S.call(p,...) end net.Parent=c.store end
+    return S
+end
+-- ===================================================================== device
+-- c: player,store,say(title,sub,sec),chime
+function Pay.client(c)
+    local player=c.player local K={sum=0} local net local redraw local n=0
+    local function mine() return player:GetAttribute("Cash") or 0 end
+    task.spawn(function() net=c.store:WaitForChild("PayNet",120) local feed=c.store:WaitForChild("PayFeed",120)
+        if feed then feed.OnClientEvent:Connect(function(who,sum) K.got={who=who,sum=sum} c.chime() c.say("+"..cash(sum),tostring(who).." передал вам деньги",5) if redraw then redraw() end end) end end)
+    local function ask(...)
+        if K.busy or not net then return end K.busy=true local a=table.pack(...)
+        task.spawn(function() local ok,r=pcall(function() return net:InvokeServer(table.unpack(a,1,a.n)) end) K.busy=nil K.fresh=os.clock()
+            if ok and type(r)=="table" then K.data=r if r.why then K.note,K.good,K.noteAt=r.why,r.ok,os.clock() if r.ok then K.sum=0 K.key=nil c.chime() end if not redraw then c.say(r.ok and "ДЕНЬГИ ПЕРЕДАНЫ" or "НЕ ПЕРЕДАНО",r.why,4) end end
+            elseif a[1]=="send" then K.note,K.good,K.noteAt="Нет ответа. Нажмите ещё раз: дважды деньги не уйдут",false,os.clock() end
+            if redraw then redraw() end end)
+    end
+    function K.limit() local d=K.data return max(0,min(Pay.MAX,mine(),d and d.left or Pay.MAX)) end
+    function K.pick(q) K.to=q K.sum=0 K.sure=nil K.note=nil K.key=nil K.data=nil K.fresh=nil end
+    function K.put(x) K.sum=x and min(K.limit(),K.sum+x) or 0 K.sure=nil K.key=nil end
+    function K.send()
+        if K.busy or not K.to or K.sum<Pay.MIN then return end
+        if not (K.sure and os.clock()-K.sure<6) then K.sure=os.clock() task.delay(6.1,function() if redraw and K.sure and os.clock()-K.sure>=6 then K.sure=nil redraw() end end) return end
+        K.sure=nil if not K.key then n+=1 K.key=n.."_"..floor(os.clock()*100) end ask("send",K.to.UserId,K.sum,K.key)
+    end
+    function K.closed() redraw=nil end
+    -- u: the tools of the phone; the page of one receiver
+    function K.page(p,w,h,u)
+        redraw=u.draw local box,text,para,button=u.box,u.text,u.para,u.button local P=u.colors local q=K.to
+        if not K.fresh then K.fresh=os.clock() ask("view") end local d=K.data
+        local function tap(fn) return function() fn() u.draw() end end
+        local a=box(p,0,0,w,50,P.panel,0,14) a.Name="PayHead" text(a,14,6,w-130,21,q.DisplayName,16,P.paper,u.left,u.heavy).Name="PayName" text(a,14,27,w-130,17,"@"..q.Name..(q.Parent and "" or "  •  вышел"),12,P.dim)
+        button(a,w-108,6,98,38,"НАЗАД",12,P.line,P.paper,tap(function() K.pick(nil) end)).Name="PayBack"
+        local y=58 local fresh=K.noteAt and os.clock()-K.noteAt<8 and K.note
+        local s=box(p,0,y,w,64,P.panel,0,14) text(s,10,6,w-20,34,cash(K.sum),30,K.sum>0 and P.mint or P.dim,u.mid,u.heavy).Name="PaySum"
+        text(s,10,42,w-20,16,fresh or d and d.shut or "У вас "..cash(mine())..(d and "  •  сегодня можно ещё "..cash(d.left) or ""),12,fresh and (K.good and P.mint or P.amber) or d and d.shut and P.amber or P.dim,u.mid).Name="PayNote"
+        y+=72 local cols=u.tall and 3 or 6 local cw=(w-(cols-1)*8)/cols
+        for i=1,6 do local x=Pay.CHIPS[i] local b=button(p,(i-1)%cols*(cw+8),y+floor((i-1)/cols)*54,cw,46,x and "+"..cash(x) or "СБРОС",x and 14 or 12,x and P.line or P.panel,x and P.paper or P.dim,tap(function() if not K.busy then K.put(x) end end)) b.Name="PayChip"..i end
+        y+=u.tall and 108 or 54 local can=K.sum>=Pay.MIN and not K.busy and not (d and d.shut) and q.Parent local sure=K.sure and os.clock()-K.sure<6
+        button(p,0,y,w,54,K.busy and K.sum>0 and "ПЕРЕДАЁМ…" or sure and "ТОЧНО? НАЖМИТЕ ЕЩЁ РАЗ" or K.sum>0 and "ПЕРЕДАТЬ "..cash(K.sum) or "ВЫБЕРИТЕ СУММУ",16,can and (sure and P.mint or P.amber) or P.line,can and P.ink or P.dim,tap(function() if can then K.send() end end)).Name="PaySend"
+        y+=62 para(p,4,y,w-8,max(20,h-y),"Вернуть перевод нельзя. Не платите тем, кто обещает «удвоить» деньги или дать Robux.",12,P.dim).Name="PayWarn"
+    end
+    return K
+end
+return Pay
+]]></ProtectedString>
+        </Properties>
+      </Item>
       <Item class="ModuleScript" referent="RBX12">
         <Properties>
           <string name="Name">Motors</string>
@@ -48482,6 +48587,7 @@ function saveWallet(p,last)
     -- PlayerRemoving and BindToClose can both be queued; release the writer only
     -- after marking final, so neither another final nor autosave can re-open it.
     if ok and last and not lost then pr.finalized=true end
+    if ok and not lost then pr.kept=math.max(pr.kept or 0,rev) end -- R141: up to this revision the store has it
     if last and not ok then
         -- All final responses failed: the release may still have committed. Keep dirty,
         -- but do not let a queued stale writer restart a transaction with an unknown lock.
@@ -49572,6 +49678,9 @@ do
         Atelier.ten.CRIME=TenM.CRIME
         local career=Atelier.career if career then local was=career.event career.event=function(p,kind,a,b,...)
             if kind=="race" then Atelier.ten.event(p,"race",0,{id=a,place=b}) elseif kind=="bust" then Atelier.ten.bust(p) end return was(p,kind,a,b,...) end end
+        Atelier.pay=require(store:WaitForChild("Pay")).server({store=store,players=function() return Players:GetPlayers() end,profile=profile, -- R141: from hand to hand
+            move=function(p,n) local pr=profile[p] pr.cash=math.clamp(math.floor(pr.cash+n),0,1e9) pr.rev=(pr.rev or 0)+1 dirty[p]=true publish(p) end,
+            save=function(p) local pr=profile[p] if not wallets then return true end if not pr then return false end local rev=pr.rev or 0 saveWallet(p) return (pr.kept or -1)>=rev end})
         Atelier.atm=require(store:WaitForChild("Atm")).server({R=R,store=store,rootOf=rootOf,carAt=carAt,pay=function(p,sum,why) return Economy.add(p,sum,why) end,crime=function(p) Wanted.add(p,1,"atm") end,note=function(p,t) footRemote:FireClient(p,"note",t) end})
     end)
     if not ok then warn("[NYD] start: "..tostring(err)) end
@@ -51379,7 +51488,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-18) versionTag.TextSize=9 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R140" versionTag.Parent=hud
+versionTag.Text="NYD R141" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -52574,6 +52683,7 @@ do local ok,res=pcall(function() return module("Garage").client({G=G,R=R,player=
 do local ok,res=pcall(function() return module("Burglar").client({Atlas=module("Atlas"),G=G,R=R,player=player,street=street,Park=module("LunaPark"),Rooms=module("Rooms"),Peds=module("Peds"),store=root,input=input,say=function(a,b,s,k) if street.on then arms.say(a,b,s,k) else ui:message(b and a.."  •  "..b or a,s or 3,now) end end,chime=function() mix:chime() end,go=function(q) if G.life then pcall(G.life.go,q,q~=nil) end end,
     carPos=function() if player:GetAttribute("NoCar") then return nil end return Vector3.new(v.x,v.y or 0,v.z),v.yaw end,fences=(function() local t={} for _,s in ipairs(module("Life").spots(R)) do if s.kind=="fence" then t[#t+1]=s.p end end return t end)()}) end) if ok then G.burglar=res else warn("[NYD] burglar: "..tostring(res)) end end -- R108
 -- R138: THE TEN (the thread of the whole game) and the cash machines
+do local ok,res=pcall(function() return module("Pay").client({player=player,store=root,chime=function() mix:chime() end,say=function(a,b,s) if street.on then arms.say(a,b,s) else ui:message(b and a.."  •  "..b or a,s or 4,os.clock()) end end}) end) if ok then G.pay=res else warn("[NYD] pay: "..tostring(res)) end end
 do local ok,res=pcall(function() return module("Atm").client({G=G,R=R,store=root,player=player,sound=function(at,how) mix.crash(how=="ram" and "h" or "l",.8,1.05,at) mix.crash("d",.5,1.1,at) end}) end) if ok then G.atm=res else warn("[NYD] cash machines: "..tostring(res)) end end
 do local ok,res=pcall(function() return module("Night").client({G=G,R=R,player=player,street=street,store=root,ui=ui,input=input,Force=module("Force"),Motors=Motors,light=light,say=function(a,b,s,k) if street.on then arms.say(a,b,s,k) else ui:message(b and a.."  •  "..b or a,s or 3,now) end end,chime=function() mix:chime() end,
     veil=function(on,t,s) if G.estate then G.estate.veil(on,t,s) end end,glass=function(at) mix.crash("g",1,1,at) mix.crash("d",.7,1.15,at) end}) end) if ok then G.firstNight=res else warn("[NYD] the first night: "..tostring(res)) end end -- R139
@@ -52860,6 +52970,9 @@ print("[NYD] Ready",#R.edges,"road segments",#Motors,"cars")
       </Item>
     </Item>
   </Item>
+
+
+
 
 
 

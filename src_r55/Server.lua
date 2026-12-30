@@ -533,6 +533,7 @@ function saveWallet(p,last)
     -- PlayerRemoving and BindToClose can both be queued; release the writer only
     -- after marking final, so neither another final nor autosave can re-open it.
     if ok and last and not lost then pr.finalized=true end
+    if ok and not lost then pr.kept=math.max(pr.kept or 0,rev) end -- R141: up to this revision the store has it
     if last and not ok then
         -- All final responses failed: the release may still have committed. Keep dirty,
         -- but do not let a queued stale writer restart a transaction with an unknown lock.
@@ -1623,6 +1624,9 @@ do
         Atelier.ten.CRIME=TenM.CRIME
         local career=Atelier.career if career then local was=career.event career.event=function(p,kind,a,b,...)
             if kind=="race" then Atelier.ten.event(p,"race",0,{id=a,place=b}) elseif kind=="bust" then Atelier.ten.bust(p) end return was(p,kind,a,b,...) end end
+        Atelier.pay=require(store:WaitForChild("Pay")).server({store=store,players=function() return Players:GetPlayers() end,profile=profile, -- R141: from hand to hand
+            move=function(p,n) local pr=profile[p] pr.cash=math.clamp(math.floor(pr.cash+n),0,1e9) pr.rev=(pr.rev or 0)+1 dirty[p]=true publish(p) end,
+            save=function(p) local pr=profile[p] if not wallets then return true end if not pr then return false end local rev=pr.rev or 0 saveWallet(p) return (pr.kept or -1)>=rev end})
         Atelier.atm=require(store:WaitForChild("Atm")).server({R=R,store=store,rootOf=rootOf,carAt=carAt,pay=function(p,sum,why) return Economy.add(p,sum,why) end,crime=function(p) Wanted.add(p,1,"atm") end,note=function(p,t) footRemote:FireClient(p,"note",t) end})
     end)
     if not ok then warn("[NYD] start: "..tostring(err)) end
