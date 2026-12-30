@@ -49,7 +49,27 @@ function Pay.server(c)
         if r.ok then S.done[p]={key=key,r=r} end return r
     end
     if net then net.OnServerInvoke=function(p,...) return S.call(p,...) end net.Parent=c.store end
-    return S
+    S.tell=tell return S
+end
+-- R142. GIFTS OF THE OWNER. A line in the store NYD_Gifts_1 (key u<id>: {{id=,cash=,swat=}}) waits for its player; tools/probes/k_gift.luau
+-- writes it. It is given once: the receipt lies in the same save as the money, and only after that save the line is taken out of the store.
+-- c: box (the store),profile,players(),move,touch(p),save,xp(p,to) lifts the service of the squad,tell(p,sum,rank)
+function Pay.gifts(c)
+    local G={at=setmetatable({},{__mode="k"}),busy=setmetatable({},{__mode="k"})}
+    function G.open(p)
+        local pr=c.profile[p] if not pr or pr.readOnly or pr.finalized or pr.auctionTxn then return end
+        local key="u"..p.UserId local list=c.box:GetAsync(key) if type(list)~="table" or c.profile[p]~=pr or pr.readOnly or pr.finalized or pr.auctionTxn then return end
+        if type(pr.life)~="table" then pr.life={} end if type(pr.life.gifts)~="table" then pr.life.gifts={} end local got=pr.life.gifts local mine,sum,rank={},0,nil
+        for _,g in ipairs(list) do if type(g)=="table" and type(g.id)=="string" then mine[g.id]=true
+            if not got[g.id] then got[g.id]=(c.time or os.time)()
+                local n=type(g.cash)=="number" and g.cash==g.cash and max(0,min(1e8,floor(g.cash))) or 0 if n>0 then c.move(p,n) sum+=n end
+                if type(g.swat)=="number" and g.swat==g.swat then rank=c.xp(p,max(0,min(1e5,floor(g.swat)))) end c.touch(p) end end end
+        if not next(mine) or not c.save(p) then return end -- not in the store yet: the line stays, the receipt keeps it from being given twice
+        c.box:UpdateAsync(key,function(old) if type(old)~="table" then return nil end local left={} for _,g in ipairs(old) do if type(g)=="table" and not mine[g.id] then left[#left+1]=g end end return left end)
+        if sum>0 or rank then c.tell(p,sum,rank) end return sum,rank
+    end
+    function G.tick(now) for _,p in ipairs(c.players()) do if c.profile[p] and not G.busy[p] and now-(G.at[p] or -1e9)>120 then G.at[p]=now G.busy[p]=true task.spawn(function() local ok,e=pcall(G.open,p) if not ok then warn("[NYD] gift: "..tostring(e)) end G.busy[p]=nil end) end end end
+    return G
 end
 -- ===================================================================== device
 -- c: player,store,say(title,sub,sec),chime
@@ -57,7 +77,7 @@ function Pay.client(c)
     local player=c.player local K={sum=0} local net local redraw local n=0
     local function mine() return player:GetAttribute("Cash") or 0 end
     task.spawn(function() net=c.store:WaitForChild("PayNet",120) local feed=c.store:WaitForChild("PayFeed",120)
-        if feed then feed.OnClientEvent:Connect(function(who,sum) K.got={who=who,sum=sum} c.chime() c.say("+"..cash(sum),tostring(who).." передал вам деньги",5) if redraw then redraw() end end) end end)
+        if feed then feed.OnClientEvent:Connect(function(who,sum,gift) K.got={who=who,sum=sum} c.chime() if gift then task.wait(4) c.say(sum>0 and "+"..cash(sum) or "ПОДАРОК","Подарок от создателя игры"..(type(gift)=="string" and "  •  звание "..gift or ""),9) else c.say("+"..cash(sum),tostring(who).." передал вам деньги",5) end if redraw then redraw() end end) end end)
     local function ask(...)
         if K.busy or not net then return end K.busy=true local a=table.pack(...)
         task.spawn(function() local ok,r=pcall(function() return net:InvokeServer(table.unpack(a,1,a.n)) end) K.busy=nil K.fresh=os.clock()

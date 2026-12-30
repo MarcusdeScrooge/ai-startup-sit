@@ -1624,9 +1624,21 @@ do
         Atelier.ten.CRIME=TenM.CRIME
         local career=Atelier.career if career then local was=career.event career.event=function(p,kind,a,b,...)
             if kind=="race" then Atelier.ten.event(p,"race",0,{id=a,place=b}) elseif kind=="bust" then Atelier.ten.bust(p) end return was(p,kind,a,b,...) end end
-        Atelier.pay=require(store:WaitForChild("Pay")).server({store=store,players=function() return Players:GetPlayers() end,profile=profile, -- R141: from hand to hand
-            move=function(p,n) local pr=profile[p] pr.cash=math.clamp(math.floor(pr.cash+n),0,1e9) pr.rev=(pr.rev or 0)+1 dirty[p]=true publish(p) end,
-            save=function(p) local pr=profile[p] if not wallets then return true end if not pr then return false end local rev=pr.rev or 0 saveWallet(p) return (pr.kept or -1)>=rev end})
+        do -- R141: from hand to hand; R142: gifts of the owner
+            local PayM=require(store:WaitForChild("Pay"))
+            local function touch(p) local pr=profile[p] if pr then pr.rev=(pr.rev or 0)+1 dirty[p]=true end end
+            local function move(p,n) local pr=profile[p] pr.cash=math.clamp(math.floor(pr.cash+n),0,1e9) touch(p) publish(p) end
+            local function save(p) local pr=profile[p] if not wallets then return true end if not pr then return false end local rev=pr.rev or 0 saveWallet(p) return (pr.kept or -1)>=rev end
+            local function all() return Players:GetPlayers() end
+            Atelier.pay=PayM.server({store=store,players=all,profile=profile,move=move,save=save})
+            local ok,box=pcall(function() return game:GetService("DataStoreService"):GetDataStore("NYD_Gifts_1") end)
+            if ok and box then
+                Atelier.giftBox=box Atelier.gifts=PayM.gifts({box=box,profile=profile,players=all,move=move,touch=touch,save=save,
+                    xp=function(p,to) local q=Atelier.swat local l=q and q.life(p) if not l then error("no squad yet") end l.j=1 l.ban=nil q.xp(p,math.max(0,to-(l.x or 0))) return require(store:WaitForChild("Swat")).title(q.rank(p)) end,
+                    tell=function(p,sum,rank) Atelier.pay.tell(p,"",sum,rank or true) end})
+                task.spawn(function() while task.wait(5) do if Atelier.swat then Atelier.gifts.tick(os.clock()) end end end)
+            end
+        end
         Atelier.atm=require(store:WaitForChild("Atm")).server({R=R,store=store,rootOf=rootOf,carAt=carAt,pay=function(p,sum,why) return Economy.add(p,sum,why) end,crime=function(p) Wanted.add(p,1,"atm") end,note=function(p,t) footRemote:FireClient(p,"note",t) end})
     end)
     if not ok then warn("[NYD] start: "..tostring(err)) end

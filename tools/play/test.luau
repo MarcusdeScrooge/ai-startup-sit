@@ -8485,6 +8485,19 @@ do
     K.close() assert(pay.to==nil) _G.DUMP=table.concat(pics,"\n")
     guestTestPlayers[#guestTestPlayers]=nil H.profile[fake]=nil pr.cash=cash0 pr.life.pay=life0 VIEW=Vector2.new(844,390) report("PAY141 PASS")
   end)
+  guard("gift142",function() -- a gift of the owner: once, whole, also when the store fails between the steps
+    local M=module("Pay") local d={} local fail=nil local box={GetAsync=function(_,k) if fail=="get" then error("x") end return d[k] end,UpdateAsync=function(_,k,fn) if fail=="drop" then error("x") end local v=fn(d[k]) if v~=nil then d[k]=v end return v end}
+    local p={UserId=5} local profile={[p]={cash=100,life={}}} local told={} local x=341 local kept
+    local G=M.gifts({box=box,profile=profile,players=function() return {p} end,move=function(q,n) profile[q].cash+=n end,touch=function() end,save=function(q) if fail=="save" then return false end kept=profile[q].cash return true end,xp=function(_,to) x=math.max(x,to) return "КОМАНДИР" end,tell=function(...) told[#told+1]={...} end,time=function() return 7 end})
+    assert(G.open(p)==nil and profile[p].cash==100) d.u5={{id="a",cash=1500000,swat=6000}} fail="get" assert(not pcall(G.open,p) and profile[p].cash==100) fail=nil
+    profile[p].readOnly=true G.open(p) assert(profile[p].cash==100) profile[p].readOnly=nil
+    fail="save" G.open(p) assert(profile[p].cash==1500100 and #d.u5==1 and #told==0) fail="drop" pcall(G.open,p) assert(profile[p].cash==1500100 and #d.u5==1,"twice") fail=nil G.open(p) assert(profile[p].cash==1500100 and #d.u5==0 and x==6000,"twice at the end")
+    d.u5={{id="a",cash=5},{id="b",cash=0/0},{id="c",cash=1000},"trash"} G.open(p) assert(profile[p].cash==1501100 and #told==1 and told[1][2]==1000 and kept==1501100)
+    report("GIFT142 rules") -- the real server: the same squad, the same wallet
+    local R=H.atelier.gifts assert(R and H.atelier.swat,"no gifts on the server") local pr=H.profile[me] local l=H.atelier.swat.life(me) local cash0,x0,j0=pr.cash,l.x,l.j l.x=341
+    local real={id="t"..math.floor(os.clock()*1000),cash=1500000,swat=6000} local store_=H.atelier.giftBox if store_ then store_:UpdateAsync("u"..me.UserId,function() return {real} end) R.open(me) report("GIFT142 real",pr.cash-cash0,l.x,H.atelier.swat.rank(me),"attribute",me:GetAttribute("SwatX")) assert(pr.cash==math.min(1e9,cash0+1500000) and l.x==6000 and H.atelier.swat.rank(me)==7) R.open(me) assert(pr.cash==math.min(1e9,cash0+1500000)) end
+    pr.cash=cash0 l.x=x0 l.j=j0 pr.life.gifts=nil H.atelier.swat.sign(me) report("GIFT142 PASS",store_~=nil)
+  end)
   guard("start105",function() -- R105: somebody new: in the car at once, a parcel, first money, the police, his own car park
     local V=Vector3.new local X=R.origin local St=module("Start") local S=H.atelier.start local K=G.start local pr=H.profile[me] assert(S and K,"module missing") H.atelier.night.off=true local tick0=S.tick
     local cr=pr.life.career cr.welcome="pending" cr.seen.quick=nil cr.seen.arrival=nil cr.log={} cr.step=1 cr.run=nil pr.cash=2500 local steps={} local funnel=H.atelier.funnel
