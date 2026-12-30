@@ -1,8 +1,4 @@
--- R142: puts one gift of the owner into the store; the game hands it over (Pay.gifts). Only on the owner's own word. Copy the file, fill in the first
--- line, run: NYD_NAME=igor bash tools/nyd/probe.sh /tmp/gift.luau  (never commit a filled copy). swat: total service of the squad, 5500 is the top rank.
-local WHO,ID,CASH,SWAT="WingedHusar27","ny2027",1500000,6000
-local ok,uid=pcall(function() return game:GetService("Players"):GetUserIdFromNameAsync(WHO) end) if not ok then print("no such player") return "no" end
-local box=game:GetService("DataStoreService"):GetDataStore("NYD_Gifts_1")
-local v=box:UpdateAsync("u"..uid,function(old) old=type(old)=="table" and old or {} for _,g in ipairs(old) do if g.id==ID then return old end end old[#old+1]={id=ID,cash=CASH,swat=SWAT} return old end)
-print("waiting for him",#v) for _,g in ipairs(v) do print(g.id,g.cash,g.swat) end return "ok"
--- 1798665779
+local uid=game:GetService("Players"):GetUserIdFromNameAsync("WingedHusar27") local D=game:GetService("DataStoreService")
+local g=D:GetDataStore("NYD_Gifts_1"):GetAsync("u"..uid) print("in the mailbox",type(g)=="table" and #g or g) for _,x in ipairs(g or {}) do print(x.id,x.cash,x.swat) end
+local w=D:GetDataStore("NYD_Wallet_1"):GetAsync("u"..uid) local l=type(w)=="table" and w.life or {} print("received",type(l.gifts)=="table" and l.gifts.ny2027~=nil,"swat",type(l.swat)=="table" and l.swat.x,"online",w and w.lock~=nil and os.time()-w.lock.t) print("place version",game.PlaceVersion) return "ok"
+-- 1798665828
