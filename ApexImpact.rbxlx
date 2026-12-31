@@ -7888,7 +7888,7 @@ local DEED={
 local TOUR={ -- three places a day
     {"times","terminal","river"},{"broadway","park","port"},{"rink","empire","hudson"},{"cathedral","spire","bellevue"},{"bryant","p432","murray"},{"south","third","s34"},{"stage","madison","tanks"},
 }
-Career.NEWS=163 -- the last number of the page «НОВОЕ» in the phone (Phone.lua); whoever has not read it is told once
+Career.NEWS=164 -- the last number of the page «НОВОЕ» in the phone (Phone.lua); whoever has not read it is told once
 Career.ALL={cash=2500,xp=250,step=250,week=10000}
 local placeBy={} for i,p in ipairs(Career.places) do placeBy[p[1]]=i end
 Career.placeBy=placeBy
@@ -10959,9 +10959,10 @@ function Phone.client(c)
     end
     -- R151: what has come to the city since somebody was here last. Read once, and the mark goes
     function K.unreadNews() return st~=nil and st.welcome~="pending" and Career.level(st.xp or 0)>1 and (tonumber(st.news) or 0)<Career.NEWS end
-    local function show(id) return function() K.close() local L=G.life local s=L and L.byId and L.byId[id] local who=id=="plates" and G.plates or id=="list" and G.port or id=="scrap" and G.scrap or id=="spray" and G.spray or id=="museum" and G.museum or id=="caper" and G.caper if who then local out={} who.pins(out) local q=out[1] s=q and {kind="story",icon="◆",name=q.name or "НОМЕРА",p=Vector3.new(q.x,0,q.z)} end if s then L.go(s,true) tell({kind="feed",title=s.name,text="отмечено на карте"}) end end end
+    local function show(id) return function() K.close() local L=G.life local s=L and L.byId and L.byId[id] local who=id=="plates" and G.plates or id=="list" and G.port or id=="scrap" and G.scrap or id=="spray" and G.spray or id=="museum" and G.museum or (id=="caper" or id=="flight") and G.caper if who then local out={} who.pins(out) local q=out[id=="flight" and 2 or 1] s=q and {kind="story",icon="◆",name=q.name or "НОМЕРА",p=Vector3.new(q.x,0,q.z)} end if s then L.go(s,true) tell({kind="feed",title=s.name,text="отмечено на карте"}) end end end
     local function people(key) return function() page="people" sub.people=key draw() end end
     local NEWS={
+        {"БОРТ 407","Второе большое дело. Въезжаете на машине в самолёт прямо на взлёте, берёте золото над облаками и прыгаете с парашютом в Центральный парк. Доля от $150,000. Генерал Холт стоит у терминала LIBERTY FIELD",0xFFC24A,"НА КАРТУ",show("flight")},
         {"НОЧЬ В МУЗЕЕ","Первое большое дело, пять частей: фургон, темнота, крыша, золотое солнце и погоня. Доля от $140,000. Блик ждёт вас в саду у музея",0xFFC24A,"НА КАРТУ",show("caper")},
         {"МУЗЕЙ: ЕЩЁ ЧЕТЫРЕ КАРТИНЫ","В тёмных залах за лучами теперь шесть картин и камень. Весь заход стоит $61,000",0xF4ECD8,"НА КАРТУ",show("museum")},
         {"ОСТРОВ-КРЕПОСТЬ","У хозяина SOLITUDE теперь есть своё ПВО. Чужой вертолёт получает предупреждение, а потом ракету. Кто добрался до берега, того охрана вывозит на причал.",0x7CF0A8},
@@ -34975,11 +34976,13 @@ local museum={id="museum",name="НОЧЬ В МУЗЕЕ",who="Blik",whoName="БЛ
         {name="ДАЛЬНИЙ ЗАЛ",to={-90,-24},on=function(l) return l.X<-36 and l.Z<4 end,men={{"rifle",-62,-20},{"pistol",-92,-50},{"shotgun",-44,-52},{"pistol",-104,-24}}},
         {name="СОКРОВИЩНИЦА",to={-10,-44},on=function(l) return l.X>-42 and l.X<34 and l.Z<-14 end,men={{"rifle",-20,-24},{"rifle",22,-28},{"pistol",26,-52}},boss={"rifle",10,-50}}}}
 function museum.house(X) return C(X,0,0)*HOUSE end
-Caper.JOBS={museum} Caper.byId={museum=museum}
+museum.falls={[4]=true,[5]=true}
+local Flight=require(script.Parent:WaitForChild("Flight")) Caper.Flight=Flight -- R164: the second job
+Caper.JOBS={museum,Flight.JOB} Caper.byId={museum=museum,flight=Flight.JOB}
 Caper.THUGS={{"pistol",-3520,2700},{"rifle",-3500,2765},{"pistol",-3545,2790},{"shotgun",-3470,2720},{"rifle",-3452,2680},{"pistol",-3556,2690},{"pistol",-3536,2668}}
 function Caper.clean(t) t=type(t)=="table" and t or {} local o={} for _,j in ipairs(Caper.JOBS) do local q=type(t[j.id])=="table" and t[j.id] or {} o[j.id]={n=clamp(floor(tonumber(q.n) or 0),0,9999),t=max(0,floor(tonumber(q.t) or 0)),k=tonumber(q.k) or 0} end return o end
 function Caper.sum(j,q) -- what the job brings: its price, the bonus of silence, what is in the bag, what every fall costs
-    local loot,n=0,0 for i in pairs(q.loot or {}) do loot+=j.loot[i] and j.loot[i][2] or 0 n+=1 end return max(0,j.pay+(q.loud and 0 or j.quiet)+loot-min(5,q.downs or 0)*j.fine),loot,n
+    local loot,n=0,0 for i in pairs(q.loot or {}) do loot+=j.loot[i] and j.loot[i][2] or 0 n+=1 end return max(0,j.pay+(q.loud and 0 or j.quiet or 0)+(q.bonus or 0)+loot-min(5,q.downs or 0)*j.fine),loot,n
 end
 -- ================================================================================================ the server
 -- c: R,store,rootOf(p),carAt,leave(p,cf),give(p,id,pos,yaw),arm(p),pay(p,sum,why),stars(p),setStars(p,n),ready(p),life(p),touch(p),event(p,kind),note(p,text),now,time
@@ -34990,7 +34993,7 @@ function Caper.server(c)
     local function place(p) local r,h=c.rootOf(p) if not r or not h or h.Health<=0 then return end if p:GetAttribute("OnFoot")==true then return r.Position,true end return c.carAt[p] or r.Position,false end
     local function flat(a,b) return (V(a.X-b.X,0,a.Z-b.Z)).Magnitude end
     function S.show(p) local out={} for _,j in ipairs(Caper.JOBS) do local b=book(p,j.id) out[j.id]={n=b and b.n or 0,left=b and max(0,b.t+j.rest-time()) or 0,k=b and b.k or 0} end tell(p,"book",out) end
-    local enter={museum={}} local word={museum={}} local tick={museum={}}
+    local enter,word,tick={museum={},flight={}},{museum={},flight={}},{museum={},flight={}}
     local function go(p,n) local q=S.on[p] if not q then return end q.step,q.t,q.near=n,now(),nil p:SetAttribute("Caper",q.id..":"..n) local j=Caper.byId[q.id]
         if n==j.keep then local b=book(p,q.id) if b and b.k~=n then b.k=n c.touch(p) end end local f=enter[q.id][n] if f and f(p,q,j)==false then S.lose(p,"off") return end tell(p,"step",q.id,n,q.loot,q.loud==true) end S.go=go
     function S.start(p,id)
@@ -35000,9 +35003,9 @@ function Caper.server(c)
     end
     function S.lose(p,why) local q=S.on[p] if not q then return false end S.on[p]=nil p:SetAttribute("Caper",nil) p:SetAttribute("InScene",nil) tell(p,"lost",q.id,why) S.show(p) return true end
     function S.word(p,op,a) local q=S.on[p] if op=="start" then return S.start(p,a) elseif op=="book" then return S.show(p) elseif not q then return false elseif op=="quit" then return S.lose(p,"quit") end
-        if op=="loud" then if q.step==4 then q.loud=true end return true elseif op=="down" then if (q.step==4 or q.step==5) and now()-(q.fell or -9)>4 then q.fell=now() q.downs+=1 end return true end
+        local J=Caper.byId[q.id] if op=="loud" then if J.quiet and q.step==4 then q.loud=true end return true elseif op=="down" then if J.falls[q.step] and now()-(q.fell or -9)>4 then q.fell=now() q.downs+=1 end return true end
         local f=word[q.id][op] if f then return f(p,q,Caper.byId[q.id],a) end return false end
-    local function done(p,q,j) local sum,loot,n=Caper.sum(j,q) local b=book(p,q.id) if b then b.n+=1 b.t=time() b.k=0 c.touch(p) end S.on[p]=nil p:SetAttribute("Caper",nil) p:SetAttribute("InScene",nil) c.pay(p,sum,"caper") if c.event then c.event(p,"caper_done") end tell(p,"done",q.id,sum,loot,n,not q.loud,q.downs,b and b.n or 1) S.show(p) end S.done=done
+    local function done(p,q,j) local sum,loot,n=Caper.sum(j,q) local b=book(p,q.id) if b then b.n+=1 b.t=time() b.k=0 c.touch(p) end S.on[p]=nil p:SetAttribute("Caper",nil) p:SetAttribute("InScene",nil) c.pay(p,sum,"caper") if c.event then c.event(p,"caper_done") end tell(p,"done",q.id,sum,loot,n,not q.loud,q.downs,b and b.n or 1,q.bonus or 0) S.show(p) end S.done=done
     -- ---------------- the night in the museum
     do local E,W,T=enter.museum,word.museum,tick.museum local function H(v) return (museum.house(X)*C(v)).Position end S.at=H
         local function near(p,v,r) local at,foot=place(p) return at~=nil and foot and (at-v).Magnitude<r end
@@ -35023,6 +35026,7 @@ function Caper.server(c)
         E[6]=function(p,q,j) p:SetAttribute("InScene",nil) if not c.give(p,j.fast,V(X,.1,0)+j.curb,0) then return false end c.setStars(p,4) end
         T[6]=function(p,q,j,at,_,t) if t-q.t>3 and flat(at,V(X,0,0)+j.port)<34 then if c.stars(p)>1 then if t-(q.told or -9)>7 then q.told=t c.note(p,"СНАЧАЛА СБРОСЬТЕ ХВОСТ: НУЖНО НЕ БОЛЬШЕ ОДНОЙ ЗВЕЗДЫ") end return end c.setStars(p,0) c.leave(p,C(X+j.port.X+12,3.4,j.port.Z)) done(p,q,j) end end
     end
+    Flight.server({c=c,S=S,X=X,go=go,done=done,tell=tell,place=place,flat=flat,now=now,enter=enter.flight,word=word.flight,tick=tick.flight,sum=Caper.sum})
     function S.tick()
         local t=now() for p,q in pairs(S.on) do if not p.Parent then S.on[p]=nil else local jail=p:GetAttribute("Jail") local at,foot=place(p)
             if jail~=nil and jail~=false then S.lose(p,"jail") elseif q.step==6 and not at then S.lose(p,"down") elseif t-q.t>1500 then S.lose(p,"late") elseif at then local f=tick[q.id][q.step] if f then f(p,q,Caper.byId[q.id],at,foot,t) end end end end
@@ -35066,14 +35070,14 @@ function Caper.client(c)
     local function friends(a,b,yaw) for i,q in ipairs({{"БИГ","Big","rifle",a},{"КОСТА","Kosta","shotgun",b}}) do crew.man({name=q[1],look="body",who=q[2],gun=q[3],side="we",n=i},C(q[4])*A(0,yaw or 0,0)) end end K.friends=friends
     local function torch(on) local r=body() if on and r then if not K.torch or K.torch.Parent~=r then K.torch=Instance.new("SpotLight") K.torch.Name="Torch" K.torch.Face=Enum.NormalId.Front K.torch.Angle=66 K.torch.Range=48 K.torch.Brightness=3 K.torch.Color=Color3.fromRGB(214,232,255) K.torch.Shadows=(G.quality or 2)>=3 K.torch.Parent=r end elseif not on and K.torch then K.torch:Destroy() K.torch=nil end end
     local function house(dark,lit) if G.museum then G.museum.still=dark or nil G.museum.lit=lit and 1e12 or nil end end
-    local function clean() endCut() crew.close() torch(false) house() K.dusk(nil) K.point=nil K.scene=nil K.part=nil K.n=nil K.left=nil gui.Enabled=false if G.voice then G.voice.quiet() end end K.clean=clean
+    local function clean() endCut() crew.close() torch(false) house() K.dusk(nil) K.point=nil K.pin=nil K.scene=nil K.part=nil K.n=nil K.left=nil gui.Enabled=false if G.voice then G.voice.quiet() end end K.clean=clean
     local function later(f) K.wait=f end -- after the film
     local function voice(name,line) crew.talk(name,line) end
     local function flat(a,b) return (V(a.X-b.X,0,a.Z-b.Z)).Magnitude end
     -- ================================================= the steps of the museum
-    local begin,step={},{} K.begin,K.steps=begin,step
-    begin[1]=function() crew.close() local j=museum K.scene=nil c.go({name="ФУРГОН ЭЛЕКТРИКОВ",p=V(X,0,0)+j.van[1],kind="story",icon="◆"}) later(function() crew.open("NYDCaperPort") c.say("НОЧЬ В МУЗЕЕ","ЧАСТЬ 1: ФУРГОН ЭЛЕКТРИКОВ",5,GOLD) voice("ВИНС","Фургон стоит в порту. Люди рядом с ним вам не обрадуются.") end) end
-    step[1]=function(dt,t,pos,root)
+    local begin,step,goals={museum={},flight={}},{museum={},flight={}},{} K.begin,K.steps=begin,step
+    begin.museum[1]=function() crew.close() local j=museum K.scene=nil c.go({name="ФУРГОН ЭЛЕКТРИКОВ",p=V(X,0,0)+j.van[1],kind="story",icon="◆"}) later(function() crew.open("NYDCaperPort") c.say("НОЧЬ В МУЗЕЕ","ЧАСТЬ 1: ФУРГОН ЭЛЕКТРИКОВ",5,GOLD) voice("ВИНС","Фургон стоит в порту. Люди рядом с ним вам не обрадуются.") end) end
+    step.museum[1]=function(dt,t,pos,root)
         local j=museum local at=V(X,0,0)+j.van[1] local d=flat(pos,at) if not crew.folder then return end
         if not K.scene and d<390 then K.scene={} local v=G.trafficModel3 and (G.trafficModel3("sprinter_v3",0xDDE1E4) or G.trafficModel3("sprinter_t3",0xDDE1E4)) if v then v:PivotTo(C(at)*A(0,-j.van[2],0)) v.Parent=crew.folder end K.scene.van=v crew.bottom=-9 crew.mild=.85
             for _,q in ipairs(Caper.THUGS) do crew.man({look="thug",gun=q[1],side="they",hp=95},CFrame.lookAt(V(X+q[2],3.2,q[3]),V(X-3450,3.2,2400))) end friends(V(X-3447,3.2,2404),V(X-3455,3.2,2404),0) for _,a in ipairs(crew.list) do if a.side=="we" then a.hold=a.post end end crew.armed=true crew.total=crew.count()
@@ -35082,8 +35086,8 @@ function Caper.client(c)
         if not crew.loud then for _,a in ipairs(crew.list) do if a.side=="they" and flat(a.r.Position,pos)<58 then crew.alarm() voice("БИГ","Работаем!") break end end
         elseif not K.scene.free and crew.count()==0 then K.scene.free=true crew.point(at+V(0,.1,6),GOLD) c.chime() ask(at+V(0,3.4,0),"CaperVan","СЕСТЬ ЗА РУЛЬ","Фургон электриков",.5,14,function() send("van") end) end
     end
-    begin[2]=function() crew.close() crew.open("NYDCaperRoad") K.scene=nil voice("КОСТА","Ключи в замке. Повезло.") c.go({name="К МУЗЕЮ",p=V(X,0,0)+museum.drop,kind="story",icon="◆"}) c.say("ЧАСТЬ 2: ТЕМНОТА","ОТГОНИТЕ ФУРГОН К МУЗЕЮ",5,GOLD) end
-    begin[3]=function()
+    begin.museum[2]=function() crew.close() crew.open("NYDCaperRoad") K.scene=nil voice("КОСТА","Ключи в замке. Повезло.") c.go({name="К МУЗЕЮ",p=V(X,0,0)+museum.drop,kind="story",icon="◆"}) c.say("ЧАСТЬ 2: ТЕМНОТА","ОТГОНИТЕ ФУРГОН К МУЗЕЮ",5,GOLD) end
+    begin.museum[3]=function()
         crew.close() crew.open("NYDCaperLight") c.go(nil) K.scene={box={},done={}} K.left=nil voice("БЛИК","Три щита вокруг музея. Успейте, пока не включился резерв.")
         for i,b in ipairs(museum.boxes) do local g=workspace:Raycast(V(X,9,0)+b[1],V(0,-20,0)) local y=g and g.Position.Y or .25 local f=C(X+b[1].X,y,b[1].Z)*A(0,b[2],0)
             prop(V(4.6,.4,2.6),f*C(0,.2,0),0x8B8C88,Enum.Material.Concrete) prop(V(4,6.4,2),f*C(0,3.6,0),0x4A5A52,Enum.Material.Metal,{CanCollide=true}) for s=-1,1,2 do prop(V(1.86,5.8,.1),f*C(s*.97,3.6,-1.03),0x55675E,Enum.Material.Metal) end prop(V(.9,.9,.06),f*C(-.95,5.2,-1.1),0xF2C14E) prop(V(.18,.7,.08),f*C(-.95,5.2,-1.13)*A(0,0,.5),0x14181F)
@@ -35101,8 +35105,8 @@ function Caper.client(c)
         local root=body() if root then workspace.CurrentCamera.CFrame=CFrame.lookAt(root.Position+V(0,1.5,0),world(V(88,FY+4,20))) end crew.point(world(V(92,FY+.1,-29)),GOLD) voice("БЛИК","Внизу трое с фонарями. Держитесь у них за спиной.") c.say("ЧАСТЬ 3: СОЛНЦЕ","НОЧЬЮ ЕГО СТЕРЕГУТ ЛЮДИ КОРОЛЯ. НЕ ПОПАДИТЕСЬ В СВЕТ",5,GOLD) K.at=os.clock()
         K.case=ask(world(V(92,FY+3.4,-31.6)),"CaperCase","РЕЗАТЬ СТЕКЛО","Солнце инков",.3,9,function() if crew.loud and crew.count()>0 then c.say("СНАЧАЛА ЛЮДИ КОРОЛЯ","ОСТАЛОСЬ "..crew.count(),2.4,RED) return end voice("БЛИК","Вот оно. Режьте стекло, только медленно.") K.case.Enabled=false cutter(function() K.won=true end) end)
     end K.inside=inside
-    begin[4]=function() crew.close() K.scene=nil K.taken={} K.won=nil c.go(nil) c.veil(true,"ПОЛНОЧЬ",14) K.shoot("night",inside) end
-    step[4]=function(dt,t,pos,root)
+    begin.museum[4]=function() crew.close() K.scene=nil K.taken={} K.won=nil c.go(nil) c.veil(true,"ПОЛНОЧЬ",14) K.shoot("night",inside) end
+    step.museum[4]=function(dt,t,pos,root)
         if not K.scene then return end torch(true) local l=H():PointToObjectSpace(pos) if not crew.armed and t-K.at>1.2 then crew.armed=true end
         if K.help and t>K.help then K.help=nil for i,q in ipairs(museum.help) do crew.man({look="body",gun=q.gun,side="they",hp=90,post=world(V(q.at[1],FY+3,q.at[2])),path={world(V(q.from[1]+6,FY+3,q.from[2]))}},C(world(V(q.from[1]-6-i*3,FY+3.2,q.from[2])))) end crew.count() end
         if cut then if flat(pos,world(museum.sun))>15 then endCut() K.case.Enabled=true else cut.tick(dt) end elseif K.case and not K.won and not K.case.Enabled then K.case.Enabled=true end
@@ -35113,8 +35117,8 @@ function Caper.client(c)
         for i=0,8 do prop(V(16.4,1.86,.7),H()*C(0,FY+1+i*1.88,41.6),i%2==0 and 0x6C747A or 0x5C646A,Enum.Material.DiamondPlate,{CanCollide=true}) end local root=body() friends(world(V(80,FY+3.2,-20)),world(V(90,FY+3.2,-20)),0) if root then workspace.CurrentCamera.CFrame=CFrame.lookAt(root.Position+V(0,1.5,0),world(V(90,FY+4,0))) end
         crew.onDown=function() send("down") c.say("БИГ ВАС ПОДНЯЛ","МИНУС "..money(museum.fine).." К ДОЛЕ",3,RED) end voice("БИГ","Выход закрыт. Идём кругом, через западные залы!") voice("ВИНС","Я у заднего входа. Двигатель работает.") voice("КОСТА","Картины тоже берём. Раз уж пришли.") c.say("ЧАСТЬ 4: КРУГОМ","ПРОБЕЙТЕСЬ К ЗАДНЕЙ ДВЕРИ",5,RED)
     end K.runOut=run
-    begin[5]=function() endCut() K.won=nil torch(false) K.shoot("trap",run) end
-    step[5]=function(dt,t,pos,root)
+    begin.museum[5]=function() endCut() K.won=nil torch(false) K.shoot("trap",run) end
+    step.museum[5]=function(dt,t,pos,root)
         local s=K.scene if not s or not s.room then return end torch(true) local l=H():PointToObjectSpace(pos) local q=museum.rooms[s.room]
         if q and not s.fight then local w=world(V(q.to[1],FY+.1,q.to[2])) if s.to~=w then s.to=w crew.point(w,GOLD) end
             if q.on(l) then s.fight=t crew.point(nil) s.to=nil local from=({{-41,20},{-90,-15},{-29,-40},{0,-66}})[s.room] local via=({{-31,20},{-90,-6},{-39,-40},{0,-57}})[s.room]
@@ -35123,25 +35127,26 @@ function Caper.client(c)
         elseif q and t-s.fight>1 and crew.count()==0 then s.fight=nil s.room+=1 c.chime() if s.room>#museum.rooms then crew.point(world(museum.out+V(0,.1,0)),GREEN) end
         elseif not q and flat(pos,world(museum.out))<9 and t>(K.asked or 0) then K.asked=t+1.5 send("out") end
     end
-    begin[6]=function() clean() K.n=6 crew.open("NYDCaperRoad") c.veil(false) voice("ВИНС","Сбрось хвост и вези его в порт.") c.go({name="В ПОРТ",p=V(X,0,0)+museum.port,kind="story",icon="◆"}) c.say("ЧАСТЬ 5: ПОГОНЯ","СБРОСЬТЕ ПОЛИЦИЮ И ДОЕЗЖАЙТЕ ДО ПОРТА",5,RED) if G.voice then G.voice.score("heist") end end
+    begin.museum[6]=function() clean() K.n=6 crew.open("NYDCaperRoad") c.veil(false) voice("ВИНС","Сбрось хвост и вези его в порт.") c.go({name="В ПОРТ",p=V(X,0,0)+museum.port,kind="story",icon="◆"}) c.say("ЧАСТЬ 5: ПОГОНЯ","СБРОСЬТЕ ПОЛИЦИЮ И ДОЕЗЖАЙТЕ ДО ПОРТА",5,RED) if G.voice then G.voice.score("heist") end end
     -- a film, when he stands on his feet; what comes after it always comes
     function K.shoot(name,after,...)
-        K.filming=name local arg={...} task.spawn(function() local t0=os.clock() repeat task.wait(.1) until street.on and not (G.story and G.story.playing) and os.clock()-t0>.5 or os.clock()-t0>9 local M=film.museum
+        K.filming=name local arg={...} task.spawn(function() local t0=os.clock() repeat task.wait(.1) until street.on and not (G.story and G.story.playing) and os.clock()-t0>.5 or os.clock()-t0>9 local M=film[K.id or "museum"]
             local ok,err=pcall(function() if #arg>0 then M[name](arg[1],function(why) K.filming=nil K.how=why after(why) end) else M[name](function(why) K.filming=nil K.how=why after(why) end) end end) if not ok then warn("[NYD] caper film: "..tostring(err)) K.errors+=1 K.filming=nil after("error") end end)
     end
+    K.flight=Flight.client({c=c,K=K,G=G,R=R,X=X,crew=crew,film=film,send=send,begin=begin.flight,step=step.flight,prop=prop,ask=ask,kit=kit,friends=friends,torch=torch,later=later,voice=voice,flat=flat,body=body,hx=hx,clean=clean,money=money,player=player,street=street,DATA=Caper.DATA})
     -- ================================================= the words of the server
     local on={} K.on=on
     function on.book(b) K.book=b end
-    function on.film(id) K.shoot("plan",function() if K.wait then local f=K.wait K.wait=nil f() end end) end
-    function on.step(id,n,loot,loud) K.id,K.n=id,n K.taken=n==5 and loot or n==4 and {} or K.taken local ok,err=pcall(begin[n]) if not ok then K.errors+=1 warn("[NYD] caper step "..n..": "..tostring(err)) end end
-    function on.box(i,n,left) local s=K.scene if not s or not s.box then return end if i==0 then K.left=nil for _,b in ipairs(s.box) do b.lamp.Color=hx(0x6CFF8A) b.k.Enabled=true b.ring.Transparency=.55 b.done=nil end crew.now("БЛИК","Резерв включился. Всё сначала.") c.say("РЕЗЕРВ ВКЛЮЧИЛСЯ","ТРИ ЩИТА ЕЩЁ РАЗ",4,RED) return end
+    function on.film(id) K.id=id K.shoot("plan",function() if K.wait then local f=K.wait K.wait=nil f() end end) end
+    function on.step(id,n,loot,loud) K.id,K.n=id,n if id=="museum" then K.taken=n==5 and loot or n==4 and {} or K.taken end local ok,err=pcall(begin[id][n],loot) if not ok then K.errors+=1 warn("[NYD] caper step "..n..": "..tostring(err)) end end
+    function on.box(i,n,left) if K.id~="museum" then return end local s=K.scene if not s or not s.box then return end if i==0 then K.left=nil for _,b in ipairs(s.box) do b.lamp.Color=hx(0x6CFF8A) b.k.Enabled=true b.ring.Transparency=.55 b.done=nil end crew.now("БЛИК","Резерв включился. Всё сначала.") c.say("РЕЗЕРВ ВКЛЮЧИЛСЯ","ТРИ ЩИТА ЕЩЁ РАЗ",4,RED) return end
         local b=s.box[i] b.done=true b.lamp.Color=hx(RED) b.arm.CFrame=b.f*C(.95,3.3,-1.25)*A(-.5,0,0) b.k.Enabled=false b.ring.Transparency=1 K.left=os.clock()+left if G.voice and G.voice.hit then G.voice.hit("boom",.5,1.2) end if n==1 then voice("КОСТА","Первый готов.") elseif n==2 then voice("КОСТА","Второй. Остался один.") end end
-    function on.loot(i,n,sum) K.taken=K.taken or {} K.taken[i]=true if K.loot and K.loot[i] then K.loot[i].Parent:Destroy() K.loot[i]=nil end bare(i) c.chime() c.say(museum.loot[i][1],"СУМКА "..n.." ИЗ "..museum.bag.."  •  "..money(sum),2.6,GOLD) end
-    function on.leave() crew.close() torch(false) gui.Enabled=false K.shoot("leave",function() c.veil(true,"ЗАДНИЙ ДВОР",10) send("go") end) end
-    function on.done(id,sum,loot,n,quiet,downs,times) clean() K.id=nil c.go(nil) K.shoot("last",function() c.say("ДЕЛО СДЕЛАНО  +"..money(sum),(quiet and "ТИХАЯ РАБОТА  +"..money(museum.quiet) or "С ШУМОМ").."  •  КАРТИН: "..n.."  •  "..money(loot),8,GREEN) c.chime() end,money(sum)) end
-    function on.lost(id,why) clean() c.veil(false) K.id=nil K.wait=nil c.go(nil) c.say("ДЕЛО СОРВАЛОСЬ",({jail="СОЛНЦЕ ВЕРНУЛОСЬ В МУЗЕЙ. БЛИК ЖДЁТ ВАС ТАМ ЖЕ",down="СОЛНЦЕ ПОТЕРЯНО. БЛИК ЖДЁТ ВАС ТАМ ЖЕ",quit="ВЫ ОТКАЗАЛИСЬ",late="ВРЕМЯ ВЫШЛО"})[why] or "ПОПРОБУЙТЕ ЕЩЁ РАЗ",6,RED) end
+    function on.loot(i,n,sum) if K.id=="flight" then return K.flight.loot(i,n,sum) end K.taken=K.taken or {} K.taken[i]=true if K.loot and K.loot[i] then K.loot[i].Parent:Destroy() K.loot[i]=nil end bare(i) c.chime() c.say(museum.loot[i][1],"СУМКА "..n.." ИЗ "..museum.bag.."  •  "..money(sum),2.6,GOLD) end
+    function on.leave() if K.id=="flight" then return K.flight.leave() end crew.close() torch(false) gui.Enabled=false K.shoot("leave",function() c.veil(true,"ЗАДНИЙ ДВОР",10) send("go") end) end
+    function on.done(id,sum,loot,n,quiet,downs,times,bonus) if id=="flight" then return K.flight.done(sum,loot,n,downs,bonus) end clean() K.id="museum" c.go(nil) K.shoot("last",function() c.say("ДЕЛО СДЕЛАНО  +"..money(sum),(quiet and "ТИХАЯ РАБОТА  +"..money(museum.quiet) or "С ШУМОМ").."  •  КАРТИН: "..n.."  •  "..money(loot),8,GREEN) c.chime() end,money(sum)) end
+    function on.lost(id,why) clean() c.veil(false) K.id=nil K.wait=nil c.go(nil) c.say("ДЕЛО СОРВАЛОСЬ",({jail="ДОБЫЧА ВЕРНУЛАСЬ НА МЕСТО. "..Caper.byId[id].whoName.." ЖДЁТ ВАС ТАМ ЖЕ",down="ДОБЫЧА ПОТЕРЯНА. "..Caper.byId[id].whoName.." ЖДЁТ ВАС ТАМ ЖЕ",quit="ВЫ ОТКАЗАЛИСЬ",late="ВРЕМЯ ВЫШЛО"})[why] or "ПОПРОБУЙТЕ ЕЩЁ РАЗ",6,RED) end
     -- ---------- the line of the goal
-    function K.goal(pos)
+    function K.goal(pos) if K.id=="flight" then if not K.n or K.filming then return end return K.flight.goal(pos) end
         local n,s=K.n,K.scene if not n or K.filming then return end local j=museum local function far(p) return p and floor(flat(p,pos)*.28+.5).." м" or "" end
         if n==1 then local at=V(X,0,0)+j.van[1] if s and s.free then return "САДИТЕСЬ В ФУРГОН","КЛЮЧИ В ЗАМКЕ",far(at),at,nil,GREEN elseif s and crew.loud then return "РАЗБЕРИТЕСЬ С ОХРАНОЙ","ОСТАЛОСЬ "..(crew.left or 0),"",nil,1-(crew.left or 0)/max(1,crew.total or 1),RED end return "УГОНИТЕ ФУРГОН ЭЛЕКТРИКОВ","ОН СТОИТ В ПОРТУ",far(at),at,nil,GOLD
         elseif n==2 then local at=V(X,0,0)+j.drop return "ОТГОНИТЕ ФУРГОН К МУЗЕЮ","ПЯТАЯ АВЕНЮ, У СТУПЕНЕЙ",far(at),at,nil,GOLD
@@ -35163,7 +35168,7 @@ function Caper.client(c)
     local nextLook=0
     function K.tick(dt)
         local t=os.clock() crew.tick(dt) local eye=workspace.CurrentCamera.CFrame.Position if t>nextLook or (G.quality or 2)>=2 and next(wait) then nextLook=t+.2 contact(eye,t) end
-        if not K.n or K.filming then return end local root,hum=body() local pos=street.on and root and root.Position if not pos then local v=c.car() pos=v and V(v.x,0,v.z) end if not pos then return end local f=step[K.n] if f then f(dt,t,pos,root) end
+        if K.pin then local r=body() if r then r.CFrame=K.pin r.AssemblyLinearVelocity=Vector3.zero end end if not K.n or K.filming then return end local root,hum=body() local pos=street.on and root and root.Position if not pos then local v=c.car() pos=v and V(v.x,0,v.z) end if not pos then return end local f=step[K.id or "museum"][K.n] if f then f(dt,t,pos,root) end
     end
     task.spawn(function() net=c.store:WaitForChild("CaperNet",120) K.net=net if net then net.OnClientEvent:Connect(function(op,...) local f=on[op] if f then local ok,err=pcall(f,...) if not ok then K.errors+=1 warn("[NYD] caper "..tostring(op)..": "..tostring(err)) end end end) net:FireServer("book") end end)
     return K
@@ -35210,6 +35215,8 @@ Scenes.POSE={
     crouch={LeftHip={1.5,0,0},RightHip={.35,0,0},LeftKnee={-1.75,0,0},RightKnee={-1.7,0,0},Waist={-.34,0,0},Neck={.3,0,0},LeftShoulder={.7,0,-.1},RightShoulder={.7,0,.1},LeftElbow={.5,0,0},RightElbow={.5,0,0},drop=1.25},
     aim={RightShoulder={1.5,-.12,0},LeftShoulder={1.42,.42,0},RightElbow={.08,0,0},LeftElbow={.3,0,0}},
     rope={LeftHip={1.05,0,0},RightHip={.85,0,0},LeftKnee={-.75,0,0},RightKnee={-.55,0,0},LeftShoulder={2.55,0,-.12},RightShoulder={1.2,0,.1},LeftElbow={.35,0,0},RightElbow={.9,0,0},Waist={.1,0,0},Neck={-.35,0,0}},
+    spread={Waist={.18,0,0},Neck={.35,0,0},LeftShoulder={.5,0,-1.35},RightShoulder={.5,0,1.35},LeftElbow={.7,0,0},RightElbow={.7,0,0},LeftHip={-.15,0,-.28},RightHip={-.15,0,.28},LeftKnee={-.7,0,0},RightKnee={-.7,0,0}},
+    hang={LeftShoulder={2.5,0,-.3},RightShoulder={2.5,0,.3},LeftElbow={.5,0,0},RightElbow={.5,0,0},LeftHip={.25,0,-.06},RightHip={.1,0,.06},LeftKnee={-.35,0,0},RightKnee={-.2,0,0}},
     sit={LeftHip={1.52,0,-.08},RightHip={1.52,0,.08},LeftKnee={-1.45,0,0},RightKnee={-1.45,0,0},LeftShoulder={.5,0,-.05},RightShoulder={.5,0,.05},LeftElbow={.6,0,0},RightElbow={.6,0,0},drop=1.05},
 }
 local JOINTS={"Root","Waist","Neck","LeftHip","RightHip","LeftKnee","RightKnee","LeftAnkle","RightAnkle","LeftShoulder","RightShoulder","LeftElbow","RightElbow","LeftWrist","RightWrist"}
@@ -35263,7 +35270,7 @@ function Scenes.client(c)
     end
     -- the golden sun with its light
     function K.sun(cf) local m=K.model("sun",cf) if not m then return end pcall(m.ScaleTo,m,.75) m:PivotTo(cf) for _,p in ipairs(m:GetChildren()) do if p:IsA("BasePart") then p.Reflectance=.22 p.Material=Enum.Material.Metal end end local b=m:FindFirstChildWhichIsA("BasePart") if b then local l=Instance.new("PointLight") l.Color=hx(0xFFC560) l.Range=13 l.Brightness=1.7 l.Parent=b end return m end
-    K.hx=hx
+    K.hx=hx K.smoothed=smooth
     -- ================================================================ THE NIGHT IN THE MUSEUM
     local M={} K.museum=M
     local NIGHT={hour=23.6,stage={Ambient=Color3.fromRGB(46,52,74),OutdoorAmbient=Color3.fromRGB(40,47,70),Brightness=.55,exp=.3},tint=Color3.new(.9,.96,1.08),con=.08} M.NIGHT=NIGHT
@@ -35359,6 +35366,225 @@ function Scenes.client(c)
     return K
 end
 return Scenes
+]]></ProtectedString>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="NYD_Flight">
+        <Properties>
+          <string name="Name">Flight</string>
+          <ProtectedString name="Source"><![CDATA[-- R164. BORT 407, the second big job (module Caper): the King flies the gold of three banks out of the city. The general HOLT knows how to get at it: the men
+-- on the field, the control of the ramp, then by car behind the rolling plane and up its ramp, a fight in the hold over the clouds, and down to Central Park by parachute.
+-- The plane is drawn on the device of the player alone (tools/rooms/caper.py: cargo, ramp, chute); the server knows where he may be and when.
+local Flight={}
+local V,C,A=Vector3.new,CFrame.new,CFrame.Angles
+local floor,min,max,pi,sin,cos,clamp,abs=math.floor,math.min,math.max,math.pi,math.sin,math.cos,math.clamp,math.abs
+local J={id="flight",name="БОРТ 407",who="Holt",whoName="ХОЛТ",pay=150000,fine=5000,rest=1200,keep=2,last=4,at=V(5440,0,2536),turn=pi,falls={[1]=true,[3]=true},bag=3,car="gelande",
+    park=C(5120,0,1950)*A(0,-pi/2,0),desk=V(5012,0,1978),start=V(4440,0,1755),yaw=pi/2,strip={4400,6880,1755,60},
+    sky=C(-780,1150,-430)*A(0,pi/2,0),target=V(20,0,-460),rings={{20,25000},{50,12000}},
+    loot={{"СЛИТКИ  •  ТАЙД БАНК",30000,V(-6.6,6,-30)},{"СЛИТКИ  •  НОМЕР ДВА",22000,V(6.6,6,-24)},{"СЛИТКИ  •  НОМЕР ТРИ",34000,V(6.8,6,-37)},{"МОНЕТЫ",18000,V(-6.8,6,-14)},{"СЛИТКИ БЕЗ КЛЕЙМА",26000,V(6.6,6,-8)}}}
+Flight.JOB=J
+Flight.FIELD={{"rifle",5040,1925},{"pistol",5030,1985},{"shotgun",5075,2000},{"rifle",5150,2010},{"pistol",5190,1965},{"rifle",5100,1890},{"pistol",5000,1900},{"pistol",5215,1920}}
+Flight.HOLD={{{"rifle",-4,-26},{"pistol",5,-16},{"shotgun",0,-34},{"pistol",-7,-40},{"rifle",7,-41}},{{"rifle",-3,-20},{"pistol",4,-30},{"rifle",-6,-36},{"shotgun",6,-12}}}
+-- how the plane rolls: v wanted speed (studs a second), far: how far the car is behind the end of the ramp
+function Flight.roll(v,t,far) local want=t<1.2 and 0 or min(90,8+t*8) if far>240 then want=min(want,58) elseif far>150 then want=min(want,86) end return want end
+Flight.LIFT=6660 -- here the plane leaves the ground: too late
+Flight.ON,Flight.NEED={-10,40,12},2.4 -- the place behind the ramp: from, to, half the width; how long he has to keep it
+function Flight.on(gap,side) return gap>Flight.ON[1] and gap<Flight.ON[2] and abs(side)<Flight.ON[3] end
+function Flight.bonus(d) for _,r in ipairs(J.rings) do if d<=r[1] then return r[2] end end return 0 end
+-- ================================================================================================ the server
+-- k: c,S,X,go,done,tell,place,flat,now,enter,word,tick,sum
+function Flight.server(k)
+    local c,X,go,E,W,T,now,flat,place=k.c,k.X,k.go,k.enter,k.word,k.tick,k.now,k.flat,k.place local O=C(X,0,0) local function near(p,v,r) local at,foot=place(p) return at~=nil and foot and (at-v).Magnitude<r end local SKY=O*J.sky
+    local function ride(p,q) p:SetAttribute("InScene",nil) c.setStars(p,0) if not c.give(p,J.car,V(X,.1,0)+J.start,J.yaw) then return false end q.t=now() return true end
+    E[1]=function(p,q) c.arm(p) c.setStars(p,0) q.loot,q.downs,q.bonus={},0,0 end
+    T[1]=function(p,q,_,at,_,t) if not q.near and flat(at,V(X,0,0)+J.desk)<150 then q.near=t end if q.out and t-q.out>24 then go(p,2) end end
+    W.desk=function(p,q) if q.step~=1 or q.out or not q.near or now()-q.near<12 or not near(p,V(X,3,0)+J.desk,22) then return false end q.out=now() p:SetAttribute("InScene",true) k.tell(p,"leave") return true end
+    W.go=function(p,q) if not q.out or now()-q.out<1 then return false end if q.step==1 then q.out=nil go(p,2) return true elseif q.step==3 then q.out=nil go(p,4) return true end return false end
+    E[2]=function(p,q) q.out=nil q.loot,q.downs,q.bonus=q.loot or {},q.downs or 0,0 return ride(p,q) end
+    W.miss=function(p,q) if q.step~=2 or now()-q.t<9 then return false end return ride(p,q) end -- the plane was quicker: once more from the beginning of the runway
+    T[2]=function(p,q,_,at,_,t) if t-q.t>8 and (flat(at,V(X+5600,0,2000))>2200) then q.far=q.far or t if t-q.far>40 then q.far=nil ride(p,q) end else q.far=nil end end
+    W.ramp=function(p,q) local at,foot=place(p) local s=J.strip if q.step~=2 or not at or foot or now()-q.t<7 or at.X-X<s[1]+150 or at.X-X>s[2] or abs(at.Z-s[3])>s[4] then return false end go(p,3) return true end
+    local function aboard(p) return c.leave(p,SKY*C(0,9.4,30)) end
+    E[3]=function(p,q) p:SetAttribute("InScene",true) q.loot,q.out={},nil return aboard(p) end
+    T[3]=function(p,q,_,at,_,t) if q.out then if t-q.out>24 then q.out=nil go(p,4) end return end local l=SKY:PointToObjectSpace(at) if abs(l.X)>40 or l.Y<-30 or l.Y>60 or abs(l.Z)>110 then q.gone=q.gone or t if t-q.gone>3 then q.gone=nil aboard(p) end else q.gone=nil end end
+    W.loot=function(p,q,_,i) local l=type(i)=="number" and J.loot[i] if not l or q.loot[i] or q.step~=3 or not near(p,(SKY*C(l[3]+V(0,3,0))).Position,16) then return false end local n=0 for _ in pairs(q.loot) do n+=1 end if n>=J.bag then c.note(p,"БОЛЬШЕ НЕ УНЕСТИ") return false end q.loot[i]=true local _,sum,m=k.sum(J,q) k.tell(p,"loot",i,m,sum) return true end
+    W.chute=function(p,q) if q.step~=3 or q.out or now()-q.t<30 or not near(p,(SKY*C(0,9,40)).Position,26) then return false end q.out=now() k.tell(p,"leave") return true end
+    E[4]=function(p,q) return c.leave(p,SKY*C(0,8,84)) end
+    W.land=function(p,q) local r=c.rootOf(p) if q.step~=4 or now()-q.t<8 or not r or r.Position.Y>420 then return false end local d=flat(r.Position,V(X,0,0)+J.target) if d>2600 then return false end q.bonus=r.Position.Y<30 and Flight.bonus(d) or 0 k.done(p,q,J) return true end
+    T[4]=function(p,q,_,at,_,t) if t-q.t>75 then q.bonus=0 c.leave(p,O*C(J.target.X,4,J.target.Z)) k.done(p,q,J) end end
+end
+-- ================================================================================================ the device
+-- k: c,K,G,R,X,crew,film,send,begin,step,prop,ask,kit,friends,torch,later,voice,flat,body,hx,clean,money,player,street,DATA
+function Flight.client(k)
+    local c,K,G,X,crew,film,send,begin,step,prop,ask,voice,flat,body,hx,money,player,street=k.c,k.K,k.G,k.X,k.crew,k.film,k.send,k.begin,k.step,k.prop,k.ask,k.voice,k.flat,k.body,k.hx,k.money,k.player,k.street
+    local F={} local GOLD,RED,GREEN=0xF2C14E,0xFF6A5C,0x9BE36C local O=C(X,0,0) local SKY=O*J.sky local act,eye,look=film.act,film.eye,CFrame.lookAt
+    local EVE={hour=5.15,con=.05} local FIRST={hour=5.75,con=.05} local SUN={hour=6.55,con=.05} F.lights={EVE,FIRST,SUN}
+    -- ---------- the plane: body, ramp, four propellers, its lamps. set(cf, how far the ramp is open 0..1, how fast the propellers turn, clock)
+    local function plane(parent)
+        film.set=parent local P={m=film.model("cargo",C()),r=film.model("ramp",C()),props={},on=0} local function bit(size,col,mat,o) local p=Instance.new("Part") p.Size=size p.Color=hx(col) p.Material=mat or Enum.Material.SmoothPlastic p.Anchored=true p.CanCollide=false p.CanTouch=false p.CanQuery=false p.CastShadow=false for a,x in pairs(o or {}) do p[a]=x end p.Parent=parent return p end
+        for _,m in ipairs({P.m,P.r}) do for _,p in ipairs(m:GetChildren()) do if p:IsA("BasePart") then p.CastShadow=true end end end
+        for _,q in ipairs({{-57,28.88},{-29,27.9},{29,27.9},{57,28.88}}) do local e={at=V(q[1],q[2],-37.6),disc=bit(V(.14,13.4,13.4),0x20262B,nil,{Shape=Enum.PartType.Cylinder,Transparency=.72}),b={}} for i=1,2 do e.b[i]=bit(V(1.1,13.2,.3),0x1A1E22,Enum.Material.Metal) end P.props[#P.props+1]=e end
+        P.lamps={} for i,q in ipairs({{V(-92,31.5,-9),0xFF3030},{V(92,31.5,-9),0x35FF6A},{V(0,52,100),0xFFFFFF},{V(0,3,-60),0xFF4030}}) do local p=bit(V(.7,.7,.7),q[2],Enum.Material.Neon) local l=Instance.new("PointLight") l.Color=hx(q[2]) l.Range=18 l.Brightness=1.4 l.Parent=p P.lamps[i]={p=p,l=l,at=q[1]} end
+        local g=bit(V(1,1,1),0,nil,{Transparency=1}) local l=Instance.new("SpotLight") l.Face=Enum.NormalId.Front l.Angle=70 l.Range=60 l.Brightness=5 l.Color=hx(0xFFE9C4) l.Parent=g P.glow=g local h=bit(V(1,1,1),0,nil,{Transparency=1}) local l2=Instance.new("PointLight") l2.Range=34 l2.Brightness=1.7 l2.Color=hx(0xFFE2B4) l2.Parent=h P.warm=h
+        P.parts={} for _,e in ipairs(P.props) do P.parts[#P.parts+1]=e.disc end
+        function P.set(cf,open,spin,t) P.cf=cf local a=clamp(open or 0,0,1) if P.m then P.m:PivotTo(cf) end if P.r then P.r:PivotTo(cf*C(0,6,50)*A((1-a)*-.95+.232*a,0,0)) end P.open=a
+            for i,e in ipairs(P.props) do local u=(t or 0)*(spin or 0)*7+i e.disc.CFrame=cf*C(e.at)*A(0,pi/2,0) e.disc.Transparency=spin and spin>.4 and .7 or 1 for n,b in ipairs(e.b) do b.CFrame=cf*C(e.at)*A(0,0,u+n*pi/2) b.Transparency=spin and spin>.4 and .6 or 0 end end
+            for i,q in ipairs(P.lamps) do q.p.CFrame=cf*C(q.at) local on=i==3 or (t or 0)%1.1<(i==4 and .14 or .9) q.l.Enabled=on q.p.Transparency=on and 0 or .8 end P.glow.CFrame=cf*C(0,20,34)*A(-.5,pi,0) P.warm.CFrame=cf*C(0,20,0) end
+        return P
+    end F.plane=plane
+    local function solids(cf,ramp) for _,q in ipairs(k.DATA.cargo.solids) do local p=prop(V(q.s[1],q.s[2],q.s[3]),cf*C(q.p[1],q.p[2],q.p[3])*A(0,q.y or 0,0),0,nil,{Transparency=1,CanCollide=true,CanQuery=true}) p.Name="Hold" end if ramp then local p=prop(V(20.4,.7,26.4),cf*C(0,6,50)*A(ramp,0,0)*C(0,-.35,13),0,nil,{Transparency=1,CanCollide=true,CanQuery=true}) p.Name="Ramp" end end
+    -- clouds that fly past below and beside (dir: where to, in the world)
+    local function clouds(parent,at,dir,rate,low) local out={} for _,q in ipairs({{V(260,2,260),V(0,low or -110,0),95,rate or 26,.55},{V(300,60,40),V(0,-10,-150),60,5,.8},{V(300,60,40),V(0,-10,150),60,5,.8}}) do local p=Instance.new("Part") p.Name="Clouds" p.Anchored=true p.CanCollide=false p.CanQuery=false p.CanTouch=false p.Transparency=1 p.Size=q[1] p.CFrame=C(at+q[2]-dir*170) p.Parent=parent
+            local e=Instance.new("ParticleEmitter") e.Texture="rbxasset://textures/particles/smoke_main.dds" e.Rate=(G.quality or 2)>=2 and q[4] or q[4]*.4 e.Lifetime=NumberRange.new(2.4,3) e.Speed=NumberRange.new(120,150) e.EmissionDirection=Enum.NormalId.Top e.Acceleration=Vector3.zero e.Size=NumberSequence.new(q[3],q[3]*1.2) e.Rotation=NumberRange.new(0,360) e.RotSpeed=NumberRange.new(-6,6) e.LightInfluence=.7 e.LightEmission=.12 e.Color=ColorSequence.new(hx(0xFFF1E6)) e.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,1),NumberSequenceKeypoint.new(.2,q[5]),NumberSequenceKeypoint.new(.8,q[5]),NumberSequenceKeypoint.new(1,1)})
+            p.CFrame=CFrame.lookAt(p.Position,p.Position+dir)*A(-pi/2,0,0) p.Size=V(q[1].X,2,q[1].Z>100 and 200 or q[1].Y) e.Parent=p out[#out+1]=e pcall(function() e:Emit(q[4]) end) end return out end F.clouds=clouds
+    local function gold(cf) film.set=crew.folder or film.set return film.model("crate",cf) end
+    -- ---------- the gelande of the crew, for the films
+    local function jeep(parent) local m=G.trafficModel3 and (G.trafficModel3("gclass_v3",0x14171C) or G.trafficModel3("gclass_t3",0x14171C)) if m then m.Parent=parent end return m end
+    -- ================================================= the steps
+    begin[1]=function() crew.close() K.scene=nil c.go({name="САМОЛЁТ",p=V(X,0,0)+J.desk,kind="story",icon="✈"}) K.dusk(EVE) k.later(function() K.dusk(EVE) crew.open("NYDCaperField") c.say("БОРТ 407","ЧАСТЬ 1: ЛЮДИ КОРОЛЯ НА ПОЛЕ",5,GOLD) voice("ХОЛТ","Ангар на краю поля. Уберите охрану и заберите пульт от рампы.") end) end
+    step[1]=function(dt,t,pos,root)
+        if not crew.folder then return end local at=V(X,0,0)+J.desk local d=flat(pos,at)
+        if not K.scene and d<420 then K.scene={} crew.bottom=-9 crew.mild=.85 local P=plane(crew.folder) local base=O*J.park P.set(base,1,0,0) K.scene.plane,K.scene.base=P,base solids(base,.232)
+            for _,q in ipairs({{5010,1930,.4},{5052,2010,1.2},{5165,2025,.1},{5215,1950,.8},{5085,1872,.3},{4985,1960,1.5}}) do gold(O*C(q[1],0,q[2])*A(0,q[3],0)) local w=prop(V(4.4,2.4,3),O*C(q[1],1.2,q[2])*A(0,q[3],0),0,nil,{Transparency=1,CanCollide=true,CanQuery=true}) w.Name="Crate" end
+            for _,q in ipairs({{4975,1990},{5235,2000}}) do prop(V(1,22,1),O*C(q[1],11,q[2]),0x3A3F44,Enum.Material.Metal,{CanCollide=true}) local h=prop(V(7,3,1),CFrame.lookAt((O*C(q[1],22,q[2])).Position,(O*C(5110,0,1950)).Position),0xFFF3D8,Enum.Material.Neon) local l=Instance.new("SpotLight") l.Face=Enum.NormalId.Front l.Angle=80 l.Range=60 l.Brightness=6 l.Color=hx(0xFFEFD0) l.Parent=h end
+            for _,q in ipairs(Flight.FIELD) do crew.man({look=q[1]=="pistol" and "body" or "dealer",gun=q[1],side="they",hp=100},look(V(X+q[2],3.2,q[3]),V(X+5120,3.2,2200))) end crew.man({name="БРИГАДИР",look="dealer",gun="rifle",side="they",hp=240,boss=true},look(V(X+5025,3.2,1950),V(X+5120,3.2,2200)))
+            k.friends(V(X+5136,3.2,2110),V(X+5128,3.2,2112),0) for _,a in ipairs(crew.list) do if a.side=="we" then a.hold=a.post end end crew.armed=true crew.total=crew.count() crew.onDown=function() send("down") c.say("БИГ ВАС ПОДНЯЛ","МИНУС "..money(J.fine).." К ДОЛЕ",3,RED) end
+        elseif K.scene and not K.scene.free and d>760 then crew.open("NYDCaperField") crew.wipe() K.scene=nil return end
+        if not K.scene then return end K.scene.plane.set(K.scene.base,1,0,t) if root and street.on then for _,a in ipairs(crew.list) do if a.hold and flat(a.r.Position,pos)<60 then a.hold=nil end end end
+        if not crew.loud then for _,a in ipairs(crew.list) do if a.side=="they" and flat(a.r.Position,pos)<72 then crew.alarm() voice("БИГ","Работаем!") break end end
+        elseif not K.scene.free and crew.count()==0 then K.scene.free=true c.chime() crew.point(at+V(0,.1,0),GOLD) prop(V(2.4,3,1.6),C(at+V(0,1.5,0)),0x3A3F44,Enum.Material.Metal,{CanCollide=true}) prop(V(1.5,.16,1),C(at+V(0,3.1,0))*A(.2,0,0),0x101418) prop(V(1.2,.05,.7),C(at+V(0,3.2,0))*A(.2,0,0),0x6CFF8A,Enum.Material.Neon) ask(at+V(0,3.6,1.6),"CaperDesk","ЗАБРАТЬ ПУЛЬТ","Пульт от рампы",.6,12,function() send("desk") end) end
+    end
+    function F.leave() if K.n==1 then voice("КОСТА","Пульт у меня. А самолёт уже выруливает!") crew.close() K.shoot("taxi",function() c.veil(true,"НАЧАЛО ПОЛОСЫ",10) send("go") end) elseif K.n==3 then crew.close() K.shoot("jump",function() c.veil(true,"ВЫСОТА 4000 МЕТРОВ",6) K.dropping=true send("go") end) end end
+    -- ---------- behind the plane
+    begin[2]=function() crew.close() crew.open("NYDCaperRunway") K.scene={} K.dusk(FIRST) c.veil(false) if G.airport and G.airport.setClock then G.airport.setClock(48) end c.go(nil) local P=plane(crew.folder) K.scene={plane=P,x=4720,v=0,t=0,hold=0,boxes={},tries=(K.tries or 0)} P.set(O*C(4720,0,1755)*A(0,-pi/2,0),1,1,0)
+        if G.voice then G.voice.amb("road") G.voice.score("heist") end if K.scene.tries==0 then voice("ХОЛТ","Полоса короткая. Минута, и он уйдёт.") end voice("ХОЛТ","Держись за хвостом! Ближе!") c.say("ЧАСТЬ 2: ПОЛОСА","ВЪЕЗЖАЙТЕ В САМОЛЁТ ПО РАМПЕ",5,GOLD) end
+    step[2]=function(dt,t,pos)
+        local s=K.scene if not s or not s.plane then return end local v=c.car() if street.on or not v then return end s.t+=dt local gap=(s.x-76)-(pos.X-X) local side=pos.Z-1755 local want=Flight.roll(s.v,s.t,gap) s.v+=clamp(want-s.v,-40*dt,26*dt) s.x+=s.v*dt s.gap=gap
+        local rise=max(0,s.x-Flight.LIFT) s.plane.set(O*C(s.x,rise*rise*.0009+rise*.05,1755)*A(0,-pi/2,0)*A(min(.16,rise*.0011),0,0),1,1.5,t)
+        if Flight.on(gap,side) then s.hold=min(Flight.NEED,s.hold+dt) else s.hold=max(0,s.hold-dt*.5) end
+        -- crates roll out of the hold
+        if gap<230 and gap>20 and s.v>40 and t>(s.throw or 0) then s.throw=t+1.5+math.random() local b=prop(V(3.6,3.6,3.6),O*C(s.x-60,8,1755+(math.random()-.5)*14),0x7A5A38,Enum.Material.WoodPlanks,{CastShadow=true}) s.boxes[#s.boxes+1]={p=b,x=s.x-60,y=7,z=1755+(math.random()-.5)*16,vx=s.v*.42,vy=6,r=math.random()*6} end
+        for i=#s.boxes,1,-1 do local b=s.boxes[i] b.vy-=90*dt b.y+=b.vy*dt b.x+=b.vx*dt b.vx*=1-.7*dt if b.y<1.8 then b.y=1.8 b.vy=abs(b.vy)*.42 end b.r+=dt*5 b.p.CFrame=O*C(b.x,b.y,b.z)*A(b.r,b.r*.3,0) local dx,dz=pos.X-X-b.x,pos.Z-b.z
+            if not b.hit and abs(dx)<8 and abs(dz)<5.4 and b.y<7 then b.hit=true v.speed*=.6 crew.smoke(b.p.Position,8) if c.noise then c.noise("crate",b.p.Position) end b.p:Destroy() table.remove(s.boxes,i) elseif dx>60 or b.x-(pos.X-X)>400 then b.p:Destroy() table.remove(s.boxes,i) end end
+        if s.hold>=Flight.NEED then if t>(K.asked or 0) then K.asked=t+1 send("ramp") end s.hold=Flight.NEED if not s.yes then s.yes=true crew.now("БИГ","Давай! Прямо внутрь!") end end
+        if s.x>Flight.LIFT+260 and not s.lost then s.lost=true K.tries=(K.tries or 0)+1 c.veil(true,"ОН УШЁЛ НА ВТОРОЙ КРУГ",5) c.say("ОН УШЁЛ НА ВТОРОЙ КРУГ","ЕЩЁ ОДНА ПОПЫТКА",4,RED) send("miss") task.delay(1.6,function() if K.n==2 and K.scene==s then begin[2]() end end) end
+    end
+    -- ---------- in the hold, over the clouds
+    local function hold()
+        c.veil(false) K.pin=nil crew.close() crew.open("NYDCaperHold") crew.bottom=SKY.Position.Y-6 crew.mild=.9 local P=plane(crew.folder) P.set(SKY,1,1.5,0) solids(SKY,-.05) K.scene={plane=P,wave=0,t=os.clock()} K.loot={} K.dusk(SUN) clouds(crew.folder,SKY.Position,SKY.LookVector*-1) if G.voice then G.voice.amb("cabin") G.voice.score("heist") end
+        for _,z in ipairs({2,-13,-27}) do for _,x in ipairs({-3.4,3.8}) do local w=prop(V(5,5,5),SKY*C(x*(z==-13 and -1 or 1),8.6,z+x),0x5A6350,Enum.Material.DiamondPlate,{CanCollide=true,CanQuery=true}) prop(V(5.1,.4,5.1),w.CFrame*C(0,1.2,0),0xE0B020,Enum.Material.Metal) end end
+        local j=jeep(crew.folder) if j then j:PivotTo(SKY*C(0,6.1,24)) end local w=prop(V(7.6,5,16),SKY*C(0,8.6,24),0,nil,{Transparency=1,CanCollide=true,CanQuery=true}) w.Name="Jeep"
+        for i,l in ipairs(J.loot) do gold(SKY*C(l[3])*A(0,l[3].X>0 and -pi/2 or pi/2,0)) local b=prop(V(3,2,4.4),SKY*C(l[3]+V(0,1,0)),0,nil,{Transparency=1,CanCollide=true}) b.Name="Gold" end
+        for _,s in ipairs({-1,1}) do prop(V(.8,2.6,1.8),SKY*C(s*10.4,10,41),0xE2562C,Enum.Material.Fabric) prop(V(.8,2.6,1.8),SKY*C(s*10.4,10,44),0xE2562C,Enum.Material.Fabric) end
+        k.friends((SKY*C(-6.4,9.4,33)).Position,(SKY*C(6.4,9.4,33)).Position,(select(2,SKY:ToOrientation()))) local root=body() if root then root.CFrame=SKY*C(-6.2,9.4,26) root.AssemblyLinearVelocity=Vector3.zero workspace.CurrentCamera.CFrame=look(root.Position+V(0,1.5,0),(SKY*C(0,9,-20)).Position) end
+        crew.onDown=function() send("down") c.say("БИГ ВАС ПОДНЯЛ","МИНУС "..money(J.fine).." К ДОЛЕ",3,RED) end voice("ПИЛОТ","Посторонние на борту! Охрана, в хвост!") c.say("ЧАСТЬ 3: ГРУЗОВОЙ ОТСЕК","ОЧИСТИТЕ САМОЛЁТ",5,RED)
+    end F.hold=hold
+    begin[3]=function() K.tries=nil crew.close() K.pin=SKY*C(0,9.4,30) K.shoot("inside",hold) end
+    step[3]=function(dt,t,pos,root)
+        local s=K.scene if not s or not s.wave then return end s.plane.set(SKY,1,1.5,t) local W=Flight.HOLD
+        if not s.fight and s.wave<#W and t-s.t>1.4 then s.wave+=1 s.fight=t for i,q in ipairs(W[s.wave]) do local a=crew.man({look=s.wave==1 and "body" or "dealer",gun=q[1],side="they",hp=s.wave==1 and 95 or 120,post=(SKY*C(q[2],9.2,q[3])).Position,path={(SKY*C(0,9.2,-40)).Position}},SKY*C(((i-1)%3-1)*3,9.4,-43)*A(0,pi,0)) if a then a.late=t+3+i*.5 end end
+            if s.wave==#W then crew.man({name="НАЧАЛЬНИК ОХРАНЫ",look="dealer",gun="rifle",side="they",hp=300,boss=true,post=(SKY*C(0,9.2,-32)).Position},SKY*C(0,9.4,-43)*A(0,pi,0)) end crew.armed=true crew.loud=t crew.total=crew.count()
+        elseif s.fight and t-s.fight>1 and crew.count()==0 then s.fight=nil s.t=t c.chime() if s.wave>=#W then s.free=true voice("ХОЛТ","Берите золото. Больше трёх ящиков не унесёте.") voice("ХОЛТ","Парашюты на стене. Город прямо под вами.") c.say("ОТСЕК ВАШ","ВОЗЬМИТЕ ТРИ ЯЩИКА И НАДЕНЬТЕ ПАРАШЮТ",5,GREEN)
+                for i,l in ipairs(J.loot) do K.loot[i]=ask((SKY*C(l[3]+V(l[3].X>0 and -2.6 or 2.6,2.6,0))).Position,"CaperGold","ЗАБРАТЬ",l[1].."  •  "..money(l[2]),.9,8,function() send("loot",i) end) end
+                for _,x in ipairs({-8.6,8.6}) do ask((SKY*C(x,9.6,42)).Position,"CaperChute","НАДЕТЬ ПАРАШЮТ","И прыгать",.5,9,function() send("chute") end) end crew.point((SKY*C(0,6.2,42)).Position,GREEN) end end
+    end
+    function F.loot(i,n,sum) K.taken=K.taken or {} K.count,K.sumn=n,sum if K.loot and K.loot[i] then K.loot[i].Parent:Destroy() K.loot[i]=nil end if crew.folder then prop(V(4.6,2.6,3.2),SKY*C(J.loot[i][3]+V(0,1.3,0))*A(0,pi/2,0),0x2F342E,Enum.Material.Metal) end c.chime() c.say(J.loot[i][1],n.." ИЗ "..J.bag.."  •  "..money(sum),2.6,GOLD) end
+    -- ---------- the fall and the parachute
+    begin[4]=function() crew.close() crew.open("NYDCaperSky") K.count,K.sumn=nil,nil K.dusk(SUN) local s={fall=true,t=os.clock(),v=V(0,-30,0),people={}} K.scene=s film.set=crew.folder clouds(crew.folder,SKY.Position+V(120,-20,0),V(1,0,0),14,-150)
+        for i,q in ipairs({{"Big",9},{"Kosta",5}}) do local ok,f=pcall(film.person,q[1],q[2]) if ok and f then s.people[i]={f=f} end end local at=O*C(J.target) for i=1,3 do prop(V(.4,i*17,i*17),at*C(0,.45,0)*A(0,0,pi/2),({0xE2562C,0xF6EFE0,0xE2562C})[i],Enum.Material.Neon,{Shape=Enum.PartType.Cylinder,Transparency=.25+.18*i}) end
+        local p=prop(V(3,1,3),at*C(0,.8,0),0,nil,{Transparency=1}) local e=Instance.new("ParticleEmitter") e.Texture="rbxasset://textures/particles/smoke_main.dds" e.Rate=22 e.Lifetime=NumberRange.new(7,9) e.Speed=NumberRange.new(12,18) e.EmissionDirection=Enum.NormalId.Top e.SpreadAngle=Vector2.new(7,7) e.Size=NumberSequence.new(5,34) e.Color=ColorSequence.new(hx(0xFF7A2C)) e.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,.25),NumberSequenceKeypoint.new(1,1)}) e.LightInfluence=.4 e.Parent=p
+        local r=body() if r then r.CFrame=look((SKY*C(0,2,92)).Position,V(X+J.target.X,SKY.Position.Y-300,J.target.Z)) workspace.CurrentCamera.CFrame=look(r.Position+V(-14,8,0),V(X+J.target.X,300,J.target.Z)) end c.veil(false) K.dropping=nil if G.voice then G.voice.amb("gust") G.voice.score("sky") end c.say("ЧАСТЬ 4: ВНИЗ","САДИТЕСЬ НА ОРАНЖЕВЫЙ ДЫМ В ПАРКЕ",6,GOLD) end
+    function F.open() local s=K.scene if s and s.fall and not s.chute and os.clock()-s.t>1.2 then film.set=crew.folder s.chute=film.model("chute",C(0,-900,0)) s.opened=os.clock() if G.voice then G.voice.hit("whoosh",1,.8) end if s.button then s.button:Destroy() s.button=nil end for i,q in ipairs(s.people) do q.c=film.model("chute",C(0,-900,0)) end return true end end
+    step[4]=function(dt,t,pos,root)
+        local s=K.scene if not s or not s.fall or s.down or not root then return end local h=root.Position.Y local hum=root.Parent and root.Parent:FindFirstChildOfClass("Humanoid") local mv=hum and hum.MoveDirection or Vector3.zero
+        if not s.chute and not s.button and t-s.t>1.2 then local b=Instance.new("TextButton") b.Name="Chute" b.AnchorPoint=Vector2.new(.5,1) b.Position=UDim2.new(.5,0,1,-26) b.Size=UDim2.fromOffset(270,58) b.BackgroundColor3=hx(0xE2562C) b.BorderSizePixel=0 b.Font=Enum.Font.GothamBlack b.TextSize=20 b.TextColor3=hx(0xFFFFFF) b.Text="РАСКРЫТЬ ПАРАШЮТ" b.Parent=K.gui K.gui.Enabled=true local u=Instance.new("UICorner") u.CornerRadius=UDim.new(0,16) u.Parent=b b.Activated:Connect(F.open) s.button=b end
+        if not s.chute and h<360 then F.open() end local open=s.chute and clamp((t-s.opened)/1.1,0,1) or 0 local want=V(mv.X*(s.chute and 46 or 74),s.chute and -25 or -118,mv.Z*(s.chute and 46 or 74)) if s.chute and mv.Magnitude<.1 then local f=root.CFrame.LookVector want=V(f.X*18,-25,f.Z*18) end
+        s.v=s.v:Lerp(want,min(1,dt*(s.chute and 2.6 or 1.1))) root.AssemblyLinearVelocity=s.v if s.chute then s.chute:PivotTo(C(root.Position+V(0,1.2-(1-open)*3,0))*root.CFrame.Rotation*A(clamp(s.v.Magnitude*.002,0,.12)*-1,0,sin(t*1.7)*.05)) pcall(s.chute.ScaleTo,s.chute,.25+.75*open) end
+        for i,q in ipairs(s.people) do local side=i==1 and -17 or 19 q.p=(q.p or root.Position+V(side,8,side*.4)):Lerp(root.Position+V(side+sin(t*.6+i)*4,6+sin(t*.8+i*2)*4,side*.5+cos(t*.5+i)*4),min(1,dt*2)) film.set=crew.folder local y=select(2,root.CFrame:ToOrientation()) act(q.f,C(q.p-V(0,3,0))*A(0,y+sin(t*.4+i)*.2,0)*(s.chute and C() or A(-1.1,0,sin(t*1.3+i)*.2)),s.chute and "hang" or "spread",t+i,{}) if q.c then q.c:PivotTo(C(q.p+V(0,1.2,0))*A(0,y,0)) end end
+        local rp=RaycastParams.new() rp.FilterDescendantsInstances={crew.folder,root.Parent} local g=workspace:Raycast(root.Position,V(0,-max(6,abs(s.v.Y)*dt*2+4),0),rp) if g or h<4.2 and t-s.t>4 then s.down=t root.AssemblyLinearVelocity=Vector3.zero if s.chute then s.chute:Destroy() end if s.button then s.button:Destroy() end for _,q in ipairs(s.people) do if q.c then q.c:Destroy() end end send("land") task.delay(2,function() if K.n==4 and K.scene==s then send("land") end end) end
+    end
+    function F.done(sum,loot,n,downs,bonus) k.clean() K.dropping=nil K.shoot("last",function() c.say("ДЕЛО СДЕЛАНО  +"..money(sum),"ЗОЛОТО  "..money(loot)..((bonus or 0)>0 and "  •  ТОЧНАЯ ПОСАДКА  +"..money(bonus) or ""),8,GREEN) c.chime() end,money(sum)) end
+    function F.goal(pos)
+        local n,s=K.n,K.scene local function far(p) return p and floor(flat(p,pos)*.28+.5).." м" or "" end
+        if n==1 then local at=V(X,0,0)+J.desk if s and s.free then return "ЗАБЕРИТЕ ПУЛЬТ","ОН ОТКРЫВАЕТ РАМПУ",far(at),at,nil,GREEN elseif s and crew.loud then return "ЛЮДИ КОРОЛЯ","ОСТАЛОСЬ "..(crew.left or 0),"",nil,1-(crew.left or 0)/max(1,crew.total or 1),RED end return "САМОЛЁТ КОРОЛЯ","ОН ГРУЗИТСЯ НА КРАЮ ПОЛЯ",far(at),at,nil,GOLD
+        elseif n==2 and s and s.plane then local at=(s.plane.cf*C(0,2,78)).Position local ok=Flight.on(s.gap or 999,pos.Z-1755) return ok and "ДЕРЖИТЕСЬ ЗА РАМПОЙ" or "ДОГОНИТЕ САМОЛЁТ",ok and "ЕЩЁ НЕМНОГО" or (s.gap or 0)<-10 and "ПРИТОРМОЗИТЕ" or "И ЗАЕЗЖАЙТЕ ПО РАМПЕ",far(at),at,(s.hold or 0)/Flight.NEED,ok and GREEN or GOLD
+        elseif n==3 and s and s.wave then if s.free then local at=(SKY*C(0,8,42)).Position return K.count and "ЗОЛОТО: "..K.count.." ИЗ "..J.bag or "ЗАБЕРИТЕ ЗОЛОТО",K.count and K.count>=J.bag and "НАДЕВАЙТЕ ПАРАШЮТ" or "ПОТОМ К ПАРАШЮТАМ У РАМПЫ",far(at),at,nil,K.count and K.count>=J.bag and GREEN or GOLD end return "ОЧИСТИТЕ ОТСЕК","ОСТАЛОСЬ "..(crew.left or 0),"",nil,1-(crew.left or 0)/max(1,crew.total or 1),RED
+        elseif n==4 and s then local at=V(X,0,0)+J.target local r=body() return s.chute and "САДИТЕСЬ НА ДЫМ" or "ЛЕТИТЕ К ДЫМУ","ВЫСОТА "..floor(max(0,(r and r.Position.Y or 0)-3)*.28*3.4).." М",far(at),at,nil,GOLD end
+    end
+    -- ================================================= the films
+    local M={} film.flight=M local FIELD_=O*C(5400,0,1755) local D=FIELD_*C(0,900,0) -- the back room hangs over the field, out of sight
+    local function strip(x,y,pitch) return O*C(x,y or 0,1755)*A(0,-pi/2,0)*A(pitch or 0,0,0) end
+    local PEOPLE={hero=film.hero,holt=function() return film.person("Holt",6) end,big=function() return film.person("Big",9) end,kosta=function() return film.person("Kosta",5) end}
+    function M.plan(after)
+        local P,crates local f,d=FIELD_.Position,D.Position
+        local list={
+            {id="come",at=f,len=6.2,light=EVE,amb="field",who="БОРТ 407",title="БОРТ 407",hits={{.6,"boom",.9}},hand=.6,cam=eye(O,V(5120,5,1700),V(5130,5.6,1702),V(5480,60,1755),V(5190,22,1755),44,58),say={{2.4,"Башня, борт четыреста семь, захожу на посадку."}}},
+            {id="holt",at=d,len=6.4,who="ХОЛТ",hits={{0,"boom",.6}},dof={at=(D*C(.6,4.6,-3.4)).Position,r=3,far=.6,near=.4},cam=eye(D,V(6.8,4.7,1.8),V(5.7,4.9,1.1),V(.6,4.9,-3.4),V(.8,5,-3.4),44,38),say={{.5,"Борт четыреста семь. Каждую пятницу он вывозит золото трёх банков."}}},
+            {id="gold",at=d,len=4.6,light=EVE,amb="cabin",who="ХОЛТ",hits={{0,"whoosh",.5}},dof={at=9,r=5,far=.5},cam=eye(D*C(0,300,0),V(-2.6,10.4,20),V(-1.4,9.6,-2),V(4,7,-14),V(6,7,-26),50),say={{.4,"На земле его стережёт рота. В воздухе никто."}}},
+            {id="kosta",at=d,len=3,who="КОСТА",dof={at=(D*C(8,4.6,3)).Position,r=2.6,far=.75,near=.5},cam=eye(D,V(1.2,5.1,-1.6),V(1.8,5.1,-1.1),V(8,4.9,3),V(8,5.,3),37,34),say={{.4,"Мы что, полетим?"}}},
+            {id="toy",at=d,len=4.4,who="ХОЛТ",hits={{2.9,"tick",1.4,.6}},dof={at=(D*C(1,3.6,1)).Position,r=2.4,far=.7,near=.6},cam=eye(D,V(-3.6,5,3.8),V(-2.8,4.8,3.4),V(1,3.5,.8),V(1.6,3.6,.6),40,36),say={{.4,"Нет. Вы поедете. Прямо в самолёт."}}},
+            {id="big",at=d,len=4,who="БИГ",hits={{3.1,"fall",.8}},dof={at=(D*C(-3.2,4.6,5.4)).Position,r=2.6,far=.7,near=.4},cam=eye(D,V(-.4,4.3,-3.2),V(-.9,4.5,-2.7),V(-3.2,4.3,5.6),V(-3.1,4.4,5.6),40,36),say={{.4,"Генерал, вы мне уже нравитесь."}}},
+        }
+        local toy,car,cab=nil,nil,nil film.film(list,PEOPLE,function(s,t,q,f_)
+            local talk=film.says(s,t) if s.id=="come" then local u=t/6.2 P.set(strip(5760-u*560,max(1.6,64-u*66),-.05)*A(0,pi,0),.0,1.4,t) return end if s.id=="gold" then P.set(D*C(0,300,0),0,1.2,t) return end if P.m then P.set(C(0,-3000,0),0,0,t) end
+            act(f_.hero,D*look(V(.6,0,5.9),V(.4,0,0)),"stand",t+2) act(f_.big,D*look(V(-3.2,0,5.7),V(-1.6,0,0)),"lean",t,{talk=s.id=="big" and talk}) act(f_.kosta,D*look(V(8,0,3),V(1,0,0)),"cross",t+1,{talk=s.id=="kosta" and talk}) if s.id~="big" then act(f_.holt,D*look(V(.8,0,s.id=="toy" and -2.9 or -3.5),V(.6,0,3)),s.id=="toy" and "lean" or "stand",t,{talk=(s.id=="holt" or s.id=="toy") and talk}) end
+            if s.id=="toy" then local u=film.smoothed((t-1.6)/1.4) if toy then toy:PivotTo(D*C(2.6,3.24,.4)*A(0,-pi/2,0)) end car.CFrame=D*C(-1.4+2.9*u,3.36,.9-.5*u)*A(0,-pi/2,0) cab.CFrame=car.CFrame*C(0,.2,.05) end
+        end,{light=film.DEN,amb="hall",score="heist",begin=function() film.den(D) P=plane(film.set) film.set=film.set for i,l in ipairs(J.loot) do film.model("crate",D*C(0,300,0)*C(l[3])*A(0,l[3].X>0 and -pi/2 or pi/2,0)) end toy=film.model("cargo",C(0,-3000,0)) if toy then pcall(toy.ScaleTo,toy,.014) end car=film.part(V(.4,.2,.84),0x14171C) cab=film.part(V(.36,.18,.46),0x0D1014) end,after=after})
+    end
+    function M.taxi(after)
+        local P,j,tail local f=(O*C(5000,0,1755)).Position
+        local list={
+            {id="props",at=f,len=3.4,light=FIRST,amb="field",hits={{0,"boom",.6}},hand=.8,cam=eye(strip(4790),V(44,9,-70),V(40,10,-66),V(20,24,-36),V(12,22,-34),50,44)},
+            {id="ramp",at=f,len=4.4,light=FIRST,amb="field",who="КОСТА",hits={{.8,"fall",.7},{3.2,"boom",.5}},jolt={{3.2,.6}},hand=.7,cam=eye(strip(4790),V(-15,5,112),V(-12,4.6,106),V(0,12,56),V(0,9,56),52,46),say={{.6,"Открываю рампу!"}}},
+            {id="lights",at=f,len=3.2,light=FIRST,amb="road",hits={{0,"whoosh",.8}},hand=1.4,cam=eye(O,V(4506,2.2,1761.5),V(4500,2.6,1761),V(4440,3.6,1755),V(4476,3.4,1755),50,58)},
+        }
+        film.film(list,{},function(s,t) local x=s.id=="props" and 4790+t*t*1.2 or 4790 P.set(strip(x),s.id=="ramp" and film.smoothed((t-.7)/2.4) or s.id=="props" and 0 or 1,.5+t*.4,t) if j then j:PivotTo(O*C(s.id=="lights" and 4418+t*t*22 or 4400,.1,1755)*A(0,-pi/2,0)) end end,{light=FIRST,back=FIRST,score="heist",begin=function() P=plane(film.set) j=jeep(film.set) end,after=after})
+    end
+    function M.inside(after)
+        local P,j,fly,cl local f=(O*C(5900,0,1755)).Position local a=SKY.Position local spark
+        local list={
+            {id="chase",at=f,len=3.6,light=FIRST,amb="road",who="БИГ",say={{.5,"Давай! Прямо внутрь!"}},hits={{2.5,"whoosh",1},{3.2,"boom",.8}},hand=1.8,jolt={{2.6,.8}},raw=true,cam=function(q,t) t=t or q*3.6 local x=5700+t*100 return look(V(X+x-154+q*40,3.6+q*5,1755+15-q*7),V(X+x-72+q*14,7+q*2,1755)),56 end},
+            {id="brake",at=a,len=3.6,light=FIRST,amb="cabin",who="КОСТА",hits={{.5,"boom",.9}},jolt={{.5,1.2},{1.5,.6}},hand=1.2,cam=eye(SKY,V(-7,8.4,-24),V(-6,9.4,-28),V(0,9,40),V(0,8.6,14),62,54),say={{.7,"Тормози! Тормози!"}}},
+            {id="lift",at=f,len=5,light=SUN,amb="jet",fade=true,hits={{0,"boom",.7}},hand=.5,cam=eye(O,V(6200,9,1560),V(6216,14,1566),V(5960,14,1755),V(6300,70,1755),40,46)},
+            {id="big",at=a,len=4.4,light=SUN,amb="cabin",who="БИГ",dof={at=(SKY*C(-5.6,11,22)).Position,r=3,far=.5,near=.5},cam=eye(SKY,V(-7.6,10.6,8.5),V(-7.9,11,11),V(-5.8,10.6,22),V(-5.6,10.9,22),46,40),say={{.4,"Мы в самолёте. На машине. В самолёте!"}}},
+        }
+        film.film(list,PEOPLE,function(s,t,q,f_) spark.Enabled=s.id=="brake" and t>.4 and t<1.9
+            if s.id=="chase" then local x=5700+t*100 P.set(strip(x),1,1.6,t) local u=film.smoothed((t-1.6)/1.7) if j then local a=-118+u*74 local up=clamp((a+76)/26,0,1) j:PivotTo(O*C(x+a,.1+up*6,1755)*A(0,-pi/2,0)*A(up>0 and up<1 and .22 or 0,0,0)) end
+            elseif s.id=="brake" then P.set(SKY,1,1.6,t) local u=clamp((t-.3)/1.5,0,1) if j then j:PivotTo(SKY*C(sin(u*5)*.8*(1-u),6.1,74-58*(1-(1-u)^2))*A(0,sin(u*4)*.16*(1-u),0)) end
+            elseif s.id=="lift" then local u=t/5 local x=5930+u*430 P.set(strip(x,max(0,u-.25)^2*150,min(.16,max(0,u-.18)*.5)),1-u*.4,1.8,t) if j then j:PivotTo(C(0,-3000,0)) end
+            else P.set(SKY,1,1.6,t) if j then j:PivotTo(SKY*C(0,6.1,24)) end act(f_.big,SKY*look(V(-5.6,6,22),V(-2,6,8)),"explain",t,{talk=film.says(s,t)}) act(f_.kosta,SKY*look(V(6,6,27),V(0,6,8)),"cross",t+1,{look=.4}) act(f_.hero,SKY*look(V(-6.8,6,29),V(-3,6,8)),"stand",t+2) end
+        end,{light=FIRST,back=SUN,score="heist",begin=function() P=plane(film.set) j=jeep(film.set) clouds(film.set,SKY.Position,SKY.LookVector*-1) local p=film.part(V(6,.4,1),0,nil,{Transparency=1,CFrame=SKY*C(0,6.4,22)}) spark=Instance.new("ParticleEmitter") spark.Texture="rbxasset://textures/particles/sparkles_main.dds" spark.Rate=160 spark.Lifetime=NumberRange.new(.2,.5) spark.Speed=NumberRange.new(10,26) spark.SpreadAngle=Vector2.new(40,40) spark.Size=NumberSequence.new(.22,0) spark.LightEmission=1 spark.Color=ColorSequence.new(hx(0xFFC25A)) spark.Enabled=false spark.Parent=p film.lamp(SKY*C(0,22,10),0xFFE2B4,46,2) end,after=after})
+    end
+    function M.jump(after)
+        local P local a=SKY.Position
+        local list={
+            {id="edge",at=a,len=4.2,light=SUN,amb="gust",who="БИГ",hits={{0,"boom",.5}},hand=.8,cam=eye(SKY,V(-3.4,10.6,24),V(-1.6,10.4,30),V(0,10,60),V(0,9.6,70),54,48),say={{.5,"Я говорил, что боюсь высоты?"}}},
+            {id="push",at=a,len=2.6,light=SUN,amb="gust",who="КОСТА",hits={{1.1,"whoosh",1}},hand=1,cam=eye(SKY,V(15,7,86),V(16,5,90),V(0,8.5,68),V(0,3,84),52,58),say={{.2,"Поздно!"}}},
+            {id="fall",at=a,len=3.4,light=SUN,amb="gust",hits={{0,"whoosh",.8},{.4,"boom",.6}},hand=1.2,cam=eye(SKY,V(-4,-26,112),V(-10,-62,138),V(0,2,84),V(4,-24,100),64,56)},
+        }
+        film.film(list,PEOPLE,function(s,t,q,f_) P.set(SKY,1,1.6,t) local N={"big","hero","kosta"}
+            for i,n in ipairs(N) do local x=({-4.6,0,4.6})[i]
+                if s.id=="edge" then act(f_[n],SKY*look(V(x,5.4,62+i%2*2),V(x*.6,5.4,99)),n=="kosta" and "stand" or "stand",t+i,{talk=n=="big" and film.says(s,t),look=n=="big" and -.5 or 0})
+                elseif s.id=="push" then local u=max(0,t-1-i%3*.18) act(f_[n],SKY*C(x,1.5-u*u*30,74+u*20)*A(0,pi,0)*A(-min(1.2,u*2),0,0),u>0 and "spread" or n=="kosta" and "point" or "stand",t+i,{talk=n=="kosta" and film.says(s,t)})
+                else act(f_[n],SKY*C(x*(1.6+t*.8),-4-t*17-i*2,92+t*12)*A(0,pi,0)*A(-1.2,0,sin(t*2+i)*.3),"spread",t+i,{}) end
+                if f_[n] then f_[n].extra=f_[n].extra or {} if not f_[n].pack then f_[n].pack=true local b=f_[n].model:FindFirstChild("UpperTorso") if b then local p=film.part(V(1.9,2.1,.9),0xE2562C,Enum.Material.Fabric) p.Parent=f_[n].model f_[n].extra[#f_[n].extra+1]={p,b,C(0,-.1,.95)} end end end end
+        end,{light=SUN,back=SUN,score="sky",begin=function() P=plane(film.set) clouds(film.set,SKY.Position,SKY.LookVector*-1) film.lamp(SKY*C(0,20,40),0xFFE2B4,40,1.6) end,after=after})
+    end
+    function M.last(sum,after)
+        local P local f,d=FIELD_.Position,D.Position
+        local list={
+            {id="gold",at=d,len=5.2,who="ХОЛТ",hits={{0,"boom",.6}},dof={at=(D*C(0,4.4,1.5)).Position,r=3.4,far=.6,near=.4},cam=eye(D,V(-2.3,5.2,9.4),V(-1.4,5.2,7),V(.4,4.4,1.5),V(.9,4.8,-1.6),44,40),say={{.6,"Тридцать лет службы, и ни разу так красиво."}}},
+            {id="vince",at=d,len=4.4,who="ВИНС",dof={at=(D*C(5.8,4.6,5.2)).Position,r=3.4,far=.55,near=.5},cam=eye(D,V(-1.8,5.2,-2.6),V(-2.6,5.4,-3.6),V(5.4,4.8,5),V(4.6,4.8,4.6),42,46),say={{.4,"Самолёт сел вовремя. Просто пустой."}}},
+            {id="empty",at=f,len=6,fade=true,light={hour=6.9,con=.05},amb="field",title="ДЕЛО СДЕЛАНО",caption="ВАША ДОЛЯ  "..sum,hits={{.4,"boom",.9}},hand=.2,cam=eye(strip(5400),V(-34,5,120),V(-14,7,104),V(0,14,40),V(0,12,0),50,44)},
+        }
+        local people=table.clone(PEOPLE) people.vince=function() return film.person("Vince",7) end film.film(list,people,function(s,t,q,f_)
+            if s.id=="empty" then P.set(strip(5400),1,0,t) return end P.set(C(0,-3000,0),0,0,t)
+            act(f_.holt,D*look(V(1.4,0,-3.2),V(0,0,1.5)),"stand",t,{talk=s.id=="gold" and film.says(s,t)}) act(f_.big,D*look(V(-4.4,0,5.3),V(0,0,1.5)),"lean",t+1) act(f_.kosta,D*look(V(-7.2,0,-.4),V(0,0,1.5)),"cross",t+2) act(f_.hero,D*look(V(1.8,0,6.2),V(0,0,1.5)),"stand",t+3) act(f_.vince,D*look(V(5.8,0,5.4),V(0,0,1.5)),"stand",t,{talk=s.id=="vince" and film.says(s,t)})
+        end,{light=film.DEN,amb="hall",score="warm",goes=false,begin=function() film.den(D) for i,x in ipairs({-2.6,1.9}) do local m=film.model("crate",D*C(x,3.22,1.6)*A(0,i==1 and .25 or -.2,0)) if m then pcall(m.ScaleTo,m,.5) end end film.lamp(D*C(0,6.4,3),0xFFC14E,13,1.8) P=plane(film.set) end,after=after})
+    end
+    return F
+end
+return Flight
 ]]></ProtectedString>
         </Properties>
       </Item>
@@ -56994,7 +57220,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-18) versionTag.TextSize=9 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R163" versionTag.Parent=hud
+versionTag.Text="NYD R164" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -58532,6 +58758,13 @@ print("[NYD] Ready",#R.edges,"road segments",#Motors,"cars")
       </Item>
     </Item>
   </Item>
+
+
+
+
+
+
+
 
 
 

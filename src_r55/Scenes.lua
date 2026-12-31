@@ -16,6 +16,8 @@ Scenes.POSE={
     crouch={LeftHip={1.5,0,0},RightHip={.35,0,0},LeftKnee={-1.75,0,0},RightKnee={-1.7,0,0},Waist={-.34,0,0},Neck={.3,0,0},LeftShoulder={.7,0,-.1},RightShoulder={.7,0,.1},LeftElbow={.5,0,0},RightElbow={.5,0,0},drop=1.25},
     aim={RightShoulder={1.5,-.12,0},LeftShoulder={1.42,.42,0},RightElbow={.08,0,0},LeftElbow={.3,0,0}},
     rope={LeftHip={1.05,0,0},RightHip={.85,0,0},LeftKnee={-.75,0,0},RightKnee={-.55,0,0},LeftShoulder={2.55,0,-.12},RightShoulder={1.2,0,.1},LeftElbow={.35,0,0},RightElbow={.9,0,0},Waist={.1,0,0},Neck={-.35,0,0}},
+    spread={Waist={.18,0,0},Neck={.35,0,0},LeftShoulder={.5,0,-1.35},RightShoulder={.5,0,1.35},LeftElbow={.7,0,0},RightElbow={.7,0,0},LeftHip={-.15,0,-.28},RightHip={-.15,0,.28},LeftKnee={-.7,0,0},RightKnee={-.7,0,0}},
+    hang={LeftShoulder={2.5,0,-.3},RightShoulder={2.5,0,.3},LeftElbow={.5,0,0},RightElbow={.5,0,0},LeftHip={.25,0,-.06},RightHip={.1,0,.06},LeftKnee={-.35,0,0},RightKnee={-.2,0,0}},
     sit={LeftHip={1.52,0,-.08},RightHip={1.52,0,.08},LeftKnee={-1.45,0,0},RightKnee={-1.45,0,0},LeftShoulder={.5,0,-.05},RightShoulder={.5,0,.05},LeftElbow={.6,0,0},RightElbow={.6,0,0},drop=1.05},
 }
 local JOINTS={"Root","Waist","Neck","LeftHip","RightHip","LeftKnee","RightKnee","LeftAnkle","RightAnkle","LeftShoulder","RightShoulder","LeftElbow","RightElbow","LeftWrist","RightWrist"}
@@ -69,7 +71,7 @@ function Scenes.client(c)
     end
     -- the golden sun with its light
     function K.sun(cf) local m=K.model("sun",cf) if not m then return end pcall(m.ScaleTo,m,.75) m:PivotTo(cf) for _,p in ipairs(m:GetChildren()) do if p:IsA("BasePart") then p.Reflectance=.22 p.Material=Enum.Material.Metal end end local b=m:FindFirstChildWhichIsA("BasePart") if b then local l=Instance.new("PointLight") l.Color=hx(0xFFC560) l.Range=13 l.Brightness=1.7 l.Parent=b end return m end
-    K.hx=hx
+    K.hx=hx K.smoothed=smooth
     -- ================================================================ THE NIGHT IN THE MUSEUM
     local M={} K.museum=M
     local NIGHT={hour=23.6,stage={Ambient=Color3.fromRGB(46,52,74),OutdoorAmbient=Color3.fromRGB(40,47,70),Brightness=.55,exp=.3},tint=Color3.new(.9,.96,1.08),con=.08} M.NIGHT=NIGHT
