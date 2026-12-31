@@ -147,6 +147,7 @@ for _,a in ipairs(Force.assets) do CAR_ASSETS[#CAR_ASSETS+1]=a end
 CAR_ASSETS[#CAR_ASSETS+1]={"r69_jet",136758512464517}
 for _,a in ipairs(require(store:WaitForChild("Kerb")).ASSETS) do CAR_ASSETS[#CAR_ASSETS+1]=a end -- R126
 for _,a in ipairs(require(store:WaitForChild("Luna")).ASSETS) do CAR_ASSETS[#CAR_ASSETS+1]=a end -- R97
+for k,d in pairs(require(store:WaitForChild("RedwaterData"))) do if (d.asset or 0)>0 then CAR_ASSETS[#CAR_ASSETS+1]={d.model,d.asset} end end -- R149
 CAR_ASSETS[#CAR_ASSETS+1]={"hills_roads",require(store:WaitForChild("Hills")).ROADS} CAR_ASSETS[#CAR_ASSETS+1]={"house_far",require(store:WaitForChild("Hills")).FAR} -- R107
 for _,a in ipairs(require(store:WaitForChild("Copter")).assets) do CAR_ASSETS[#CAR_ASSETS+1]=a end
 for _,a in ipairs(require(store:WaitForChild("Guns")).ASSETS) do CAR_ASSETS[#CAR_ASSETS+1]=a end
@@ -1170,7 +1171,7 @@ local function hooked(p)
 end
 Players.PlayerAdded:Connect(hooked)
 for _,p in ipairs(Players:GetPlayers()) do task.spawn(hooked,p) end
-Players.PlayerRemoving:Connect(function(p) if Atelier.season then Atelier.season.gone(p) end if Atelier.gang then Atelier.gang.gone(p) end if Atelier.swat then Atelier.swat.gone(p) end if Atelier.jail then Atelier.jail.gone(p) end if Atelier.coral then Atelier.coral.gone(p) end Atelier.showcaseParking[p]=nil Atelier.showcaseIndex[p]=nil carAt[p]=nil carBearing[p]=nil carStamp[p]=nil seenAt[p]=nil shotAt[p]=nil bustAt[p]=nil collisionAt[p]=nil earnWindow[p]=nil end)
+Players.PlayerRemoving:Connect(function(p) if Atelier.redwater then Atelier.redwater.gone(p) end if Atelier.season then Atelier.season.gone(p) end if Atelier.gang then Atelier.gang.gone(p) end if Atelier.swat then Atelier.swat.gone(p) end if Atelier.jail then Atelier.jail.gone(p) end if Atelier.coral then Atelier.coral.gone(p) end Atelier.showcaseParking[p]=nil Atelier.showcaseIndex[p]=nil carAt[p]=nil carBearing[p]=nil carStamp[p]=nil seenAt[p]=nil shotAt[p]=nil bustAt[p]=nil collisionAt[p]=nil earnWindow[p]=nil end)
 local Wanted={}
 -- R80: stars are earned. Deeds are added up; the next star comes when the sum has reached its level AND some time has passed since
 -- the last one. So one killed officer is not a star any more, and five stars are the end of a long fight, not of three shots.
@@ -1971,6 +1972,9 @@ do
         touch=function(p) local pr=profile[p] if pr then pr.rev=(pr.rev or 0)+1 dirty[p]=true end end,earn=function(p,sum,why) return Economy.add(p,sum,why) end,spend=function(p,sum) return Economy.spend(p,sum,"luna") end,
         note=function(p,text) footRemote:FireClient(p,"note",text) end}) end)
     if not ok then warn("[NYD] luna: "..tostring(err)) end
+    ok,err=pcall(function() Atelier.redwater=require(store:WaitForChild("Redwater")).server({R=R,store=store,players=function() return Players:GetPlayers() end,rootOf=rootOf,profile=profile,carAt=carAt, -- R149
+        touch=function(p) local pr=profile[p] if pr then pr.rev=(pr.rev or 0)+1 dirty[p]=true end end,earn=function(p,sum,why) return Economy.add(p,sum,why) end,note=function(p,t) footRemote:FireClient(p,"note",t) end}) end)
+    if not ok then warn("[NYD] redwater: "..tostring(err)) end
     -- R106: CORAL BAY: jet skis, the car meet, treasures in the sand
     ok,err=pcall(function() Atelier.coral=require(store:WaitForChild("Coral")).server({R=R,store=store,players=function() return Players:GetPlayers() end,rootOf=rootOf,profile=profile,carAt=carAt,copter=function() return Atelier.copter end,
         touch=function(p) local pr=profile[p] if pr then pr.rev=(pr.rev or 0)+1 dirty[p]=true end end,earn=function(p,sum,why) return Economy.add(p,sum,why) end,spend=function(p,sum) return Economy.spend(p,sum,"coral") end,note=function(p,text) footRemote:FireClient(p,"note",text) end,

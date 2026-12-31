@@ -39,7 +39,7 @@ Copter.decks={
 }
 Copter.DECK=66
 -- R99: the air taxi. SOLITUDE is reached only through the air: who has no machine of his own is flown there and back
-Copter.TAXI={there={to="isle",from="terminal",cost=1500,title="SOLITUDE"},back={to="terminal",from="isle",cost=0,title="APEX ISLAND"}}
+Copter.TAXI={there={to="isle",from="terminal",cost=1500,title="SOLITUDE"},back={to="terminal",from="isle",cost=0,title="REDWATER"}}
 Copter.FLIGHT=15
 Copter.REPAIR=5000
 Copter.center=V(6415,0,2905)

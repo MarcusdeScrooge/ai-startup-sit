@@ -160,8 +160,10 @@ do
     road(6080,2600,6080,3260,"ВОСТОЧНЫЙ ВЪЕЗД")
     for i=city+1,#R.links do R.links[i].airport=true end
 end
-do -- R97: 42nd Street runs on west over the causeway to LUNA SHORE (module Luna draws it)
-    road(-2760,1850,-4400,1850,"APEX ISLAND",22) local e=R.links[#R.links] e.airport=true e.luna=true
+do -- R149: the streets of the city run on west into REDWATER (modules Redwater, RedwaterView draw them); coral: how many cars drive there
+    local n=#R.links local e road(-2760,1850,-4400,1850,"REDWATER AVENUE",22) road(-2760,1100,-4386,1100,"BRIDGE STREET",17.5) road(-3110,1475,-4386,1475,"VERNON STREET",14)
+    road(-3110,1100,-3110,1850,"KEAP STREET",14) road(-3428,905,-3428,1850,"TIDE STREET",13) road(-3760,1100,-3760,1850,"HOOPER STREET",14) road(-4090,1100,-4090,1850,"LORIMER STREET",14)
+    for i=n+1,#R.links do e=R.links[i] e.airport=true e.luna=true e.coral=i==n+1 and 7 or i==n+2 and 5 or i==n+3 and 4 or 2 end
     road(-4386,1866,-4386,104,"BLACKROCK ROAD",13) e=R.links[#R.links] e.airport=true e.jail=true -- R104: from there north to the prison (module Jail)
 end
 do -- R106: CORAL BAY in the East River (module Coral draws it): the boulevard on the beach, the street at the lagoon and three ways between them
@@ -319,7 +321,7 @@ end
 boutique(47,198,814,1,"relic","STERLING SAINTS",104,{44,17.5,30})
 boutique(48,198,950,1,"time","CORONEX",76,{42,13.5,28})
 pinNY("Coral Bay","ИСТ-РИВЕР","Пляж, отели, гидроциклы и автосходка",3560,890,90)
-pinNY("Apex Island","ГУДЗОН","Автодром: круг на время, стант-арена и драг-полоса",-3470,1850,270)
+pinNY("Redwater","ГУДЗОН","Кирпичный район у воды: эстакада, ROYALE, площадка, доки",-3470,1850,270)
 boutique(52,198,1520,1,"crowe","CARDINAL & CROWE",104,{42,14,30}) -- R144: suits
 R.salons[#R.salons+1]={lot=145,boutique="palisade",name="PALISADE",front=CFrame.new(-10256,0,1127.4)*TURN,room=CFrame.new(-10287,63,1172)*TURN,inner={38,13,27}}
 
@@ -366,13 +368,13 @@ walkable(31,"cedar","CEDAR HOUSE",520000,{gx=31,dx=1,dz=18.6,garage={18.5,-11.5,
 walkable(30,"manor","WHITE MANOR",1150000,{gx=35.6,dx=0,dz=17.4,garage={26.5,-7.5,44.5,15},tall=28,look="white",leaf=0x27433C,shutter=0xD8D2C4,desc="Белый загородный дом: зал с лестницей и галереей, гостиная с камином, кабинет, столовая, кухня, три спальни, балкон над крыльцом, фонтан в саду и гараж на две машины"})
 -- R99: homes of LUNA SHORE (module Luna, tools/rooms/shore.py, board.py): the better the place, the view and the rooms, the higher the price.
 -- porch: the entrance of a smaller class; under: the car park beside the axis of the house (two flats in one tower); outer: the house comes as a baked model
-flat("salt","salt","SALT STUDIO",48000,-3530,2064,2,92,48,26,at(-3530,2039.1,0),{room="room_salt",tall=12,wide=38,look="white",gate=at(-3557,2039.4,0),outer="house_salt",desc="APEX ISLAND, прямо на пляже: белая студия с досками для сёрфинга, море под балконом"})
-flat("carousel","carousel","CAROUSEL",340000,-3500,1640,0,96,96,132,at(-3510,1688.4,2),{room="room_carousel",look="oak",gate=at(-3466,1688.4,2),porch=4,desc="APEX ISLAND, башня TIDE, 10 этаж: лошадь с карусели посреди гостиной, за окном огни парка"})
-flat("horizon","horizon","HORIZON PENTHOUSE",1800000,-3500,1640,3,96,96,300,at(-3451.6,1624,3),{room="room_horizon",tall=31,look="white",gate=at(-3451.6,1658,3),porch=4,start={-3428,1658,math.pi},under=CFrame.new(0,0,200),desc="APEX ISLAND, верх башни TIDE: два этажа, бассейн у стекла, стена-аквариум, весь Манхэттен в окне и своя площадка на крыше"})
+flat("salt","salt","SALT STUDIO",48000,-3530,2064,2,92,48,26,at(-3530,2039.1,0),{room="room_salt",tall=12,wide=38,look="white",gate=at(-3557,2039.4,0),outer="house_salt",desc="REDWATER, прямо на пляже: белая студия с досками для сёрфинга, море под балконом"})
+flat("carousel","carousel","CAROUSEL",340000,-3500,1640,0,96,96,132,at(-3510,1688.4,2),{room="room_carousel",look="oak",gate=at(-3466,1688.4,2),porch=4,desc="REDWATER, башня TIDE, 10 этаж: лошадь с карусели посреди гостиной, за окном огни парка"})
+flat("horizon","horizon","HORIZON PENTHOUSE",1800000,-3500,1640,3,96,96,300,at(-3451.6,1624,3),{room="room_horizon",tall=31,look="white",gate=at(-3451.6,1658,3),porch=4,start={-3428,1658,math.pi},under=CFrame.new(0,0,200),desc="REDWATER, верх башни TIDE: два этажа, бассейн у стекла, стена-аквариум, весь Манхэттен в окне и своя площадка на крыше"})
 do -- SOLITUDE: base = the middle of the hall, its glass looks north at the lights of LUNA SHORE and Manhattan; gate = the private terminal on LUNA SHORE
     local base=at(-4060,4270,0)*CFrame.new(0,1,0)
     R.flats[#R.flats+1]={key="isle",id="isle",title="SOLITUDE",price=4500000,house=true,walk=true,isle=true,leaf=0x3A2416,base=base,mid=base,bw=84,bd=48,y=1,wide=82,deep=44,tall=24,room="room_isle2",outer="house_isle2",look="white",
-        desc="Частный остров в открытом море. Дом с маяком, бассейн, пляж. Попасть можно только на вертолёте: площадка у терминала на APEX ISLAND",
+        desc="Частный остров в открытом море. Дом с маяком, бассейн, пляж. Попасть можно только на вертолёте: площадка у терминала на REDWATER",
         door=base*CFrame.new(2.4,-.9,23.6)*CFrame.Angles(0,math.pi,0),gate=at(-3447.4,931.6,3),start={-3428,940,math.pi}} R.flatBy.isle=R.flats[#R.flats]
 end
 -- R106: homes of CORAL BAY (tools/rooms/azur.py, coral.py). PELICAN SUITE: the top floor of the hotel, its glass looks at the sea; face: the front of the house model looks the same way.
@@ -583,6 +585,7 @@ function R.world()
     function W.resolve(v,D,h,x0,z0,s)
         local sn,cs=sin(v.yaw),cos(v.yaw)
         local push,wx,wz,at,hit=0,0,0,0,nil
+        local RAD=3.55-(v.slim or 0) -- R149: a car that is wedged between two walls and gives gas for a second makes itself a little narrower and scrapes out
         for set=1,2 do for o in pairs((set==1 and bins or outlines)[bin(v.x,v.z)] or empty) do
             if not o.kind and not o.off and not (o.parked and v.shoves) and o.top>v.y+.94 and o.base<v.y+3.65 and not (o.cell and o.cell.m) then
                 local x,z=localXY(o,v.x,v.z)
@@ -594,14 +597,14 @@ function R.world()
                         local dx,dz=a-clamp(a,-o.a,o.a),b-clamp(b,-o.b,o.b)
                         local l=sqrt(dx*dx+dz*dz)
                         if l>.00001 then
-                            if 3.55-l>push then
-                                push,wx,wz,at,hit=3.55-l,(dx*o.u-dz*o.v)/l,(dx*o.v+dz*o.u)/l,j,o
+                            if RAD-l>push then
+                                push,wx,wz,at,hit=RAD-l,(dx*o.u-dz*o.v)/l,(dx*o.v+dz*o.u)/l,j,o
                             end
                         elseif min(o.a,o.b)>1.5 then
                             -- R49: the circle centre is already inside: leave through the nearest face instead of driving through
                             local ex,ez=o.a-abs(a),o.b-abs(b)
                             local nx,nz=ex<=ez and (a<0 and -1 or 1) or 0,ex<=ez and 0 or (b<0 and -1 or 1)
-                            local depth=min(3.55+min(ex,ez),6)
+                            local depth=min(RAD+min(ex,ez),6)
                             if depth>push then
                                 push,wx,wz,at,hit=depth,nx*o.u-nz*o.v,nx*o.v+nz*o.u,j,o
                             end
@@ -610,6 +613,8 @@ function R.world()
                 end
             end
         end end
+        if hit and abs(v.speed)<5 and (v.throttle or 0)>.3 then v.squeeze=(v.squeeze or 0)+h if v.squeeze>1 then v.slim=min(1.2,(v.slim or 0)+h*2) end
+        else v.squeeze=max(0,(v.squeeze or 0)-h*.6) if v.slim and not hit then v.slim=v.slim-h*.8 if v.slim<=0 then v.slim=nil end end end
         if hit and thin(hit) then
             local vx,vz=sin(v.travel)*v.speed+(v.kx or 0),-cos(v.travel)*v.speed+(v.kz or 0)
             local pace=sqrt(vx*vx+vz*vz)

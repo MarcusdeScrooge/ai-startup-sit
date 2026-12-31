@@ -7,8 +7,8 @@ local function id(n) return "rbxassetid://"..string.format("%.0f",n) end
 Atlas.X0,Atlas.Z0,Atlas.W,Atlas.H=-4800,-4600,12000,9250 -- what the picture shows, in studs from the city's zero point
 Atlas.WATER=0x173A52
 Atlas.ICONS=95412304926220
-Atlas.ALL=95192895332568
-Atlas.TILES={["12"]=105287000995272,["13"]=120807424632939,["14"]=132258585396192,["15"]=87016252355652,["21"]=82817348634747,["22"]=76123432100365,["23"]=106543571629456,["24"]=85845755620943,["25"]=100807071658135,["31"]=93363599129498,["32"]=115179974491091,["33"]=111297669701147,["34"]=113521713234900,["35"]=88817691687920,["41"]=100433632736266,["42"]=125458457037094,["43"]=87593225953135,["44"]=124239508489763,["45"]=104814953283930,["53"]=113699320144457,["54"]=78729557340559,["55"]=92559155978424,["63"]=92623948916487,["64"]=85755286324911,["65"]=116485466033232}
+Atlas.ALL=126988879684257
+Atlas.TILES={["12"]=105287000995272,["13"]=137508027498390,["14"]=140350038762705,["15"]=126886307532607,["21"]=82817348634747,["22"]=76123432100365,["23"]=106543571629456,["24"]=85845755620943,["25"]=100807071658135,["31"]=93363599129498,["32"]=115179974491091,["33"]=111297669701147,["34"]=113521713234900,["35"]=88817691687920,["41"]=100433632736266,["42"]=125458457037094,["43"]=87593225953135,["44"]=124239508489763,["45"]=104814953283930,["53"]=113699320144457,["54"]=78729557340559,["55"]=92559155978424,["63"]=92623948916487,["64"]=85755286324911,["65"]=116485466033232}
 Atlas.COLS,Atlas.ROWS=6,5
 local names="home dealer arms style bank market coffee burger gems pharmacy fuel bakery shop fence race radar drift jump fish taxi parcel airport heli frame patrol guest cash hide heist market2 mark mycar friend star police eye eyeoff plus minus locate close gear route skull laptop drill bag users lock unlock bomb mask van phone bolt clock check cart chevron down list yacht camera info"
 Atlas.CELL={} do local i=0 for n in names:gmatch("%S+") do Atlas.CELL[n]=i i+=1 end end
@@ -18,7 +18,7 @@ Atlas.KINDS={
     {"home","Дома","home",0x62DC92,"ДОМА"},
     {"heist","Дела","heist",0xFF5E7A,"УГОН"},{"black","Чёрный рынок","market2",0xC9A2FF,"УГОН"},{"burgle","Дома для ограбления","mask",0xFFA24A,"УГОН",true},
     {"bank","Банки","bank",0xF7CB52,"ГОРОД"},{"arms","Оружие","arms",0xFF7A5C,"ГОРОД"},{"dealer","Автосалоны","dealer",0xFFB03A,"ГОРОД"},{"heli","Вертолёты","heli",0x7FDDEC,"ГОРОД"},
-    {"airport","Аэропорт","airport",0x7FDDEC,"ГОРОД"},{"park","Автодром","race",0xFF7FB0,"ГОРОД"},{"food","Рестораны","coffee",0xFFD479,"ГОРОД"},{"style","Одежда и часы","style",0xBE97FF,"ГОРОД"},{"store","Магазины","market",0x57D0A8,"МАГАЗИНЫ"},
+    {"airport","Аэропорт","airport",0x7FDDEC,"ГОРОД"},{"park","Развлечения","race",0xFF7FB0,"ГОРОД"},{"food","Рестораны","coffee",0xFFD479,"ГОРОД"},{"style","Одежда и часы","style",0xBE97FF,"ГОРОД"},{"store","Магазины","market",0x57D0A8,"МАГАЗИНЫ"},
     {"shop","Мастерские","shop",0x66B8FF,"УГОН"},{"fence","Скупка машин","fence",0xFF8E62,"УГОН"},
     {"race","Гонки","race",0xF2F6FA,"АКТИВНОСТИ"},{"jump","Прыжки с парашютом","jump",0x74DAFF,"АКТИВНОСТИ"},{"drift","Дрифт","drift",0xD998FF,"АКТИВНОСТИ",true},{"radar","Радары","radar",0xFFE06A,"АКТИВНОСТИ",true},
 }
@@ -109,7 +109,7 @@ function Atlas.open(c)
     local pic=Atlas.picture(sheet,K,Atlas.X0,Atlas.Z0,1) pic.soft=G.quality<=2
     -- names of the quarters, the same size at every zoom
     local quarters={}
-    for _,n in ipairs({{"ЦЕНТРАЛЬНЫЙ ПАРК",-500,-700},{"МИДТАУН",-240,1480},{"ВЕСТ-САЙД",-2380,1480},{"APEX ISLAND",-3960,1960},{"MAPLE HILLS",380,-1980},{"SKYLINE DRIVE",-1000,-3080},{"CORAL BAY",4490,800},{"ИСТ-САЙД",2280,2230},{"ТАЙМС-СКВЕР",-1010,2230},{"ПЛЯЖ",3230,1090},{"LIBERTY FIELD",5600,3480},{"ИСТ-РИВЕР",3620,2350}}) do
+    for _,n in ipairs({{"ЦЕНТРАЛЬНЫЙ ПАРК",-500,-700},{"МИДТАУН",-240,1480},{"ВЕСТ-САЙД",-2380,1480},{"REDWATER",-3960,1960},{"MAPLE HILLS",380,-1980},{"SKYLINE DRIVE",-1000,-3080},{"CORAL BAY",4490,800},{"ИСТ-САЙД",2280,2230},{"ТАЙМС-СКВЕР",-1010,2230},{"ПЛЯЖ",3230,1090},{"LIBERTY FIELD",5600,3480},{"ИСТ-РИВЕР",3620,2350}}) do
         local a,b=(n[2]-Atlas.X0)*K,(n[3]-Atlas.Z0)*K
         local t=text(sheet,a,b,260,24,n[1],max(13,ceil(12/q)),0xEAF2F8,mid,black) t.AnchorPoint=V2(.5,.5) t.ZIndex=3 t.TextTransparency=.12 t.TextTruncate=Enum.TextTruncate.None
         local s=Instance.new("UIStroke") s.Color=rgb(0x16202B) s.Thickness=2 s.Transparency=.35 s.Parent=t

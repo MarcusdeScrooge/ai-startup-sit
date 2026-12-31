@@ -655,12 +655,12 @@ function NY.build(G,R,folder,progress)
                 if i==1 then continue end
                 local rail=C(X+i*2936,0,z)
                 -- R97: a gap of 68 studs where 42nd Street leaves for LUNA SHORE
-                for _,q in ipairs(i==-1 and abs(z-1850)<761 and {{z-761.5,1816},{1884,z+761.5}} or {{z-761.5,z+761.5}}) do
+                for _,q in ipairs(i==-1 and {{z-761.5,math.min(990,z+761.5)},{math.max(1962,z-761.5),z+761.5}} or {{z-761.5,z+761.5}}) do if q[2]<=q[1] then continue end -- R149: open where REDWATER begins
                     local r=C(X+i*2936,0,(q[1]+q[2])/2) P(folder,r*C(0,1.3,0),5,3.8,q[2]-q[1],0x656665,stone) P(folder,r*C(0,4.35,0),1.35,.47,q[2]-q[1],charcoal,steel)
                 end
                 for k=-7,7 do
                     local f=rail*C(-i*9,0,100*k)
-                    if i==-1 and abs(z+100*k-1850)<46 then continue end
+                    if i==-1 and z+100*k>975 and z+100*k<1975 then continue end
                     G.post(function()
                     P(folder,f*C(0,8,0),.55,16,.55,charcoal,steel)
                     head(P(folder,f*C(0,16,0),2.5,2.1,2.5,0xFFDEAA,glow),16)
@@ -692,9 +692,19 @@ function NY.build(G,R,folder,progress)
     end
     ground(0,-1447,1970,235,-.14,0x51673E,grass)
     -- R49: raised pavement over every block, from kerb to kerb (R.blocks), with a pale kerb stone along the streets.
+    -- R149: the same slabs lay everywhere. Now every block between two avenues and two streets has a stuff of its own; pieces of one block share it.
+    local STUFF={{0x8E8B84,M.Concrete},{0x85827B,M.Pavement},{0x6F6E72,M.Granite},{0xA89E8C,M.Limestone},{0x7F5D4E,M.Brick},{0x76726B,M.Cobblestone},{0x646A6F,M.Slate},{0x9A958A,M.Concrete}}
+    local AV,ST={-2760,-2010,-1380,-640,170,810,1200,1840,2750},{44,445,1100,1850,2600,3360,4250}
+    local function stuff(x,z)
+        local a,s=0,0 for i,v in ipairs(AV) do if x>v then a=i end end for i,v in ipairs(ST) do if z>v then s=i end end
+        if a==0 or a>=#AV then return STUFF[2] end if x<-2790+200 and x<-2600 then return STUFF[1] end
+        if a==3 or a==2 and s>=3 and s<=5 then return STUFF[3] end -- Broadway and the squares: dark granite
+        if a==4 or a==5 then return s%2==0 and STUFF[4] or STUFF[1] end -- the avenues of the shops: pale limestone, smooth concrete
+        return STUFF[({7,2,5,8,6,1})[(a*2+s*3)%6+1]]
+    end
     for i,b in ipairs(R.blocks) do
-        local w,d=b[3]-b[1],b[4]-b[2]
-        P(folder,C(X+(b[1]+b[3])/2,-.14,(b[2]+b[4])/2),w,.6,d,0x85827B,M.Pavement).CastShadow=false
+        local w,d=b[3]-b[1],b[4]-b[2] local q=stuff((b[1]+b[3])/2,(b[2]+b[4])/2)
+        P(folder,C(X+(b[1]+b[3])/2,-.14,(b[2]+b[4])/2),w,.6,d,q[1],q[2]).CastShadow=false
     end
     for _,k in ipairs(R.kerbs) do
         local w,d=math.max(k[3]-k[1],1),math.max(k[4]-k[2],1)
@@ -875,7 +885,7 @@ function NY.build(G,R,folder,progress)
     for _,side in ipairs({-1,1}) do
         for i=0,21 do
             local z=-1290+i*260
-            if side==1 and (i==17 or i==20) then z+=79 end if side==-1 and i==12 then z-=100 end -- R97: the way to LUNA SHORE
+            if side==1 and (i==17 or i==20) then z+=79 end if side==-1 and i==9 then z-=30 end if side==-1 and i==12 then z-=100 end -- R97, R149: the ways to REDWATER
             local f=C(X+side*2896,0,z)*A(0,-side*pi/2,0)
             P(folder,f*C(0,.15,9),72,.57,19,0x94816B,M.WoodPlanks)
             P(folder,f*C(0,1.15,10),49,2.3,9,0xBEB7A4,stone)

@@ -8193,6 +8193,7 @@ do
     _G.DUMP=table.concat(out,"\n")
   end)
   guard("lap120",function() -- R120: the circuit in place of the rides: the way in, a lap, the clock, the money
+    if not module("Luna").LAPS then report("LAP120 skipped: the circuit is gone since R149") return end
     local V=Vector3.new local L,Luna=G.luna,module("Luna") local X=R.origin local S=H.atelier.luna assert(L and S and not Luna.RIDES,"no circuit") local pr=H.profile[me] flow.enabled=false player:SetAttribute("Wanted",0) local P=Luna.LAP
     local tight=9 for _,p in ipairs(P) do tight=math.max(tight,math.abs(p.bend)) end report("LAP120 track",#P,string.format("%.0f studs long",Luna.LONG))
     index=1 spawn() player:SetAttribute("OnFoot",false) player:SetAttribute("NoCar",false)
@@ -9923,7 +9924,7 @@ local flat=0
     local X=R.origin flow.enabled=false player:SetAttribute("Wanted",0) player:SetAttribute("OnFoot",false) local fast for i,m in ipairs(Motors) do if m.asset and not m.cannon and not m.street and (not fast or m.top>Motors[fast].top) and G.kit3(m.asset.."_v3") then fast=i end end index=fast spawn() local spec=Motors[index]
     local rnd=Random.new(7) if R.space.count then report("WILD148 outlines",R.space.count()) end local big={} for _,e in ipairs(R.edges) do if e.len>200 and (e.curb or 0)>10 then big[#big+1]=e end end
     local function inside(x,z,m) for _,b in ipairs(R.walls) do if math.abs(x-X-b[1])<b[3]/2-m and math.abs(z-b[2])<b[4]/2-m then return b end end end
-    for _,dt in ipairs({1/120}) do local bad={} local where={} local function count(k,extra) bad[k]=(bad[k] or 0)+1 if bad[k]<7 then where[1000+bad[k]+#k*50]=k.." "..extra end end local rolls,hits,fly=0,0,0
+    for _,dt in ipairs({1/120}) do local bad={} local where={} local function count(k,extra) bad[k]=(bad[k] or 0)+1 if bad[k]<7 then where[k..bad[k]]=k.." "..extra end end local rolls,hits,fly=0,0,0
       local only={} for n=1,420 do local e=big[rnd:NextInteger(1,#big)] local u=rnd:NextNumber(.25,.75)*e.len local yaw=math.atan2(e.dx,-e.dz)+rnd:NextNumber(-.9,.9) place({x=e.a.x+e.dx*u,y=(e.a.y or 0)+(e.grade or 0)*u,z=e.a.z+e.dz*u,yaw=yaw}) flow.protect=0 v.speed=spec.top*rnd:NextNumber(.6,1) local sx,sz=v.x-X,v.z local tag=string.format("n%d from %.0f %.0f yaw %.2f v %.0f",n,sx,sz,yaw,v.speed)
         local steer=rnd:NextNumber(-.5,.5) local maxy,worst=0,0 local broke
         for q=1,math.floor(3.4/dt) do local ox,oz=v.x,v.z local vs=math.abs(v.speed) local ok=D.step(R,spec,v,1,q*dt<.8 and steer or 0,false,dt) if v.x~=v.x or v.y~=v.y then count("nan",tag) broke=true break end
@@ -9968,6 +9969,31 @@ local flat=0
     -- what it is worth
     local MK=module("Market") local m=Motors[index] local bare=MK.worth(m,{},Works) local show=MK.worth(m,{finish=4,chrome=2,glass=4,rims=4,wing=4,neon=3,size=3,light=2,trim=2,upholstery=2},Works) local st,ns=MK.style({finish=4,chrome=2,glass=4,rims=4,wing=4,neon=3,size=3,light=2,trim=2,upholstery=2}) report("ARMOUR148 worth",bare,show,st.name,ns) ok(show>bare*1.25,"worth") ok(show*.6<bare+(function() local s=0 for k,o in pairs({finish=4,chrome=2,glass=4,rims=4,wing=4,neon=3,size=3,light=2,trim=2,upholstery=2}) do s+=Works.price(m,k,o) or 0 end return s end)(),"the city overpays")
     report(#bad==0 and "ARMOUR148 PASS" or "ARMOUR148 FAIL "..table.concat(bad," | "))
+  end)
+  guard("red149",function() -- R149: REDWATER: ground, houses, streets, trains, ball, pictures of what is near
+    local bad={} local function ok(c,w) if not c then bad[#bad+1]=w end end local X=R.origin local V=Vector3.new local Red=module("Redwater") local K=G.red ok(K~=nil,"no view") flow.enabled=false player:SetAttribute("Wanted",0)
+    local S=H.redwater ok(S~=nil,"no server") report("RED149 houses",#Red.HOUSES,"spans",#Red.SPANS,"server parts",S and #S.ground:GetChildren(),"round",Red.ROUND)
+    -- the streets: a car drives every one of them end to end, on asphalt, without touching anything
+    player:SetAttribute("OnFoot",false) index=1 spawn() local spec=Motors[index]
+    for _,e in ipairs(R.links) do if e.luna or e.jail then for _,dir in ipairs({1,-1}) do local dx,dz=e.dx*dir,e.dz*dir local from=dir>0 and e.a or e.b local lane=(e.curb or e.w)*.45 local yaw=math.atan2(dx,-dz)
+      place({x=from.x+dx*24-dz*lane,y=0,z=from.z+dz*24+dx*lane,yaw=yaw}) flow.protect=flow.time+99 v.speed=60 local s0=v.serial local hit,off=nil,0 for q=1,math.floor((e.len-60)/60*60) do v.speed=60 v.yaw=yaw v.travel=yaw D.step(R,spec,v,1,0,false,1/60) if v.obstacle or v.serial~=s0 then local o=v.obstacle hit=string.format("%.0f %.0f into %s",v.x-X,v.z,o and string.format("%.0f %.0f a%.1f b%.1f %.1f..%.1f",o.x-X,o.z,o.a,o.b,o.base,o.top) or "?") break end if v.surface~="asphalt" then off+=1 end end
+      ok(not hit,"street "..tostring(e.zone).." "..dir.." "..tostring(hit)) if off>20 then ok(e.jail or false,"no asphalt "..tostring(e.zone).." "..off.." "..tostring(v.surface)) end end end end
+    -- nobody falls into the river: the ground is whole from the quay to the docks
+    local holes,wet=0,0 for x=-4490,-2800,17 do for z=1000,1950,19 do local y,k=R.space.sample(X+x,z) if not k or k=="water" or y<-1.5 then holes+=1 if holes<4 then report("RED149 hole",x,z,y,tostring(k)) end end local r=workspace:Raycast(V(X+x,90,z),V(0,-120,0)) if not r then wet+=1 end end end ok(holes==0,"holes "..holes) report("RED149 rays without ground",wet)
+    -- homes of the old island: their doors and gates are free
+    for _,id in ipairs({"salt","carousel","horizon","isle"}) do local f=R.flatBy[id] for _,w in ipairs({"door","gate"}) do local p=(f[w]*CFrame.new(0,0,-1.5)).Position local q=(f[w]*CFrame.new(0,0,1.5)).Position local o=R.space.inside(V(p.X,2,p.Z)) and R.space.inside(V(q.X,2,q.Z)) ok(not o,"blocked "..id.." "..w..(o and string.format(" by %.0f %.0f a%.0f b%.0f",o.x-X,o.z,o.a,o.b) or "")) end if f.start then local o=R.space.inside(V(X+f.start[1],2,f.start[2])) ok(not o,"start "..id) end end
+    -- near by: every zone is built, houses are put in place
+    local t0=os.clock() for _,q in ipairs({{-3250,1475},{-3600,1400},{-3930,1600},{-4250,1500},{-3900,1000},{-4000,2300}}) do place({x=X+q[1],y=0,z=q[2],yaw=0}) for n=1,150 do K.tick(V(X+q[1],8,q[2]),.03) if n%6==0 then task.wait() end end end local shown,far_=0,0 for _,t in ipairs(K.things) do if t.m then shown+=1 end if t.f then far_+=1 end end
+    report("RED149 near",shown,"far",far_,"of",#K.things,"ready",tostring(K.ready),"errors",K.errors,tostring(K.last),string.format("%.1f s",os.clock()-t0)) ok(K.errors==0,"errors "..tostring(K.last)) if K.ready then ok(shown>12,"few houses") ok(far_==#K.things,"far bodies "..far_) end
+    local zones,parts={},0 for n,z in pairs(K.zones) do local c=#z.f:GetDescendants() parts+=c zones[#zones+1]=n.."="..c end report("RED149 zones",table.concat(zones," "),"all",#K.top:GetDescendants())
+    -- trains: they stand in stations, never faster than a train, both ends meet
+    local mx,last=0,nil for i=1,2 do last=nil for t=0,Red.ROUND*2,.25 do local x=Red.train(i,t) if last then mx=math.max(mx,math.abs(x-last)/.25) end last=x ok(x<=Red.STATIONS[1].x+.1 and x>=Red.STATIONS[3].x-.1,"train off its rails") end end ok(mx<140,"train speed "..mx) report("RED149 fastest train",mx) for i=1,3 do ok(K.eta(i,1000)~=nil,"no train to "..i) end
+    if S then -- boarding, riding, getting out
+      local clock=workspace:GetServerTimeNow() local pick for i=1,2 do local x,_,st,left=Red.train(i,clock) if st and left>2 then pick={i,x} end end local tries=0 while not pick and tries<60 do task.wait(.5) tries+=1 clock=workspace:GetServerTimeNow() for i=1,2 do local x,_,st,left=Red.train(i,clock) if st and left>2 then pick={i,x} end end end
+      onFoot(V(X+(pick and pick[2] or 0),Red.EL.y+6.6,Red.EL.z+((pick and pick[1]==1) and -14 or 14))) player:SetAttribute("OnFoot",true) wait_(.1) local r=player.Character and player.Character:FindFirstChild("HumanoidRootPart") if pick then r.CFrame=CFrame.new(X+pick[2],Red.EL.y+6.6,Red.EL.z+(pick[1]==1 and -14 or 14)) ok(S.board(me,pick[1]),"cannot board") ok(player:GetAttribute("El")~=nil,"no seat") for n=1,10 do K.tick(V(X+pick[2],40,1475),.03) end local x=Red.train(pick[1],workspace:GetServerTimeNow()) ok(math.abs(r.Position.X-X-x)<45,"not in the train "..r.Position.X-X-x) S.leave(me,2) ok(player:GetAttribute("El")==nil,"still in it") ok(math.abs(r.Position.X-X-Red.STATIONS[2].x)<20,"out at the station") end
+      -- the ball: the best throw goes in, a bad one does not, too many throws are not counted, money
+      r.Anchored=false r.CFrame=CFrame.new(X-3570,3.6,1372) S.ball[me]={t=workspace:GetServerTimeNow(),n=0,sum=0,hits=0,row=0} local d=(V(X+Red.HOOPS[2].x-.85,0,1372)-V(X-3570,0,1372)).Magnitude local hit,pts=S.throw(me,Red.best(d),2) ok(hit==true and pts==2,"a good throw "..tostring(hit).." "..tostring(pts)) ok(S.throw(me,Red.best(d),2)==nil,"two throws at once") task.wait(.85) ok(S.throw(me,Red.best(d)+.2,2)==false,"a bad throw") S.ball[me].t-=25 local cash=H.profile[me].cash S.finish(me) local got=H.profile[me].cash-cash ok(got==60 or got==120,"pay "..got) for n=1,40 do K.tick(V(X-3570,8,1372),.03) end ok(K.errors==0,"errors "..tostring(K.last)) end
+    report(#bad==0 and "RED149 PASS" or "RED149 FAIL "..table.concat(bad," | "):sub(1,1500))
   end)
   guard("hunt145",function() -- R145: the one who runs: he drives, he is rammed, he stops; he gets away from whoever stands still. The cash truck driven away
     local V=Vector3.new local X=R.origin local T=module("Ten") local K,L=G.ten,G.life local pr=H.profile[me] local cash0,life0=pr.cash,pr.life.truck

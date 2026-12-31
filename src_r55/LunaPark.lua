@@ -74,17 +74,16 @@ function Park.client(c)
         if kind~="Step" then R.space.add(w,size,floor_ and q[2] or M.Concrete,nil,nil,not floor_) end
         local low=kind=="Rail" and (size.Y>5.9 or size.X==size.Z or size.Y<5 and size.X<34 and size.X>20 and size.Z<9) -- the hearts of posts, stalls and ramps are only felt
         if low then return end
-        local color=q[1] if G.winter then if kind=="Ground" then color=0xD6DEE6 elseif kind=="Sand" then color=0xCFC8B8 end end
-        local p=part(base,w,size,color,G.winter and kind=="Ground" and M.Snow or q[2]) p.Name="LS_"..kind if kind=="Core" then p.Reflectance=.16 end
+        if kind=="Ground" and cf.Z>2000 then q={0x75726B,M.Concrete} end -- R149: the docks
+        local color=q[1] if G.winter and q[2]==M.Grass then if kind=="Ground" then color=0xD6DEE6 elseif kind=="Sand" then color=0xCFC8B8 end end
+        local p=part(base,w,size,color,G.winter and q[2]==M.Grass and M.Snow or q[2]) p.Name="LS_"..kind if kind=="Core" then p.Reflectance=.16 end
     end)
     part(base,O*C(-4300,-16.4,2690),V(2900,4,5600),0x436977) -- the dark bed of the river
     -- the causeway: white lines, lamps
-    for x=-2950,-3390,-40 do part(base,O*C(x,.03,Luna.GATE),V(20,.05,.5),0xF5C265) end
-    for _,s in ipairs({-1,1}) do part(base,O*C(-3168,.03,Luna.GATE+s*28),V(464,.05,.5),0xD5D4C9) part(base,O*C(-3168,-7,Luna.GATE+s*20),V(464,8,5),0x6F7478,M.Concrete) end
-    for x=-3010,-3380,-92 do for _,s in ipairs({-1,1}) do
+    if Luna.LAPS then for x=-3010,-3380,-92 do for _,s in ipairs({-1,1}) do
         part(base,O*C(x,9.5,Luna.GATE+s*33),V(.6,19,.6),0x2B2F48,M.Metal) part(base,O*C(x,19,Luna.GATE+s*30),V(.5,.4,6.4),0x2B2F48,M.Metal)
         part(base,O*C(x,18.7,Luna.GATE+s*27.6),V(1,.3,2.4),0xFFE3A8,M.Neon,{light=s==1 and 34 or nil,name="NYDLunaLamp"})
-    end end
+    end end end
     -- ===== far silhouettes: as soon as the models have come
     local wheel,cars,ring_,canopy,chairs
     local function silhouettes()
@@ -100,8 +99,8 @@ function Park.client(c)
         chairs={} for i=1,16 do chairs[i]=raise("r97_swing",s,base,{only=set("chair chain"),tint={chair=({0x3FA7D6,0xE8486B,0xFFC24A,0x7A5CFF})[(i-1)%4+1]}}) end
         raise("r97_gate",O*C(-3424,0,Luna.GATE)*A(0,pi/2,0),base,{shadow=true})
         end
-        if not Luna.RIDES then for _,s in ipairs({-1,1}) do part(base,O*C(-3424,17,Luna.GATE+s*27.5),V(2.2,34,2.2),0x23262B,M.Metal,{shadow=true}) end end
-        for _,k in ipairs({-1,1}) do local b=part(base,O*C(-3424+k*2.3,36,Luna.GATE),V(.6,8,46),0x1B1E33) text(b,k>0 and N.Right or N.Left,"APEX ISLAND",0xF4F6F8,Enum.Font.GothamBlack,{ppu=20,far=1500}) part(base,O*C(-3424+k*2.4,31.6,Luna.GATE),V(.5,.5,46),0xFF4FA3,M.Neon) end
+        if Luna.LAPS then for _,s in ipairs({-1,1}) do part(base,O*C(-3424,17,Luna.GATE+s*27.5),V(2.2,34,2.2),0x23262B,M.Metal,{shadow=true}) end end
+        if Luna.LAPS then for _,k in ipairs({-1,1}) do local b=part(base,O*C(-3424+k*2.3,36,Luna.GATE),V(.6,8,46),0x1B1E33) text(b,k>0 and N.Right or N.Left,"APEX ISLAND",0xF4F6F8,Enum.Font.GothamBlack,{ppu=20,far=1500}) part(base,O*C(-3424+k*2.4,31.6,Luna.GATE),V(.5,.5,46),0xFF4FA3,M.Neon) end end
         -- R99: TIDE TOWER, the terminal of SOLITUDE and the island itself
         raise("r99_tide",O*C(Luna.TIDE.x,0,Luna.TIDE.z),base,{skip=set("rail lit"),shadow=true}) K.lit=raise("r99_tide",O*C(Luna.TIDE.x,0,Luna.TIDE.z),base,{only=set("lit")}) for _,q in ipairs(K.lit) do q.p.Transparency=1 end
         raise("r99_terminal",O*C(Luna.TERMINAL.x,0,Luna.TERMINAL.z),base,{shadow=true})
@@ -146,7 +145,13 @@ function Park.client(c)
         for k=0,7 do local a2=.7+k*.62 local p=o*A(0,-a2,0)*C(Luna.shore(a2)-3,0,0) part(f,p*C(0,1.9,0),V(.35,3.8,.35),0x2B2F36,M.Metal) part(f,p*C(0,4,0),V(.7,.7,.7),0xFFC46A,M.Neon,{light=k%2==0 and 24 or nil,power=1}) end
     end
     function BUILD.park(f)
-        if not Luna.RIDES then return BUILD.circuit(f) end
+        if Luna.LAPS then return BUILD.circuit(f) end
+        if not Luna.RIDES then -- R149: the forecourt of TIDE TOWER in REDWATER: its railing, two stalls, benches
+            raise("r99_tide",O*C(Luna.TIDE.x,0,Luna.TIDE.z),f,{only=set("rail")}) part(f,O*C(-3502,.42,1757),V(116,.12,140),0x8C5D4A,M.Brick) part(f,O*C(-3466,.5,1757),V(20,.06,142),0x3A3C40,M.Asphalt) pause()
+            for i,k in ipairs(Luna.KIOSKS) do raise("r97_kiosk",O*C(k.x,.35,k.z),f,{tint={aw1=k.tint},shadow=true}) local b=part(f,O*C(k.x,15.3,k.z+3.4),V(15,3.6,.5),0x14171C) text(b,N.Back,k.name,0xF4F6F8,Enum.Font.GothamBold) part(f,O*C(k.x,10.9,k.z),V(.4,.4,.4),0xFFE3A8,nil,{alpha=1,light=22,power=1.2}) end
+            for i=0,2 do part(f,O*C(-3545,1.6,1712+i*26),V(2.2,.4,8),0x9A6236,M.WoodPlanks) part(f,O*C(-3545,.9,1712+i*26),V(1,1.2,6),0x2B2F48,M.Metal) end lampPost(f,-3488,1716,true) lampPost(f,-3540,1780,true)
+            for x=-3440,-4370,-40 do part(f,O*C(x,.09,Luna.GATE),V(20,.05,.5),0xF5C265) end return
+        end
         local paving=G.winter and 0xC9CDD2 or 0xC9BFAE
         part(f,O*C(-3780,.05,1802),V(740,.14,50),paving,M.Pavement) part(f,O*C(-3560,.06,1480),V(110,.12,600),paving,M.Pavement) part(f,O*C(-3700,.07,1420),V(190,.12,440),paving,M.Pavement)
         part(f,O*C(-4060,.05,1690),V(330,.14,190),paving,M.Pavement) part(f,O*C(-3780,.05,1897),V(740,.14,46),paving,M.Pavement)
@@ -460,7 +465,7 @@ function Park.client(c)
         local laps=far2<1 and lap.t~=nil and ride==nil and K.tir==nil if K.lapY~=laps then K.lapY=laps head.Position=UDim2.new(.5,0,0,laps and 150 or 70) end
         local show=(ride or K.tir)~=nil or laps if gui.Enabled~=show then gui.Enabled=show end
         if show then local s=workspace.CurrentCamera.ViewportSize scale.Scale=math.clamp(min(s.X/900,s.Y/520),.6,1.25) out.Visible=not laps or ride~=nil or K.tir~=nil view.Visible=ride~=nil and ride~="wheel" out.Text=K.tir and "ЗАКОНЧИТЬ" or "СОЙТИ" out.Position=UDim2.new(.5,view.Visible and 94 or 0,1,-34) head.Visible=head.Text~="" end
-        if far2<1 then strip(now) hoop(now) if not Luna.RIDES then circuit(now) end elseif drag.state~="off" then drag.state="off" rival(false) end
+        if far2<1 then strip(now) hoop(now) if Luna.LAPS then circuit(now) end elseif drag.state~="off" then drag.state="off" rival(false) end
     end
     return K
 end

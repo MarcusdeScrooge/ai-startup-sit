@@ -148,7 +148,7 @@ function View.client(c)
     -- ===== the telescopes: one looks through them at the city
     local marks=c.Rooms.DATA.hill_view and c.Rooms.DATA.hill_view.marks or {} K.scopes={}
     for i=1,3 do local m=marks["scope"..i] if m then local p=part(top,O*Hills.TERRACE*C(m[1],m[2],m[3]),V(1,1,1),0,nil,{alpha=1}) local q=Instance.new("ProximityPrompt") q.Name="HillsScope" q.ActionText="Смотреть на город" q.ObjectText="Подзорная труба" q.MaxActivationDistance=7 q.HoldDuration=.15 q.RequiresLineOfSight=false q.Style=Enum.ProximityPromptStyle.Custom q.Parent=p K.scopes[i]=p q.Triggered:Connect(function() K.gaze(p) end) end end
-    local SIGHTS={{-985,560,253,"БАШНЯ НА ПАРК-АВЕНЮ"},{0,30,-600,"ЦЕНТРАЛЬНЫЙ ПАРК"},{-1370,160,2250,"ТАЙМС-СКВЕР"},{-3560,120,1330,"APEX ISLAND"},{4500,40,860,"CORAL BAY"}}
+    local SIGHTS={{-985,560,253,"БАШНЯ НА ПАРК-АВЕНЮ"},{0,30,-600,"ЦЕНТРАЛЬНЫЙ ПАРК"},{-1370,160,2250,"ТАЙМС-СКВЕР"},{-3560,120,1330,"REDWATER"},{4500,40,860,"CORAL BAY"}}
     function K.gaze(p) -- a slow look over the city, a step ends it
         if K.gazing then K.gazing.over=true return end local ch=player.Character local root=ch and ch:FindFirstChild("HumanoidRootPart") if not root then return end
         local from=p.Position+V(0,2.6,3) K.gazing={from=from,t=0,shown=0,root=root,stood=root.Position,at=CFrame.lookAt(from,V(X+SIGHTS[1][1],SIGHTS[1][2],SIGHTS[1][3]))}

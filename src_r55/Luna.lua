@@ -24,6 +24,7 @@ Luna.TABLE={x=-3830,z=2554.9,w=30,l=80.2,y=9.14} -- the flat top between the las
 -- R120: the owner asked what the amusement park was for. Its rides are gone (RIDES brings them back): in their place lies a circuit against
 -- the clock. Luna.LAP: the middle of the track every 24 studs, starts at the line, clockwise round the island from the straight at the tower.
 Luna.RIDES=false
+Luna.LAPS=false -- R149: the owner did not like the island at all: the circuit gave way to the streets of REDWATER; the strip and the arena stayed
 Luna.TRACKW=38
 do
     local P={{-3690,1660},{-3690,1420},{-3690,1180},{-3740,1010},{-3890,955},{-4020,1030},{-4010,1170},{-3890,1255},{-3850,1370},{-3930,1470},{-4070,1440},{-4120,1290},{-4120,1110},{-4190,975},{-4290,1010},{-4312,1150},{-4312,1420},{-4300,1610},{-4215,1720},{-4070,1735},{-3900,1735},{-3770,1745}}
@@ -63,20 +64,19 @@ local function rampFrame(r) return C(r.x,0,r.z)*A(0,r.turn*pi/2,0) end
 function Luna.deck(emit) -- kinds: Ground, Road (asphalt), Sand, Rail (a wall)
     local L=Luna.LAND
     for i=0,1 do for j=0,1 do emit("Ground",C(L[1]+280+i*560,-4,L[2]+565+j*1130),V(560,8,1130)) end end
-    for i=0,1 do emit("Road",C(-3048-i*236,-1,Luna.GATE),V(236,2,64)) end -- the causeway
-    for _,s in ipairs({-1,1}) do emit("Rail",C(-3168,1.6,Luna.GATE+s*31.4),V(464,3.4,1.2)) end
+    -- R149: no causeway any more: the land runs on from the city (module Redwater)
     emit("Road",C(-3890,-.94,Luna.GATE),V(980,2,46)) -- the avenue
     emit("Road",C(Luna.STRIP.x,-.92,1930),V(46,2,2100)) -- the strip
     emit("Road",C(-4386,-.95,1955),V(28,2,2110)) emit("Road",C(-4414,-.96,2996),V(84,2,50)) emit("Road",C(-4414,-.96,916),V(84,2,60)) -- and the way back
     emit("Road",C(-4010,-.95,2510),V(620,2,900)) emit("Road",C(-3960,-.955,1965),V(70,2,200)) -- the arena and its gate
     emit("Road",C(-3530,-.95,1950),V(150,2,120)) -- the car park
     emit("Sand",C(-3530,-.6,2560),V(240,1.4,1060))
-    if not Luna.RIDES then -- R120: the circuit and the way to it from the avenue
+    if Luna.LAPS then -- R120: the circuit; R149: gone with the island and the way to it from the avenue
         local L=Luna.LAP for i,p in ipairs(L) do local q=L[i%#L+1] local a,b=V(p.x,0,p.z),V(q.x,0,q.z) emit("Track",CFrame.lookAt((a+b)/2,b)*C(0,-.93+i%2*.004,0),V(Luna.TRACKW,2,(b-a).Magnitude+math.abs(p.bend)*Luna.TRACKW*.5+.6)) end
         emit("Road",C(-3985,-.945,1790),V(60,2,84))
     end
     emit("Rail",C(-4460.3,1.5,L[2]+1),V(119.4,4,2)) emit("Rail",C(-3885.7,1.5,L[2]+1),V(971.4,4,2)) --[[R104: the way to BLACKROCK]] emit("Rail",C(-3960,1.5,L[4]-1),V(1120,4,2)) emit("Rail",C(L[1]+1,1.5,1990),V(2,4,2258))
-    emit("Rail",C(L[3]-1,1.5,1340),V(2,4,956)) emit("Rail",C(L[3]-1,1.5,1985),V(2,4,206))
+    emit("Rail",C(L[3]-1,1.5,926),V(2,4,128)) emit("Rail",C(L[3]-1,1.5,2025),V(2,4,126))
     emit("Rail",C(Luna.STRIP.wall,1.4,1958),V(1.4,3,1930))
     for _,r in ipairs(Luna.RAMPS) do
         local f=rampFrame(r) local flat=r.l*cos(r.a)
@@ -92,7 +92,7 @@ function Luna.deck(emit) -- kinds: Ground, Road (asphalt), Sand, Rail (a wall)
     local w=Luna.WHEEL for _,s in ipairs({-1,1}) do for _,q in ipairs({-1,1}) do emit("Rail",C(w.x+s*15,3,w.z+q*36),V(8,6,8)) end end
     emit("Rail",C(Luna.TOWER.x,5,Luna.TOWER.z),V(8,10,8)) emit("Rail",C(Luna.SWING.x,8,Luna.SWING.z),V(8,16,8))
     end
-    for _,s in ipairs({-1,1}) do emit("Rail",C(-3424,15,Luna.GATE+s*(Luna.RIDES and 38 or 27.5)),Luna.RIDES and V(12,30,12) or V(3,30,3)) end
+    if Luna.RIDES then for _,s in ipairs({-1,1}) do emit("Rail",C(-3424,15,Luna.GATE+s*38),V(12,30,12)) end end
     if Luna.RIDES then for i=1,#Data.POSTS,2 do emit("Rail",C(Luna.COASTER.x+Data.POSTS[i],3.5,Luna.COASTER.z+Data.POSTS[i+1]),V(3.1,7,3.1)) end end
     for i,k in ipairs(Luna.KIOSKS) do emit("Rail",C(k.x,6,k.z),V(16,12,10)) end
     if Luna.RIDES then emit("Rail",C(Luna.TIR.x,7,Luna.TIR.z-9),V(38,14,16)) end
@@ -100,7 +100,7 @@ function Luna.deck(emit) -- kinds: Ground, Road (asphalt), Sand, Rail (a wall)
     local t=C(Luna.TIDE.x,0,Luna.TIDE.z) local function core(x0,x1,y0,y1,z0,z1) emit("Core",t*C((x0+x1)/2,(y0+y1)/2,(z0+z1)/2),V(x1-x0,y1-y0,z1-z0)) end
     core(-48,48,0,130.4,-48,48) core(-48,48,130.4,148.5,-4.4,48) core(-48,-34.6,130.4,148.5,-48,-4.4) core(34.6,48,130.4,148.5,-48,-4.4)
     core(-48,48,148.5,298.4,-48,48) core(-48,4.4,298.4,333,-48,48) core(4.4,48,298.4,333,-48,-34.6) core(4.4,48,298.4,333,34.6,48) core(-48,48,333,Luna.TIDE.top,-48,48)
-    emit("Road",C(-3466,-.93,1757),V(22,2,142)) emit("Road",C(-3444,-.935,1740),V(56,2,24)) emit("Road",C(-3428,-.94,1328),V(24,2,846))
+    emit("Road",C(-3466,-.93,1757),V(22,2,142)) emit("Road",C(-3444,-.935,1740),V(56,2,24))
     local q=Luna.TERMINAL emit("Rail",C(q.x,7,q.z),V(40,14,28))
     -- SOLITUDE: 24 slices of flat land, under them the beach that runs into the sea
     local o=C(Luna.ISLE.x,0,Luna.ISLE.z) for i=0,23 do
