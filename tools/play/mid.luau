@@ -10,8 +10,8 @@ local Input={InputBegan=signal(),InputEnded=signal(),InputChanged=signal(),Windo
 local bound
 local Run=proxy(REAL:GetService("RunService"),{BindToRenderStep=function(_,_,_,f) bound=f end,UnbindFromRenderStep=function() end,RenderStepped=signal(),PreRender=signal(),PreSimulation=signal(),IsClient=function() return true end,IsServer=function() return false end,IsStudio=function() return false end})
 local quiet=setmetatable({},{__index=function() return function() end end})
-local PlayersMock=proxy(Players,{LocalPlayer=me,GetPlayers=function() if PART and PART.ride84 then return allTestPlayers() end return guestTestPlayers end,GetPlayerByUserId=function(_,id)
-  if not PART or PART.showcase64 or PART.ride84 then for _,p in ipairs(guestTestPlayers) do if p.UserId==id and p.Parent then return p end end end
+local PlayersMock=proxy(Players,{LocalPlayer=me,GetPlayers=function() if PART and (PART.ride84 or PART.people146) then return allTestPlayers() end return guestTestPlayers end,GetPlayerByUserId=function(_,id)
+  if not PART or PART.showcase64 or PART.ride84 or PART.people146 then for _,p in ipairs(guestTestPlayers) do if p.UserId==id and p.Parent then return p end end end
   return Players:GetPlayerByUserId(id)
 end})
 local ClientGame=proxy(REAL,{GetService=function(_,n)

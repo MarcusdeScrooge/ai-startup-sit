@@ -586,7 +586,12 @@ end
 function Economy.spend(p,amount,reason)
     local pr=profile[p]
     if not pr or pr.auctionTxn or type(amount)~="number" or amount<0 or pr.cash<amount then return false end
-    return Economy.add(p,-amount,reason)
+    local ok=Economy.add(p,-amount,reason) if ok and not Atelier.NOBACK[reason] then Atelier.rebate(p,amount) end return ok
+end
+Atelier.NOBACK={bribe=true,bail=true,escape=true,used_car=true,busted=true,wasted=true,blown=true,race=true} -- R146: an officer gets a part of what he buys back
+function Atelier.rebate(p,price)
+    local s=Atelier.swat local sum=s and s.rebate and s.rebate(p,price) or 0
+    if sum>=1 then Economy.add(p,sum,"rebate") if sum>=20 then Atelier.foot:FireClient(p,"note","ЛЬГОТА SWAT: ВЕРНУЛИ $"..sum) end end return sum
 end
 -- R51: a big purchase from a door or a price board takes two presses (one stray tap used to spend everything). True when
 -- there is nothing to ask: already owned, free, not enough money, or the second press within nine seconds.
@@ -613,6 +618,7 @@ function Economy.buy(p,id)
     if pr.cash<price then return "cash" end
     pr.cash=pr.cash-price pr.owned[id]=true pr.rev=(pr.rev or 0)+1 dirty[p]=true publish(p)
     if Atelier.career then Atelier.career.event(p,"buy",id) end
+    if price>0 then Atelier.rebate(p,price) end
     saveWallet(p)
     return true
 end
@@ -1196,6 +1202,7 @@ function Wanted.get(p) return stars(p) end
 -- an officer costs a star; the guards of a bank or a cash truck only up to the level of their place
 function Wanted.fallen(p,m)
     if not (m:GetAttribute("Police") or m.Parent and m.Parent.Name=="MidtownPatrol") then return end
+    if Atelier.fight then pcall(Atelier.fight.spoil,p) end -- R146
     if m:GetAttribute("Guard") and stars(p)>=(m:GetAttribute("Cap") or 4) then return end
     Wanted.add(p,1,"cop")
 end
@@ -1292,9 +1299,10 @@ function Atelier.exitPoint(car,yaw,clear,first)
         if floor then return CFrame.new(pos.X,floor+3.45,pos.Z)*frame.Rotation end
     end
 end
-footRemote.OnServerEvent:Connect(function(p,op,arg,car0,how)
+-- out of the car on foot: by himself (op "exit"), or dragged out by the police (R146, Wanted.pull)
+function Atelier.letOut(p,arg)
     local root,h=rootOf(p)
-    if op=="exit" then
+    do
         if not profile[p] then footRemote:FireClient(p,"note","ЗАГРУЖАЕМ ПРОФИЛЬ") return end
         if p:GetAttribute("InStore") or p:GetAttribute("InApartment") then return end
         local car=carAt[p]
@@ -1323,13 +1331,26 @@ footRemote.OnServerEvent:Connect(function(p,op,arg,car0,how)
         Atelier.showcaseParking[p]=type(id)=="string" and {id=id,at=car,char=p.Character} or nil
         p:SetAttribute("OnFoot",true)
         task.delay(6,function() if root.Parent and root.Anchored and p:GetAttribute("OnFoot") then root.Anchored=false end end)
+        return true
+    end
+end
+-- R146: an officer at the door of a car that stands: he pulls the driver out into the road. On foot he has a moment to run, to shoot or to give up
+function Wanted.pull(p,side)
+    if p:GetAttribute("OnFoot") or p:GetAttribute("Ride") or stars(p)<1 then return false end
+    if not Atelier.letOut(p,side==1 and 2 or 1) then return false end
+    p:SetAttribute("Dazed",workspace:GetServerTimeNow()+1.5) Atelier.pulled=Atelier.pulled or setmetatable({},{__mode="k"}) Atelier.pulled[p]=os.clock()
+    footRemote:FireClient(p,"note","ВАС ВЫТАЩИЛИ ИЗ МАШИНЫ  •  БЕГИТЕ ИЛИ СДАВАЙТЕСЬ") return true
+end
+footRemote.OnServerEvent:Connect(function(p,op,arg,car0,how)
+    local root,h=rootOf(p)
+    if op=="exit" then Atelier.letOut(p,arg)
     elseif op=="landed" then
         if p:GetAttribute("OnFoot") and root and root.Anchored then root.Anchored=false root.AssemblyLinearVelocity=Vector3.zero end
     elseif op=="enter" and not p:GetAttribute("Luna") then
         if p:GetAttribute("InStore") or p:GetAttribute("InApartment") then return end
         local car=carAt[p]
         if not p:GetAttribute("OnFoot") or not root or not car or p:GetAttribute("NoCar") or p:GetAttribute("Ride") then return end
-        if (root.Position-car).Magnitude>22 then return end
+        if (root.Position-car).Magnitude>22 or os.clock()-(Atelier.pulled and Atelier.pulled[p] or -9)<2.2 then return end
         toCar(p)
     elseif op=="seen" then Wanted.seen(p)
     elseif op=="ram" then Atelier.ram(p,arg,how)
@@ -1438,7 +1459,7 @@ function Atelier.ram(p,uid,q)
 end
 function Atelier.hurtCar(v,amount,by)
     if parked(v) or amount<=0 then return end
-    if by and by~=v and Atelier.gang and (Atelier.gang.mates(by,v) or by:GetAttribute("Peace") or v:GetAttribute("Peace")) and not (Atelier.swat and Atelier.swat.law(by,v)) then return end -- R90
+    if by and by~=v and Atelier.gang and (Atelier.gang.mates(by,v) or (by:GetAttribute("Peace") or v:GetAttribute("Peace")) and not (Atelier.swat and Atelier.swat.law(by,v))) then return end -- R90
     if by and by~=v and Atelier.swat then if Atelier.swat.law(by,v)==false then return end amount*=Atelier.swat.weight(by,v) end -- R104
     amount*=Force.share(v)
     local left=math.max(0,(v:GetAttribute("CarHealth") or 100)-amount)
@@ -1623,7 +1644,8 @@ do
         Atelier.liberty=require(store:WaitForChild("Liberty")).server({R=R,store=store,players=Players,Guards=Atelier.guards})
         Atelier.gang=require(store:WaitForChild("Gang")).server({R=R,store=store,players=function() return Players:GetPlayers() end,profile=profile,Economy=Economy,Guards=Atelier.guards,place=Atelier.guards.place,
             touch=function(p) local pr=profile[p] if pr then pr.rev=(pr.rev or 0)+1 dirty[p]=true end end,wanted=function(p,n,why) Wanted.add(p,n,why) end,
-            mates=function(p,q) local ride=Atelier.ride return ride~=nil and (ride.driver(p)==q or ride.driver(q)==p) end,hurt=function(p,h,damage,from) R.damagePlayer(p,h,damage,from) end,
+            mates=function(p,q) local ride=Atelier.ride if ride~=nil and (ride.driver(p)==q or ride.driver(q)==p) then return true end local h=Atelier.heist return h~=nil and h.of~=nil and h.of[p]~=nil and h.of[p]==h.of[q] end, -- R146: nor those who rob the bank together
+            struck=function(p,q) if Atelier.fight then Atelier.fight.hit(p,q) end end,fell=function(p,q,again,officer) if Atelier.fight then return Atelier.fight.fell(p,q,again,officer) end return 0,0 end,hurt=function(p,h,damage,from) R.damagePlayer(p,h,damage,from) end,
             event=function(p,kind) if Atelier.career then pcall(Atelier.career.event,p,kind) end end,
             law=function(p,q) if Atelier.swat then return Atelier.swat.law(p,q) end end,weight=function(p,q) return Atelier.swat and Atelier.swat.weight(p,q) or 1 end,felled=function(p,q) return Atelier.swat and Atelier.swat.felled(p,q) end})
     end)
@@ -1655,6 +1677,12 @@ do
             indoors=function(p) return p:GetAttribute("InApartment") or p:GetAttribute("InParking") or p:GetAttribute("Studio") or p:GetAttribute("InScene") or p:GetAttribute("GuestVisit") end})
     end)
     if not ok then warn("[NYD] squad: "..tostring(err)) end
+    ok,err=pcall(function() -- R146: prices on heads, revenge, the crate on a parachute
+        Atelier.fight=require(store:WaitForChild("Fight")).server({R=R,store=store,players=function() return Players:GetPlayers() end,place=Atelier.guards.place,stars=stars,Economy=Economy,Guards=Atelier.guards,rootOf=rootOf,
+            near=function(at) return Atelier.swat and Atelier.swat.near(at) end,pick=function(p,k) local ok=Atelier.pick(p,k) return ok end,title=function(k) return WEAPONS[k] and WEAPONS[k].title or nil end,
+            mates=function(p,q) return Atelier.gang~=nil and Atelier.gang.mates(p,q) end,note=function(p,text) footRemote:FireClient(p,"note",text) end,event=function(p,kind) if Atelier.career then pcall(Atelier.career.event,p,kind) end end})
+    end)
+    if not ok then warn("[NYD] fight: "..tostring(err)) end
     -- R105: the golden convoy
     ok,err=pcall(function()
         local teller=require(script.Parent:WaitForChild("Teller"))
@@ -1726,6 +1754,7 @@ armsRemote.OnServerEvent:Connect(function(p,op,origin,direction,ads,requestTool,
         local a=Atelier.asked[p] or {} Atelier.asked[p]=a
         if os.clock()-(a[op] or -9)<(op=="prefs" and .9 or .12) then if op=="prefs" or origin==true then return end end
         a[op]=os.clock()
+        if op=="stance" and origin==true and direction==true and p:GetAttribute("OnFoot")==true and not p:GetAttribute("Slide") then p:SetAttribute("Slide",true) task.delay(.72,function() if p.Parent then p:SetAttribute("Slide",nil) end end) end -- R146
         if op=="stance" then p:SetAttribute("Crouch",origin==true and p:GetAttribute("OnFoot")==true and true or nil)
         elseif type(origin)=="number" and origin%1==0 and origin>=1100 and origin<=85517 then
             local pr=profile[p] if not pr then return end
@@ -1826,7 +1855,7 @@ armsRemote.OnServerEvent:Connect(function(p,op,origin,direction,ads,requestTool,
         last.dirs[i]=dir
         local result,hitPos=Atelier.shoot.cast(origin,dir,spec.range,spec.speed or 3000,spec.zero or 0,params)
         local part=result and result.Instance
-        local struck=false
+        local struck=false local dealt
         if part and Atelier.gold and part==Atelier.gold.hull then struck=not spec.taser and Atelier.gold.hit(p,spec.damage*.6*Atelier.shoot.fade(k,spec.range,(hitPos-origin).Magnitude)) and 1 or false part=nil end -- R105
         if part then
             local model=part:FindFirstAncestorOfClass("Model")
@@ -1839,17 +1868,17 @@ armsRemote.OnServerEvent:Connect(function(p,op,origin,direction,ads,requestTool,
             elseif victim and victim.Health>0 and spec.taser then -- R104: the squad catches players with it
                 if Atelier.swat and Atelier.swat.net(p,Players:GetPlayerFromCharacter(model),victim) then struck=1 end
             elseif victim and victim.Health>0 and Players:GetPlayerFromCharacter(model) then -- R90: another player
-                local head=part.Name=="Head"
-                if not spec.taser and Atelier.gang and Atelier.gang.strike(p,Players:GetPlayerFromCharacter(model),victim,spec.damage*(head and 1.8 or 1)*Atelier.shoot.fade(k,spec.range,(hitPos-origin).Magnitude),origin) then struck=victim.Health<=0 and (head and 4 or 3) or head and 2 or 1 end
+                local head=part.Name=="Head" local who=Players:GetPlayerFromCharacter(model) local was=victim.Health+(who:GetAttribute("Armor") or 0)
+                if not spec.taser and Atelier.gang and Atelier.gang.strike(p,Players:GetPlayerFromCharacter(model),victim,spec.damage*(head and 1.8 or 1)*Atelier.shoot.fade(k,spec.range,(hitPos-origin).Magnitude),origin) then struck=victim.Health<=0 and (head and 4 or 3) or head and 2 or 1 dealt=math.floor(was-math.max(0,victim.Health)-(who:GetAttribute("Armor") or 0)+.5) end
             elseif victim and victim.Health>0 and not Players:GetPlayerFromCharacter(model) then
                 local head=part.Name=="Head"
                 model:SetAttribute("LastHit",dir*(spec.pellets>1 and .7 or 1))
-                victim:TakeDamage(spec.damage*(head and 2.6 or 1)*Atelier.shoot.fade(k,spec.range,(hitPos-origin).Magnitude))
+                dealt=math.floor(spec.damage*(head and 2.6 or 1)*Atelier.shoot.fade(k,spec.range,(hitPos-origin).Magnitude)+.5) victim:TakeDamage(dealt)
                 struck=victim.Health<=0 and (head and 4 or 3) or head and 2 or 1
                 if victim.Health<=0 then Wanted.fallen(p,model) end
             end
         end
-        batch[i]={hitPos,part~=nil or struck~=false,struck,math.floor(spec.damage/30*Atelier.shoot.fade(k,spec.range,(hitPos-origin).Magnitude)*100+.5)/100}
+        batch[i]={hitPos,part~=nil or struck~=false,struck,math.floor(spec.damage/30*Atelier.shoot.fade(k,spec.range,(hitPos-origin).Magnitude)*100+.5)/100,dealt}
         if i==1 then
             Wanted.add(p,stars(p)==0 and 1 or .07,"shots")
             shotEvent:Fire(p,origin,part,hitPos)

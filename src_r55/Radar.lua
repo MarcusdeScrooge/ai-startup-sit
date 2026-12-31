@@ -51,7 +51,11 @@ local TILE=800
 function Radar.new(G,R,map,pins)
     local M={}
     local view=frame(map,7,7,186,186,Atlas.WATER,0) view.Name="View" view.ClipsDescendants=true
-    local sheet=frame(view,0,0,(X1-X0)*K,(Z1-Z0)*K,Atlas.WATER,1) sheet.Name="Sheet"
+    -- R146: the map turns with the traveller, like that of a navigator: what lies ahead is at the top. A turned picture is cut at the rim
+    -- by a CanvasGroup only (a plain frame lets it out), so the sheet lies in one, on a small frame that turns about the player.
+    local glass=Instance.new("CanvasGroup") glass.Name="Glass" glass.BorderSizePixel=0 glass.Size=U(186,186) glass.BackgroundColor3=rgb(Atlas.WATER) glass.ClipsDescendants=true glass.ZIndex=1 glass.Parent=view
+    local spin=frame(glass,93,88,2,2,0,1) spin.Name="Spin" spin.AnchorPoint=V2(.5,.5)
+    local sheet=frame(spin,0,0,(X1-X0)*K,(Z1-Z0)*K,Atlas.WATER,1) sheet.Name="Sheet"
     local zoomer=Instance.new("UIScale") zoomer.Parent=sheet
     local origin=R.origin
     local function px(x,z) return (x-origin-X0)*K,(z-Z0)*K end
@@ -102,7 +106,9 @@ function Radar.new(G,R,map,pins)
     local top=frame(view,0,0,186,186,0,1,9)
     local CX,CY=93,88
     local L,Rr,T,B=12,174,32,143 -- where icons at the rim stand
-    local icons,dots={},{}
+    local icons,dots,folk={},{},{}
+    local head,turnTo=0,0 -- where the top of the map looks, and where it should
+    local sn,cs=0,1 local function on(dx,dz) return dx*cs+dz*sn,dz*cs-dx*sn end -- from the city to the turned map
     for i=1,12 do
         local f,t=Atlas.sign(top,"home",0x10161E,20) f.ZIndex=2 f.Visible=false
         icons[i]={f=f,t=t}
@@ -120,8 +126,16 @@ function Radar.new(G,R,map,pins)
     do local u=Instance.new("UICorner") u.CornerRadius=UDim.new(.5,0) u.Parent=north end
     -- strips under the texts of the panel
     frame(view,0,0,186,23,0x090D13,.32,10) frame(view,0,152,186,34,0x090D13,.32,10)
-    M.arrow,M.fan,M.sheet,M.zoom,M.view=arrow,fan,sheet,.27,view
-    function M.turn(yaw,lookYaw) arrow.Rotation=math.deg(yaw) fan.Visible=lookYaw~=nil if lookYaw then fan.Rotation=math.deg(lookYaw) end end
+    M.arrow,M.fan,M.sheet,M.zoom,M.view,M.spin=arrow,fan,sheet,.27,view,spin
+    M.on=on
+    local mine,eyes=0,nil
+    local function needles() arrow.Rotation=math.deg(mine-head) fan.Visible=eyes~=nil if eyes then fan.Rotation=math.deg(eyes-head) end end
+    function M.turn(yaw,lookYaw) mine,eyes=yaw,lookYaw turnTo=lookYaw or yaw needles() end
+    local function steer(dt)
+        local d=(turnTo-head+math.pi)%(2*math.pi)-math.pi head=math.abs(d)>2.6 and turnTo or head+d*math.min(1,dt*7) sn,cs=math.sin(head),math.cos(head) M.head=head
+        spin.Rotation=-math.deg(head) needles()
+        local nx,ny=-sn,-cs local k=math.min(80/math.max(1e-3,math.abs(nx)),(ny<0 and 52 or 54)/math.max(1e-3,math.abs(ny))) north.Position=U(CX+nx*k-8,CY+ny*k-8)
+    end
     local shownScale,lastX,lastZ
     local routeAt,routeTo=0,nil
     local function route(x,z,nav,scale)
@@ -148,22 +162,22 @@ function Radar.new(G,R,map,pins)
         if rescaled then shownScale=scale zoomer.Scale=scale end
         scale=shownScale zoom=scale*K
         local a,b=px(x,z)
-        sheet.Position=U(CX-a*scale,CY-b*scale)
+        sheet.Position=U(1-a*scale,1-b*scale) steer(math.clamp(dt or .05,0,.2))
         if rescaled or not lastX or (x-lastX)^2+(z-lastZ)^2>60^2 then
             lastX,lastZ=x,z
-            local reach=TILE+100/zoom -- a street may reach half a tile out of its own
+            local reach=TILE+140/zoom -- a street may reach half a tile out of its own
             for _,t in pairs(tiles) do
                 local on=math.abs(t.x-(x-origin))<reach and math.abs(t.z-z)<reach
                 if on~=t.on then t.on=on t[1].Visible=on t[2].Visible=on end
             end
         end
         local now=os.clock()
-        pic.near(zoom,x-origin-105/zoom,z-105/zoom,x-origin+105/zoom,z+105/zoom)
+        pic.near(zoom,x-origin-134/zoom,z-134/zoom,x-origin+134/zoom,z+134/zoom)
         if pic.all.IsLoaded then if plan then plan:Destroy() plan=nil table.clear(tiles) end elseif not plan and now-born>7 and not M.noPlan then M.count=plain() lastX=nil end
         -- the police: cars and men on foot, red and blue by turns
         local n=0
         local function cop(cx,cz,size)
-            local dx,dz=(cx-x)*zoom,(cz-z)*zoom
+            local dx,dz=on((cx-x)*zoom,(cz-z)*zoom)
             if n>=14 then return end
             if math.abs(dx)>84 or dz< -57 or dz>58 then -- R133: a car farther off waits at the rim: one sees where they come from
                 if size<10 then return end
@@ -178,10 +192,20 @@ function Radar.new(G,R,map,pins)
             for _,m in ipairs(f and (M.cops and #M.cops>0 or M.wanted and M.wanted()>0) and f:GetChildren() or {}) do local rt=m:FindFirstChild("HumanoidRootPart") if rt and m:FindFirstChildOfClass("Humanoid") and m.Humanoid.Health>0 and not m:GetAttribute("Guard") then M.men[#M.men+1]=rt end end end
         for _,rt in ipairs(M.men or {}) do if rt.Parent then cop(rt.Position.X,rt.Position.Z,7) end end
         for i=n+1,#dots do if dots[i].Visible then dots[i].Visible=false end end
+        -- R146: every player of the city, a friend and one's own gang larger; who is far away waits at the rim, so one sees the way to him
+        local m=0
+        for _,p in ipairs(G.folk and G.folk() or {}) do if m<18 then
+            local dx,dz=on((p.x-x)*zoom,(p.z-z)*zoom) local near_=p.near local size=near_ and 12 or 9 local far=math.abs(dx)>82 or dz<-54 or dz>56
+            if far then local k=math.min(82/math.max(1,math.abs(dx)),(dz<0 and 54 or 56)/math.max(1,math.abs(dz))) dx,dz,size=dx*k,dz*k,near_ and 10 or 7 end
+            m+=1 local d=folk[m]
+            if not d then d=frame(top,0,0,9,9,0xFFFFFF,0,4) d.Name="Player" d.AnchorPoint=V2(.5,.5) local u=Instance.new("UICorner") u.CornerRadius=UDim.new(.5,0) u.Parent=d local k=Instance.new("UIStroke") k.Thickness=1.6 k.Parent=d folk[m]=d end
+            d.Position=U(CX+dx,CY+dz) d.Size=U(size,size) d.BackgroundColor3=rgb(p.color) d.UIStroke.Color=rgb(near_ and 0xFFFFFF or 0x0A0E14) d.Visible=true
+        end end
+        for i=m+1,#folk do if folk[i].Visible then folk[i].Visible=false end end M.folk=m
         if routeTo~=nav or now>routeAt then routeTo=nav routeAt=now+.6 route(x,z,nav,scale) end
         -- the places in the picture, nearest first
         local list={}
-        local rx,rz=100/zoom,72/zoom
+        local rx,rz=124/zoom,124/zoom
         local close,near=42^2,nil
         for _,p in ipairs(pins) do
             local dx,dz=p.p.X-x,p.p.Z-z
@@ -193,28 +217,28 @@ function Radar.new(G,R,map,pins)
         table.sort(list,function(q,w) return q[1]<w[1] end)
         for i,o in ipairs(icons) do
             local e=list[i]
-            local on=e~=nil
-            if on then
-                local ix,iy=CX+e[3]*zoom,CY+e[4]*zoom
-                on=ix>8 and ix<178 and iy>26 and iy<149 and (e[1]>(17/zoom)^2)
-                if on then
+            local on_=e~=nil
+            if on_ then
+                local ix,iy=on(e[3]*zoom,e[4]*zoom) ix+=CX iy+=CY
+                on_=ix>8 and ix<178 and iy>26 and iy<149 and (e[1]>(17/zoom)^2)
+                if on_ then
                     o.f.Position=U(ix,iy)
                     if o.p~=e[2] or e[2].house and now>(o.again or 0) then o.p=e[2] o.again=now+1 local n,color=Atlas.look(e[2]) Atlas.setIcon(o.t,n) o.f.BackgroundColor3=rgb(color) end
                 end
             end
-            if o.f.Visible~=on then o.f.Visible=on end
+            if o.f.Visible~=on_ then o.f.Visible=on_ end
         end
         local function rim(f,at,hideNear)
-            local on=at~=nil
-            if on then
-                local dx,dz=(at.X-x)*zoom,(at.Z-z)*zoom
+            local on_=at~=nil
+            if on_ then
+                local dx,dz=on((at.X-x)*zoom,(at.Z-z)*zoom)
                 local k=1
                 if CX+dx<L then k=math.min(k,(L-CX)/dx) elseif CX+dx>Rr then k=math.min(k,(Rr-CX)/dx) end
                 if CY+dz<T then k=math.min(k,(T-CY)/dz) elseif CY+dz>B then k=math.min(k,(B-CY)/dz) end
-                on=not (hideNear and dx*dx+dz*dz<15^2)
+                on_=not (hideNear and dx*dx+dz*dz<15^2)
                 f.Position=U(CX+dx*k,CY+dz*k)
             end
-            if f.Visible~=on then f.Visible=on end
+            if f.Visible~=on_ then f.Visible=on_ end
         end
         rim(home,homeAt,true) rim(goal,aim or nav)
         return near

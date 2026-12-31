@@ -1221,7 +1221,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-18) versionTag.TextSize=9 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R145" versionTag.Parent=hud
+versionTag.Text="NYD R146" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -1426,6 +1426,7 @@ if footRemote then
             local text=kind=="blown" and G.blownText(turn) or (kind=="wasted" and (type(turn)=="string" and turn~="" and "ВАС ВЫВЕЛ ИЗ СТРОЯ "..turn or "ВЫ ВЫБЫЛИ") or "ВАС ПОЙМАЛИ").."   •   ШТРАФ $"..(tostring(math.floor(tonumber(fine) or 0)):reverse():gsub("(%d%d%d)","%1,"):reverse():gsub("^,",""))
             local lost=type(gone)=="table" and #gone>0 and "ЗАПРЕЩЁННОЕ ОРУЖИЕ ИЗЪЯТО: "..(#gone>3 and #gone.." ШТ." or table.concat(gone,", ")) or nil
             if lost then task.delay(4.4,function() ui:message(lost,5,now) end) end
+            local by=kind=="wasted" and G.fight and G.fight.words() if by then text=text.."\n"..by end
             local bill=G.bill() G.city={} local full=text..(bill and "\n\n"..bill or "")..(lost and "\n\n"..lost or "") G.lastVeil=full
             if G.estate then G.estate.veil(true,full) task.delay(9,function() G.estate.veil(false) end)
             else G.homeCar() spawn() launch(false) end
@@ -2415,6 +2416,14 @@ do local say=function(a,b,s,k) if street.on then arms.say(a,b,s,k) else ui:messa
     local ok,res=pcall(function() return module("Swat").client({G=G,R=R,player=player,street=street,flow=flow,Motors=Motors,Chase=module("Chase"),store=root,say=say,chime=function() mix:chime() end,sound=sound,row=row,go=go,ask=G.ask2,character=character,scene=scene,
         car=function() if garage or visiting or G.limbo then return nil end return v,rig,spec end}) end) if ok then G.swat=res else warn("[NYD] swat: "..tostring(res)) end
     ok,res=pcall(function() return module("Jail").client({G=G,R=R,player=player,street=street,store=root,say=say,chime=function() mix:chime() end,sound=sound,row=row,go=go,ask=G.ask2}) end) if ok then G.jail=res else warn("[NYD] jail: "..tostring(res)) end end
+-- R146: gunfights worth having (module Fight), and players one sees at the wheel (module Aboard)
+do local say=function(a,b,s,k) if street.on then arms.say(a,b,s,k) else ui:message(b and a.."  •  "..b or a,s or 3,now) end end
+    local ok,res=pcall(function() return module("Fight").client({G=G,R=R,player=player,street=street,store=root,parent=scene,say=say,row=function(t) if G.gangs then G.gangs.row(t) end end,chime=function() mix:chime() end,alarm=function() if G.shake~=false then mix:chime() end end,
+        character=character,one=arms.oneShot,cam=function() return camera end}) end) if ok then G.fight=res else warn("[NYD] fight: "..tostring(res)) end
+    ok,res=pcall(function() return module("Aboard").client({G=G,player=player,players=function() return game:GetService("Players"):GetPlayers() end,street=street,flow=flow,parent=scene,Motors=Motors,car=function() return v,rig end,index=function() return index end,
+        hidden=function() return garage or visiting or false end,cabin=function() return cameraMode==3 end}) end) if ok then G.aboard=res else warn("[NYD] aboard: "..tostring(res)) end
+    run:BindToRenderStep("NYDAboard",Enum.RenderPriority.Camera.Value+3,function(dt) if G.aboard then G.safe("aboard",G.aboard.tick,math.min(dt,.1)) end if G.fight then G.safe("fight",G.fight.tick,math.min(dt,.1)) end end)
+end
 do local ok,res=pcall(function() return module("CoralView").client({G=G,R=R,player=player,street=street,Park=module("LunaPark"),Rooms=module("Rooms"),Peds=module("Peds"),store=root,copter=function() return G.copter end,breathe=function() task.wait() end,ask=G.ask2,say=function(a,b,s,k) if street.on then arms.say(a,b,s,k) else ui:message(b and a.."  •  "..b or a,s or 3,now) end end,
     row=function(t) if G.gangs then G.gangs.row(t) end end,chime=function() mix:chime() end,go=function(q) if G.life then pcall(G.life.go,q,q~=nil) end end,car=function() return not garage and not visiting and not G.limbo and v or nil end}) end) if ok then G.coral=res else warn("[NYD] coral: "..tostring(res)) end end -- R106
 if G.winter then task.spawn(function() local ok,res=pcall(function() return module("Newyear").client({G=G,R=R,player=player,street=street,Park=module("LunaPark"),store=root,ask=G.ask2,say=function(a,b,s,k) if street.on then arms.say(a,b,s,k) else ui:message(b and a.."  •  "..b or a,s or 3,now) end end,chime=function() mix:chime() end,go=function(q) if G.life then pcall(G.life.go,q,q~=nil) end end}) end) if ok then G.newyear=res else warn("[NYD] newyear: "..tostring(res)) end end) end -- R113

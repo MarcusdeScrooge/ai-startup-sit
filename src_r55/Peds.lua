@@ -704,6 +704,9 @@ P.background=background
 function P:turn(rec,turns)retarget(rec,1)for name,turn in pairs(turns)do poseJoint(rec,name,turn)end end
 function P:reach(rec,side,target)reach(rec,side,target,0)end
 function P:set(rec,cf)poseFrames(rec)for i,p in ipairs(rec.parts)do p.CFrame=cf*rec.frames[i]end end
+local spots={}
+function P:place(rec,cf) local n=#rec.parts for i=1,n do spots[i]=cf*rec.frames[i] end for i=#spots,n+1,-1 do spots[i]=nil end workspace:BulkMoveTo(rec.parts,spots,Enum.BulkMoveMode.FireCFrameChanged) end -- R146
+function P:steer(rec,angle) poseJoint(rec,"Waist",A(-.06,0,angle*.05)) poseJoint(rec,"Neck",A(.05,angle*.16,0)) arms(rec,angle,0) poseFrames(rec) end -- the hands go with the wheel
 function P:sit(rec,car,passenger) -- the driver, or the seat beside him
 local obj=car
 if passenger then obj={GetAttribute=function(_,n)local x=car:GetAttribute(n)if n=="NYDDriverWheel"then x=x or V(-1.3,2.7,-1.7)return V(-x.X,x.Y,x.Z)end return x end}end

@@ -118,6 +118,7 @@ function Gang.server(c)
     function S.young(p) if p:GetAttribute("Bold") then return false end return now()-(S.since[p] or now())<Gang.FRESH and (p:GetAttribute("Level") or 1)<3 end
     function S.mates(p,q) return p==q or S.of[p]~=nil and S.of[p]==S.of[q] or c.mates~=nil and c.mates(p,q)==true end
     function S.can(p,q) -- yes or no, and why not
+        if p~=q and S.of[p]~=nil and S.of[p]==S.of[q] then return false,"ЭТО СВОЙ" end -- R146: one's own gang before anything else, an officer among them too
         if c.law and p~=q then local yes,why=c.law(p,q) if yes~=nil then if yes and S.young(p) then p:SetAttribute("Bold",true) end return yes,why end end -- R104: the squad and whoever it hunts
         if S.mates(p,q) then return false,p~=q and "ЭТО СВОЙ" or nil end
         if p:GetAttribute("Peace") then return false,"У ВАС МИРНЫЙ РЕЖИМ" end if q:GetAttribute("Peace") then return false,"ИГРОК В МИРНОМ РЕЖИМЕ" end
@@ -130,15 +131,18 @@ function Gang.server(c)
     function S.strike(p,q,h,damage,from) -- true: it hurt; h: the body of q
         if not h or h.Health<=0 then return false end
         local t=now() local yes,why=S.can(p,q) if not yes then if why and t-(said[p] or -9)>6 then said[p]=t tell(p,"note",why) end return false end
-        S.last[q]={p=p,t=t} S.fight[p]=t S.fight[q]=t c.hurt(q,h,damage*Gang.HURT*(c.weight and c.weight(p,q) or 1),from) return true
+        S.last[q]={p=p,t=t} S.fight[p]=t S.fight[q]=t if c.struck then c.struck(p,q) end c.hurt(q,h,damage*Gang.HURT*(c.weight and c.weight(p,q) or 1),from) return true
     end
     function S.fell(q) -- q died on foot: was it somebody?
         local k=S.last[q] S.last[q]=nil if not k or now()-k.t>12 or not k.p.Parent then return end
-        local p=k.p if c.felled and c.felled(p,q) then return p,0 end
+        local p=k.p local stars=q:GetAttribute("Wanted") or 0
+        if c.felled and c.felled(p,q) then if c.fell then c.fell(p,q,false,true) end return p,0 end
         local seen=S.pairs[p] or {} S.pairs[p]=seen local again=(seen[q.UserId] or -1e9)>now()-300 seen[q.UserId]=now()
         local price=q:GetAttribute("Bounty") or 0 local sum=0
-        if not again then sum=200+price q:SetAttribute("Bounty",nil) p:SetAttribute("Bounty",min(5000,(p:GetAttribute("Bounty") or 0)+300)) c.Economy.add(p,sum,"bounty") if c.event then c.event(p,"duel") end end
-        c.wanted(p,1,"murder") local a,b=S.of[p],S.of[q] all("kill",p.DisplayName,a and a.c,q.DisplayName,b and b.c,price>0 and sum or nil) tell(p,"won",q.DisplayName,sum) return p,sum
+        local head,more=0,0 if c.fell then head,more=c.fell(p,q,again) end if head+more>0 then sum=head+more c.Economy.add(p,sum,"bounty") end -- R146: who has stars has a price, for anybody
+        if not again then local own=200+price sum+=own q:SetAttribute("Bounty",nil) p:SetAttribute("Bounty",min(5000,(p:GetAttribute("Bounty") or 0)+300)) c.Economy.add(p,own,"bounty") if c.event then c.event(p,"duel") end end
+        if stars<2 then c.wanted(p,1,"murder") end -- whoever takes a wanted man off the street has done the city a service
+        local a,b=S.of[p],S.of[q] all("kill",p.DisplayName,a and a.c,q.DisplayName,b and b.c,(price>0 or head>0) and sum or nil) tell(p,"won",q.DisplayName,sum,head) return p,sum
     end
     -- ---------- the districts
     local shown
@@ -261,7 +265,7 @@ function Gang.client(c)
     -- ---------- names over the heads
     local plates={} K.plates=plates
     local function plate(p,ch)
-        local head=ch and ch:FindFirstChild("Head") local n,k,b=p:GetAttribute("GangN"),p:GetAttribute("GangC"),p:GetAttribute("Bounty") or 0
+        local head=ch and ch:FindFirstChild("Head") local n,k,b=p:GetAttribute("GangN"),p:GetAttribute("GangC"),p:GetAttribute("Price") or p:GetAttribute("Bounty") or 0
         local o=plates[p] if o and (o.head~=head or not o.g.Parent) then o.g:Destroy() plates[p]=nil o=nil end
         local show=head and p:GetAttribute("OnFoot") and (n or b>0) if not show then if o then o.g:Destroy() plates[p]=nil end return end
         if not o then
@@ -269,7 +273,7 @@ function Gang.client(c)
             local function row(y,h,s) local t=Instance.new("TextLabel") t.BackgroundTransparency=1 t.Position=UDim2.fromOffset(0,y) t.Size=UDim2.new(1,0,0,h) t.Font=Enum.Font.GothamBlack t.TextSize=s t.TextStrokeTransparency=.35 t.Text="" t.Parent=g return t end
             o={g=g,head=head,a=row(16,17,14),b=row(0,16,13)} g.Parent=player:FindFirstChild("PlayerGui") plates[p]=o
         end
-        local key=tostring(n)..tostring(k)..b if o.key~=key then o.key=key o.a.Text=n and Gang.name(n) or "" o.a.TextColor3=rgb(Gang.color(k)) o.b.Text=b>0 and "НАГРАДА "..cash(b) or "" o.b.TextColor3=rgb(0xFFC24A) end
+        local key=tostring(n)..tostring(k)..b if o.key~=key then o.key=key o.a.Text=n and Gang.name(n) or "" o.a.TextColor3=rgb(Gang.color(k)) o.b.Text=b>0 and "ЗА ГОЛОВУ "..cash(b) or "" o.b.TextColor3=rgb(0xFFC24A) end
     end
     -- ---------- words from the server
     local function hexed(n) return string.format("#%06X",n) end
@@ -289,7 +293,7 @@ function Gang.client(c)
     function on.made(who,n,k) if who~=player.DisplayName then K.row("Новая банда: "..names(Gang.name(n),k)) end end
     function on.ask(who,n,k,id) K.asked={id=id,n=n,c=k,who=who,till=os.clock()+20} K.card() K.stale() end
     function on.kill(a,ka,b,kb,sum) K.row(names(a,ka).."  вывел из боя  "..names(b,kb)..(sum and "   +"..cash(sum) or "")) end
-    function on.won(who,sum) c.say("ВЫ ПОБЕДИЛИ: "..who,sum>0 and "+"..cash(sum) or nil,2.8,0x9BE36C) end
+    function on.won(who,sum,head) c.say("ВЫ ПОБЕДИЛИ: "..who,sum>0 and "+"..cash(sum)..((head or 0)>0 and "  •  НАГРАДА ЗА ГОЛОВУ" or "") or nil,3.2,0x9BE36C) end
     function on.taken(z,n,k) local m=player:GetAttribute("GangN")==n if m then c.say("РАЙОН "..z.." ВАШ","КАССА КОПИТ "..cash(Gang.RATE).." В МИНУТУ",4,Gang.color(k)) c.chime() else K.row("Район "..z..": "..names(Gang.name(n),k)) end end
     function on.lost(z,why,k) c.say("РАЙОН "..z.." ПОТЕРЯН",why=="raid" and "НАЛЁТ НЕ ОТБИЛИ" or nil,3.6,0xFF7A5C) end
     function on.attack(z,n,k) c.say("РАЙОН "..z.." ОТНИМАЮТ",Gang.name(n),4,Gang.color(k)) K.call(z) end

@@ -15,7 +15,10 @@ Swat.WAGE={250,350,500,700,950,1250,1600} -- dollars a minute on duty, by rank
 Swat.TAKE={.65,.62,.59,.56,.52,.48,.44} -- what of a blow reaches an officer
 -- R145: every rank has weapons of its own (lent for the time of duty)
 Swat.KIT={{"taser","smg"},{"taser","rifle"},{"taser","rifle","breach"},{"taser","hk416","breach"},{"taser","hk416","breach","l115"},{"netsix","hk416","breach","l115"},{"netsix","hk416","breach","l115","minimi"}}
-Swat.GAIN={"Сеткомёт и MP5, служебный седан","M4A1, перехватчик, импульс: глушит чужой двигатель","Штурмовой дробовик, внедорожник, шипы, снабжение в любом месте","HK416, броневик BASTION, команда «Патруль»","Снайперская L115A3, команда «Кордон»","Сетевой гранатомёт на 30 метров, спорткар, «Вертолёт»","Пулемёт FN Minimi, команда «Броня»"}
+Swat.GAIN={"Сеткомёт и MP5, служебный седан, возврат 5 % с покупок","M4A1, перехватчик, импульс: глушит чужой двигатель, возврат 7 % с покупок","Штурмовой дробовик, внедорожник, шипы, снабжение в любом месте, возврат 9 % с покупок","HK416, броневик BASTION, команда «Патруль», возврат 11 % с покупок","Снайперская L115A3, команда «Кордон», возврат 13 % с покупок","Сетевой гранатомёт на 30 метров, спорткар, «Вертолёт», возврат 16 % с покупок","Пулемёт FN Minimi, команда «Броня», возврат 20 % с покупок"}
+Swat.OFF={.05,.07,.09,.11,.13,.16,.20} -- R146: what of a purchase comes back to an officer on duty, at most Swat.CAP
+Swat.CAP=25000
+Swat.PAIR,Swat.PAIRED,Swat.SHIFT=170,1.5,10 -- two officers so near to one another earn half as much again; every tenth minute without a sin is worth five
 Swat.DEAL=1.2 -- and what of his own reaches a criminal
 Swat.HOLD=1.2
 Swat.NET=4.6
@@ -107,7 +110,7 @@ function Swat.server(c)
     local SMALL={shots=1,shop_shot=1,taser=1,car=1,rocket=1,police_car=1,runover=1}
     function S.sin(p,why)
         local q=S.on[p] if not q then return true end if SMALL[why] then return false end
-        if why=="civil" then if now()-(q.civil or -99)>4 then q.civil=now() S.xp(p,-10) tell(p,"say","ОСТОРОЖНО: ПРОХОЖИЕ","−10 ОПЫТА") end return false end
+        if why=="civil" then if now()-(q.civil or -99)>4 then q.civil=now() q.shift=0 S.xp(p,-10) tell(p,"say","ОСТОРОЖНО: ПРОХОЖИЕ","−10 ОПЫТА") end return false end
         S.ban(p,3) S.stop(p,"crime") return true
     end
     -- ---------- who may hurt whom. nil: no opinion, the rules of the gangs hold
@@ -306,7 +309,7 @@ function Swat.server(c)
         if t>=eyes then eyes=t+1
             local any=false
             for p,q in pairs(S.on) do if not p.Parent then S.on[p]=nil else any=true
-                kit(p) if t>=q.payAt then q.payAt=t+60 c.Economy.add(p,Swat.WAGE[S.rank(p)],"swat") S.xp(p,6) end
+                kit(p) if t>=q.payAt then q.payAt=t+60 S.wage(p,q) end
                 local g=S.target(p) if not g and #list>0 then local at=c.place(p) local best,bd for _,o in ipairs(list) do if o.x and not o.lost then local d=at and ((o.x-at.X)^2+(o.z-at.Z)^2)^.5 or 0 local score=o.s*400-d if not bd or score>bd then best,bd=o,score end end end if best then S.pick(p,best.u) g=S.target(p) end end
                 tell(p,"eyes",list,g and g.UserId or nil) end end
             if any and c.Guards then
@@ -315,6 +318,15 @@ function Swat.server(c)
             elseif S.call then S.callEnd(false) end
         end
     end
+    -- R146: a minute of duty: the wage of the rank, more of it beside a colleague, and a premium for ten clean minutes
+    function S.wage(p,q)
+        local r=S.rank(p) local sum=Swat.WAGE[r] local at=c.place(p) local pair for o in pairs(S.on) do if o~=p and o.Parent then local w=c.place(o) if w and at and (w-at).Magnitude<Swat.PAIR then pair=o end end end
+        if pair then sum=floor(sum*Swat.PAIRED) if not q.pair then q.pair=true tell(p,"say","НАПАРНИК РЯДОМ: "..pair.DisplayName,"ЖАЛОВАНЬЕ В ПОЛТОРА РАЗА БОЛЬШЕ") end else q.pair=nil end
+        c.Economy.add(p,sum,"swat") S.xp(p,pair and 9 or 6) q.shift=(q.shift or 0)+1
+        if q.shift>=Swat.SHIFT then q.shift=0 local more=Swat.WAGE[r]*5 c.Economy.add(p,more,"swat") S.xp(p,40) tell(p,"say","ЧИСТАЯ СМЕНА: ДЕСЯТЬ МИНУТ","ПРЕМИЯ +"..cash(more).."  •  +40 ОПЫТА") end
+        return sum
+    end
+    function S.rebate(p,price) if not S.on[p] or type(price)~="number" or price<=0 then return 0 end return min(Swat.CAP,floor(price*Swat.OFF[S.rank(p)])) end
     function S.gone(p) S.free(p,true) S.on[p]=nil S.holds[p]=nil end
     function S.escape(p,by,left) squad("breakout",p.DisplayName,by and by.DisplayName) end
     -- ---------- what the devices ask

@@ -52,6 +52,8 @@ end
 function Arms.arc(origin,v,drop,t) return origin+v*t-V3(0,drop*t*t/2,0) end
 -- The kick of shot n of a burst: up first, then flatter with a slow, learnable drift to the sides.
 function Arms.recoil(kick,n) return kick*(n<=3 and 1 or n<=8 and .72 or .42),kick*.55*sin(n*.85+.6)*(n>2 and 1 or .3) end
+Arms.SLIDE={.72,34} -- R146: seconds, and the speed it begins with
+function Arms.slide(u) return Arms.CROUCH+(Arms.SLIDE[2]-Arms.CROUCH)*(1-clamp(u,0,1)^1.7) end
 function Arms.client(c)
 local Guns=c.Guns
 local G,R,ui,player,input,street,flow=c.G,c.R,c.ui,c.player,c.input,c.street,c.flow
@@ -169,6 +171,7 @@ local function oneShot(id,at,volume,speed,far)
     if s.IsLoaded then s.TimePosition=0 s:Play() else s.Loaded:Once(function() s:Play() end) end
 end
 street.oneShot=oneShot
+A.oneShot=oneShot
 local function own(id,volume,speed) local _,r=character() if r then oneShot(id,r.Position,volume,speed,120) end end
 -- ===================================================================== effects, all from small pools
 local bag=Instance.new("Folder") bag.Name="NYDFx" bag.Parent=workspace
@@ -926,6 +929,7 @@ if remote then remote.OnClientEvent:Connect(function(op,uid,origin,hitPos,hit,st
         local params if mine then params=RaycastParams.new() params.FilterDescendantsInstances=player.Character and {player.Character,ny,bag,G.ride and G.ride.body or bag} or {ny,bag} end
         local best=0
         for i,entry in ipairs(hitPos) do
+            if mine and entry[5] and G.fight then G.fight.number(entry[1],entry[5],tonumber(entry[3]) or 1) elseif not mine and G.fight and (i==1 or i==4) then G.fight.passed(origin,entry[1],uid) end -- R146
             if mine then street.confirm(origin,entry[1],entry[2],i>1,hit,params,struck,true,entry[4]) best=max(best,entry[3]==true and 1 or tonumber(entry[3]) or 0)
             elseif i==1 or (G.quality>=3 and dist<170) then
                 if i==1 then report(struck,origin,hit) if dist<260 then muzzleFlash(origin,false) end end
@@ -1118,8 +1122,11 @@ function A.crouch(on)
     if on==nil then on=not S.crouch end
     if on and closed() then return end
     if S.crouch==on then return end
-    S.crouch=on if on then S.sprint=false end
-    if remote then remote:FireServer("stance",on) end
+    -- R146: down out of a run is a slide: some steps at full speed close to the ground, the weapon stays in the hands
+    local now=os.clock() local slide=on and (S.sprint or S.speed>21) and now>(S.slideNext or 0) and street.on
+    if slide then S.slide=now+Arms.SLIDE[1] S.slideNext=now+1.5 S.raise=max(S.raise,now+.08) own(132176641904643,.35,.62) if G.shake then S.fovKick=min(3,S.fovKick+1.4) end end
+    S.crouch=on if on then S.sprint=false else S.slide=nil end
+    if remote then remote:FireServer("stance",on,slide or nil) end
 end
 input.TouchStarted:Connect(function(io,processed)
     A.setMode("touch")
@@ -1336,13 +1343,14 @@ local function bend(m,key,list,target,dt)
         e.from=from e.wrote=CA(e.a*q.k,0,e.roll*q.k)*from j.Transform=e.wrote e.wrote=j.Transform
     end end
 end
+local SLIDE={{"LowerTorso","Root",.5},{"LeftUpperLeg","LeftHip",1.12},{"RightUpperLeg","RightHip",.45},{"LeftLowerLeg","LeftKnee",-.12},{"RightLowerLeg","RightKnee",-1.75}}
 local UP={{"LeftUpperArm","LeftShoulder",2.67,-.28},{"RightUpperArm","RightShoulder",2.67,.28}}
 local CASH={{"LeftUpperArm","LeftShoulder",1.35,-.15},{"RightUpperArm","RightShoulder",1.35,.15}}
 local POINT={{"RightUpperArm","RightShoulder",1.52,0}}
 function A.gestures(dt)
     local ch=player.Character
-    if ch then bend(ch,"legs",LEGS,S.crouch and street.on and 1 or 0,dt) end
-    for _,p in ipairs(Players:GetPlayers()) do if p~=player and p.Character then bend(p.Character,"legs",LEGS,p:GetAttribute("Crouch") and 1 or 0,dt) end end
+    local slid=S.slide~=nil and street.on if ch then bend(ch,"legs",LEGS,S.crouch and street.on and not slid and 1 or 0,dt) bend(ch,"slide",SLIDE,slid and 1 or 0,dt) end
+    for _,p in ipairs(Players:GetPlayers()) do if p~=player and p.Character then local s=p:GetAttribute("Slide") bend(p.Character,"legs",LEGS,p:GetAttribute("Crouch") and not s and 1 or 0,dt) bend(p.Character,"slide",SLIDE,s and 1 or 0,dt) end end
     for _,m in ipairs(A.enemies or MELEE) do
         if m.Parent then
             local h=m:GetAttribute("Hands") or 0
@@ -1490,6 +1498,7 @@ function A.robTick()
     if G.start and G.start.on() then local at=street.on and pos or c.car() if at then local a1,a2,far_,at_,part,col=G.start.goal(at) if a1 then mine=true line(a1,a2,far_,at_,part,col) end end end -- R105
     if G.swat and G.swat.busy() and not (G.start and G.start.on()) then local at=street.on and pos or c.car() if at and (mine==nil or G.swat.fear) then local a1,a2,far_,at_,part,col=G.swat.goal(at) if a1 then mine=true line(a1,a2,far_,at_,part,col) end end end -- R104
     if G.gold and mine==nil and (workspace:GetAttribute("NYDGold") or workspace:GetAttribute("NYDGoldAt")) then local at=street.on and pos or c.car() if at then local a1,a2,far_,at_,part,col=G.gold.goal(at) if a1 then mine=true line(a1,a2,far_,at_,part,col) end end end -- R105
+    if mine==nil and G.fight and G.fight.drop() then local at=street.on and pos or c.car() if at then local a1,a2,far_,at_,part,col=G.fight.goal(at) if a1 then mine=true line(a1,a2,far_,at_,part,col) end end end -- R146: the crate on a parachute
     if mine==nil and G.gangs and pos and street.on then local a1,a2,far_,at_,part,col=G.gangs.goal(pos) if a1 then mine=true line(a1,a2,far_,at_,part,col) end end -- R90: the district one stands in
     if G.firstNight and G.firstNight.stage and pos then local a1,a2,far_,at_,part,col=G.firstNight.goal(pos) if a1 then mine=true line(a1,a2,far_,at_,part,col) end end -- R139
     if mine==nil and not here and G.ten and G.ten.on() and not (G.life and (G.life.race or G.life.job)) then local at=street.on and pos or c.car() if at then local a1,a2,far_,at_,part,col=G.ten.goal(at) if a1 then mine=true line(a1,a2,far_,at_,part,col) end end end -- R138
@@ -1597,7 +1606,7 @@ function A.tick(dt,outside)
     fxTick(dt) A.layout()
     for _,f in pairs(A.air) do f.step(dt) end
     A.laser(outside and A.held() or nil)
-    if now>(A.slowAt or 0) then A.slowAt=now+.1 if street.on or job.sum or G.start and G.start.on() or G.swat and G.swat.busy() or G.ten and G.ten.on() or workspace:GetAttribute("NYDGold") or workspace:GetAttribute("NYDGoldAt") then A.robTick() elseif goal.Visible then line(nil) end if street.on then A.manyAt=(A.manyAt or 0)+1 if A.manyAt%2==0 then lookUp() end if not A.jumpDone and A.mode=="touch" then pcall(jumpSkin) if A.manyAt%20==0 then A.jumpDone=true end end end end
+    if now>(A.slowAt or 0) then A.slowAt=now+.1 if street.on or job.sum or G.start and G.start.on() or G.swat and G.swat.busy() or G.ten and G.ten.on() or G.fight and G.fight.drop() or workspace:GetAttribute("NYDGold") or workspace:GetAttribute("NYDGoldAt") then A.robTick() elseif goal.Visible then line(nil) end if street.on then A.manyAt=(A.manyAt or 0)+1 if A.manyAt%2==0 then lookUp() end if not A.jumpDone and A.mode=="touch" then pcall(jumpSkin) if A.manyAt%20==0 then A.jumpDone=true end end end end
     starsTick(now)
     local ch,hrp,hum=character()
     local held=outside and A.held() or nil
@@ -1620,7 +1629,10 @@ function A.tick(dt,outside)
     S.sprint=outside and moving and far and not street.aiming and not street.firing and not street.mouseFire and now>(S.noSprint or 0) or false
     if S.sprint and S.crouch then A.crouch(false) end
     if S.crouch and (hum.Jump or not outside) then A.crouch(false) end
+    if S.slide and (now>S.slide or not moving) then S.slide=nil end
     local want=S.crouch and Arms.CROUCH or S.sprint and Arms.SPRINT or held and (S.ads>.5 and Arms.AIM or Arms.RUN) or Arms.WALK
+    if S.slide then want=Arms.slide(1-(S.slide-now)/Arms.SLIDE[1]) end
+    if (player:GetAttribute("Dazed") or 0)>clockS() then want*=.22 end -- R146: just dragged out of a car
     if G.swat then if G.swat.netted() then want=0 elseif G.swat.on() then want*=1.08 end end -- R104: the squad runs a little faster
     if player:GetAttribute("Carry") then want=min(want,10.5) end -- R108: a safe in his arms
     if abs(hum.WalkSpeed-want)>.05 then hum.WalkSpeed=want end

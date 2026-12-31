@@ -58,6 +58,7 @@ function Cops.contact(a,t,stars,onFoot,visible,distance,stopped,calm)
     a.since=a.since or t
     return t-a.since>=(onFoot and 2 or 3)
 end
+function Cops.door(stars) return stars>=4 and 1.5 or stars>=2 and 1.9 or 2.4 end -- seconds an officer needs at the door
 function Cops.dispatch(s,stamp,t)
     if stamp and stamp>(s.stamp or 0) then
         s.stamp=stamp s.arrived=true
@@ -235,14 +236,14 @@ function Cops.start(store)
     end)
     view.Parent=store
     local wanted=storage:WaitForChild("NYD_Wanted")
-    local function signal(op,p)
-        local ok,err=pcall(wanted.Invoke,wanted,op,p)
-        if not ok then warn("Patrol",err) end
+    local function signal(op,p,a)
+        local ok,err=pcall(wanted.Invoke,wanted,op,p,a)
+        if not ok then warn("Patrol",err) end return ok and err
     end
     local function cleanup(p)
         for _,a in ipairs(squads[p] or {}) do if a.h.Health>0 then a.m:Destroy() end end
         if squads[p] then clearCars(squads[p]) end
-        squads[p]=nil camera[p]=nil
+        squads[p]=nil camera[p]=nil if p.Parent and p:GetAttribute("Pulling") then p:SetAttribute("Pulling",nil) end
         if p.Parent then p:SetAttribute("PatrolAt",nil) end
     end
     players.PlayerRemoving:Connect(cleanup)
@@ -452,6 +453,16 @@ function Cops.start(store)
             local close=false for _,a in ipairs(s) do if (a.r.Position-target).Magnitude<9 then close=true end end
             if not close then calm=false end
         end
+        -- R146: a car that stands is no shelter: the nearest officer goes to the door, opens it and pulls the driver out (Cops.door, the time)
+        local door=s.pull
+        if foot or stale or not s.park or not s.still or t-s.still<.7 or p:GetAttribute("Swat") or (p:GetAttribute("Plated") or 0)>=3 then
+            if door then if door.at and not foot and door.a and door.a.h.Health>0 then door.a.flinch=t+1.1 end s.pull=nil door=nil s.pullAfter=t+1 end
+        elseif not door and t>(s.pullAfter or 0) then
+            local best for _,a in ipairs(s) do local d=(a.r.Position-target).Magnitude if a.h.Health>30 and not a.leaving and d<42 and (a.m:GetAttribute("Tased") or 0)<t and (not best or d<best) then best=d door={a=a,t=t} end end
+            if door then door.side=s.park.CFrame:PointToObjectSpace(door.a.r.Position).X>0 and 1 or -1 end s.pull=door
+        elseif door and (door.a.h.Health<=0 or not door.a.m.Parent or t-door.t>14 or (door.a.m:GetAttribute("Tased") or 0)>t) then s.pull=nil door=nil s.pullAfter=t+1.5 end
+        if _G.NYDDoorTrace then _G.NYDDoorTrace(p,s,door,foot,stale,t) end -- for the engine tests
+        do local n=door and door.at and door.at+workspace:GetServerTimeNow()-t or nil local was=p:GetAttribute("Pulling") if (was==nil)~=(n==nil) then p:SetAttribute("Pulling",n) end end
         local tier=Force.tier(stars)
         local hot=0 for _,a in ipairs(s) do if a.eyes and t-a.eyes<.7 then hot+=1 end end s.hot=hot
         local shoot=tier.gun and not (foot and hands and tier.mercy)
@@ -503,7 +514,16 @@ function Cops.start(store)
             a.m.Sidearm.Transparency=armed and not a.kit and 0 or 1
             if a.arm and not pcall(function() a.arm.C0=a.rest*CFrame.Angles(flinch and -.58 or armed and visible and t>=(a.reload or 0) and 1.51 or 0,0,0) end) then a.arm=nil end
             if visible and dist<60 then shout(a,stars) end
-            if Cops.contact(a,t,stars,foot,visible,dist,s.still and t-s.still>.6,calm) then
+            if door and door.a==a then
+                local spot=s.park.CFrame*V(door.side*6.6,1,-.6) local gap=((spot.X-a.r.Position.X)^2+(spot.Z-a.r.Position.Z)^2)^.5
+                a.since=nil a.burst=0 a.fire=t+.5 a.h.AutoRotate=true a.h.WalkSpeed=flinch and 3 or 18 if a.face then a.face.Enabled=false end
+                if gap<4.2 then
+                    door.at=door.at or t a.h:MoveTo(a.r.Position) if a.arm and not pcall(function() a.arm.C0=a.rest*CFrame.Angles(1.35,0,0) end) then a.arm=nil end
+                    if t-door.at>=Cops.door(stars) then s.pull=nil s.pullAfter=t+6 p:SetAttribute("Pulling",nil) if signal("pull",p,door.side)==true then s.still=nil s.quiet=nil for _,b in ipairs(s) do b.fire=math.max(b.fire,t+(stars>=4 and 1.1 or 2)) b.since=nil end return elseif calm then cleanup(p) signal("bust",p) return end end
+                else door.at=nil pursue(a,spot,t,filter,s) end
+                continue
+            end
+            if foot and Cops.contact(a,t,stars,foot,visible,dist,s.still and t-s.still>.6,calm) then
                 cleanup(p) signal("bust",p) return
             end
             local goal=target
