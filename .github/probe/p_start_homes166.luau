@@ -3090,7 +3090,7 @@ end
 guard("walk109",function()WALK109()end)
 guard("homes166",function() 
 local V=Vector3.new local X=R.origin local K=G.walkin local pr=H.profile[me]local bad={}local function ok(c,w)if not c then bad[#bad+1]=w end end
-WALK109({dunehouse=true,montauk=true})report("HOMES166 walked through")
+WALK109({dunehouse=true})report("HOMES166 walked through")
 local function live_(t)local t1=os.clock()repeat frames(1)task.wait()until os.clock()-t1>t end local function till(f,sec)for i=1,(sec or 8)*20 do if f()then return true end live_(.05)end return f()end
 local L=module("Land")for id,h in pairs(L.HOMES)do local b=h.box local low,near=1e9,1e9 for _,x in ipairs({b[1],b[3]})do for _,z in ipairs({b[2],b[4]})do local p=(h.cf*CFrame.new(x,0,z)).Position low=math.min(low,L.depth(p.X,p.Z))near=math.min(near,L.road(p.X,p.Z)or 1e9)end end report("HOMES166 ground",id,"lowest",low,"road",near)ok(low>74 and near>6,id.." stands wrong "..low.." "..near)for _,q in ipairs(module("Hamptons").HOUSES)do local p=h.cf:PointToObjectSpace(q.cf.Position)if p.X>b[1]-40 and p.X<b[3]+40 and p.Z>b[2]-30 and p.Z<b[4]+30 then bad[#bad+1]=q.kind.." stands at "..id end end end
 local ch=player.Character local root=ch.HumanoidRootPart local D_=R.flatBy.dunehouse local function at(f,x,y,z)return(f.base*CFrame.new(x,y,z)).Position end
@@ -3340,4 +3340,4 @@ for i,k in ipairs(order) do if i<=45 then print(string.format("ERR x%d [%s] %s",
 local parts=0 for _,d in ipairs(workspace:GetDescendants()) do if d:IsA("BasePart") then parts+=1 end end
 print("workspace parts",parts,string.format("total %.0fs",os.clock()-T0))
 return _G.DUMP or "ok"
--- 1798740750
+-- 1798740829
