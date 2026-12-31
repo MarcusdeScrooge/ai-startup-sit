@@ -3,7 +3,7 @@
 -- recordings (BigSoundBank, CC0) and a computed jet, night and room. A line is found by its text: whoever changes the text has to have it spoken again.
 local Voice={}
 --DATA (tools/sound/voices.py)
-Voice.BANKS={94625016812003} Voice.PLACES=130290909802551
+Voice.BANKS={94625016812003,82161795040026} Voice.PLACES=130290909802551 Voice.SCORE=88067214345556 -- R163: a second bank with music and single blows (tools/sound/score163.py)
 Voice.T={ -- bank, begin, length
     ["Шесть лет. А сумка всё та же."]={1,0.000,2.595},
     ["Поехали. Город сам себя не покажет."]={1,2.775,2.613},
@@ -80,6 +80,59 @@ Voice.T={ -- bank, begin, length
     ["Окна выходят на парк. Поливай цветы."]={1,243.103,3.342},
     ["Это он. Король. Другого звонка не будет."]={1,246.625,3.608},
     ["Ночью идём к Воссу, через крышу. Без тебя не начнём."]={1,250.413,4.185},
+    ["Красивое место. Шесть охранников, лазеры, стальные двери."]={2,0.000,4.784},
+    ["Солнце инков. Восемь килограммов золота."]={2,4.964,3.357},
+    ["Завтра утром его увезут из города."]={2,8.501,2.570},
+    ["Значит, у нас есть одна ночь."]={2,11.251,1.909},
+    ["И как войдём? Через кассу?"]={2,13.339,2.910},
+    ["Через крышу. Там стекло."]={2,16.429,2.299},
+    ["А лазеры? Я не танцую."]={2,18.908,2.205},
+    ["Лазерам нужен свет. Угоните фургон электриков и погасите квартал."]={2,21.293,5.244},
+    ["Только красиво. Музей всё-таки."]={2,26.717,3.358},
+    ["Фургон стоит в порту. Люди рядом с ним вам не обрадуются."]={2,30.255,3.931},
+    ["Ключи в замке. Повезло."]={2,34.366,2.634},
+    ["Три щита вокруг музея. Успейте, пока не включился резерв."]={2,37.180,3.981},
+    ["Первый готов."]={2,41.341,0.832},
+    ["Второй. Остался один."]={2,42.353,1.975},
+    ["Резерв включился. Всё сначала."]={2,44.508,2.806},
+    ["Смотри. Целый квартал, одним рубильником."]={2,47.493,3.898},
+    ["Света нет. Работаем тихо."]={2,51.572,2.225},
+    ["Высоко."]={2,53.977,1.008},
+    ["Зато вид какой."]={2,55.165,1.162},
+    ["Внизу трое с фонарями. Держитесь у них за спиной."]={2,56.508,3.445},
+    ["Заметили! Работаем!"]={2,60.132,2.670},
+    ["Вот оно. Режьте стекло, только медленно."]={2,62.982,3.477},
+    ["Закрыть все двери! Никого не выпускать!"]={2,66.639,2.560},
+    ["Вот теперь точно через кассу."]={2,69.379,1.670},
+    ["Выход закрыт. Идём кругом, через западные залы!"]={2,71.230,4.656},
+    ["Я у заднего входа. Двигатель работает."]={2,76.065,3.039},
+    ["Картины тоже берём. Раз уж пришли."]={2,79.285,2.852},
+    ["Садитесь. Весь город уже едет сюда."]={2,82.316,3.155},
+    ["Сбрось хвост и вези его в порт."]={2,85.651,2.086},
+    ["Двадцать лет я смотрела на него через стекло."]={2,87.917,2.877},
+    ["Тяжёлое. Мне нравится."]={2,90.974,2.551},
+    ["Завтра об этом напишут все газеты. А про вас ни слова."]={2,93.706,4.473},
+    ["Башня, борт четыреста семь, захожу на посадку."]={2,98.359,3.040},
+    ["Борт четыреста семь. Каждую пятницу он вывозит золото трёх банков."]={2,101.579,5.407},
+    ["На земле его стережёт рота. В воздухе никто."]={2,107.166,3.368},
+    ["Мы что, полетим?"]={2,110.713,0.869},
+    ["Нет. Вы поедете. Прямо в самолёт."]={2,111.762,3.172},
+    ["Генерал, вы мне уже нравитесь."]={2,115.114,2.542},
+    ["Ангар на краю поля. Уберите охрану и заберите пульт от рампы."]={2,117.836,5.055},
+    ["Пульт у меня. А самолёт уже выруливает!"]={2,123.071,2.891},
+    ["Полоса короткая. Минута, и он уйдёт."]={2,126.142,4.077},
+    ["Открываю рампу!"]={2,130.399,1.170},
+    ["Держись за хвостом! Ближе!"]={2,131.749,2.467},
+    ["Давай! Прямо внутрь!"]={2,134.396,2.635},
+    ["Тормози! Тормози!"]={2,137.212,1.853},
+    ["Мы в самолёте. На машине. В самолёте!"]={2,139.244,3.838},
+    ["Посторонние на борту! Охрана, в хвост!"]={2,143.263,2.403},
+    ["Берите золото. Больше трёх ящиков не унесёте."]={2,145.846,3.735},
+    ["Парашюты на стене. Город прямо под вами."]={2,149.761,3.382},
+    ["Я говорил, что боюсь высоты?"]={2,153.324,2.812},
+    ["Поздно!"]={2,156.316,0.505},
+    ["Тридцать лет службы, и ни разу так красиво."]={2,157.001,3.249},
+    ["Самолёт сел вовремя. Просто пустой."]={2,160.430,3.099},
 }
 Voice.AMB={ -- begin, length, loudness
     jet={0.000,20.000,0.50},
@@ -98,7 +151,10 @@ Voice.AMB={ -- begin, length, loudness
     dread={266.500,32.000,0.42},
     warm={299.000,32.000,0.42},
     ride={331.500,32.000,0.36},
+    heist={0.000,32.000,0.46,2},
+    sky={32.500,32.000,0.46,2},
 }
+Voice.HITS={boom={65.000,3.400,0.80},whoosh={68.600,1.100,0.55},fall={69.900,1.600,0.55},tick={71.700,0.120,0.50}}
 --END DATA
 local min,max=math.min,math.max
 function Voice.long(text) local q=Voice.T[text] return q and q[3] or 0 end
@@ -136,12 +192,16 @@ function Voice.client(c)
     local slots={}
     local function off(s,sec) tween:Create(s,TweenInfo.new(sec),{Volume=0}):Play() game:GetService("Debris"):AddItem(s,sec+.1) end
     local function lay(slot,name,sec)
-        local was=slots[slot] if (was and was.name)==name then return end if was then off(was.s,sec or .8) slots[slot]=nil end local q=name and Voice.AMB[name] if not q or Voice.PLACES<=0 then return end
-        local s=make(Voice.PLACES,"Place") s.Looped=true slots[slot]={s=s,v=q[3],name=name}
+        local was=slots[slot] if (was and was.name)==name then return end if was then off(was.s,sec or .8) slots[slot]=nil end local q=name and Voice.AMB[name] local bank=q and (q[4]==2 and Voice.SCORE or Voice.PLACES) if not q or bank<=0 then return end
+        local s=make(bank,"Place") s.Looped=true slots[slot]={s=s,v=q[3],name=name}
         local function go() if not s.Parent then return end cut(s,q[1],q[2],true) s:Play() end if s.IsLoaded then go() else s.Loaded:Once(go) end
     end
     function K.amb(name,sec) lay("place",name,sec) end
     function K.score(name,sec) lay("score",name,sec or 2) end -- a low chord under it all
+    function K.hit(name,vol,rate) -- R163: a single blow or sweep at a cut
+        local q=Voice.HITS[name] if not q or Voice.SCORE<=0 or c.muted() then return end local s=make(Voice.SCORE,"Hit") s.Volume=q[3]*(vol or 1) s.PlaybackSpeed=rate or 1
+        local function go() if not s.Parent then return end cut(s,q[1],q[2]) s:Play() game:GetService("Debris"):AddItem(s,q[2]/s.PlaybackSpeed+.3) end if s.IsLoaded then go() else s.Loaded:Once(go) game:GetService("Debris"):AddItem(s,6) end return q[2]
+    end
     function K.quiet() K.hush() K.amb(nil,1.4) K.score(nil,1.8) end
     K.slots=slots
     function K.tick(dt)
@@ -149,6 +209,7 @@ function Voice.client(c)
         for _,q in pairs(slots) do do q.s.Volume+=(q.v*K.duck*m-q.s.Volume)*min(1,dt*3) end end
     end
     game:GetService("RunService").Heartbeat:Connect(function(dt) K.tick(min(dt,.1)) end)
+    if Voice.SCORE>0 then make(Voice.SCORE,"Score") end -- there before the first cut
     task.spawn(function() pcall(function() game:GetService("ContentProvider"):PreloadAsync(folder:GetChildren()) end) end)
     return K
 end

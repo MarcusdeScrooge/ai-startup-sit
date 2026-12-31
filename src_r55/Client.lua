@@ -1228,7 +1228,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-18) versionTag.TextSize=9 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R162" versionTag.Parent=hud
+versionTag.Text="NYD R163" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -2085,7 +2085,7 @@ local function render(delta)
     if G.trade then G.safe("trade",G.trade.tick,math.min(delta,.1)) end
     if G.gangs then G.safe("gangs",G.gangs.tick,math.min(delta,.1)) end
     if G.swat then G.safe("swat",G.swat.tick,math.min(delta,.1)) end if G.jail then G.safe("jail",G.jail.tick,camera.CFrame.Position,math.min(delta,.1)) end
-    if G.start then G.safe("start",G.start.tick,math.min(delta,.1)) end if G.ten then G.safe("ten",G.ten.tick,math.min(delta,.1)) end if G.firstNight then G.safe("night",G.firstNight.tick,math.min(delta,.1)) end
+    if G.start then G.safe("start",G.start.tick,math.min(delta,.1)) end if G.ten then G.safe("ten",G.ten.tick,math.min(delta,.1)) end if G.firstNight then G.safe("night",G.firstNight.tick,math.min(delta,.1)) end if G.caper then G.safe("caper",G.caper.tick,math.min(delta,.1)) end
     if G.market then G.safe("market",G.market.tick,math.min(delta,.1)) end
     if G.cannon then G.safe("cannon",G.cannon.tick,math.min(delta,.1)) end
     G.around(walker,delta,false)
@@ -2433,6 +2433,7 @@ do local ok,res=pcall(function() return module("Gang").client({G=G,R=R,player=pl
     say=function(a,b,s,k) if street.on then arms.say(a,b,s,k) else ui:message(b and a.."  •  "..b or a,s or 3,os.clock()) end end}) end) if ok then G.gangs=res else warn("[NYD] gangs: "..tostring(res)) end end
 -- R104: the squad that hunts players, and the prison
 function G.ask2(o,done) -- o: name,title,sub,yes,no,sec
+    if o.name=="NYDMeetAsk" and player:GetAttribute("Caper") then if done then done(false) end return end -- R163: no invitations in the middle of a robbery
     local gui=player:WaitForChild("PlayerGui") local old=gui:FindFirstChild(o.name) if old then old:Destroy() end
     local s=Instance.new("ScreenGui") s.Name=o.name s.ResetOnSpawn=false s.DisplayOrder=57 s.IgnoreGuiInset=true s.Parent=gui
     local vp=camera.ViewportSize local k=math.clamp(math.min(vp.X/900,vp.Y/520),.62,1.2) if vp.X<vp.Y then k=math.clamp(vp.X/460,.62,1.2) end
@@ -2479,6 +2480,9 @@ do local ok,res=pcall(function() return module("Pay").client({player=player,stor
 do local ok,res=pcall(function() return module("Atm").client({G=G,R=R,store=root,player=player,sound=function(at,how) mix.crash(how=="ram" and "h" or "l",.8,1.05,at) mix.crash("d",.5,1.1,at) end}) end) if ok then G.atm=res else warn("[NYD] cash machines: "..tostring(res)) end end
 do local ok,res=pcall(function() return module("Night").client({G=G,R=R,player=player,street=street,store=root,ui=ui,input=input,Force=module("Force"),Motors=Motors,light=light,say=function(a,b,s,k) if street.on then arms.say(a,b,s,k) else ui:message(b and a.."  •  "..b or a,s or 3,now) end end,chime=function() mix:chime() end,
     veil=function(on,t,s) if G.estate then G.estate.veil(on,t,s) end end,glass=function(at) mix.crash("g",1,1,at) mix.crash("d",.7,1.15,at) end}) end) if ok then G.firstNight=res else warn("[NYD] the first night: "..tostring(res)) end end -- R139
+G.voiceLong=module("Voice").long
+do local ok,res=pcall(function() return module("Caper").client({G=G,R=R,Rooms=module("Rooms"),player=player,street=street,store=root,input=input,Force=module("Force"),Crew=module("Crew"),Scenes=module("Scenes"),light=light,car=function() return v end,say=function(a,b,s,k) if street.on then arms.say(a,b,s,k) else ui:message(b and a.."  •  "..b or a,s or 3,now) end end,chime=function() mix:chime() end,go=function(q) if G.life then pcall(G.life.go,q,q~=nil) end end,
+    veil=function(on,t,s) if G.estate then G.estate.veil(on,t,s) end end,noise=function(_,at) mix.crash("g",.8,1.1,at) end}) end) if ok then G.caper=res else warn("[NYD] the big jobs: "..tostring(res)) end end -- R163
 do local ok,res=pcall(function() return module("Ten").client({ask=G.ask2,G=G,R=R,palette=palette,player=player,street=street,ui=ui,store=root,Motors=Motors,spots=module("Life").spots(R),say=function(a,b,s,k) if street.on then arms.say(a,b,s,k) else ui:message(b and a.."  •  "..b or a,s or 3,now) end end,chime=function() mix:chime() end,go=function(q) if G.life then pcall(G.life.go,q,q~=nil) end end,
     where=function() local _,r=character() return street.on and r and r.Position or v and Vector3.new(v.x,v.y or 0,v.z) or Vector3.new(R.origin,0,0) end,slow=function() return v~=nil and math.abs(v.speed)<6 end,draw=function() if G.career and G.career.tenDraw then G.career.tenDraw() end end}) end) if ok then G.ten=res else warn("[NYD] the ten: "..tostring(res)) end end
 do local ok,res=pcall(function() return module("Start").client({veil=function(on,t,s) if G.estate then G.estate.veil(on,t,s) end end,G=G,R=R,player=player,street=street,ui=ui,store=root,input=input,say=function(a,b,s,k) if street.on then arms.say(a,b,s,k) else ui:message(b and a.."  •  "..b or a,s or 3,now) end end,chime=function() mix:chime() end,go=function(q) if G.life then pcall(G.life.go,q,q~=nil) end end,ask=G.ask2,

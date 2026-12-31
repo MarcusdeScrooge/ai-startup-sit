@@ -213,6 +213,8 @@ function Skies.new(G,player)
                 grade.TintColor=Color3.new(1,1,1) grade.Contrast=0 grade.Saturation=0 grade.Brightness=0 glow.Intensity=min(t.bloom,.35) glow.Threshold=1.5
             end
         end
+        if F and F.stage and not room then local q=F.stage -- R163: the light of a scene: what the film sets by hand
+            for k,x in pairs(q) do if k~="exp" then lighting[k]=x end end if q.exp then lighting.ExposureCompensation=q.exp end end
         -- R58: no neon night any more: lamps, warm windows and head lamps make the evening; streets shine only after rain.
         local lamps=h>=17.72 or h<6.15
         local mode=(h>=19.55 or h<5.35) and 8 or (h>=17.6 and 7) or (h<6.15 and 3) or (h<10 and 4) or (h<16.6 and 2) or 1

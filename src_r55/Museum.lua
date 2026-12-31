@@ -11,7 +11,8 @@ P.LAND={1360,-640,1700,-130}
 P.HOUSE=C(1453,.16,-500)*A(0,pi*1.5,0) -- its steps look west, to the park
 do local h=P.set("museum",1453,-500,3) h.cf=P.HOUSE h=P.set("museum_in",1453,-500,3) h.cf=P.HOUSE end
 P.FY=3.4 -- the floor
-P.ITEMS={{id="a",name="«РАССВЕТ НАД ХОЛМАМИ»",pay=5000,at=V(-109.8,12.2,18),turn=pi/2,hold=1.2},{id="b",name="«ОРАНЖЕВЫЙ ПАРУС»",pay=9000,at=V(-109.8,12.2,-36),turn=pi/2,hold=1.2},{id="c",name="ЗВЕЗДА ГУДЗОНА",pay=18000,at=V(0,9.7,-38),turn=0,hold=1.8}}
+P.ITEMS={{id="a",name="«РАССВЕТ НАД ХОЛМАМИ»",pay=5000,at=V(-109.8,12.2,18),turn=pi/2,hold=1.2},{id="b",name="«ОРАНЖЕВЫЙ ПАРУС»",pay=9000,at=V(-109.8,12.2,-36),turn=pi/2,hold=1.2},{id="c",name="ЗВЕЗДА ГУДЗОНА",pay=18000,at=V(0,9.7,-38),turn=0,hold=1.8},
+    {id="d",name="«ДВЕ СЕСТРЫ»",pay=7000,at=V(-70,11.8,-9.1),turn=0,hold=1.2,cover={12,8}},{id="e",name="«ТИХИЙ ДОМ»",pay=6000,at=V(-62,11.8,-59.9),turn=0,hold=1.2,cover={11,8.4}},{id="f",name="«КРАСНЫЙ СТОЛ»",pay=10000,at=V(24,11.8,-59.9),turn=0,hold=1.4,cover={9,8.4}},{id="g",name="«ЗИМНИЙ МОСТ»",pay=6000,at=V(-84,11.8,41.9),turn=pi,hold=1.2,cover={9,9}}} -- R163: four more of the dark halls; where they hung one sees the bare board
 P.IMAGES={a=79517796551077,b=114868749324895}
 P.BACK,P.RING=600,28 -- seconds until a thing hangs there again; how long the alarm rings
 -- ---- the beams. local frame of the house, y above the floor. on: burns now, warn: is about to
@@ -36,8 +37,8 @@ local buyer function P.buyer() if not buyer then local Ri=require(script.Parent:
 function P.deck(emit) -- kinds: Lawn, Path (flat), House
     emit("Lawn",C(1448,-.74,-340),V(146,2,84)) emit("Path",C(1448,-.72,-340),V(146,2,9)) emit("Path",C(1448,-.725,-340),V(9,2,84)) emit("Lawn",C(1552,-.745,-470),V(66,2,280)) Quarter.solids(P,emit)
 end
-function P.pack(back,ring) return string.format("%.1f;%.1f;%.1f;%.1f",back.a or 0,back.b or 0,back.c or 0,ring or 0) end
-function P.read(s) if type(s)~="string" then return {a=0,b=0,c=0},0 end local a,b,c,r=s:match("^([%d%.]+);([%d%.]+);([%d%.]+);([%d%.]+)$") return {a=tonumber(a) or 0,b=tonumber(b) or 0,c=tonumber(c) or 0},tonumber(r) or 0 end
+function P.pack(back,ring) local t={} for i,q in ipairs(P.ITEMS) do t[i]=string.format("%.1f",back[q.id] or 0) end t[#t+1]=string.format("%.1f",ring or 0) return table.concat(t,";") end
+function P.read(s) local o,k={},{} for x in string.gmatch(type(s)=="string" and s or "","[%d%.]+") do k[#k+1]=tonumber(x) or 0 end local whole=#k==#P.ITEMS+1 for i,q in ipairs(P.ITEMS) do o[q.id]=whole and k[i] or 0 end return o,whole and k[#k] or 0 end
 -- ================================================================================================ the server
 -- c: R,store,players(),rootOf(p),carAt,earn(p,sum,why),stars(p),setStars(p,n),officer(p),busy(p),event(p,kind),note(p,text)
 function P.server(c)
@@ -67,7 +68,7 @@ function P.server(c)
                 else local n,sum=items(b) S.bag[p]=nil push(p) c.earn(p,sum,"museum") if c.event then c.event(p,"collector") end tell(p,"sold",n,sum) end end end end
     end
     function S.gone(p) S.lose(p) S.told[p]=nil S.touched[p]=nil end
-    for i,q in ipairs(P.ITEMS) do local a=Instance.new("Part") a.Name="MuseumTake"..i a.Size=V(1,1,1) a.CFrame=O*C(q.at.X+(q.id=="c" and 0 or 3),P.FY+3.4,q.at.Z) a.Transparency=1 a.Anchored=true a.CanCollide=false a.CanTouch=false a.CanQuery=false a.Parent=group
+    for i,q in ipairs(P.ITEMS) do local a=Instance.new("Part") a.Name="MuseumTake"..i a.Size=V(1,1,1) a.CFrame=O*C(q.at.X+(q.id=="c" and 0 or sin(q.turn)*3),P.FY+3.4,q.at.Z+(q.id=="c" and 0 or cos(q.turn)*3)) a.Transparency=1 a.Anchored=true a.CanCollide=false a.CanTouch=false a.CanQuery=false a.Parent=group
         local k=Instance.new("ProximityPrompt") k.Name=a.Name k.ActionText="ЗАБРАТЬ" k.ObjectText=q.name k.MaxActivationDistance=q.id=="c" and 8 or 9 k.HoldDuration=q.hold k.RequiresLineOfSight=false k.Style=Enum.ProximityPromptStyle.Custom k.Parent=a k.Triggered:Connect(function(p) S.take(p,i) end) end
     net.OnServerEvent:Connect(function(p,what) if what=="touch" then S.touch(p) end end)
     if not c.still then task.spawn(function() while true do task.wait(.5) local ok,err=pcall(S.tick) if not ok then S.errors+=1 warn("[NYD] museum: "..tostring(err)) task.wait(3) end end end) end
@@ -87,7 +88,7 @@ function P.client(c)
     for _,x in ipairs({-50,-66,-80}) do for _,z in ipairs({-8.6,41.6}) do part(live,H*C(x,P.FY+3.6,z),V(.7,6.6,.5),0x16181A,M.Metal) end end for _,x in ipairs({-100,-74,-55}) do for _,z in ipairs({-59.6,-11.2}) do part(live,H*C(x,P.FY+3.6,z),V(.7,6.6,.5),0x16181A,M.Metal) end end
     local red={} for i,q in ipairs({{-73,18},{-73,-36},{0,-38},{0,16}}) do local p=part(live,H*C(q[1],P.FY+22.6,q[2]),V(3,.4,3),0x5A1014,M.SmoothPlastic) local l=Instance.new("PointLight") l.Color=Color3.fromRGB(255,40,40) l.Range=56 l.Brightness=2.4 l.Shadows=false l.Enabled=false l.Parent=p red[i]={p=p,l=l} end
     -- what can be taken
-    local things={} for i,q in ipairs(P.ITEMS) do if P.IMAGES[q.id] then local w,h=q.id=="a" and 12 or 13,q.id=="a" and 9 or 9.5 local p=part(live,H*C(q.at+V(.1,0,0))*A(0,pi/2,0),V(w,h,.12),0xFFFFFF) p.Name="Picture" local d=Instance.new("Decal") d.Face=Enum.NormalId.Back d.Texture="rbxassetid://"..string.format("%.0f",P.IMAGES[q.id]) d.Parent=p things[q.id]={p=p,d=d} end end
+    local things={} for i,q in ipairs(P.ITEMS) do if P.IMAGES[q.id] then local w,h=q.id=="a" and 12 or 13,q.id=="a" and 9 or 9.5 local p=part(live,H*C(q.at+V(.1,0,0))*A(0,pi/2,0),V(w,h,.12),0xFFFFFF) p.Name="Picture" local d=Instance.new("Decal") d.Face=Enum.NormalId.Back d.Texture="rbxassetid://"..string.format("%.0f",P.IMAGES[q.id]) d.Parent=p things[q.id]={p=p,d=d} elseif q.cover then local p=part(live,H*C(q.at)*A(0,q.turn,0)*C(0,0,.14),V(q.cover[1]-.9,q.cover[2]-.9,.1),0x3A3128,M.Fabric) p.Name="Bare" p.CanCollide=false p.Transparency=1 things[q.id]={bare=p} end end
     local function stone() if things.c then return end local shelf=game:GetService("ReplicatedStorage"):FindFirstChild("NYDAssets") local src=shelf and shelf:FindFirstChild(P.DATA.gem.model) if not src then return end local m=Instance.new("Model") m.Name="Stone" if c.Rooms.dress(m,src,C())==0 then m:Destroy() return end
         for _,p in ipairs(m:GetChildren()) do if p:IsA("BasePart") then p.CanCollide=false p.CanQuery=false p.Reflectance=.25 end end local l=Instance.new("PointLight") l.Color=Color3.fromRGB(170,215,255) l.Range=14 l.Brightness=1.6 l.Shadows=false l.Parent=m:FindFirstChildWhichIsA("BasePart") m.WorldPivot=C() m.Parent=live things.c={m=m} end
     local me=c.player local on={} K.on=on local sent=-99 local flash
@@ -104,13 +105,13 @@ function P.client(c)
         base(eye) frame+=1 local t=clock() local l=H:PointToObjectSpace(eye) local near=abs(l.X)<170 and abs(l.Z)<150
         if near~=(live.Parent~=nil) then live.Parent=near and top or nil end
         local back,ring=K.back or {a=0,b=0,c=0},K.ring or 0 if frame%20==4 or not K.back then back,ring=P.read(workspace:GetAttribute("NYDMuseum")) K.back,K.ring=back,ring end
-        local loud=near and t<ring if loud and not horn and not G.muted and c.sound then local h=part(top,H*C(-20,P.FY+16,0),V(1,1,1),0,nil,{alpha=1}) h.CanCollide=false local s=c.sound(1,8,.5,h,true) horn={h=h,s=s} elseif horn and not loud then if horn.s then horn.s:Destroy() end horn.h:Destroy() horn=nil end
+        if K.lit then ring=max(ring,K.lit) end local loud=near and t<ring if loud and not horn and not G.muted and c.sound then local h=part(top,H*C(-20,P.FY+16,0),V(1,1,1),0,nil,{alpha=1}) h.CanCollide=false local s=c.sound(1,8,.5,h,true) horn={h=h,s=s} elseif horn and not loud then if horn.s then horn.s:Destroy() end horn.h:Destroy() horn=nil end
         if not near then been=nil return end
-        stone() for _,q in ipairs(P.ITEMS) do local e=things[q.id] local there=(back[q.id] or 0)<=t if e then if q.id=="c" then e.m:PivotTo(there and H*C(q.at+V(0,sin(t*1.3)*.12,0))*A(0,t*.6,0) or C(0,-900,0)) elseif e.there~=there then e.there=there e.p.Transparency=there and 0 or 1 e.d.Transparency=there and 0 or 1 end end end
+        stone() for _,q in ipairs(P.ITEMS) do local e=things[q.id] local there=(back[q.id] or 0)<=t if e then if q.id=="c" then e.m:PivotTo(there and H*C(q.at+V(0,sin(t*1.3)*.12,0))*A(0,t*.6,0) or C(0,-900,0)) elseif e.bare then if e.there~=there then e.there=there e.bare.Transparency=there and 1 or 0 end elseif e.there~=there then e.there=there e.p.Transparency=there and 0 or 1 e.d.Transparency=there and 0 or 1 end end end
         local blink=loud and t%1<.5 if blink~=K.blink then K.blink=blink for _,q in ipairs(red) do q.l.Enabled=blink==true q.p.Material=blink and M.Neon or M.SmoothPlastic q.p.Color=blink and Color3.fromRGB(255,50,50) or Color3.fromRGB(90,16,20) end end
-        local list,n=P.beams(t) for i,p in ipairs(rods) do local q=list[i] if i<=n and (q.on or q.warn and t%.16<.08) then local a,b=q.a+V(0,P.FY,0),q.b+V(0,P.FY,0) local d=b-a local len=d.Magnitude p.Size=V(.14,.14,len) p.CFrame=H*CFrame.lookAt((a+b)/2,b) p.Transparency=q.on and .1 or .6 elseif p.Transparency~=1 then p.Transparency=1 end end
+        local list,n=P.beams(t) if K.still then n=0 end for i,p in ipairs(rods) do local q=list[i] if i<=n and (q.on or q.warn and t%.16<.08) then local a,b=q.a+V(0,P.FY,0),q.b+V(0,P.FY,0) local d=b-a local len=d.Magnitude p.Size=V(.14,.14,len) p.CFrame=H*CFrame.lookAt((a+b)/2,b) p.Transparency=q.on and .1 or .6 elseif p.Transparency~=1 then p.Transparency=1 end end
         local ch=me.Character local r=ch and ch:FindFirstChild("HumanoidRootPart") if r and me:GetAttribute("OnFoot")==true then local f=H:PointToObjectSpace(r.Position)-V(0,3,0)
-            if P.inside(f+V(0,3,0)) then if not been then been=true if not me:GetAttribute("Loot") then c.say("UPTOWN MUSEUM","Справа выставка. Слева лучи, за ними картины и камень",4.5,0xF4ECD8) end end if f.X<30 and t-sent>4 and P.touch(f,t) then sent=t if net then net:FireServer("touch") end if K.touched then K.touched() end end elseif been and (abs(f.X)>125 or abs(f.Z)>95) then been=nil end end
+            if P.inside(f+V(0,3,0)) then if not been then been=true if not me:GetAttribute("Loot") then c.say("UPTOWN MUSEUM","Справа выставка. Слева лучи, за ними картины и камень",4.5,0xF4ECD8) end end if f.X<30 and not K.still and t-sent>4 and P.touch(f,t) then sent=t if net then net:FireServer("touch") end if K.touched then K.touched() end end elseif been and (abs(f.X)>125 or abs(f.Z)>95) then been=nil end end
     end
     K.live,K.rods,K.goods=live,rods,things return K
 end

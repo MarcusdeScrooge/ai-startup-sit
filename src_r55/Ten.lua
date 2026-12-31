@@ -277,7 +277,7 @@ function Ten.client(c)
     function K.tick(dt)
         if not K.s or K.busy or K.off then return end
         guest()
-        local quiet=street.on and not street.menu and player:GetAttribute("Start")==nil and player:GetAttribute("StartFilm")==nil and not player:GetAttribute("InStore") and (player:GetAttribute("Wanted") or 0)==0 and not G.opening and not (G.life and (G.life.race or G.life.job))
+        local quiet=street.on and not street.menu and player:GetAttribute("Caper")==nil and player:GetAttribute("Start")==nil and player:GetAttribute("StartFilm")==nil and not player:GetAttribute("InStore") and (player:GetAttribute("Wanted") or 0)==0 and not G.opening and not (G.life and (G.life.race or G.life.job))
         if quiet and not K.duelling() and not K.s.job and current() and not (K.ringing and os.clock()-K.ringing<27) and K.callAt and os.clock()>K.callAt and not (G.firstNight and (G.firstNight.stage or G.firstNight.scene)) and not (G.story and G.story.playing) and not (G.swat and G.swat.on and G.swat.on()) and not player:GetAttribute("Jail") then stood+=dt if stood>3 then stood=0 K.ring() end else stood=0 end
         if quiet and not K.duelling() and K.s.job and os.clock()>(K.wait or 0) then local b=current() if b then
             local ch=player.Character local r=ch and ch:FindFirstChild("HumanoidRootPart") local cf=place(b) if r and cf and not player:GetAttribute("InApartment") and flat(r.Position,cf.Position)<Ten.reach(b) and math.abs(r.Position.Y-cf.Position.Y)<14 then K.meet() end end end

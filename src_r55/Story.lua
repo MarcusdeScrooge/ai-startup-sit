@@ -170,6 +170,11 @@ function Story.client(c)
             if not o.car then o.car=G.trafficModel3(c.kanzo.asset.."_v3",c.kanzo.paint) end
         end
     end
+    -- R163: a film of several shots at one place is cut hard, as in the cinema: no black between them. fade=true asks for the black
+    local function near(a,b) return a~=nil and b~=nil and not b.fade and (a.at-b.at).Magnitude<260 end
+    local lens={"FocusDistance","InFocusRadius","FarIntensity","NearIntensity"}
+    local function focus(s,cam,k) local b=light.blur if not b or (G.quality or 2)<2 then return end local d=s and s.dof if not K.lens then K.lens={on=b.Enabled} for _,n in ipairs(lens) do K.lens[n]=b[n] end end
+        if not d then for _,n in ipairs(lens) do b[n]=K.lens[n] end return end b.Enabled=true local at=d.at if type(at)=="function" then at=at(k) end b.FocusDistance=typeof(at)=="Vector3" and (at-cam.Position).Magnitude or at or 12 b.InFocusRadius=d.r or 5 b.FarIntensity=d.far or .55 b.NearIntensity=d.near or .3 end
     local function ready(o,s,waited)
         if o.film then return waited>(s.wait or .45) and (waited>6 or not (G.cityLeft and G.cityLeft()>0)) end
         if waited<.7 then return false end
@@ -196,10 +201,14 @@ function Story.client(c)
         if o.film then -- R77: a scene of another module: its own camera, its own people
             local k=clamp(t/s.len,0,1) o.film.frame(s,t,k)
             local cam=workspace.CurrentCamera cam.CameraType=Enum.CameraType.Scriptable
-            local at,fov=s.cam(smooth(k)) cam.CFrame=at cam.Focus=at*C(0,0,-30) cam.FieldOfView=fov or 56
+            local at,fov=s.cam(s.raw and k or smooth(k),t)
+            local h=s.hand or .35 if h>0 then local w=o.all at=at*A((sin(w*1.13)+.6*sin(w*2.71+1))*.0045*h,(sin(w*.93+2)+.6*sin(w*2.17))*.0055*h,sin(w*.71+4)*.003*h) end -- held by hand, not by a crane
+            if s.jolt then for _,q in ipairs(s.jolt) do local u=t-q[1] if u>=0 and u<.9 then local e=(q[2] or 1)*(1-u/.9)^2 at=at*C(sin(u*71)*.16*e,sin(u*83+1)*.2*e,0)*A(sin(u*67)*.012*e,0,sin(u*59)*.016*e) end end end
+            if s.hits then o.hit=o.hit or {} for i,q in ipairs(s.hits) do local id=s.id..i if t>=q[1] and not o.hit[id] and not o.wait then o.hit[id]=true if G.voice and G.voice.hit then G.voice.hit(q[2],q[3],q[4]) end end end end
+            focus(s,at,k) cam.CFrame=at cam.Focus=at*C(0,0,-30) cam.FieldOfView=fov or 56
             local line for _,q in ipairs(s.say or {}) do if t>=q[1] then line=q end end if not o.wait then hear(o,s,line) end
             who.Text=line and s.who or "" words.Text=line and line[2] or "" title.Text=s.title or "" title.TextTransparency=s.title and 1-min(smooth((t-.7)/.7),smooth((s.len-.3-t)/.6)) or 1 title.TextStrokeTransparency=.6+.4*title.TextTransparency caption.Text=s.caption and t>1.2 and s.caption or ""
-            black.BackgroundTransparency=min(clamp(t/.35,0,1),clamp((s.len-t)/.3,0,1))
+            black.BackgroundTransparency=min(o.cut and 1 or clamp(t/.35,0,1),near(s,o.list[o.i+1]) and 1 or clamp((s.len-t)/.3,0,1))
             return
         end
         local cf,speed=Story.car(R,s,t)
@@ -257,6 +266,7 @@ function Story.client(c)
         if not o then return end
         run=nil K.playing=false K.at=nil K.car=nil if G.voice then if o.film and o.film.after then G.voice.hush() else G.voice.quiet() end end
         pcall(function() if o.sky and light.filter==o.sky then light.filter=o.sky0 light.apply(true) end end)
+        if K.lens and light.blur then for _,n in ipairs(lens) do light.blur[n]=K.lens[n] end light.blur.Enabled=K.lens.on K.lens=nil end
         if o.film then pcall(o.film.done,why) end
         pcall(function() for _,f in ipairs({o.vince,o.hero}) do if f then f.model:Destroy() end end if o.car then o.car:Destroy() end if o.keys then o.keys:Destroy() end if o.set then o.set:Destroy() end end)
         gui.Enabled=false
@@ -329,6 +339,7 @@ function Story.client(c)
             o.t+=dt
             if o.t>=s.len then
                 if o.i>=last then stop("end") return end
+                if o.film and near(s,list[o.i+1]) then o.i+=1 o.t=0 o.cut=true prepare(o,list[o.i]) act(o,list[o.i],0,dt) return end o.cut=nil
                 o.i+=1 o.wait=0 black.BackgroundTransparency=0 who.Text="" words.Text="" caption.Text="" title.Text=""
                 prepare(o,list[o.i])
                 return
