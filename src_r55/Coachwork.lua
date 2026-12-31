@@ -615,7 +615,7 @@ if not rig.sourcePanel then rig.cabin=Cabin.new(G,rig,s,color)end
         local v=self.state
         local air=self.air -- R57: active suspension: height, pitch, roll of the body, the wheels off the ground
         local frame=cf*C(0,bob+(self.low or 0)+(air and air[1] or 0),0)*A(pitch+(air and air[2] or 0),0,roll+(air and air[3] or 0))
-        local up=air and air[4] or 0
+        local up=(air and air[4] or 0)+(self.grow or 0) -- R148: bigger wheels stand higher
         local flat=self.ballistic
         if flat and flat.count>0 then
             local lean=flat.bias*.75

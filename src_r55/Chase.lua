@@ -406,11 +406,14 @@ end
 -- say(op,...) to the server, note(text), view()->position and look of the camera, clear(pos,pos) free line, label (stars)
 -- spikes: one tyre is gone, the others are hurt: the car still drives, but no longer runs away
 function Chase.burst(v,first)
+    if v.run==3 then return false end -- R148: bulletproof tyres: spikes break on them
+    if v.run==2 then v.corners[first]=max(v.corners[first],.5) v.drag=max(v.drag or 0,3) return true end -- run-flat: one of them limps
     local cr=v.corners cr[first]=max(cr[first],.94)
     for i=1,4 do if i~=first then cr[i]=max(cr[i],.55) end end
     v.limp=0 for i=1,4 do if cr[i]>=.92 then v.limp+=1 end end
     v.toe=(cr[3]-cr[1])*.125+(cr[4]-cr[2])*.044
     v.drag=max(v.drag or 0,(cr[1]^2+cr[2]^2+cr[3]^2+cr[4]^2)*2.12+v.limp*4.8)
+    return true
 end
 function Chase.new(c)
     local R,D,flow,street=c.R,c.D,c.flow,c.street
@@ -1072,9 +1075,9 @@ function Chase.new(c)
                 local a0,a1=b.s0,b.s1
                 if r>a0 and l<a1 and abs(v.y)<2 then
                     b.done=true
-                    Chase.burst(v,l>a0-1.5 and l<a1 and 1 or 3)
+                    local flat=Chase.burst(v,l>a0-1.5 and l<a1 and 1 or 3)
                     M.stats.spikes=(M.stats.spikes or 0)+1
-                    if c.burst then c.burst() end
+                    if c.burst then c.burst(not flat) end
                 end
             end
             b.last=q
@@ -1422,7 +1425,7 @@ function Chase.client(c)
             c.foot:FireServer("windowshot",cf*V(3.7,3.7,-1.7))
         end,
         note=function(text) c.ui:message(text,3,M and M.time or 0) end,
-        burst=function() c.ui:message("ШИНА ПРОБИТА",2.6,M.time) if c.pop then c.pop() end end,
+        burst=function(held) if held then c.ui:message("БРОНИРОВАННЫЕ ШИНЫ   •   ШИПЫ НЕ ВЗЯЛИ",2.6,M.time) return end c.ui:message("ШИНА ПРОБИТА",2.6,M.time) if c.pop then c.pop() end end,
         store=function(k) k.model.Parent=nil end,
         builds=function() return builder~=nil and coroutine.status(builder)~="dead" and G.trafficReady~=nil and G.trafficReady() end,
         show=function(k,quiet)

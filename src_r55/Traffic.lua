@@ -2339,13 +2339,14 @@ if G.driverPool and a.driverFrame then G.driverPool:pose(a,a.driverFrame,dt,G.qu
                         b.px,b.pz=at.X,at.Z
                     elseif a.box then a.box.px=nil end
                 end
+                local rise=a.obj:GetAttribute("Raise") or 0 -- R148: on big wheels
                 local y,pitch,roll,up if owner then y,pitch,roll,up=G.works.other(uid) end
                 if y then
-                    G.wheelGround(a.obj,a.last*C(0,up,0)) a.obj:PivotTo(a.last*C(0,y,0)*A(pitch,0,roll)) a.hops=true
+                    G.wheelGround(a.obj,a.last*C(0,up,0)) a.obj:PivotTo(a.last*C(0,y+rise,0)*A(pitch,0,roll)) a.hops=true
                 else
                     if a.hops then a.hops=nil G.wheelGround(a.obj,nil) end
-                    if a.guns and a.guns.flat and not a.tilt then local fp,fr,fy=G.flatPose(a.guns.flat) a.obj:PivotTo(a.last*C(0,fy,0)*A(fp,0,fr))
-                    else a.obj:PivotTo(a.last) end
+                    if a.guns and a.guns.flat and not a.tilt then local fp,fr,fy=G.flatPose(a.guns.flat) a.obj:PivotTo(a.last*C(0,fy+rise,0)*A(fp,0,fr))
+                    else a.obj:PivotTo(rise>0 and a.last*C(0,rise,0) or a.last) end
                 end
             end
         end

@@ -2590,6 +2590,14 @@ function NY.build(G,R,folder,progress)
         local bin=col[iz] if not bin then bin={} col[iz]=bin end
         bin[#bin+1]=b
     end
+    -- R148: every house outline (R.walls) belongs to the block that builds the house; it is solid for a car until that is done
+    if space.outline then for _,w in ipairs(R.walls or {}) do if w[6]-w[5]>8 then
+        local far=math.max(w[3],w[4])/2+36 local x,z,best,near=X+w[1],w[2],nil,far^2
+        for ix=math.floor((x-far)/CELL),math.floor((x+far)/CELL) do for iz=math.floor((z-far)/CELL),math.floor((z+far)/CELL) do for _,b in ipairs(bins[ix] and bins[ix][iz] or {}) do
+            local d=(b.x-x)^2+(b.z-z)^2 if d<near then best,near=b,d end
+        end end end
+        if best then space.outline(w,best) end
+    end end end
     local function gather(x0,z0,x1,z1,x,z,ax,az,range,skipX0,skipZ0,skipX1,skipZ1)
         for ix=x0,x1 do
             local col=bins[ix]

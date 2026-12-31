@@ -1439,6 +1439,24 @@ local function parked(v) return not carAt[v] or v:GetAttribute("NoCar") or v:Get
 Atelier.byId={} for _,m in ipairs(require(store:WaitForChild("Motors"))) do if m.id then Atelier.byId[m.id]=m end end
 function Atelier.driven(p) local id=Atelier.hustle and Atelier.hustle.model(p) or p:GetAttribute("NYDOwnDriving") return id and Atelier.byId[id] or nil end
 function Atelier.cannonCar(i) local m=type(i)=="number" and require(store.Motors)[i] return m and m.cannon==true or false end
+-- R148: what is fitted to the car he drives (his own, or a borrowed one)
+function Atelier.fitted(p)
+    local m=Atelier.driven(p) if not m or not m.id then return nil end
+    local l=profile[p] and profile[p].life local q=type(l)=="table" and type(l.mods)=="table" and l.mods[m.id] if Atelier.loans then q=Atelier.loans.mods(p,m.id) or q end
+    return type(q)=="table" and type(q.on)=="table" and q.on or nil,m
+end
+Force.run=function(p) local on,m=Atelier.fitted(p) return m and m.armour and 3 or on and type(on.run)=="number" and on.run or 1 end
+-- everybody near hears the armour ring and sees the sparks: B a bullet, R a rocket or a blast it has stood
+Force.ring=function(v,kind,q)
+    local at=carAt[v] if not at then return end local t=os.clock() Atelier.rang=Atelier.rang or setmetatable({},{__mode="k"})
+    if kind=="B" and t-(Atelier.rang[v] or -9)<.16 then return end Atelier.rang[v]=t
+    local yaw=v:GetAttribute("PatrolHeading") or 0 local o=q and CFrame.Angles(0,-yaw,0)*Vector3.new(q.X*3.7,1.8+q.Y*1.6,q.Z*7) or Vector3.new(0,2.4,0) local p=at+o
+    v:SetAttribute("PlateRing",string.format("%s;%.1f;%.1f;%.1f;%d",kind,p.X,p.Y,p.Z,math.floor(t*100)%1000))
+end
+task.spawn(function() while true do task.wait(1) for _,p in ipairs(Players:GetPlayers()) do
+    local ok,on,m=pcall(Atelier.fitted,p) local a=ok and (m and m.armour and 4 or on and type(on.armour)=="number" and m and Atelier.plates.PLATES[m.id] and on.armour) or nil
+    if p:GetAttribute("OnFoot") or p:GetAttribute("NoCar") then a=nil end if p:GetAttribute("Plated")~=a then p:SetAttribute("Plated",a) end
+end end end)
 Force.share=function(p)
     local m=Atelier.driven(p) local k=m and m.armour or 1
     if m and m.id and not m.armour then local l=profile[p] and profile[p].life local q=type(l)=="table" and type(l.mods)=="table" and l.mods[m.id] if Atelier.loans then q=Atelier.loans.mods(p,m.id) or q end local on=type(q)=="table" and type(q.on)=="table" and q.on.armour -- R98: plates from the workshop
@@ -1461,8 +1479,9 @@ function Atelier.hurtCar(v,amount,by)
     if parked(v) or amount<=0 then return end
     if by and by~=v and Atelier.gang and (Atelier.gang.mates(by,v) or (by:GetAttribute("Peace") or v:GetAttribute("Peace")) and not (Atelier.swat and Atelier.swat.law(by,v))) then return end -- R90
     if by and by~=v and Atelier.swat then if Atelier.swat.law(by,v)==false then return end amount*=Atelier.swat.weight(by,v) end -- R104
-    amount*=Force.share(v)
+    local share=Force.share(v) local blow=amount amount*=share
     local left=math.max(0,(v:GetAttribute("CarHealth") or 100)-amount)
+    if share<=.5 and left>0 and blow>=45 then v:SetAttribute("CarHealth",left) Force.ring(v,"R") end -- R148: it has stood a rocket
     if left<=0 then if by and by~=v and Atelier.gang then Atelier.gang.last[v]={p=by,t=os.clock()} pcall(Atelier.gang.fell,v) end Atelier.blow(v,by) else v:SetAttribute("CarHealth",left) end
     if by then armsRemote:FireClient(by,"mark",left<=0 and 3 or 1) if stars(by)==0 then Wanted.add(by,1,"car") end end
 end

@@ -455,16 +455,17 @@ function D.step(R,s,v,gas,steering,lock,h)
     local sign=v.speed<0 and -1 or 1
     v.cool=max(0,v.cool-h)
     v.impact=max(0,v.impact-h*2.65)
-    v.rack=mix(v.rack,steering,h*(steering==0 and 11.6 or 7.7))
+    v.rack=mix(v.rack,steering,h*(steering==0 and 11.6 or 7.7*(s.agile or 1)))
     local slipping=lock and speed>19
     local b=v.ballistic
+    local soft,agile=1-(s.soft or 0),s.agile or 1 -- R148: big tyres on soft ground; a sharper suspension
     local rack=clamp(v.rack+(v.toe+(b and b.bias or 0))*min(1,speed/28),-1,1)
     local grip=s.grip*(v.surface=="grass" and .56 or v.surface=="sea" and .4 or v.surface=="dirt" and .71 or v.surface=="paving" and .9 or 1)*max(.52,1-.085*v.limp-.15*v.worst)
     if v.patch then
         local sum,front,rear=0,0,0
         local transfer=clamp(v.pitch*1.88,-.24,.24)
         for i=1,4 do
-            local mu=({grass=.56,dirt=.71,paving=.90})[v.patch[i]] or 1
+            local mu=({grass=.56,dirt=.71,paving=.90})[v.patch[i]] or 1 mu=1-(1-mu)*soft
             local forward=i%2==1
             local load=clamp(1+(forward and -transfer or transfer)+(i<=2 and -1 or 1)*v.roll*1.16+v.suspension[i]*1.3,.32,1.63)
             local traction=mu*load*(v.corners[i]>=.92 and .06 or 1-.52*v.corners[i]^2)
@@ -475,11 +476,12 @@ function D.step(R,s,v,gas,steering,lock,h)
         rack=rack*clamp(1+.108*(front-rear),.72,1.14)
     end
     if b then grip*=max(.52,1-.115*b.count) end
-    local maxTurn=min(speed*.067,2.01,122*grip/max(1,speed))
+    if s.press then grip*=1+s.press*min(1,speed/300) end
+    local maxTurn=min(speed*.067,2.01*agile,122*grip*agile/max(1,speed))
     local rate=v.airborne and 0 or rack*maxTurn*sign*(slipping and 1.53*s.slide or 1)
     v.steer=rack*min(.595,math.atan2(s.axle*2*maxTurn,max(1,speed))+.068)
     v.yaw=turn(v.yaw+(rate+v.twist)*h)
-    v.twist=v.twist*math.exp(-h*4.28)
+    v.twist=v.twist*math.exp(-h*4.28*(s.calm or 1))
     local diff=turn(v.yaw-v.travel)
     -- R58: a car that has been spun round goes on in its old direction, it does not follow its nose; in the air nothing steers
     local loose=v.airborne and 1 or clamp((abs(v.twist)-.45)*.9,0,.92)
@@ -506,7 +508,7 @@ function D.step(R,s,v,gas,steering,lock,h)
     if v.tc then push=push*(s.name=="ORBIT" and .97 or .85) end
     local force=gas*push
     if braking then force=gas*(v.abs and 88 or 91)*(s.brake or 1)*(1-(v.brakeLoss or 0))*grip end -- worn brakes hurt at any pedal depth
-    local drag=2.65+(v.surface=="grass" and 12 or v.surface=="dirt" and 7 or 0)*min(1,speed/20)+(v.drag+(b and b.drag or 0))*min(1,speed/36)+speed*.017+9.3*(speed/s.top)^2+speed*slip*.37+(lock and 43 or 0)
+    local drag=2.65+(v.surface=="grass" and 12 or v.surface=="dirt" and 7 or 0)*soft*min(1,speed/20)+(v.drag+(b and b.drag or 0))*min(1,speed/36)+speed*.017+9.3*(speed/s.top)^2+speed*slip*.37+(lock and 43 or 0)
     -- R124: on the hills a car has weight. Uphill it pulls the car back, downhill it pushes; the wheels push no harder than the soil holds
     -- (about 32 degrees on grass, nothing climbs steeper), soft ground eats the speed of a racing car. It used to climb at 370 km/h.
     local pull
@@ -514,6 +516,7 @@ function D.step(R,s,v,gas,steering,lock,h)
         local a=math.atan(v.grade) local mu=v.surface=="grass" and .62 or v.surface=="dirt" and .72 or v.surface=="sea" and .3 or 1.6
         if not braking and v.surface~="asphalt" and v.surface~="paving" then
             local hold=58*mu*math.cos(a)*min(1.15,s.grip or 1)
+            if s.soft then hold*=1+.5*s.soft end
             if abs(force)>hold then if speed<34 and abs(gas)>.5 then v.slide=max(v.slide,.34) end force=clamp(force,-hold,hold) end
             drag+=speed*.10+speed*speed*.0011
         end

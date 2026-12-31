@@ -497,6 +497,16 @@ function R.world()
         for _,entry in ipairs(list) do entry[1][entry[2]]=nil end
     end
     local empty={}
+    -- R148: a phone builds the blocks a few milliseconds a frame. At 300 km/h a car could reach a lot whose house was not there yet,
+    -- drive onto it, and then the house appeared around the car. Until its block is built, the outline of the house is solid.
+    local outlines={}
+    function W.outline(w,cell)
+        local o={x=R.origin+w[1],z=w[2],u=1,v=0,a=w[3]/2,b=w[4]/2,base=w[5],top=w[6],cell=cell}
+        for i=math.floor((o.x-o.a-11)/80),math.floor((o.x+o.a+11)/80) do for j=math.floor((o.z-o.b-11)/80),math.floor((o.z+o.b+11)/80) do
+            local key=i*10000+j outlines[key]=outlines[key] or {} outlines[key][o]=true
+        end end
+    end
+    function W.count() local n,s=0,{} for _,q in pairs(outlines) do for o in pairs(q) do if not s[o] then s[o]=true n+=1 end end end return n end
     local function localXY(o,x,z)
         x,z=x-o.x,z-o.z
         return x*o.u+z*o.v,z*o.u-x*o.v
@@ -553,8 +563,8 @@ function R.world()
     function W.push(x,z,y,yaw,long,vx,vz)
         local sn,cs=sin(yaw),cos(yaw)
         local push,wx,wz,at,by=0,0,0,0,nil
-        for o in pairs(bins[bin(x,z)] or empty) do
-            if not o.kind and not o.off and o.top>y+.94 and o.base<y+3.65 then
+        for set=1,2 do for o in pairs((set==1 and bins or outlines)[bin(x,z)] or empty) do
+            if not o.kind and not o.off and o.top>y+.94 and o.base<y+3.65 and not (o.cell and o.cell.m) then
                 local lx,lz=localXY(o,x,z)
                 if abs(lx)<o.a+long+3 and abs(lz)<o.b+long+3 then
                     for j=-1,1 do
@@ -566,15 +576,15 @@ function R.world()
                     end
                 end
             end
-        end
+        end end
         if by and vx and thin(by) and vx*vx+vz*vz>(by.light and 9 or W.SNAP)^2 then snap(by,vx,vz) return 0,0,0,x,z end
         return push,wx,wz,x+sn*at,z-cs*at,by
     end
     function W.resolve(v,D,h,x0,z0,s)
         local sn,cs=sin(v.yaw),cos(v.yaw)
         local push,wx,wz,at,hit=0,0,0,0,nil
-        for o in pairs(bins[bin(v.x,v.z)] or empty) do
-            if not o.kind and not o.off and not (o.parked and v.shoves) and o.top>v.y+.94 and o.base<v.y+3.65 then
+        for set=1,2 do for o in pairs((set==1 and bins or outlines)[bin(v.x,v.z)] or empty) do
+            if not o.kind and not o.off and not (o.parked and v.shoves) and o.top>v.y+.94 and o.base<v.y+3.65 and not (o.cell and o.cell.m) then
                 local x,z=localXY(o,v.x,v.z)
                 if abs(x)<o.a+10 and abs(z)<o.b+10 then
                     for j=-1,1 do
@@ -599,7 +609,7 @@ function R.world()
                     end
                 end
             end
-        end
+        end end
         if hit and thin(hit) then
             local vx,vz=sin(v.travel)*v.speed+(v.kx or 0),-cos(v.travel)*v.speed+(v.kz or 0)
             local pace=sqrt(vx*vx+vz*vz)
@@ -614,6 +624,8 @@ function R.world()
                 D.impact(v,min(62,9+pace*.42),side and (x<0 and -1 or 1) or clamp(x/3.7,-1,1),side and clamp(z/7.7,-.56,.56) or (z>0 and 1 or -1),"pole")
                 v.speed*=max(0,1-lost/pace)
                 snap(hit,vx,vz) hit=nil
+            elseif pace<9 and (v.throttle or 0)>.3 then -- R148: wedged between a wall and a post: a moment of gas bends the post over
+                v.wedge=(v.wedge or 0)+h if v.wedge>.9 then v.wedge=0 snap(hit,vx,vz) hit=nil end
             end
         end
         if hit then

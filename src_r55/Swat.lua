@@ -454,7 +454,7 @@ function Swat.client(c)
     end
     local function strips(v)
         local t=os.clock() for id,s in pairs(K.strips) do if t>s.till then s.m:Destroy() K.strips[id]=nil elseif v and not K.on() and ((player:GetAttribute("Wanted") or 0)>0 or player:GetAttribute("CopKiller")) and not s.done then
-            local p=s.cf:PointToObjectSpace(V(v.x,s.cf.Y,v.z)) if s.z and (s.z<0)~=(p.Z<0) and abs(p.X)<12.5 and abs(p.Z-s.z)<40 and abs((v.y or 0)-s.cf.Y)<5 then s.done=true c.Chase.burst(v,p.X>0 and 1 or 3) send("pop",id) c.say("ШИПЫ SWAT","ШИНЫ ПРОБИТЫ",3,RED) if c.pop then c.pop() end end s.z=p.Z end end
+            local p=s.cf:PointToObjectSpace(V(v.x,s.cf.Y,v.z)) if s.z and (s.z<0)~=(p.Z<0) and abs(p.X)<12.5 and abs(p.Z-s.z)<40 and abs((v.y or 0)-s.cf.Y)<5 then s.done=true local flat=c.Chase.burst(v,p.X>0 and 1 or 3) if flat then send("pop",id) end c.say("ШИПЫ SWAT",flat and "ШИНЫ ПРОБИТЫ" or "БРОНИРОВАННЫЕ ШИНЫ ВЫДЕРЖАЛИ",3,flat and RED or nil) if flat and c.pop then c.pop() end end s.z=p.Z end end
     end
     -- ---------- police cars of other players: the bar on the roof, the colour of the service, the siren
     local function dress(a,m)

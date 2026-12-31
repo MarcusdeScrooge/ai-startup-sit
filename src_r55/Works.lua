@@ -14,6 +14,7 @@ Works.SLOTS={
     {id="brake",name="ТОРМОЗА",note="Короче тормозной путь",view=-1.32,power=true,opts={{"ЗАВОДСКИЕ",0},{"СПОРТИВНЫЕ",5500},{"КАРБОН-КЕРАМИКА",18000}}},
     {id="tyre",name="ШИНЫ",note="Лучше держат в поворотах",view=-1.32,power=true,opts={{"ЗАВОДСКИЕ",0},{"СПОРТИВНЫЕ",4500},{"ПОЛУСЛИКИ",13000}}},
     {id="armour",name="БРОНЯ",note="Пули, взрывы и тараны наносят меньше вреда. Машина становится тяжелее",view=-1.1,power=true,opts={{"БЕЗ БРОНИ",0},{"ПРОТИВООСКОЛЬЧАТАЯ",22000},{"КЛАСС B6",55000},{"КЛАСС B7  •  ПОЛНАЯ",120000}}},
+    {id="hand",name="УПРАВЛЕНИЕ",note="Острее руль, меньше сноса на высокой скорости",view=-1.2,power=true,opts={{"ЗАВОДСКОЕ",0},{"СПОРТИВНАЯ ПОДВЕСКА",12000},{"ГОНОЧНАЯ ГЕОМЕТРИЯ",38000}}}, -- R148
     {id="finish",name="ПОКРЫТИЕ",note="Лак по всему кузову, цвет остаётся вашим",view=-.8,opts={{"ГЛЯНЕЦ",0},{"МЕТАЛЛИК",3500},{"САТИН",6500},{"ПЕРЛАМУТР",9000},{"МАТОВЫЙ",12000},{"КЭНДИ",16000}}},
     {id="hood",name="КАПОТ",note="Лёгкий капот, рисунок карбона под лаком",view=-.42,high=true,carbon=true,opts={{"В ЦВЕТ КУЗОВА",0},{"КАРБОН",8000},{"КОВАНЫЙ КАРБОН",14000}}},
     {id="boot",name="КРЫШКА БАГАЖНИКА",note="Хорошо смотрится вместе с капотом",view=2.62,high=true,carbon=true,opts={{"В ЦВЕТ КУЗОВА",0},{"КАРБОН",6000},{"КОВАНЫЙ КАРБОН",11000}}},
@@ -24,6 +25,11 @@ Works.SLOTS={
     {id="glass",name="СТЁКЛА",note="Из салона видно как раньше",view=-1.1,opts={{"ЗАВОДСКИЕ",0},{"ЛЁГКАЯ ТОНИРОВКА",1500},{"СРЕДНЯЯ",2500},{"ТЁМНАЯ",4000}}},
     {id="light",name="СВЕТ ФАР",note="Видно вечером и ночью",view=-.3,opts={{"ЗАВОДСКОЙ",0},{"ХОЛОДНЫЙ БЕЛЫЙ",2500},{"ТЁПЛЫЙ РЕТРО",2500}}},
     {id="low",name="ПОСАДКА",note="Только внешний вид, управление не меняется",view=-1.57,opts={{"ЗАВОДСКАЯ",0},{"НИЖЕ НА 2 СМ",3000},{"НИЖЕ НА 4 СМ",5500}}},
+    -- R148
+    {id="run",name="ЗАЩИТА ШИН",note="От пуль и полицейских шипов",view=-1.32,power=true,opts={{"ОБЫЧНЫЕ ШИНЫ",0},{"RUN-FLAT",14000},{"БРОНИРОВАННЫЕ",48000}}},
+    {id="size",name="РАЗМЕР КОЛЁС",note="Внедорожные едут по траве и песку как по дороге",view=-1.45,opts={{"ЗАВОДСКОЙ",0},{"+1 ДЮЙМ",4000},{"+2 ДЮЙМА",8500},{"ВНЕДОРОЖНЫЕ",24000},{"МОНСТР-ТРАК",70000}}},
+    {id="wing",name="АНТИКРЫЛО",note="Прижимает машину к дороге на скорости",view=2.55,opts={{"БЕЗ КРЫЛА",0},{"СПОЙЛЕР НА КРОМКЕ",7000},{"СПОРТИВНОЕ КРЫЛО",15000},{"КРЫЛО GT",32000}}},
+    {id="neon",name="СВЕТ ПОД ДНИЩЕМ",note="Лучше всего видно ночью",view=-1.0,opts={{"НЕТ",0},{"БЕЛЫЙ",9000},{"СИНИЙ",9000},{"БИРЮЗОВЫЙ",9000},{"ФИОЛЕТОВЫЙ",9000},{"КРАСНЫЙ",9000}}},
     {id="upholstery",name="ОБИВКА САЛОНА",note="Цвет обивки, фактура и швы сохраняются",cabin=true,opts={{"ЗАВОДСКАЯ",0},{"ДЫМЧАТЫЙ ГРАФИТ",6000},{"ТЁПЛЫЙ КОНЬЯК",8500},{"ВИННЫЙ ТОН",8500},{"ХОЛОДНЫЙ СЛАНЕЦ",8500}}},
     {id="cabintrim",name="ВСТАВКИ САЛОНА",note="Тон исходных вставок, рисунок сохраняется",cabin=true,opts={{"ЗАВОДСКИЕ",0},{"ДЫМЧАТЫЕ",4000},{"ТЁПЛАЯ БРОНЗА",6500},{"СТАЛЬНОЙ ТОН",6500}}},
     {id="air",name="АКТИВНАЯ ПОДВЕСКА",note="Машина прыгает и танцует: кнопка на экране или клавиша H",view=-1.2,opts={{"ЗАВОДСКАЯ",0},{"ПРЫГАЕТ И ТАНЦУЕТ",35000}}},
@@ -31,15 +37,22 @@ Works.SLOTS={
 -- factors on the figures of the car; the gears grow with the top speed
 Works.POWER={engine={{1,1},{1.10,1.03},{1.23,1.07},{1.40,1.12},{1.74,1.21}},gear={.145,.095,.05},exhaust={{1,1,0},{1.18,1.2,.2},{1.42,1.35,.55}},brake={1,1.13,1.28},tyre={1,1.045,1.09},
     -- R98: armour: the share of harm that gets through, weight, pull, top speed, how many bullets a side window holds
-    armour={{1,1,1,1,1},{.72,1.05,.975,.99,2},{.5,1.11,.94,.97,4},{.34,1.19,.89,.94,12}}}
+    -- R148: B6 stands one rocket, B7 two; both can be seen (module Bodykit)
+    armour={{1,1,1,1,1},{.7,1.05,.975,.99,2},{.36,1.13,.93,.96,5},{.2,1.24,.86,.91,16}},
+    -- R148: grip, how sharply it turns, how fast a skid dies; grip at full speed; grip, pull, top speed, weight, how little soft ground matters
+    hand={{1,1,1},{1.035,1.1,1.35},{1.075,1.2,1.8}},wing={0,.02,.04,.07},size={{1,1,1,1,0},{1.01,1,1,1,0},{1.02,.99,1,1.01,.1},{.98,.96,.95,1.06,.55},{.93,.92,.86,1.18,.9}}}
 -- saloons, estates and big off-roaders carry plates; light sports cars and convertibles do not
 Works.PLATES={sovereign=true,regent=true,gelande=true,ironvale=true,braunhof=true,rampart=true,miravo=true,kaban=true,maywald=true,sek=true,stamm=true,lord=true,funfer=true,evo30=true,treff=true,kanzo=true,haul85=true,kyber=true,skyr=true,flugel=true}
+-- R148: every body that was measured for them can carry plates; open cars and the army's own armour cannot
+local Bodykit=require(script.Parent:WaitForChild("Bodykit")) Works.Bodykit=Bodykit
+for _,m in ipairs(require(script.Parent:WaitForChild("Motors"))) do if m.id and m.asset and not m.cannon and not m.armour and Bodykit.fits(m.asset,"armour") then Works.PLATES[m.id]=true end end
 function Works.shield(mods) local a=mods and Works.POWER.armour[mods.armour or 1] or Works.POWER.armour[1] return a[1],a[5] end
 function Works.tune(m,mods)
     if not m or not mods then return m end
     local P=Works.POWER
     local e,g,x,b,t,a=mods.engine or 1,mods.gear or 1,mods.exhaust or 1,mods.brake or 1,mods.tyre or 1,mods.armour or 1
-    if e==1 and g==1 and x==1 and b==1 and t==1 and a==1 then return m end
+    local h,w,z=mods.hand or 1,mods.wing or 1,mods.size or 1
+    if e==1 and g==1 and x==1 and b==1 and t==1 and a==1 and h==1 and w==1 and z==1 and not mods.run then return m end
     local s=setmetatable({base=m},{__index=m})
     local k=P.engine[e] or P.engine[1]
     s.accel=math.min(m.accel*k[1],math.max(m.accel,126))
@@ -49,6 +62,10 @@ function Works.tune(m,mods)
     s.shift=P.gear[g] s.brake=P.brake[b] or 1 s.grip=m.grip*(P.tyre[t] or 1)
     local l=P.exhaust[x] or P.exhaust[1]
     if a>1 then local q=P.armour[a] or P.armour[1] s.mass=math.floor((m.mass or 1550)*q[2]+.5) s.accel*=q[3] s.top=math.floor(s.top*q[4]+.5) end
+    s.run=mods.run -- R148
+    if h>1 then local q=P.hand[h] or P.hand[1] s.grip*=q[1] s.agile=q[2] s.calm=q[3] end
+    if w>1 and Bodykit.fits(m.asset,"wing") then s.press=P.wing[w] end
+    if z>1 then local q=P.size[z] or P.size[1] s.grip*=q[1] s.accel*=q[2] s.top=math.floor(s.top*q[3]+.5) s.mass=math.floor((s.mass or 1550)*q[4]+.5) s.soft=q[5] end
     s.loud=l[1]*(1+.05*(e-1)) s.popsK=l[2]*(1+.06*(e-1)) s.popsAdd=l[3]+(e==5 and .15 or 0)
     return s
 end
@@ -60,9 +77,11 @@ function Works.gain(m,slot,opt)
     elseif slot=="armour" then return opt>1 and string.format("−%d%% урона   •   +%d%% веса",math.floor((1-Works.POWER.armour[opt][1])*100+.5),math.floor((Works.POWER.armour[opt][2]-1)*100+.5)) or ""
     elseif slot=="gear" then return string.format("%.2f с на передачу",Works.POWER.gear[opt])
     elseif slot=="brake" then return opt>1 and string.format("+%d%% к торможению",math.floor((Works.POWER.brake[opt]-1)*100+.5)) or ""
+    elseif slot=="hand" then return opt>1 and string.format("+%d%% к остроте руля",math.floor((Works.POWER.hand[opt][2]-1)*100+.5)) or ""
+    elseif slot=="run" then return opt==3 and "шипы и пули не страшны" or opt==2 and "половина попаданий мимо" or ""
     elseif slot=="tyre" then return opt>1 and string.format("+%.0f%% к сцеплению",(Works.POWER.tyre[opt]-1)*100) or "" end
 end
-local GROUP={armour=1,engine=1,gear=1,exhaust=1,finish=2,hood=2,boot=2,trim=2,chrome=2,glass=2,light=2,brake=3,tyre=3,rims=3,cal=3,low=3,air=3,upholstery=4,cabintrim=4}
+local GROUP={hand=1,run=3,size=3,wing=2,neon=2,armour=1,engine=1,gear=1,exhaust=1,finish=2,hood=2,boot=2,trim=2,chrome=2,glass=2,light=2,brake=3,tyre=3,rims=3,cal=3,low=3,air=3,upholstery=4,cabintrim=4}
 local bySlot={} for _,s in ipairs(Works.SLOTS) do bySlot[s.id]=s s.group=GROUP[s.id] end
 Works.slot=bySlot
 -- A precolored source UV atlas supports only truthful visible tones, not a new material.
@@ -156,6 +175,8 @@ function Works.fits(m,slot)
     if slot=="cal" then local w=Works.WHEELS[m.asset] return w~=nil and w.cal~=nil end
     if slot=="rims" then local w=Works.WHEELS[m.asset] return w~=nil and w.rim~=nil end
     if slot=="armour" then return Works.PLATES[m.id]==true end
+    if slot=="wing" then return Bodykit.fits(m.asset,"wing") end
+    if slot=="size" or slot=="neon" then return m.asset~=nil and not m.cannon and m.asset~="bastion" and m.asset~="ramp" end
     if slot=="air" then return m.air~=true and m.class==3 end
     return true
 end
@@ -406,6 +427,8 @@ function Works.previewRig(G,rig,motor,old,new)
     local changed={}
     for k,v in pairs(old) do if v~=new[k] then changed[k]=true end end
     for k,v in pairs(new) do if v~=old[k] then changed[k]=true end end
+    local bolted=changed.wing or changed.neon or changed.armour changed.wing,changed.neon,changed.armour=nil,nil,nil -- R148: only what is bolted on changes: the car itself stays
+    if bolted and not next(changed) then if not G.kitOwn then return false end G.kitOwn(rig,motor,new) return true end
     for k in pairs(changed) do
         if not COSMETIC[k] or k=="trim" and (isCarbon(old.trim) or isCarbon(new.trim)) then return false end
     end
@@ -433,7 +456,7 @@ function Works.previewRig(G,rig,motor,old,new)
         restore(r)
         if r.cabin then Works.cabinDress(r.p,r.e,new) else Works.dress(G,r.p,r.e,new,r.asset) end
     end
-    if cabin then cabin.mods=new end
+    if cabin then cabin.mods=new end if bolted and G.kitOwn then G.kitOwn(rig,motor,new) end
     if changed.glass and rig.skin and rig.skin.meta and rig.skin.meta.glazing then rig.skin:camera(rig.skin.inside) end
     return true
 end
@@ -505,7 +528,7 @@ end
 -- ===================================================================== device: c = {G,ui,player,net,Motors,now,money}
 function Works.client(c)
     local G,ui,player,net,Motors=c.G,c.ui,c.player,c.net,c.Motors
-    local Http=game:GetService("HttpService")
+    local Http=game:GetService("HttpService") local Market=require(script.Parent:WaitForChild("Market"))
     local K={open=false}
     local memo,made={},{}
     -- look of any player's car, decoded once per change
@@ -621,6 +644,7 @@ function Works.client(c)
     local SW={
         light={{235,238,240},{214,230,255},{255,208,142}},finish={{60,90,130},{72,108,156},{70,86,108},{150,170,210},{44,52,62},{24,66,132}},chrome={{214,218,224},{18,19,22},{92,97,104},{205,186,152}},rims={{150,154,160},{18,19,22},{74,78,84},{150,108,62},{206,210,216},{196,176,142}},
         upholstery={{132,123,111},UP[2],UP[3],UP[4],UP[5]},cabintrim={{132,123,111},CT[2],CT[3],CT[4]},trim={{96,98,102},nil,nil,AERO[4],AERO[5]},
+        neon={{44,52,62},{238,244,255},{47,123,255},{24,224,208},{164,60,255},{255,42,60}},
         cal={{110,114,120},{176,18,20},{224,170,18},{24,74,170},{20,21,24},{184,146,74}},glass={{120,136,150},{70,82,94},{38,45,52},{10,12,14}}}
     -- Representative RGB from area-weighted actual source UV texel samples after the reviewed
     -- strong palette. Swatches remain descriptive, not a claim of exact native PBR pixels.
@@ -645,7 +669,8 @@ function Works.client(c)
         local s=slots[at]
         carName.Text=(m.title or m.name).." "..m.series
         head.Text=m.asset=="r64_vxr" and s.id=="cabintrim" and "АКЦЕНТЫ САЛОНА" or s.name
-        count.Text=at.." / "..#slots note.Text=s.power and pick>1 and Works.gain(m,s.id,pick) or s.note
+        do local t={} for k,o in pairs(K.mine(m.id) or {}) do t[k]=o end t[s.id]=pick local q,n=Market.style(t) -- R148: how far the car is finished: on the yard it sells dearer
+            count.Text=at.." / "..#slots.."   •   "..(q.name~="" and q.name or "СТИЛЬ").."  "..n.." ИЗ "..(n>=10 and 15 or n>=7 and 10 or n>=4 and 7 or 4) end note.Text=s.power and pick>1 and Works.gain(m,s.id,pick) or s.note
         if s.id=="engine" and G.workshopEngine and pick==1 then note.Text=G.workshopEngineDetailed and "Осмотр V10  •  задняя крышка" or "Осмотр V10  •  исходная геометрия"
         elseif s.id=="chrome" and SOURCE_CHROME[m.asset] then note.Text="Насадки выхлопа, фактура остаётся"
         elseif s.id=="glass" and (m.asset=="r63_sirocco" or m.asset=="r63_velaro" or m.asset=="r64_vxr") then note.Text="Три оттенка снаружи и из салона"

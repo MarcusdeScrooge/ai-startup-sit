@@ -1937,6 +1937,7 @@ function Estate.client(c)
         end
         local key=r.key retry[key]=nil
         local m=r.model
+        do local rise=m:GetAttribute("Raise") if rise then w.cf=w.cf*CFrame.new(0,rise-(w.raised or 0),0) w.raised=rise end end -- R148: on big wheels
         m:PivotTo(w.cf)
         drop(key)
         local s={m=m,i=w.i,cf=w.cf,spin=w.spin,a=0,paint=w.paint,worn=w.worn,mine=w.mine}

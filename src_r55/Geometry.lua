@@ -2842,6 +2842,8 @@ p.Parent=m
         end
     end
     local made={}
+    local BK=mods and G.bodykit local grow=BK and BK.grow(mods) or 1 local raise=grow>1 and BK.raise(mods,kit.meta.dims.rad) or 0 local hubs={}
+    if grow>1 then m:SetAttribute("Raise",raise) for corner,list in pairs(kit.wheels) do local big for _,e in ipairs(list) do if not big or (e.size or Vector3.zero).Magnitude>(big.size or Vector3.zero).Magnitude then big=e end end hubs[corner]=big and big.cf.Position end end
     local rims={} for corner,list in pairs(kit.wheels) do for _,e in ipairs(list) do if e.cat=="M" and (not rims[corner] or (e.size or Vector3.zero).Magnitude>(rims[corner].size or Vector3.zero).Magnitude) then rims[corner]=e end end end -- R136: the one rim a far wheel keeps
     for corner,list in pairs(kit.wheels) do
         for _,e in ipairs(list) do
@@ -2849,14 +2851,16 @@ p.Parent=m
             local p=e.part:Clone()
             dress(p,e,Color3.new(1,1,1)) if e.cat=="M" then p.CastShadow=false end
             if mods and G.dressMods then G.dressMods(p,e,mods,asset) end
-            p.CFrame=origin*e.cf
+            local at,size=e.cf,e.size or p.Size
+            if grow>1 and hubs[corner] then local h=hubs[corner] p.Size*=grow size*=grow at=CFrame.new(h.X,h.Y*grow-raise,h.Z)*CFrame.new((e.cf.Position-h)*grow)*e.cf.Rotation end -- R148: bigger wheels; the body frame stands higher over the road (attribute Raise)
+            p.CFrame=origin*at
             p.CanQuery=e.cat=="T" or e==rims[corner] p.CanCollide=false
 p.Parent=m
-            made[#made+1]={part=p,cf=e.cf,size=e.size or p.Size,corner=corner}
+            made[#made+1]={part=p,cf=at,size=size,corner=corner}
             if e~=rims[corner] and e.cat~="T" then rec.far=rec.far or {} rec.far[#rec.far+1]={p,2} end
             if kit.meta.twin and corner:sub(1,1)=="R" then
-                local q=p:Clone() local at=e.cf+Vector3.new(0,0,kit.meta.twin) q.CFrame=origin*at q.Parent=m
-                made[#made+1]={part=q,cf=at,size=e.size or p.Size,corner="M"..corner:sub(2)}
+                local q=p:Clone() local at=at+Vector3.new(0,0,kit.meta.twin) q.CFrame=origin*at q.Parent=m
+                made[#made+1]={part=q,cf=at,size=size,corner="M"..corner:sub(2)}
             end
         end
     end
@@ -2878,6 +2882,7 @@ m:SetAttribute("NYDDriverWheelMeasured",exact)
     end
     if buildSlice and buildSlice()==false then m:Destroy() return nil end
     G.trafficSkins[m]=rec
+    if mods and G.kitCar then G.kitCar(m,asset,mods,rec,rec.paint) end -- R148
     if driver==false and G.tagCar then G.tagCar(m,name,mods) end -- R147: a car that stands somewhere with its plate, or without one
     return m
 end

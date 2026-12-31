@@ -64,7 +64,7 @@ Force.looks={
     body={health=240,cloth=0x1C1F25,legs=0x15171B,plain=true,suit=true,wear="tux",tag=""}, -- R91: a bodyguard in a dark suit
     guard={health=130,vest=0x1C2A44,cloth=0x55606B,legs=0x23272D,helmet=nil,tag="ОХРАНА"},
 }
-Force.assets={{"r73_swat",116201699153782},{"r73_cash",88635211915267},{"r68_air",91848249559964},{"r68_tank",107129880071659},{"r68_vest",140471389148059}}
+Force.assets={{"r73_swat",116201699153782},{"r73_cash",88635211915267},{"r68_air",91848249559964},{"r68_tank",107129880071659},{"r68_vest",140471389148059},{"r148b_bodykit",70451129199050}}
 function Force.tier(n) return Force.tiers[n] or Force.tiers[0] end
 function Force.roster(cops,tier)
     local need=table.clone(tier.cars)
@@ -167,12 +167,14 @@ end
 -- has drawn it already
 function Force.mark(p,q,dir,by)
     local share=Force.share and Force.share(p) or 1
-    if share<.8 and q.Y<-.25 and math.random()>share then q=V(q.X,-.1,q.Z) end -- R98: run-flat tyres: the bullet leaves a mark on the door instead
+    local run=Force.run and Force.run(p) or 1 -- R148: bulletproof tyres
+    if q.Y<-.25 and (run==3 or run==2 and math.random()<.5 or share<.8 and math.random()>share) then q=V(q.X,-.04,q.Z) end -- R98: run-flat tyres: the bullet leaves a mark on the door instead
     local code,kind,wheel=Force.vehicleHit(p:GetAttribute("PatrolDamage") or 0,q,p:GetAttribute("PatrolMid")==true)
     p:SetAttribute("PatrolDamage",code)
     local remote=Force.remote
     if remote then remote:FireClient(p,"patrolImpact",q,dir,{code,kind,wheel}) end
     if Force.spread then Force.spread(p,q,dir,by) end
+    if share<=.5 and Force.ring then Force.ring(p,"B",q) end
     return kind
 end
 function Force.hit(p,q,dir,damage)

@@ -15,9 +15,13 @@ function Market.round(n) return floor(n/100+.5)*100 end
 -- what a car with its upgrades is worth: the price of the showroom and half of what the upgrades cost
 function Market.worth(m,mods,Works)
     local sum=(m.price or 0)+(type(mods)=="table" and Tags.worth(mods.tag) or 0)
-    if Works and type(mods)=="table" then for slot,opt in pairs(mods) do local ok,p=pcall(Works.price,m,slot,opt) if ok and type(p)=="number" then sum+=p*.5 end end end
+    -- R148: a car that is finished all round is worth more than the sum of its parts
+    if Works and type(mods)=="table" then local style=Market.style(mods) for slot,opt in pairs(mods) do local ok,p=pcall(Works.price,m,slot,opt) if ok and type(p)=="number" then sum+=p*style.parts end end sum+=(m.price or 0)*style.car end
     return sum
 end
+Market.LOOKS={"finish","hood","boot","trim","chrome","glass","light","rims","cal","low","size","wing","neon","upholstery","cabintrim"}
+Market.STYLE={{n=0,name="",parts=.5,car=0},{n=4,name="КАСТОМ",parts=.8,car=.05},{n=7,name="ШОУ-КАР",parts=1.1,car=.14},{n=10,name="ЛЕГЕНДА ДВОРА",parts=1.35,car=.25}}
+function Market.style(mods) local n=0 for _,s in ipairs(Market.LOOKS) do if type(mods[s])=="number" and mods[s]>1 then n+=1 end end local q=Market.STYLE[1] for _,s in ipairs(Market.STYLE) do if n>=s.n then q=s end end return q,n end
 function Market.limits() return Market.LEAST,Market.MOST end
 -- how likely somebody of the city buys within a minute at this price; nobody pays more than three fifths
 function Market.chance(price,worth)

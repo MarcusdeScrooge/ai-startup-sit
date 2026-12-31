@@ -253,6 +253,10 @@ end
 function G.sourceReady(m)
     return Motors.sourceReady(m) and (not m.sourceCabin or G.kit3 and G.kit3(m.asset.."_v3")~=nil)
 end
+do local ok,why=pcall(function() -- R148: armour, wings, light under the floor, size of the wheels
+    G.bodykit=module("Bodykit") G.kit148=G.bodykit.client({G=G,player=player,car=function() return v,rig,spec end,camera=function() return camera end,
+        sound=function(...) local st=G.streetOf if st and st.oneShot then st.oneShot(...) end end,say=function(a,b,t) ui:message(a.."   •   "..b,t,now) end})
+end) if not ok then warn("[NYD] body kit: "..tostring(why)) end end
 local function spawn()
     if not G.sourceReady(Motors[index]) then return false end
     if G.inspectPanels and G.closeInspection then G.closeInspection() end
@@ -267,7 +271,10 @@ local function spawn()
     if spec.van then module("Armour").boards(rig.body,rig.body.PrimaryPart.CFrame,"cash") end if spec.police and G.badge then G.safe("police rig",G.badge) end -- R83: light bar, white doors
     if G.workshopCapture and G.workshopCaptureThread==coroutine.running() then rig.workshopRecords=G.workshopCapture rig.workshopID=spec.id end
     rig.low=G.lowerBy(G.mods)
+    do local BK=module("Bodykit") local k=G.mods and spec.asset and not spec.cannon and BK.grow(G.mods) or 1 if k>1 and rig.kit then rig.low+=BK.raise(G.mods,spec.rad) rig.grow=spec.rad*(k-1) -- R148: the size of the wheels
+        for _,r in ipairs(rig.wheels) do for _,w in ipairs({r.model,r.twin}) do for _,p in ipairs(w:GetChildren()) do if p:IsA("BasePart") and p~=w.PrimaryPart then p.CFrame=BK.swell(p,p.CFrame,k) end end end end end end
     rig:place(car)
+    if G.kitOwn then G.kitOwn(rig,spec,G.mods) end
     -- R80: the light on the road (module Lamps)
     do
         local meta=rig.skin and rig.skin.meta
@@ -1185,7 +1192,7 @@ local footRemote=root:WaitForChild("Foot",30)
 local armsRemote=root:WaitForChild("ArmsNet",30)
 local StreetBank="rbxassetid://126947639420129"
 local Peds=module("Peds")
-local street={on=false,cops={},stars=0,seenAt=0,shotAt=0,spawnAt=0,reloadUntil=0,aiming=false,hitFlash=0}
+local street={on=false,cops={},stars=0,seenAt=0,shotAt=0,spawnAt=0,reloadUntil=0,aiming=false,hitFlash=0} G.streetOf=street
 local controlsRef
 task.spawn(function()
     local pm=player:WaitForChild("PlayerScripts"):WaitForChild("PlayerModule",15)
@@ -1221,7 +1228,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-18) versionTag.TextSize=9 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R147" versionTag.Parent=hud
+versionTag.Text="NYD R148" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -2144,7 +2151,7 @@ local function render(delta)
     local gas,turn,lock=inputs()
     if rig.cabin and rig.cabin.inside then G.wetcab=1 G.roofed=adaptation>.36 G.safe("wet",rig.cabin.wet,rig.cabin,v) else G.wetcab=0 end
     if G.hold then gas,turn,lock=0,0,true end if G.swat and G.swat.stalled() then gas=min(gas,0) end -- R104: a pulse of the squad has stopped the engine
-    v.mass=spec.mass or 1550 v.ramp=spec.ramp==true
+    v.run=spec.run v.mass=spec.mass or 1550 v.ramp=spec.ramp==true
     v.dims=rig.skin and rig.skin.meta and rig.skin.meta.dims or nil
     if cameraMode==4 and not v.crashComplete and math.abs(gas)>.06 then cameraMode=ownView() setMode() end
     if cameraMode==4 then gas,turn,lock=0,0,true end

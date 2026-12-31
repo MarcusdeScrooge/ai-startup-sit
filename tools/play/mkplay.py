@@ -27,14 +27,36 @@ def only(t):  # tests that are not asked for are left out of the script
         if not skip: o.append(l)
         if skip and re0.match(r'  end\)\s*$',l): skip=False
     return '\n'.join(o)
-MODS=['Kerb','Aboard','Fight','Tags','Loan','Ten','Atm','Pay','Cast','Night','Voice','Airport','Copter','Guards','Convoy','Atlas','Heist','Showroom','Yard','Market','Gang','Perks','Aurora','Winter','Newyear','Season','Garage','Luna','LunaPark','LunaData','Shells','Bodies','Panels','Swat','Jail','Gold','Start','Coral','CoralView','Hills','HillsView','Burglar','Walkin','Trade','Armour','Liberty','Story','Motors','Region','Dynamics','Geometry','Coachwork','CoachMesh','Peds','Venues','Midtown','Shell','Wreck','Scenery','Traffic','Mix','Display','Force','Cops','Teller','Life','Hustle','Shine','Villa','Estate','Radio','Guns','Boom','Lamps','Roll','Posts','Dents','Lock','Ride','Boutique','Arms','Skies','Motion','Photo','Opening','Moments','Water','Prompts','Radar','CabinData','Cabin','Chase','Rivals','Career','Phone','Rise','Works','Auction','RoomsData','Rooms']
+MODS=['Kerb','Bodykit','Aboard','Fight','Tags','Loan','Ten','Atm','Pay','Cast','Night','Voice','Airport','Copter','Guards','Convoy','Atlas','Heist','Showroom','Yard','Market','Gang','Perks','Aurora','Winter','Newyear','Season','Garage','Luna','LunaPark','LunaData','Shells','Bodies','Panels','Swat','Jail','Gold','Start','Coral','CoralView','Hills','HillsView','Burglar','Walkin','Trade','Armour','Liberty','Story','Motors','Region','Dynamics','Geometry','Coachwork','CoachMesh','Peds','Venues','Midtown','Shell','Wreck','Scenery','Traffic','Mix','Display','Force','Cops','Teller','Life','Hustle','Shine','Villa','Estate','Radio','Guns','Boom','Lamps','Roll','Posts','Dents','Lock','Ride','Boutique','Arms','Skies','Motion','Photo','Opening','Moments','Water','Prompts','Radar','CabinData','Cabin','Chase','Rivals','Career','Phone','Rise','Works','Auction','RoomsData','Rooms']
 def modules(big={}):
     # the modules travel packed (zstd + base64) and become real ModuleScripts in the engine: a script may have 1 MB at most
     import subprocess,json,tempfile
-    src={}
+    src={};delta={}
+    # R148: the engine runs inside the published place, and the sources of its modules are there to be read. So a module travels as what is
+    # different from the last release (origin/main): a test script is a quarter of its old size. New modules travel whole.
+    whole=lambda m,read: f'''return function(game,script,require,typeof,_G,SRV,FIRE,FIREALL,TRIG,BIND,BRIDGE,invokes) return (function()\n{bridge(read(m)).replace("workspace.CurrentCamera","_G.NYDCAM()") if m in ("Aboard","Bodykit","Fight","Tags","Loan","Ten","Atm","Pay","Cast","Night","Aurora","Luna","LunaPark","Coral","CoralView","Hills","HillsView","Burglar","Walkin","Winter","Newyear","Season","Garage","Perks","Copter","Guards","Convoy","Ride","Heist","Showroom","Liberty","Force","Cops","Teller","Peds","Hustle","Estate","Radio","Villa","Career","Works","Boutique","Auction","Market","Gang","Trade","Swat","Jail","Gold","Start") else read(m).replace("workspace.CurrentCamera","_G.NYDCAM()") if m in ("Chase","Life","Shine","Skies","Motion","Photo","Opening","Moments","Prompts","Phone","Rise","Lock") else read(m)}\nend)() end'''
+    plain=lambda m:instrument(m,open(R+m+".lua").read(),PARTS_)
+    import difflib
+    def last(m):
+        q=subprocess.run(['git','show','origin/main:src_r55/%s.lua'%m],cwd=R,capture_output=True); return q.stdout.decode() if q.returncode==0 else None
     for m in MODS:
         if not os.path.exists(R+m+'.lua'): continue
-        src[m]=f'''return function(game,script,require,typeof,_G,SRV,FIRE,FIREALL,TRIG,BIND,BRIDGE,invokes) return (function()\n{bridge(rdmod(m)).replace("workspace.CurrentCamera","_G.NYDCAM()") if m in ("Aboard","Fight","Tags","Loan","Ten","Atm","Pay","Cast","Night","Aurora","Luna","LunaPark","Coral","CoralView","Hills","HillsView","Burglar","Walkin","Winter","Newyear","Season","Garage","Perks","Copter","Guards","Convoy","Ride","Heist","Showroom","Liberty","Force","Cops","Teller","Peds","Hustle","Estate","Radio","Villa","Career","Works","Boutique","Auction","Market","Gang","Trade","Swat","Jail","Gold","Start") else rdmod(m).replace("workspace.CurrentCamera","_G.NYDCAM()") if m in ("Chase","Life","Shine","Skies","Motion","Photo","Opening","Moments","Prompts","Phone","Rise","Lock") else rdmod(m)}\nend)() end'''
+        old=last(m); new=whole(m,plain)
+        if old is None or len(new.encode())>199000: src[m]=whole(m,rdmod); continue
+        a,b=old.encode().split(b'\n'),new.encode().split(b'\n'); at=[0]
+        for l in a: at.append(at[-1]+len(l)+1)
+        ops=[len(old.encode())];ins=b'';lines=lambda q,e:b'\n'.join(q)+(b'' if e else b'\n')
+        for tag,i1,i2,j1,j2 in difflib.SequenceMatcher(None,a,b,autojunk=False).get_opcodes():
+            if tag=='equal':
+                ops+=[at[i1]+1,at[i2]-(1 if i2==len(a) else 0),0]
+                if i2==len(a) and j2<len(b): ops+=[1,0,1]; ins+=b'\n' # the end of the old text has no line break
+            elif j2>j1: t=lines(b[j1:j2],j2==len(b)); ops+=[1,0,len(t)]; ins+=t
+        o=old.encode();r=b'';k=0
+        for x in range(1,len(ops),3):
+            if ops[x+2]: r+=ins[k:k+ops[x+2]]; k+=ops[x+2]
+            else: r+=o[ops[x]-1:ops[x+1]]
+        assert r==new.encode(),m
+        delta[m]=ops; src[m]=ins.decode()
     src.update(big)
     assert max(len(x) for x in src.values())<199990,{k:len(x) for k,x in src.items() if len(x)>150000}
     names=list(src); raw=''.join(src[n] for n in names).encode(); t=tempfile.NamedTemporaryFile().name; open(t+'.txt','wb').write(raw)
@@ -53,7 +75,9 @@ def modules(big={}):
     o='local MODS={}\ndo local E=REAL:GetService("EncodingService") local function b85(s,size) local rev=buffer.create(256) local k0=0 for c=1,126 do if c~=10 and c~=13 and c~=26 and c~=27 and c~=34 and c~=92 then buffer.writeu8(rev,c,k0) k0+=1 end end local r,src=buffer.readu8,buffer.fromstring(s) local n=#s//7 local out=buffer.create(n*6) for i=0,n-1 do local k=i*7 local v=0 for j=0,6 do v=v*120+r(rev,r(src,k+j)) end local hi=v//4294967296 buffer.writeu32(out,i*6,v-hi*4294967296) buffer.writeu16(out,i*6+4,hi) end local cut=buffer.create(size) buffer.copy(cut,0,out,0,size) return cut end\n'
     o+='local all=buffer.tostring(E:DecompressBuffer(b85("'+z+'",'+str(len(zb))+'),Enum.CompressionAlgorithm.Zstd)) local at=1\n'
     o+='local box=Instance.new("Folder") box.Name="NYDTestModules" box.Parent=REAL:GetService("ServerStorage")\n'
-    o+='for _,q in ipairs({'+','.join('{"%s",%d}'%(n,len(src[n].encode())) for n in names)+'}) do local m=Instance.new("ModuleScript") m.Name=q[1] m.Source=all:sub(at,at+q[2]-1) at+=q[2] m.Parent=box if q[1]:sub(1,3)=="BIG" then MODS[q[1]]=function(...) return require(m)(...) end continue end MODS[q[1]]=function(game,script,req) return require(m)(game,script,req,typeof,_G,SRV,FIRE,FIREALL,TRIG,BIND,BRIDGE,invokes) end end end\n'
+    o+='local DELTA={'+','.join('%s={%s}'%(n,','.join(map(str,d))) for n,d in delta.items())+'}\n'
+    o+='local function REST(n,t) local d=DELTA[n] if not d then return t end local m=REAL:GetService("ReplicatedStorage").Apex:FindFirstChild(n) or REAL:GetService("ServerScriptService"):FindFirstChild(n,true) or REAL:GetService("ServerStorage"):FindFirstChild(n,true) local s=m and m.Source or "" if #s~=d[1] then error("the published "..n.." is not the one of origin/main: git fetch") end local r,at={},1 for i=2,#d,3 do if d[i+2]>0 then r[#r+1]=t:sub(at,at+d[i+2]-1) at+=d[i+2] else r[#r+1]=s:sub(d[i],d[i+1]) end end return table.concat(r) end\n'
+    o+='for _,q in ipairs({'+','.join('{"%s",%d}'%(n,len(src[n].encode())) for n in names)+'}) do local m=Instance.new("ModuleScript") m.Name=q[1] m.Source=REST(q[1],all:sub(at,at+q[2]-1)) at+=q[2] m.Parent=box if q[1]:sub(1,3)=="BIG" then MODS[q[1]]=function(...) return require(m)(...) end continue end MODS[q[1]]=function(game,script,req) return require(m)(game,script,req,typeof,_G,SRV,FIRE,FIREALL,TRIG,BIND,BRIDGE,invokes) end end end\n'
     o+='''-- A server ModuleScript has one instance for both Server and MidtownService.
 local caches={}
 local function requirer(g)
@@ -109,7 +133,7 @@ def lent(pre,body):
         if m: names|={x.strip() for x in m.group(1).split(',')}
     return sorted(n for n in names-{'phase','script','game','require'} if (len(n)>1 or n=='H') and re.search(r'(?<![\w.:"])'+n+r'\b',body))
 def boxed(name,pre,script,body,ok,err):
-    if len(body)>199000: return scope('ClientGame' if name=='BIGcli' else 'ServerGame',script,body.replace('PHASE(name)','phase=name'),ok,err) # too long for a module: it goes as it is
+    if len(body.encode())>197500: return scope('ClientGame' if name=='BIGcli' else 'ServerGame',script,body.replace('PHASE(name)','phase=name'),ok,err) # too long for a module: it goes as it is
     a=lent(pre,body); big[name]='return function(game,script,require,_G,PHASE,'+','.join(a)+') return (function()\n'+body+'\nend)() end'
     return f'local {ok},{err}=xpcall(function() MODS.{name}(ServerGame,{script},requirer(ServerGame),_G,function(n) phase=n end,{",".join(a)}) end,{TB})\n'.replace('ServerGame','ClientGame' if name=='BIGcli' else 'ServerGame')
 big={}
