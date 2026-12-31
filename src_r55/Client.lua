@@ -1228,7 +1228,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-18) versionTag.TextSize=9 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R152" versionTag.Parent=hud
+versionTag.Text="NYD R153" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -2006,6 +2006,27 @@ do
         if not told[k] then told[k]=true warn("[NYD] "..name.." failed:",tostring(r[2]):sub(1,600)) end
     end
 end
+-- R153: what lies round the player whatever carries him: his feet, a car, a helicopter, a flying bike. In the air none of this used to run: the
+-- golden convoy, the cash truck, the districts beyond the river were not there until he landed
+function G.around(walker,delta,up)
+    if G.gold then G.safe("gold",G.gold.tick,camera.CFrame.Position,math.min(delta,.1)) end
+    do local e=G.lodEye or {n=0} local q=camera.CFrame e.x,e.z,e.lx,e.lz,e.n=q.X,q.Z,q.LookVector.X,q.LookVector.Z,(e.n+1)%600 G.lodEye=e end
+    if not garage and G.farCars then G.farCars(camera.CFrame.Position,camera.FieldOfView,os.clock()) end
+    if G.woods then G.safe("woods",G.woods,camera.CFrame.Position,os.clock()) end
+    if G.snow then G.safe("winter",G.snow.tick,math.min(delta,.1)) end if G.newyear then G.safe("newyear",G.newyear.tick,math.min(delta,.1)) end
+    if G.yard then G.safe("yard",G.yard.frame,os.clock(),camera.CFrame.Position) end
+    if G.convoy then G.safe("convoy",G.convoy.tick,math.min(delta,.12),walker,garage or trial.active or G.story and G.story.on) end
+    if not up and (walker.x>R.origin+1700 or G.airport.active) then G.safe("airport",G.airport.tick,walker,math.min(delta,.12)) if G.liberty then G.safe("airport gates",G.liberty.tick,walker.x-R.origin,walker.z,math.min(delta,.1)) end end
+    if G.luna then G.safe("luna",G.luna.tick,camera.CFrame.Position,math.min(delta,.1)) end if G.red then G.safe("redwater",G.red.tick,camera.CFrame.Position,math.min(delta,.1)) end
+    if G.parkside then G.safe("parkside",G.parkside.tick,camera.CFrame.Position) end
+    if G.coral then G.safe("coral",G.coral.tick,camera.CFrame.Position,math.min(delta,.1)) end
+    if G.hills then G.safe("hills",G.hills.tick,camera.CFrame.Position,math.min(delta,.1),Vector3.new(walker.x,walker.y or 0,walker.z)) end
+    if up then
+        if G.liberty and walker.x>R.origin+1700 then G.safe("airport gates",G.liberty.tick,walker.x-R.origin,walker.z,math.min(delta,.1)) end
+        if G.jail then G.safe("jail",G.jail.tick,camera.CFrame.Position,math.min(delta,.1)) end if G.gangs then G.safe("gangs",G.gangs.tick,math.min(delta,.1)) end if G.swat then G.safe("swat",G.swat.tick,math.min(delta,.1)) end
+        if G.showroom then G.safe("showroom",G.showroom.tick,math.min(delta,.1)) end if G.cannon then G.safe("cannon",G.cannon.tick,math.min(delta,.1)) end
+    end
+end
 local function render(delta)
     if not ready then return end
     if G.inspectPanels and (not garage or not G.studio or player:GetAttribute("OnFoot")) then G.closeInspection() end
@@ -2032,7 +2053,7 @@ local function render(delta)
     end
     if G.copter then
         G.safe("copters",G.copter.tick,math.min(delta,.1))
-        if G.copter.flying then G.autoQualityStep(G.autoBudget,G.quality,false,delta) G.photoFrame(math.min(delta,.06)) G.safe("copter",G.copter.frame,math.min(delta,.1)) if G.trade then G.safe("trade",G.trade.air,math.min(delta,.1)) end if G.life and G.life.air then G.safe("life",G.life.air) end return end
+        if G.copter.flying then G.autoQualityStep(G.autoBudget,G.quality,false,delta) G.photoFrame(math.min(delta,.06)) G.safe("copter",G.copter.frame,math.min(delta,.1)) do local f=G.copter.flying local q=f and f.s or camera.CFrame.Position G.around(setmetatable({x=q.x or q.X,y=q.y or q.Y,z=q.z or q.Z,speed=0},{__index=v}),delta,true) end if G.trade then G.safe("trade",G.trade.air,math.min(delta,.1)) end if G.life and G.life.air then G.safe("life",G.life.air) end return end
     end
     if G.rise then
         if G.rise.playing then G.autoQualityStep(G.autoBudget,G.quality,false,delta) G.photoFrame(math.min(delta,.06)) G.rise.frame(math.min(delta,.06)) return end
@@ -2063,20 +2084,10 @@ local function render(delta)
     if G.gangs then G.safe("gangs",G.gangs.tick,math.min(delta,.1)) end
     if G.swat then G.safe("swat",G.swat.tick,math.min(delta,.1)) end if G.jail then G.safe("jail",G.jail.tick,camera.CFrame.Position,math.min(delta,.1)) end
     if G.start then G.safe("start",G.start.tick,math.min(delta,.1)) end if G.ten then G.safe("ten",G.ten.tick,math.min(delta,.1)) end if G.firstNight then G.safe("night",G.firstNight.tick,math.min(delta,.1)) end
-    if G.gold then G.safe("gold",G.gold.tick,camera.CFrame.Position,math.min(delta,.1)) end
     if G.market then G.safe("market",G.market.tick,math.min(delta,.1)) end
     if G.cannon then G.safe("cannon",G.cannon.tick,math.min(delta,.1)) end
-    do local e=G.lodEye or {n=0} local q=camera.CFrame e.x,e.z,e.lx,e.lz,e.n=q.X,q.Z,q.LookVector.X,q.LookVector.Z,(e.n+1)%600 G.lodEye=e end
-    if not garage and G.farCars then G.farCars(camera.CFrame.Position,camera.FieldOfView,os.clock()) end
-    if G.woods then G.safe("woods",G.woods,camera.CFrame.Position,os.clock()) end
-    if G.snow then G.safe("winter",G.snow.tick,math.min(delta,.1)) end if G.newyear then G.safe("newyear",G.newyear.tick,math.min(delta,.1)) end
-    if G.yard then G.safe("yard",G.yard.frame,os.clock(),camera.CFrame.Position) end
-    if G.convoy then G.safe("convoy",G.convoy.tick,math.min(delta,.12),walker,garage or trial.active or G.story and G.story.on) end
-    if walker.x>R.origin+1700 or G.airport.active then G.safe("airport",G.airport.tick,walker,math.min(delta,.12)) if G.liberty then G.safe("airport gates",G.liberty.tick,walker.x-R.origin,walker.z,math.min(delta,.1)) end end
-    if G.luna then G.safe("luna",G.luna.tick,camera.CFrame.Position,math.min(delta,.1)) end if G.red then G.safe("redwater",G.red.tick,camera.CFrame.Position,math.min(delta,.1)) end
-    if G.coral then G.safe("coral",G.coral.tick,camera.CFrame.Position,math.min(delta,.1)) end
+    G.around(walker,delta,false)
     if G.burglar then G.safe("burglar",G.burglar.tick,math.min(delta,.1)) end
-    if G.hills then G.safe("hills",G.hills.tick,camera.CFrame.Position,math.min(delta,.1),Vector3.new(walker.x,walker.y or 0,walker.z)) end
     if G.ride and not G.rideDone then G.safe("ride",G.ride.tick,math.min(delta,.1)) end G.rideDone=false
     G.safe("street",streetTick,math.min(delta,.06))
     if G.walkin then G.safe("walkin",G.walkin.tick,math.min(delta,.1)) end if G.garage then G.safe("garage",G.garage.tick,math.min(delta,.1)) end
@@ -2410,6 +2421,7 @@ if G.winter then local ok,res=pcall(function() return module("Winter").client({G
 do local ok,res=pcall(function() return module("Aurora").client({G=G,player=player,mix=mix}) end) if ok then G.aurora=res else warn("[NYD] aurora: "..tostring(res)) end end
 do local ok,res=pcall(function() return module("LunaPark").client({G=G,R=R,player=player,street=street,Peds=module("Peds"),net=root:WaitForChild("LunaNet",40),freeze=G.freeze,car=function() return not garage and not visiting and not G.limbo and v or nil end,
     breathe=function() task.wait() end,say=function(t,s) ui:message(t,s or 4,now) end,chime=function() mix:chime() end}) end) if ok then G.luna=res else warn("[NYD] luna: "..tostring(res)) end
+    ok,res=pcall(function() return module("Parkside").client({G=G,R=R,Park=module("LunaPark"),Rooms=module("Rooms"),breathe=function() task.wait() end,car=module("RedwaterData").el_car}) end) if ok then G.parkside=res else warn("[NYD] park side: "..tostring(res)) end -- R153
     ok,res=pcall(function() return module("RedwaterView").client({G=G,R=R,player=player,street=street,Park=module("LunaPark"),Rooms=module("Rooms"),Peds=module("Peds"),store=root,breathe=function() task.wait() end,chime=function() mix:chime() end,oneShot=function(...) if street.oneShot then street.oneShot(...) end end, -- R149
         say=function(a,b,s,k) if street.on then arms.say(a,b,s,k) else ui:message(b and a.."  •  "..b or a,s or 3,now) end end,foot=function() if not street.on then return nil end local ch=player.Character return ch and ch:FindFirstChild("HumanoidRootPart") end}) end) if ok then G.red=res else warn("[NYD] redwater: "..tostring(res)) end end
 do local ok,res=pcall(function() return module("Trade").client({G=G,R=R,player=player,street=street,Atlas=module("Atlas"),store=root,freeze=G.freeze,car=function() return Vector3.new(v.x,v.y or 0,v.z) end,say=function(t,s) ui:message(t,s or 4,os.clock()) end,chime=function() mix:chime() end}) end) if ok then G.trade=res else warn("[NYD] trade: "..tostring(res)) end end

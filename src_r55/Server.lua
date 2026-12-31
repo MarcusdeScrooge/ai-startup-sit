@@ -155,7 +155,7 @@ for _,a in ipairs(Force.assets) do CAR_ASSETS[#CAR_ASSETS+1]=a end
 CAR_ASSETS[#CAR_ASSETS+1]={"r69_jet",136758512464517}
 for _,a in ipairs(require(store:WaitForChild("Kerb")).ASSETS) do CAR_ASSETS[#CAR_ASSETS+1]=a end -- R126
 for _,a in ipairs(require(store:WaitForChild("Luna")).ASSETS) do CAR_ASSETS[#CAR_ASSETS+1]=a end -- R97
-for k,d in pairs(require(store:WaitForChild("RedwaterData"))) do if (d.asset or 0)>0 then CAR_ASSETS[#CAR_ASSETS+1]={d.model,d.asset} end end -- R149
+for _,n in ipairs({"RedwaterData","ParkData"}) do for k,d in pairs(require(store:WaitForChild(n))) do if (d.asset or 0)>0 then CAR_ASSETS[#CAR_ASSETS+1]={d.model,d.asset} end end end -- R149, R153
 CAR_ASSETS[#CAR_ASSETS+1]={"hills_roads",require(store:WaitForChild("Hills")).ROADS} CAR_ASSETS[#CAR_ASSETS+1]={"house_far",require(store:WaitForChild("Hills")).FAR} -- R107
 for _,a in ipairs(require(store:WaitForChild("Copter")).assets) do CAR_ASSETS[#CAR_ASSETS+1]=a end
 for _,a in ipairs(require(store:WaitForChild("Guns")).ASSETS) do CAR_ASSETS[#CAR_ASSETS+1]=a end
@@ -1988,6 +1988,7 @@ do
         touch=function(p) local pr=profile[p] if pr then pr.rev=(pr.rev or 0)+1 dirty[p]=true end end,earn=function(p,sum,why) return Economy.add(p,sum,why) end,spend=function(p,sum) return Economy.spend(p,sum,"luna") end,
         note=function(p,text) footRemote:FireClient(p,"note",text) end}) end)
     if not ok then warn("[NYD] luna: "..tostring(err)) end
+    ok,err=pcall(function() require(store:WaitForChild("Quarter")).server(require(store:WaitForChild("Parkside")),"NYDParksideGround",R.origin) end) if not ok then warn("[NYD] park side: "..tostring(err)) end -- R153
     ok,err=pcall(function() Atelier.redwater=require(store:WaitForChild("Redwater")).server({R=R,store=store,players=function() return Players:GetPlayers() end,rootOf=rootOf,profile=profile,carAt=carAt, -- R149
         touch=function(p) local pr=profile[p] if pr then pr.rev=(pr.rev or 0)+1 dirty[p]=true end end,earn=function(p,sum,why) return Economy.add(p,sum,why) end,note=function(p,t) footRemote:FireClient(p,"note",t) end}) end)
     if not ok then warn("[NYD] redwater: "..tostring(err)) end

@@ -1,5 +1,5 @@
--- R107. THE HILLS: the land north of Central Park. One continuous map: the park, a quiet suburb on flat ground, then hills like those of
--- Los Angeles with a winding road, look-outs and houses that look down at the city. The relief is a formula (Hills.raw): the server
+-- R107. THE HILLS: the land north of Central Park. One continuous map: the park, a quiet suburb on flat ground, then hills like those up
+-- the river from New York (R153: it used to look like Los Angeles) with a winding road, look-outs and houses that look down at the city. The relief is a formula (Hills.raw): the server
 -- fills Roblox terrain with it, the car's world and the map ask the same function, so nothing has to be stored or sent twice.
 -- Pictures and the way of the road: tools/hills. The view on the player's device: module HillsView.
 local Hills={}
@@ -44,7 +44,7 @@ local function put(list,half,flat,lane) for i=1,#list-1 do local a,b=list[i],lis
 put(Hills.path,Hills.HALF)
 -- the streets of the suburb MAPLE HILLS on the level ground: x0,z0,x1,z1, name
 Hills.WIDE=17.5
-Hills.STREETS={{-640,-1290,-640,-2167,"NORTH AVENUE"},{900,-1390,900,-2167,"MAPLE DRIVE"},{-1400,-1800,1400,-1800,"FOOTHILL BOULEVARD"},{-1400,-2167,1400,-2167,"PALM COURT"},{-1400,-1800,-1400,-2167,"MAPLE HILLS"},{1400,-1800,1400,-2167,"MAPLE HILLS"},{130,-1800,130,-2167,"MAPLE HILLS"}}
+Hills.STREETS={{-640,-1290,-640,-2167,"NORTH AVENUE"},{900,-1390,900,-2167,"MAPLE DRIVE"},{-1400,-1800,1400,-1800,"MAPLE AVENUE"},{-1400,-2167,1400,-2167,"ORCHARD STREET"},{-1400,-1800,-1400,-2167,"MAPLE HILLS"},{1400,-1800,1400,-2167,"MAPLE HILLS"},{130,-1800,130,-2167,"MAPLE HILLS"}}
 for _,q in ipairs(Hills.STREETS) do put({{x=q[1],z=q[2],y=0},{x=q[3],z=q[4],y=0}},Hills.WIDE,true) end
 function Hills.lane(knots,half) -- the same spline for a small way; answers its points
     local P={} local n=#knots for i=1,n-1 do local a,b,c,d=knots[max(1,i-1)],knots[i],knots[i+1],knots[min(n,i+2)] local len=sqrt((c[1]-b[1])^2+(c[2]-b[2])^2) local m=max(1,ceil(len/10)) for j=0,m-1 do local t=j/m local p={} for k=1,3 do p[k]=b[k]+.5*t*(c[k]-a[k]+t*(2*a[k]-5*b[k]+4*c[k]-d[k]+t*(3*(b[k]-c[k])+d[k]-a[k]))) end P[#P+1]={x=p[1],z=p[2],y=p[3]} end end P[#P+1]={x=knots[n][1],z=knots[n][2],y=knots[n][3]}
@@ -161,12 +161,12 @@ function Hills.raise(X)
     task.spawn(function() Hills.pour(X,function() if os.clock()-clock>.006 then task.wait() clock=os.clock() end end) workspace:SetAttribute("NYDHills",true) end)
 end
 -- ------------------------------------------------------------------------------------------------ what stands there
-Hills.FAR=93997816564141 -- the asset of the houses seen from afar (tools/rooms/suburb.py far)
+Hills.FAR=73518643136939 -- the asset of the houses seen from afar (tools/rooms/suburb.py far)
 Hills.ROADS=89191022903320 -- the asset of all roads (tools/hills/road_mesh.py), twenty times smaller than life
-Hills.SIGN=C(205,318,-3850) -- NO RULES
+do local y=1e9 for i=0,5 do local h=Hills.height(205+sin(i*pi/3)*25,-3850+cos(i*pi/3)*25) y=min(y,h) end Hills.SIGN=C(205,y-1.4,-3850) Hills.TANK_MODEL="r153_watertower" end -- the lowest of its six feet stands on the ground
 Hills.TERRACE=C(-187,232,-3290)
-Hills.GATE=C(-596,0,-1606)*A(0,pi/2,0)
--- DOWNHILL: from the terrace down the western side to PALM COURT, against the clock
+Hills.GATE=C(-594,0,-1694)*A(0,pi/2,0)
+-- DOWNHILL: from the terrace down the western side to ORCHARD STREET, against the clock
 Hills.RUN={from=334,to=632,every=25} Hills.RUN.gates={}
 do local P=Hills.path local r=Hills.RUN for i=r.from,r.to,r.every do r.gates[#r.gates+1]=P[min(i,#P-2)] end r.gates[#r.gates]=P[r.to] end
 Hills.MEDALS={{"ЗОЛОТО",40,2600},{"СЕРЕБРО",48,1700},{"БРОНЗА",60,1000}}

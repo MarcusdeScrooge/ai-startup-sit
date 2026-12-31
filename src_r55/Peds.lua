@@ -979,6 +979,7 @@ function Peds.crowd(G,R,parent)
     end)
     for _,q in pairs(Red.ROWS) do for x=-4300,-2990,131 do for _,side in ipairs({-1,1}) do path(C(X+x,.36,q[1]+side*(q[2]+5))*A(0,math.pi/2,0),124) end end end
     for _,q in ipairs(Red.COLS) do for z=1180,1800,124 do for _,side in ipairs({-1,1}) do path(C(X+q[1]+side*(q[2]+5),.36,z),118) end end end
+    for x=-1470,1290,131 do path(C(X+x,.17,-1427)*A(0,math.pi/2,0),124) end -- R153: Central Park North
     for _,q in ipairs({{-3262,1823},{-3354,1823},{-3560,1452},{-3700,1128},{-3860,1497},{-4180,1823}}) do for _,sign in ipairs({-1,1}) do
         local t=C(X+q[1],.36,q[2])*A(0,q[1]*.7,0) local track=path(t*C(0,0,sign*2.3)*A(0,sign==1 and 0 or math.pi,0),0) track.chat=sign track.center=t.Position
     end end

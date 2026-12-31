@@ -744,6 +744,7 @@ function Copter.client(c)
         local street=c.street or {}
         for _,k in ipairs(street.cops or {}) do if not k.dead and k.v then try(V(k.v.x,(k.v.y or 0)+2.2,k.v.z),k.v.speed and V(sin(k.v.yaw),0,-cos(k.v.yaw))*k.v.speed,.5,.5,function() return not k.dead and k.v and V(k.v.x,(k.v.y or 0)+2.2,k.v.z) end) end end
         local force=street.force for _,n in ipairs({"tank","tank2","air"}) do local u=force and force[n] if u and not u.down and u.frame then try(u.frame.Position+V(0,n=="air" and 0 or 4,0),nil,.5,.45,function() return not u.down and u.frame and u.frame.Position+V(0,n=="air" and 0 or 4,0) end) end end
+        local gold=c.G and c.G.gold and c.G.gold.bodies and c.G.gold.bodies[2] if gold and gold.m and gold.m.Parent then try(gold.m:GetPivot().Position+V(0,4,0),nil,.5,.45,function() return gold.m.Parent and gold.m:GetPivot().Position+V(0,4,0) end) end -- R153
         for p,o in pairs(K.shown) do if p~=player and o.goal and p:GetAttribute("Flying") then try(o.goal.Position+V(0,3,0),o.speed,.5,.4,function() return p:GetAttribute("Flying") and o.goal and o.goal.Position+V(0,3,0) end) end end
         for _,a in pairs(c.flow and c.flow.remote or {}) do if a.obj and not a.boomed then try(V(a.x,a.y+2.2,a.z),V(a.vx or 0,0,a.vz or 0),.5,.4,function() return a.obj and not a.boomed and V(a.x,a.y+2.2,a.z) end) end end
         for _,a in ipairs(c.flow and c.flow.cars or {}) do if a.obj and not (a.guns and a.guns.burnt) and a.x then try(V(a.x,(a.y or 0)+2,a.z),V(sin(a.yaw or 0),0,-cos(a.yaw or 0))*(a.velocity or 0),.34,1,function() return a.obj and a.x and V(a.x,(a.y or 0)+2,a.z) end) end end
@@ -959,7 +960,7 @@ function Copter.client(c)
                 if Copter.step(f.m,s,x,y,l,h,W)=="crash" then K.crash() break end
             end
         end
-        if s.x<X-4680 or s.x>X+7500 or s.z<-2700 or s.z>5700 then -- the edge of the map turns him round
+        if s.x<X-4680 or s.x>X+7500 or s.z<-4500 or s.z>5700 then -- the edge of the map turns him round
             local home=math.atan2(X+1200-s.x,-(1700-s.z)) local d=(home-s.yaw+pi)%(2*pi)-pi s.yaw+=clamp(d,-dt*.9,dt*.9)
             if f.t>(f.edge or 0) then f.edge=f.t+6 K.say("ДАЛЬШЕ ТОЛЬКО ОКЕАН. ПОВОРАЧИВАЕМ К ГОРОДУ") end
         end

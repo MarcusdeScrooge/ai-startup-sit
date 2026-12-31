@@ -1,4 +1,4 @@
--- R107. THE HILLS on the player's device: the roads, the terrace CITY VIEW, NO RULES on the mountain, trees and palms near by, the clock of
+-- R107. THE HILLS on the player's device: the roads, the terrace CITY VIEW, NO RULES on the mountain, trees near by, the clock of
 -- the downhill race. The land itself is terrain poured by the server (module Hills); everything here comes and goes with the distance,
 -- so nobody pays for the hills while he is in the city, nor for the city while he is up there.
 local View={}
@@ -48,7 +48,7 @@ function View.client(c)
         K.roads=n return n>0
     end
     local function dress(t) local src=shelf and shelf:FindFirstChild(t.model) if not src then return false end local m=Instance.new("Model") m.Name="Hills_"..t.model if c.Rooms.dress(m,src,O*t.cf)==0 then m:Destroy() return false end m.Parent=top t.m=m if t.done then t.done(m) end return true end
-    local things={{model="hill_sign",cf=Hills.SIGN,far=1e5,pos=Hills.SIGN.Position},{model="hill_view",cf=Hills.TERRACE,far=900,pos=Hills.TERRACE.Position},{model="hill_gate",cf=Hills.GATE,far=560,pos=Hills.GATE.Position}} K.things=things
+    local things={{model=Hills.TANK_MODEL,cf=Hills.SIGN,far=1e5,pos=Hills.SIGN.Position,done=function(m) local p=part(m,O*Hills.SIGN*C(0,128,0),V(1.6,1.6,1.6),0xFF4030,M.Neon,{shape=Enum.PartType.Ball}) night(p,60,2,0xFF5040) end} --[[R153: a water tower with the name of the suburb instead of the big letters]],{model="hill_view",cf=Hills.TERRACE,far=900,pos=Hills.TERRACE.Position},{model="hill_gate",cf=Hills.GATE,far=560,pos=Hills.GATE.Position}} K.things=things
     for _,t in ipairs(things) do local d=c.Rooms.DATA[t.model] if d and #d.live>0 then t.done=function(m) for _,l in ipairs(d.live) do if l.night then local at=O*t.cf*C(l.p[1],l.p[2],l.p[3]) local p=part(m,C(at.Position),V(.2,.2,.2),0,nil,{alpha=1}) local q=Instance.new("PointLight") q.Color=Color3.fromHex(l.c) q.Range=l.r q.Brightness=l.b q.Shadows=false q.Enabled=false q.Parent=p tags:AddTag(q,"NYDNight") end end
         for _,g in ipairs(d.glass) do local r=g.r local p=part(m,O*t.cf*C(g.p[1],g.p[2],g.p[3],r[1],r[2],r[3],r[4],r[5],r[6],r[7],r[8],r[9]),V(g.s[1],g.s[2],g.s[3]),0,M.Glass,{alpha=g.a}) p.Color=Color3.fromHex(g.c) end end end end
     local function look(x,z)
@@ -73,7 +73,7 @@ function View.client(c)
     end
     local function free(x,z,m) -- nothing grows on roads, in front of the terrace or under the letters
         local d=Hills.road(x,z) if d and d<m then return false end for _,p in ipairs(Hills.PADS) do if abs(x-p.x)<p.hx+m and z>p.z-p.hz-m and z<p.z+p.hz+90 then return false end end
-        if abs(x-205)<262 and z>-3935 and z<-3770 then return false end return true
+        if abs(x-Hills.SIGN.X)<44 and abs(z-Hills.SIGN.Z)<44 then return false end return true
     end
     local solid={} local function stem(f,x,y,z) local l=solid[f] or {} solid[f]=l R.space.add(C(X+x,y+7,z),V(1.7,15,1.7),M.Wood,nil,l,true) end -- R124: cars drove through the trees
     local function fell(f) if solid[f] then R.space.clear(solid[f]) solid[f]=nil end f:Destroy() end
@@ -95,23 +95,26 @@ function View.client(c)
         for i=a-n,a+n do for j=b-n,b+n do if j*CELL<-2150 and j*CELL>-4300 and abs(i*CELL)<2000 and not K.cells[key(i,j)] then local d=math.sqrt(((i+.5)*CELL-x)^2+((j+.5)*CELL-z)^2) if d<r and (not bd or d<bd) then best,bd={i=i,j=j},d end end end end
         if best and not K.growing then K.growing=true K.cells[key(best.i,best.j)]=best task.spawn(function() local ok,f=pcall(plant,best.i,best.j) K.growing=nil if not ok then warn("[NYD] hills green: "..tostring(f)) return end if K.cells[key(best.i,best.j)]==best then best.f=f f.Parent=top else fell(f) end end) end
     end
-    -- ===== the suburb: palms along the boulevard, lamps
+    -- ===== the suburb: R153: maples and spruces along the streets (there were palms), lamps, the wood on both sides of the viaduct
     local BLOCK=280 K.blocks={}
     local function lamp(f,x,z,s,lit) part(f,O*C(x,7.4,z),V(.5,14.8,.5),0x3A3F46,M.Metal) part(f,O*C(x,14.6,z+s*-3),V(.34,.34,6.4),0x3A3F46,M.Metal) local l=part(f,O*C(x,14.3,z+s*-6),V(1.1,.4,2.6),0xFFE9C4,M.Neon) if lit then night(l,44,1.2) end end
     local function furnish(i)
         local f=Instance.new("Folder") f.Name="Suburb" local q=G.quality or 2 local x0,x1=i*BLOCK,(i+1)*BLOCK local function cross(x) for _,s in ipairs({-1400,-640,130,900,1400}) do if abs(x-s)<30 then return true end end end
         local step=q>=3 and 56 or q==2 and 84 or 140 local function way(x,z) for _,h in ipairs(Hills.HOUSES) do if abs(h.z-z)<54 then local s=h.yaw~=0 and -1 or 1 local casa=h.kind:find("casa",1,true) if abs(x-(h.x+s*(casa and -33.6 or 35.4)))<10 or abs(x-(h.x+s*(casa and -3.4 or 3.4)))<4 then return true end end end end -- drives and paths stay free
-        for _,st in ipairs({-1800,-2167}) do for x=ceil(x0/step)*step,x1-1,step do if abs(x)<1400 and not cross(x) then for _,s in ipairs({-1,1}) do if not way(x+s*9,st+s*27.4) then raise("r99_palm",O*C(x+s*9,.3,st+s*27.4)*A(0,x*.7+s,0),f,{shadow=q>=3}) end end end end task.wait()
+        for _,st in ipairs({-1800,-2167}) do for x=ceil(x0/step)*step,x1-1,step do if abs(x)<1400 and not cross(x) then for _,s in ipairs({-1,1}) do if not way(x+s*9,st+s*27.4) then local n=floor(x/step)+s part(f,O*C(x+s*9,.45,st+s*27.4),V(4.6,.12,4.6),0x4A3B2C,M.Ground) grow(f,n%7==0 and "fir" or "linden",x+s*9,.1,st+s*27.4,20+(n*7%5)*2.6,x*.7+s) stem(f,x+s*9,0,st+s*27.4) end end end end task.wait()
             for k=ceil((x0-28)/112),floor((x1-29)/112) do local x=k*112+28 if abs(x)<1390 and not cross(x) then lamp(f,x,st+(k%2==0 and 1 or -1)*19,k%2==0 and 1 or -1,q>=3 or k%2==0) end end end
+        local rnd=Random.new(i*77+5) for n=1,({12,18,27,34})[q] do local x,north=x0+rnd:NextNumber()*BLOCK,n%3~=0 local z=north and -1656-rnd:NextNumber()*36 or -1578-rnd:NextNumber()*24 local s,turn=rnd:NextNumber(),rnd:NextNumber()*6.28
+            if abs(x)<1540 and abs(x+640)>36 and abs(x-900)>36 then local h=s<.3 and 22+s*30 or 19+s*11 grow(f,s<.3 and "fir" or "linden",x,.05,z,h,turn) stem(f,x,0,z) end if n%5==0 then task.wait() end end
         return f
     end
     local function suburb(x,z)
+        if not leaves() then return end
         local r=({300,420,600,800})[G.quality or 2] local dz=max(0,z+1640,-2300-z) local best,bd
-        for i=-5,4 do local d=math.sqrt(max(0,i*BLOCK-x,x-(i+1)*BLOCK)^2+dz*dz) local e=K.blocks[i] if e and d>r+160 then if e.f then e.f:Destroy() end K.blocks[i]=nil elseif not e and d<r and (not bd or d<bd) then best,bd=i,d end end
-        if best and not K.laying then K.laying=true local e={} K.blocks[best]=e task.spawn(function() local ok,f=pcall(furnish,best) K.laying=nil if not ok then warn("[NYD] suburb: "..tostring(f)) return end if K.blocks[best]==e then e.f=f f.Parent=top else f:Destroy() end end) end
+        for i=-6,5 do local d=math.sqrt(max(0,i*BLOCK-x,x-(i+1)*BLOCK)^2+dz*dz) local e=K.blocks[i] if e and d>r+160 then if e.f then fell(e.f) end K.blocks[i]=nil elseif not e and d<r and (not bd or d<bd) then best,bd=i,d end end
+        if best and not K.laying then K.laying=true local e={} K.blocks[best]=e task.spawn(function() local ok,f=pcall(furnish,best) K.laying=nil if not ok then warn("[NYD] suburb: "..tostring(f)) return end if K.blocks[best]==e then e.f=f f.Parent=top else fell(f) end end) end
     end
     -- ===== the houses: from afar one small mesh each, near by the real one with glass, door, trees and walls to touch
-    local DOOR={ranch=0xC0563F,ranch2=0xE8B85A,casa=0x4A3020,casa2=0x2F5A4A} local H_=Hills.HOUSES K.houses={} local distant
+    local DOOR={ranch=0xC0563F,ranch2=0xE8B85A,casa=0x8F2A2A,casa2=0x1F4A38} local H_=Hills.HOUSES K.houses={} local distant
     local function place(h) return O*C(h.x,h.y,h.z)*A(0,h.yaw,0) end K.place=place
     for i,h in ipairs(H_) do K.houses[i]={h=h,cf=place(h),lit=(i*7)%5<3} local cf=place(h) local casa=h.kind:find("casa",1,true) -- what a car meets
         R.space.add(cf*C(0,6,0),casa and V(48.8,13,34.8) or V(50.8,13,36.8),M.Concrete,nil,nil,true) R.space.add(cf*(casa and C(-33.6,6,-1) or C(35.4,6,2)),casa and V(18,13,24) or V(19,13,25),M.Concrete,nil,nil,true) if casa then R.space.add(cf*C(12.3,4,24.6),V(24,9,1.4),M.Concrete,nil,nil,true) R.space.add(cf*C(-3.4,1,37),V(8,3,8),M.Concrete,nil,nil,true) else R.space.add(cf*C(3.4,4,21.6),V(14,9,7.4),M.Concrete,nil,nil,true) end end
