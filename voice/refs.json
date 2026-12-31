@@ -1,0 +1,14 @@
+{
+ "kosta": {
+  "match": 1.0,
+  "pitch": 104
+ },
+ "chief": {
+  "match": 1.0,
+  "pitch": 295
+ },
+ "pilot": {
+  "match": 0.762,
+  "pitch": 125
+ }
+}
