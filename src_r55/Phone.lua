@@ -255,9 +255,11 @@ function Phone.client(c)
     end
     -- R151: what has come to the city since somebody was here last. Read once, and the mark goes
     function K.unreadNews() return st~=nil and st.welcome~="pending" and Career.level(st.xp or 0)>1 and (tonumber(st.news) or 0)<Career.NEWS end
-    local function show(id) return function() K.close() local L=G.life local s=L and L.byId and L.byId[id] local who=id=="plates" and G.plates or id=="list" and G.port or id=="scrap" and G.scrap or id=="spray" and G.spray or id=="museum" and G.museum or (id=="caper" or id=="flight") and G.caper if who then local out={} who.pins(out) local q=out[id=="flight" and 2 or 1] s=q and {kind="story",icon="◆",name=q.name or "НОМЕРА",p=Vector3.new(q.x,0,q.z)} end if s then L.go(s,true) tell({kind="feed",title=s.name,text="отмечено на карте"}) end end end
+    local function show(id) return function() K.close() local L=G.life local s=L and L.byId and L.byId[id] local who=id=="plates" and G.plates or id=="list" and G.port or id=="scrap" and G.scrap or id=="spray" and G.spray or id=="museum" and G.museum or id=="finds" and G.hamptons or (id=="caper" or id=="flight") and G.caper if who then local out={} who.pins(out) local q=out[id=="flight" and 2 or 1] s=q and {kind="story",icon="◆",name=q.name or "НОМЕРА",p=Vector3.new(q.x,0,q.z)} end if s then L.go(s,true) tell({kind="feed",title=s.name,text="отмечено на карте"}) end end end
     local function people(key) return function() page="people" sub.people=key draw() end end
     local NEWS={
+        {"THE HAMPTONS","Новый район на океане. Из КУИНСА на север по DUNE ROAD: пятнадцать особняков у дюн, старая деревня с мельницей и маяк, который ночью светит в море",0x7FC4E8,"НА КАРТУ",show("finds")},
+        {"ПЛЯЖ С МЕТАЛЛОИСКАТЕЛЕМ","У лавки BEACH FINDS дают металлоискатель бесплатно. Чем чаще сигнал, тем ближе находка. Восемь редких вещей складываются в коллекцию за $150,000",0xFFC24A,"НА КАРТУ",show("finds")},
         {"БОРТ 407","Второе большое дело. Въезжаете на машине в самолёт прямо на взлёте, берёте золото над облаками и прыгаете с парашютом в Центральный парк. Доля от $150,000. Генерал Холт стоит у терминала LIBERTY FIELD",0xFFC24A,"НА КАРТУ",show("flight")},
         {"НОЧЬ В МУЗЕЕ","Первое большое дело, пять частей: фургон, темнота, крыша, золотое солнце и погоня. Доля от $140,000. Блик ждёт вас в саду у музея",0xFFC24A,"НА КАРТУ",show("caper")},
         {"МУЗЕЙ: ЕЩЁ ЧЕТЫРЕ КАРТИНЫ","В тёмных залах за лучами теперь шесть картин и камень. Весь заход стоит $61,000",0xF4ECD8,"НА КАРТУ",show("museum")},

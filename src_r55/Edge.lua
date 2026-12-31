@@ -23,7 +23,7 @@ front(1,CR,-1702,-1160,MID) front(1,CR,-1072,-704,{"deli","brown","walk_red","bl
 front(3,CR,-1702,-1160,OUT) front(3,CR,-1072,-704,{"terr_a","fam_a","terr_b","fam_b"}) front(3,CR,-616,-120,{"terr_b","fam_c","terr_a","fam_a","terr_b"})
 -- the north
 front(2,U,-3060,-2456,{"fam_a","terr_a","fam_c","fam_b","terr_b"}) front(2,U,-2384,-1500,{"terr_b","fam_b","fam_a","terr_a","fam_c"}) front(0,U,-3060,-2456,{"fam_c","fam_a","garden","fam_b"},14) front(0,U,-2360,-1500,{"fam_b","fam_c","garden","fam_a"},14)
-front(2,U,1500,3000,{"terr_a","fam_c","fam_b","terr_b","fam_a"}) front(0,U,1500,3000,{"fam_a","fam_b","garden","fam_c"},14) front(2,U,3124,3262,{"fam_a","fam_c"}) front(0,U,3124,3300,{"fam_b","fam_a"})
+front(2,U,1500,3000,{"terr_a","fam_c","fam_b","terr_b","fam_a"}) front(0,U,1500,2380,{"fam_a","fam_b","garden","fam_c"},14) front(0,U,2460,3000,{"fam_c","fam_a","garden","fam_b"},14) front(2,U,3124,3262,{"fam_a","fam_c"}) front(0,U,3124,3300,{"fam_b","fam_a"})
 for _,h in ipairs(P.HOUSES) do h.cf=C(0,Y,0)*h.cf end
 function P.deck(emit) for _,p in ipairs(P.PATHS) do emit("Path",C(p[1],-1.12,p[2]),V(p[3],2,p[4])) end Quarter.solids(P,emit) end -- kinds: Path, House
 local boxes={} for _,h in ipairs(P.HOUSES) do local s=P.SIZE[h.kind] local a,b=s[1]/2+5,s[2]/2+6 if h.turn%2==1 then a,b=b,a end boxes[#boxes+1]={h.x-a,h.z-b,h.x+a,h.z+b} end
