@@ -12,12 +12,12 @@ Armour.TRUNNION=V(0,6.52,-4.05)
 Armour.MUZZLE=9.4 -- from the trunnion to the end of the barrel
 Armour.LOW,Armour.HIGH=-.16,.55
 -- the boards on the sides: what is written, where (frame: the car, nose to -Z)
-local BOARD={swat={text="S.W.A.T.",color=Color3.fromRGB(236,240,244)},army={text="АРМИЯ",color=Color3.fromRGB(226,226,204)}}
+local BOARD={swat={text="S.W.A.T.",color=Color3.fromRGB(236,240,244)},army={text="АРМИЯ",color=Color3.fromRGB(226,226,204)},cash={text="IRONSIDE",color=Color3.fromRGB(240,226,188),at={4.29,5.7,4.4},size={1.5,7.6}}}
 function Armour.boards(model,frame,kind)
     local b=BOARD[kind] if not b then return end
     for _,q in ipairs({-1,1}) do
-        local p=Instance.new("Part") p.Name="Board" p.Size=V(.04,1.05,4.1) p.Transparency=1 p.Anchored=true p.CanCollide=false p.CanQuery=false p.CanTouch=false p.CastShadow=false
-        p.CFrame=frame*C(q*3.8,5.05,7.1) p.Parent=model
+        local p=Instance.new("Part") p.Name="Board" p.Size=b.size and V(.04,b.size[1],b.size[2]) or V(.04,1.05,4.1) p.Transparency=1 p.Anchored=true p.CanCollide=false p.CanQuery=false p.CanTouch=false p.CastShadow=false
+        p.CFrame=b.at and frame*C(q*b.at[1],b.at[2],b.at[3]) or frame*C(q*3.8,5.05,7.1) p.Parent=model
         local g=Instance.new("SurfaceGui") g.Face=q<0 and Enum.NormalId.Left or Enum.NormalId.Right g.LightInfluence=.9 g.SizingMode=Enum.SurfaceGuiSizingMode.PixelsPerStud g.PixelsPerStud=40 g.Parent=p
         local t=Instance.new("TextLabel") t.Size=UDim2.fromScale(1,1) t.BackgroundTransparency=1 t.Font=Enum.Font.GothamBlack t.TextScaled=true t.Text=b.text t.TextColor3=b.color t.Parent=g
     end

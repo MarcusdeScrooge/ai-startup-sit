@@ -70,6 +70,19 @@ function Convoy.server(c)
         if s then p:SetAttribute("CashTruck",nil) M.due[p]=now()+lerp(Convoy.NEXT) if c.robbed then c.robbed(p) end end
         return s
     end
+    -- R145: somebody drives the truck away. What was still in the hold is his; the police know him now
+    function M.take(p,pos)
+        for i,s in ipairs(M.scenes) do
+            if s.stage~="guards" and (s.cf.Position-pos).Magnitude<24 then
+                local rest=0 for k=4-s.left,3 do rest+=s.bags[k] end s.left=0 s.got={}
+                M.stage(s,"taken") Guards.remove(s.group) s.model:Destroy() table.remove(M.scenes,i)
+                if rest>0 then c.wallet(p,rest,"cash_truck") end c.wanted("add",p,rest>0 and 2 or 1,"cash_truck")
+                local net=c.store:FindFirstChild("ShopVisit") if net and rest>0 then net:FireClient(p,"bag",rest,3) end
+                return true,rest
+            end
+        end
+        return false
+    end
     remote.OnServerEvent:Connect(function(p,op,a,b,d,e) if op=="hit" then M.hit(p,a,b,d,e) end end)
     local function leave(s,p,sum) -- he goes away with what he has
         s.got[p]=nil
@@ -169,7 +182,7 @@ function Convoy.client(c)
     end
     local function erase(m)
         local s=M.drawn[m] if not s then return end
-        M.drawn[m]=nil if s.body then s.body:Destroy() end
+        M.drawn[m]=nil if s.door then s.door:Destroy() end if s.body then s.body:Destroy() end
         local i=table.find(M.boxes,s.box) if i then table.remove(M.boxes,i) end
     end
     street.solid=M.boxes -- module Chase: street cars drive round it, the police and the player's car hit it
@@ -182,15 +195,31 @@ function Convoy.client(c)
         local left=s.m:GetAttribute("Left") or 0
         for i,b in ipairs(s.bags) do local a=(want==1 and i>3-left) and 0 or 1 if b[1].Transparency~=a then b[1].Transparency=a b[2].Transparency=a end end
     end
+    -- R145: the door of the driver: the truck itself is worth something
+    local pick for i,m in ipairs(c.Motors or {}) do if m.id=="street_cash" then pick=i end end
+    function M.drive(s)
+        if not pick or not street.on or street.menu or not s.m.Parent then return false end local cf=s.cf local l=cf.LookVector
+        local rest=s.m:GetAttribute("Left") or 0 s.gone=true if s.pr then s.pr.Enabled=false end if s.body then s.body.Parent=nil end local i=table.find(M.boxes,s.box) if i then table.remove(M.boxes,i) end for _,q in ipairs(s.m:GetChildren()) do if q:IsA("BasePart") then q.CanCollide=false end end
+        local stub=Instance.new("Model") street.seize({x=cf.X,y=cf.Y,z=cf.Z,yaw=math.atan2(l.X,-l.Z)},stub,pick,"cash") stub:Destroy()
+        if c.ui and c.ui.message then c.ui:message(rest>0 and "ФУРГОН ВАШ ВМЕСТЕ С ДЕНЬГАМИ  •  СБЫТ: АВТОРАЗБОР" or "ФУРГОН ВАШ  •  СБЫТ: АВТОРАЗБОР",5,c.now and c.now() or 0) end return true
+    end
+    local function wheel(s)
+        local stage=s.m:GetAttribute("Stage") local on=pick~=nil and not s.gone and (stage=="locked" or stage=="open" or stage=="empty") and street.on and not (G.swat and G.swat.on and G.swat.on())
+        if on and not s.pr then
+            local p=part(c.parent,s.cf*C(-4.6,4.4,-3.4),V(1,1,1),0,nil,{Transparency=1,Name="VanDoor"}) s.door=p
+            local q=Instance.new("ProximityPrompt") q.Name="DriveVan" q.ActionText="Угнать фургон" q.ObjectText="IRONSIDE" q.HoldDuration=1.4 q.MaxActivationDistance=10 q.RequiresLineOfSight=false q.Style=Enum.ProximityPromptStyle.Custom q.Parent=p q.Triggered:Connect(function() M.drive(s) end) s.pr=q
+        end
+        if s.pr and s.pr.Enabled~=on then s.pr.Enabled=on end
+    end
     -- which robbery is it about, for the line at the top (module Arms)
     function M.goal(pos)
         local best,bd=nil,110
-        for _,s in pairs(M.drawn) do local d=(s.cf.Position-pos).Magnitude if d<bd then best,bd=s,d end end
+        for _,s in pairs(M.drawn) do if s.gone then continue end local d=(s.cf.Position-pos).Magnitude if d<bd then best,bd=s,d end end
         if not best then return end
         local stage=best.m:GetAttribute("Stage")
         local door=best.cf*V(0,4,13)
         if stage=="guards" then return "ИНКАССАТОРЫ","УБЕРИТЕ ОХРАНУ, ОСТАЛОСЬ:",tostring(best.m:GetAttribute("Guards") or 0),best.cf.Position
-        elseif stage=="locked" then return "ВСКРОЙТЕ ДВЕРИ","СЗАДИ МАШИНЫ, УДЕРЖИВАЙТЕ КНОПКУ",nil,door
+        elseif stage=="locked" then return "ВСКРОЙТЕ ДВЕРИ","СЗАДИ МАШИНЫ. ИЛИ УГОНИТЕ ЕЁ ЦЕЛИКОМ",nil,door
         elseif stage=="open" then return "ЗАБЕРИТЕ МЕШКИ","СТОЙТЕ У ДВЕРЕЙ, ОСТАЛОСЬ:",tostring(best.m:GetAttribute("Left") or 0),door end
     end
     function M.alarm() if M.car and M.car.cash then M.car.cash.hit=true end end
@@ -203,7 +232,7 @@ function Convoy.client(c)
                     draw(m)
                 end
             end
-            for m,s in pairs(M.drawn) do if not m.Parent then erase(m) else pose(s,dt) end end
+            for m,s in pairs(M.drawn) do if not m.Parent then erase(m) elseif not s.gone then pose(s,dt) wheel(s) end end
         end
         local serial=player:GetAttribute("CashTruck")
         local a=M.car

@@ -4,7 +4,7 @@
 local Arms={}
 local V3,V2,CF,CA=Vector3.new,Vector2.new,CFrame.new,CFrame.Angles
 local clamp,floor,abs,min,max,sin,cos,exp,pi=math.clamp,math.floor,math.abs,math.min,math.max,math.sin,math.cos,math.exp,math.pi
-Arms.ORDER={"pistol","makarov","m1911","snub","taser","uzi","smg","thompson","shotgun","saiga","obrez","ar15","rifle","ak","tigr","polar","belt","minigun","molotov","grenade","six","rocket","baton","chainsaw"}
+Arms.ORDER={"pistol","makarov","m1911","snub","taser","netsix","uzi","sp5","smg","tommy","thompson","shotgun","benelli","breach","saiga","obrez","ar15","mk","ar10","rifle","hk416","ak","tigr","r700","polar","l115","belt","minimi","minigun","molotov","grenade","six","rocket","baton","chainsaw"}
 Arms.THROWN={grenade=true,molotov=true}
 Arms.PITCH={minigun=1.22,uzi=1.16,obrez=.84,ar15=1.05}
 -- keys 1..6: sidearms, automatics, shotguns, long range and heavy, explosives, melee
@@ -24,6 +24,9 @@ function Arms.bloom(b,dt,shots) return clamp((b or 0)*exp(-(dt or 0)*5.5)+(shots
 -- and nothing at the end of the range: a pistol is dangerous to about 25 m, a scratch at 50 m, harmless at 75 m.
 Arms.FADE={uzi={80,185,.36},obrez={17,62,.2},ar15={320,900,.6},pistol={88,180,.35},makarov={70,150,.32},m1911={88,180,.36},snub={110,230,.4},smg={130,290,.42},thompson={115,260,.4},shotgun={36,105,.26},saiga={32,95,.25},
     rifle={320,900,.6},ak={300,850,.6},tigr={900,2000,.72},polar={1300,2700,.78},belt={420,1200,.6},minigun={420,1200,.6}}
+Arms.NET={taser=true,netsix=true}
+for k,of in pairs(require(script.Parent:WaitForChild("Guns")).TWIN) do Arms.FADE[k]=Arms.FADE[of] Arms.SLOT[k]=Arms.SLOT[of] Arms.PITCH[k]=(Arms.PITCH[of] or 1)*1.05 end
+Arms.PITCH.netsix=nil Arms.PITCH.ar10=.92 Arms.PITCH.breach=.94
 function Arms.fade(kind,range,d)
     local f=Arms.FADE[kind]
     if not f or d<=f[1] then return 1 end
@@ -145,6 +148,8 @@ end
 local SHOT={uzi=98923718149875,obrez=115097223835358,ar15=9113180776,molotov=132176641904643,pistol=131047803039358,m1911=3102797479,makarov=800000246,smg=98923718149875,thompson=109578422982479,shotgun=115097223835358,
     saiga=113543931016554,rifle=9113180776,ak=1069677239,tigr=98063753863205,polar=628756229,belt=104304755498180,minigun=104304755498180,taser=132176641904643,snub=120771468205926,
     six=86519281078679,rocket=2853035419,grenade=132176641904643}
+local fam=require(script.Parent:WaitForChild("Guns")).family
+for k,of in pairs(require(script.Parent:WaitForChild("Guns")).TWIN) do SHOT[k]=SHOT[of] end SHOT.netsix=SHOT.taser
 local BOOM={134825578212679,139210252225248,97393808540165,81147616496078,140615626179933}
 local STRIKE={concrete={85805517776968,91269662967532,78578946566141,131554175554758},glass={93748663519982,116374735080767},metal={7842407959,7842407284},
     wood={100725736694571,131036980739699}}
@@ -222,7 +227,7 @@ local function streak(from,to,done,fat) -- fat: somebody else's bullet that flie
     o.from,o.dir,o.len,o.at,o.done=from,d.Unit,len,0,done
     live[o]=true
 end
-local function report(kind,at,quiet) oneShot(SHOT[kind or "pistol"] or SHOT.pistol,at,quiet and .35 or 1.6,(.96+math.random()*.08)*(Arms.PITCH[kind] or 1),(kind=="tigr" or kind=="polar") and 1400 or 800) end
+local function report(kind,at,quiet) oneShot(SHOT[kind or "pistol"] or SHOT.pistol,at,quiet and .35 or 1.6,(.96+math.random()*.08)*(Arms.PITCH[kind] or 1),(fam(kind)=="tigr" or fam(kind)=="polar") and 1400 or 800) end
 local function muzzleFlash(at,big)
     local f=flashes.take() local s=(big and 2.1 or 1.25)*(.8+math.random()*.45)
     f.p.CFrame=CF(at) f.e.Size=NumberSequence.new(s,s*.7) f.e:Emit(1) f.l.Brightness=big and 2 or 1.3 f.t=os.clock()+.045
@@ -614,14 +619,14 @@ function A.fire()
     -- everything one sees and hears of one's own shot happens at once, without waiting for the server
     local shown=S.fp and A.vmMuzzle or muzzle and muzzle.WorldPosition or origin
     if arc then report(kind,origin) if kind=="rocket" and G.boom then G.boom.backblast(CFrame.lookAt(shown,shown+dir)) end end
-    if kind~="taser" and not arc then
+    if not Arms.NET[kind] and not arc then
         report(kind,origin,t:GetAttribute("Suppressed"))
         if S.scoped then else streak(shown,target) end
         local n=t:GetAttribute("Pellets") or 1
         if n>1 and G.quality>1 then for i=1,4 do local k=t:GetAttribute("Spread") or .05 streak(shown,origin+(dir+V3(math.random()-.5,math.random()-.5,math.random()-.5)*k*2)*min(60,range)) end end
     end
     if not Arms.THROWN[kind] and not t:GetAttribute("Dark") and not S.scoped then muzzleFlash(shown,arc or (t:GetAttribute("Pellets") or 1)>1 or range>800) end
-    if G.effects and G.quality>1 and not arc and kind~="taser" and kind~="snub" and not S.scoped and kind~="polar" then
+    if G.effects and G.quality>1 and not arc and not Arms.NET[kind] and kind~="snub" and not S.scoped and fam(kind)~="polar" then
         local s=shells.take() local right=camera().CFrame.RightVector
         s.t=now+1.3 s.hop=nil s.floor=hrp.Position.Y-(hum.HipHeight+hrp.Size.Y/2)+.05 s.v=right*(7+math.random()*4)+V3(0,9+math.random()*4,0) s.p.CFrame=CF((t:FindFirstChild("Handle") or hrp).Position+right*.2)
         if math.random()<.35 then oneShot(CASING[math.random(2)],hrp.Position-V3(0,2.5,0),.16,1.1,40) end
@@ -850,7 +855,7 @@ function A.fly(uid,id,kind,origin,v,drop)
     local body
     if Guns then
         local list=Guns.pieces(game:GetService("ReplicatedStorage"):FindFirstChild("NYDAssets"),Arms.THROWN[kind] and kind or "rocket",{})
-        if list and kind~="six" then
+        if list and fam(kind)~="six" then
             local only={} local z=0 for _,q in ipairs(list) do if Arms.THROWN[kind] or q.group=="R" then only[#only+1]=q end end
             if not Arms.THROWN[kind] then for _,q in ipairs(only) do z=min(z,q.cf.Z) end for _,q in ipairs(only) do q.cf=CF(0,-.42,1.4)*q.cf end end
             body=Guns.spawn(only,bag)
@@ -954,7 +959,7 @@ local function build1(t)
         local fore=info.fore and V3(info.fore[1],info.fore[2],info.fore[3])
         local at
         if kind=="rocket" then at=CF(fore+V3(0,0,.03))*CA(.05,0,0)
-        elseif kind=="six" then at=CF(fore)*CA(.1,.3,0)
+        elseif fam(kind)=="six" then at=CF(fore)*CA(.1,.3,0)
         elseif on.und=="vgrip" or on.und=="stub" then at=CF(info.under[1],info.under[2]-.2,info.under[3])*CA(.1,.3,0)
         elseif fore then at=CF(fore+V3(0,-.02,0))*CA(0,.75,0)*CA(0,0,.4)*GRIP end
         v.left=at or CF(-.03,-.13,.02)*CA(.28,.25,0)
@@ -1027,7 +1032,7 @@ function A.hands(t,view,dt)
             local go=smooth(part/.14)*(1-smooth((part-.76)/.14))
             by={M=CF(0,-1.15*out,.12*out)*CA(.35*out,0,0),HL=CF((v.mag-v.left.Position)*go+V3(-.02,-.12,0)*go+V3(0,-1.15*out,.12*out)*go)}
             if kind=="rocket" then by.R=part<.42 and CF(0,-40,0) or CF(0,0,-1.5*(1-smooth((part-.42)/.34))) by.HL=CF(V3(0,.1,-1.1)*go)
-            elseif kind=="snub" or kind=="six" then by.HL=CF(V3(.02,-.1,-.25)*go) end
+            elseif kind=="snub" or fam(kind)=="six" then by.HL=CF(V3(.02,-.1,-.25)*go) end
         end
     end
     if kind=="rocket" and not part and magOf(t)<=0 then by={R=CF(0,-40,0)} end

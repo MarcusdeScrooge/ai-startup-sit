@@ -586,6 +586,7 @@ function Life.client(c)
         if not quiet then flow.protect=flow.time+1.2 end
     end
     local function raceBegin(id)
+        if L.hunt then return end
         local s=byId[id]
         local t=Life.tracks[s.track]
         local path=Life.path(R,t)
@@ -623,6 +624,36 @@ function Life.client(c)
             if L.race~=r then return end
             count.Text="ПОЕХАЛИ!" r.go=true r.at=os.clock() G.hold=nil task.wait(.8) count.Visible=false
         end)
+    end
+    -- R145: a hunt. Somebody runs from the player along the line of a course; he is stopped by ramming and by shots, not by being first.
+    -- o: track (number), kit, color, speed, at (Vector3 he starts from), ended(ok,why)
+    function L.huntBegin(o)
+        if L.race or L.hunt then return false end
+        local t=Life.tracks[o.track] local path=Life.path(R,t) local best,bd=0,1e18 for i=0,path.count-1 do local p=path.pts[i+1] local d=(p.x-o.at.X)^2+(p.z-o.at.Z)^2 if d<bd then best,bd=i,d end end
+        local h={hp=100,o=o,path=path,born=os.clock(),far=0} L.hunt=h
+        local spec for _,m in ipairs(c.Motors or {}) do if m.asset and o.kit==m.asset.."_v3" then spec=m end end local _,mine=c.state()
+        local field=c.rivals.field({path=path,total=1e9,level=2,trim=1,spec=spec and spec.top and spec or mine,form=0,at=Life.at,lane=c.lane,count=1}) h.field=field
+        local a=flow:grid(path,o.kit,{best*path.step+46,0},o.color,function(a)
+            if not h.go or h.down then return 0 end
+            local want=field.think(field.cars[1],a,os.clock()-h.go,flow.cars) local d=h.d or 0
+            local cap=o.speed*(d<70 and 1.08 or d<190 and 1 or d<330 and .82 or .6)*(.5+.5*h.hp/100) -- he waits for nobody, but he does not vanish either
+            return math.min(want,cap)
+        end)
+        h.a=a a.guns={hp=1e9}
+        local function hurt(n,how) if h.down or n<=0 then return end h.hp=math.max(0,h.hp-n) h.last=how if h.hp<=0 then h.down=os.clock() a.wreck=true a.wreckUntil=flow.time+60 a.onHit,a.onShot=nil,nil mix:chime() end end h.hurt=hurt
+        a.onHit=function() local t_=os.clock() if t_-(h.hitAt or 0)<.35 then return end h.hitAt=t_ hurt(9+27*math.min(1.2,a.struck and a.struck.power or .4),"ram") field.hit(field.cars[1],t_-(h.go or t_)) end
+        a.onShot=function(harm) hurt(math.min(9,harm*.11),"shot") end
+        return true
+    end
+    function L.huntEnd(quiet) local h=L.hunt if not h then return end L.hunt=nil flow:ungrid() if not quiet then flow.protect=flow.time+1 end end
+    local function huntTick(x,z,foot,garage)
+        local h=L.hunt if not h then return end local now=os.clock() local a=h.a local dt=math.clamp(now-(h.tick or now),0,.2) h.tick=now
+        if garage then L.huntEnd(true) h.o.ended(false,"left") return end
+        local v=c.state() h.d=math.sqrt((a.x-x)^2+(a.z-z)^2)
+        if not h.go and (not foot and now-h.born>1.5 or now-h.born>16) then h.go=now end
+        h.field.player(a.s-h.d,foot and 0 or math.abs(v.speed),0,dt)
+        if h.down then if now-h.down>2.4 and not h.told then h.told=true h.o.ended(true) end if now-h.down>9 then L.huntEnd() end return end
+        h.far=h.d>640 and h.go and h.far+dt or 0 if h.far>24 then L.huntEnd() h.o.ended(false,"fled") end
     end
     local function raceTick()
         local r=L.race
@@ -945,10 +976,10 @@ function Life.client(c)
         local v,spec,index,garage,visiting,trial=c.state()
         gui.Enabled=not garage
         if garage or visiting or G.limbo or trial.bench then stopVisual("jobTicket") stopVisual("jobExit") end
-        if garage then if L.race then raceEnd(true) end if map then L.close() end return end
+        if garage then if L.race then raceEnd(true) end if L.hunt then huntTick(0,0,false,true) end if map then L.close() end return end
         local x,z,yaw,y=where()
         local foot=street.on
-        raceTick()
+        raceTick() huntTick(x,z,foot)
         if L.jobTicket then
             local ticket=L.jobTicket local stop=L.job and byId[L.job.pick]
             if not ticket.valid or ticket.done and not ticket.model then L.jobTicket=nil
@@ -4750,7 +4781,7 @@ return Villa
 local Arms={}
 local V3,V2,CF,CA=Vector3.new,Vector2.new,CFrame.new,CFrame.Angles
 local clamp,floor,abs,min,max,sin,cos,exp,pi=math.clamp,math.floor,math.abs,math.min,math.max,math.sin,math.cos,math.exp,math.pi
-Arms.ORDER={"pistol","makarov","m1911","snub","taser","uzi","smg","thompson","shotgun","saiga","obrez","ar15","rifle","ak","tigr","polar","belt","minigun","molotov","grenade","six","rocket","baton","chainsaw"}
+Arms.ORDER={"pistol","makarov","m1911","snub","taser","netsix","uzi","sp5","smg","tommy","thompson","shotgun","benelli","breach","saiga","obrez","ar15","mk","ar10","rifle","hk416","ak","tigr","r700","polar","l115","belt","minimi","minigun","molotov","grenade","six","rocket","baton","chainsaw"}
 Arms.THROWN={grenade=true,molotov=true}
 Arms.PITCH={minigun=1.22,uzi=1.16,obrez=.84,ar15=1.05}
 -- keys 1..6: sidearms, automatics, shotguns, long range and heavy, explosives, melee
@@ -4770,6 +4801,9 @@ function Arms.bloom(b,dt,shots) return clamp((b or 0)*exp(-(dt or 0)*5.5)+(shots
 -- and nothing at the end of the range: a pistol is dangerous to about 25 m, a scratch at 50 m, harmless at 75 m.
 Arms.FADE={uzi={80,185,.36},obrez={17,62,.2},ar15={320,900,.6},pistol={88,180,.35},makarov={70,150,.32},m1911={88,180,.36},snub={110,230,.4},smg={130,290,.42},thompson={115,260,.4},shotgun={36,105,.26},saiga={32,95,.25},
     rifle={320,900,.6},ak={300,850,.6},tigr={900,2000,.72},polar={1300,2700,.78},belt={420,1200,.6},minigun={420,1200,.6}}
+Arms.NET={taser=true,netsix=true}
+for k,of in pairs(require(script.Parent:WaitForChild("Guns")).TWIN) do Arms.FADE[k]=Arms.FADE[of] Arms.SLOT[k]=Arms.SLOT[of] Arms.PITCH[k]=(Arms.PITCH[of] or 1)*1.05 end
+Arms.PITCH.netsix=nil Arms.PITCH.ar10=.92 Arms.PITCH.breach=.94
 function Arms.fade(kind,range,d)
     local f=Arms.FADE[kind]
     if not f or d<=f[1] then return 1 end
@@ -4891,6 +4925,8 @@ end
 local SHOT={uzi=98923718149875,obrez=115097223835358,ar15=9113180776,molotov=132176641904643,pistol=131047803039358,m1911=3102797479,makarov=800000246,smg=98923718149875,thompson=109578422982479,shotgun=115097223835358,
     saiga=113543931016554,rifle=9113180776,ak=1069677239,tigr=98063753863205,polar=628756229,belt=104304755498180,minigun=104304755498180,taser=132176641904643,snub=120771468205926,
     six=86519281078679,rocket=2853035419,grenade=132176641904643}
+local fam=require(script.Parent:WaitForChild("Guns")).family
+for k,of in pairs(require(script.Parent:WaitForChild("Guns")).TWIN) do SHOT[k]=SHOT[of] end SHOT.netsix=SHOT.taser
 local BOOM={134825578212679,139210252225248,97393808540165,81147616496078,140615626179933}
 local STRIKE={concrete={85805517776968,91269662967532,78578946566141,131554175554758},glass={93748663519982,116374735080767},metal={7842407959,7842407284},
     wood={100725736694571,131036980739699}}
@@ -4968,7 +5004,7 @@ local function streak(from,to,done,fat) -- fat: somebody else's bullet that flie
     o.from,o.dir,o.len,o.at,o.done=from,d.Unit,len,0,done
     live[o]=true
 end
-local function report(kind,at,quiet) oneShot(SHOT[kind or "pistol"] or SHOT.pistol,at,quiet and .35 or 1.6,(.96+math.random()*.08)*(Arms.PITCH[kind] or 1),(kind=="tigr" or kind=="polar") and 1400 or 800) end
+local function report(kind,at,quiet) oneShot(SHOT[kind or "pistol"] or SHOT.pistol,at,quiet and .35 or 1.6,(.96+math.random()*.08)*(Arms.PITCH[kind] or 1),(fam(kind)=="tigr" or fam(kind)=="polar") and 1400 or 800) end
 local function muzzleFlash(at,big)
     local f=flashes.take() local s=(big and 2.1 or 1.25)*(.8+math.random()*.45)
     f.p.CFrame=CF(at) f.e.Size=NumberSequence.new(s,s*.7) f.e:Emit(1) f.l.Brightness=big and 2 or 1.3 f.t=os.clock()+.045
@@ -5360,14 +5396,14 @@ function A.fire()
     -- everything one sees and hears of one's own shot happens at once, without waiting for the server
     local shown=S.fp and A.vmMuzzle or muzzle and muzzle.WorldPosition or origin
     if arc then report(kind,origin) if kind=="rocket" and G.boom then G.boom.backblast(CFrame.lookAt(shown,shown+dir)) end end
-    if kind~="taser" and not arc then
+    if not Arms.NET[kind] and not arc then
         report(kind,origin,t:GetAttribute("Suppressed"))
         if S.scoped then else streak(shown,target) end
         local n=t:GetAttribute("Pellets") or 1
         if n>1 and G.quality>1 then for i=1,4 do local k=t:GetAttribute("Spread") or .05 streak(shown,origin+(dir+V3(math.random()-.5,math.random()-.5,math.random()-.5)*k*2)*min(60,range)) end end
     end
     if not Arms.THROWN[kind] and not t:GetAttribute("Dark") and not S.scoped then muzzleFlash(shown,arc or (t:GetAttribute("Pellets") or 1)>1 or range>800) end
-    if G.effects and G.quality>1 and not arc and kind~="taser" and kind~="snub" and not S.scoped and kind~="polar" then
+    if G.effects and G.quality>1 and not arc and not Arms.NET[kind] and kind~="snub" and not S.scoped and fam(kind)~="polar" then
         local s=shells.take() local right=camera().CFrame.RightVector
         s.t=now+1.3 s.hop=nil s.floor=hrp.Position.Y-(hum.HipHeight+hrp.Size.Y/2)+.05 s.v=right*(7+math.random()*4)+V3(0,9+math.random()*4,0) s.p.CFrame=CF((t:FindFirstChild("Handle") or hrp).Position+right*.2)
         if math.random()<.35 then oneShot(CASING[math.random(2)],hrp.Position-V3(0,2.5,0),.16,1.1,40) end
@@ -5596,7 +5632,7 @@ function A.fly(uid,id,kind,origin,v,drop)
     local body
     if Guns then
         local list=Guns.pieces(game:GetService("ReplicatedStorage"):FindFirstChild("NYDAssets"),Arms.THROWN[kind] and kind or "rocket",{})
-        if list and kind~="six" then
+        if list and fam(kind)~="six" then
             local only={} local z=0 for _,q in ipairs(list) do if Arms.THROWN[kind] or q.group=="R" then only[#only+1]=q end end
             if not Arms.THROWN[kind] then for _,q in ipairs(only) do z=min(z,q.cf.Z) end for _,q in ipairs(only) do q.cf=CF(0,-.42,1.4)*q.cf end end
             body=Guns.spawn(only,bag)
@@ -5700,7 +5736,7 @@ local function build1(t)
         local fore=info.fore and V3(info.fore[1],info.fore[2],info.fore[3])
         local at
         if kind=="rocket" then at=CF(fore+V3(0,0,.03))*CA(.05,0,0)
-        elseif kind=="six" then at=CF(fore)*CA(.1,.3,0)
+        elseif fam(kind)=="six" then at=CF(fore)*CA(.1,.3,0)
         elseif on.und=="vgrip" or on.und=="stub" then at=CF(info.under[1],info.under[2]-.2,info.under[3])*CA(.1,.3,0)
         elseif fore then at=CF(fore+V3(0,-.02,0))*CA(0,.75,0)*CA(0,0,.4)*GRIP end
         v.left=at or CF(-.03,-.13,.02)*CA(.28,.25,0)
@@ -5773,7 +5809,7 @@ function A.hands(t,view,dt)
             local go=smooth(part/.14)*(1-smooth((part-.76)/.14))
             by={M=CF(0,-1.15*out,.12*out)*CA(.35*out,0,0),HL=CF((v.mag-v.left.Position)*go+V3(-.02,-.12,0)*go+V3(0,-1.15*out,.12*out)*go)}
             if kind=="rocket" then by.R=part<.42 and CF(0,-40,0) or CF(0,0,-1.5*(1-smooth((part-.42)/.34))) by.HL=CF(V3(0,.1,-1.1)*go)
-            elseif kind=="snub" or kind=="six" then by.HL=CF(V3(.02,-.1,-.25)*go) end
+            elseif kind=="snub" or fam(kind)=="six" then by.HL=CF(V3(.02,-.1,-.25)*go) end
         end
     end
     if kind=="rocket" and not part and magOf(t)<=0 then by={R=CF(0,-40,0)} end
@@ -7558,14 +7594,15 @@ Career.first={id="first",who="oscar",title="ПЕРВЫЕ СУТКИ",xp=300,rewa
         say={{"oscar","Ворота открываются сами. Прошлый жилец об этом не знал, поэтому ворота у нас новые."}}},
     {kind="go",spot="store1",r=48,stop=true,name="NIGHT OWL",goal="Доехать до NIGHT OWL на Шестой авеню",cash=750,xp=60,
         say={{"rita","Привет! Я Рита, держу магазин NIGHT OWL на Шестой авеню. Оскар говорит, в доме появился человек с машиной. Загляни, есть дело на пять минут."}}},
-    {kind="go",spot="race1",r=48,stop=true,name="ТЕО",goal="Успеть к Тео на старт, Таймс-сквер",time=70,bonus=500,cash=1000,xp=80,
-        say={{"rita","У Тео на Таймс-сквер сейчас собирается гонка, и четвёртого не хватает. Запись закроют через минуту. Успеешь, будет премия."}},
-        ok={"theo","Успел! Премия твоя, Рита не соврала. Вставай на линию."},
-        late={"theo","Запись закрыли, но для тебя место нашлось. Вставай на линию."}},
-    {kind="event",event="race",spot="race1",name="СТАРТ ГОНКИ",goal="Встать на старт и проехать гонку с Тео",gift=500,cash=2000,xp=120,
-        say={{"theo","Соперники готовы, и я готов. Взнос за тебя уже у организаторов. Правило одно: кто проиграл, тот хвалит машину победителя."}},
-        ok={"theo","Признаю: машина у тебя чудесная. Только моей не говори, что я это написал."},
-        late={"theo","Отличный заезд! Скажу честно: на третьем повороте я испугался. Реванш всегда в силе."}},
+    {kind="go",spot="race1",r=48,stop=true,name="ТЕО",goal="Доехать к Тео, Таймс-сквер",time=95,bonus=500,cash=1000,xp=80,
+        say={{"rita","На Таймс-сквер ждёт Тео, у него всегда есть работа. Успеешь за полторы минуты, будет премия."}},
+        ok={"theo","Успел! Премия твоя, Рита не соврала."},
+        late={"theo","Не торопился, но приехал. Уже хорошо."}},
+    -- R145: a race with Theo stood here; it was long, and nobody could pass it by. Now a car has to be stolen and sold
+    {kind="event",event="fence",spot="fence2",name="АВТОРАЗБОР",goal="Угнать любую машину с улицы и сдать в разбор на Мэдисон",gift=0,cash=2500,xp=140,
+        say={{"theo","Гонку отменили: полиция перекрыла площадь. Зато есть дело веселее. Садись в любую машину на улице, она станет твоей, и вези на авторазбор на Мэдисон. Если увяжется патруль, сначала оторвись."}},
+        ok={"theo","Чисто сработано! Разбор берёт всё, от седана до суперкара. Дороже машина, больше денег."},
+        late={"theo","Чисто сработано! Разбор берёт всё, от седана до суперкара. Дороже машина, больше денег."}},
     {kind="card",card=1,at={2962,628},name="ПИРС SUTTON",goal="Пройти пешком до конца пирса SUTTON, найти открытку",cash=1500,xp=80,
         say={{"rita","Теперь выдохни. Съезди на пирс SUTTON, оставь машину и дойди пешком до самого конца. Там лучший вид на Ист-Ривер. И, говорят, кто-то оставляет открытки."}}},
     {kind="go",spot="dealer_yard",r=78,foot=true,name="UNCLE MO",goal="Зайти пешком на площадку старых машин UNCLE MO",cash=1000,xp=80,
@@ -7613,7 +7650,7 @@ Career.side={
             ok={"agnes","Ни трещинки! Невеста плачет, но это правильные слёзы."},
             late={"agnes","Верхний ярус теперь нижний. Невеста говорит, что так даже интереснее. Половину гонорара я отстояла."}}}},
     {id="again",who="theo",title="РЕВАНШ",hook="Тео уверен, что в прошлый раз ему просто не повезло",at="start",xp=350,reward="theo",steps={
-        {kind="event",event="race",id="race3",win=true,spot="race3",name="БОЛЬШОЙ КРУГ",goal="Выиграть гонку «Большой круг»",cash=4000,
+        {kind="event",event="race",id="race3",spot="race3",name="БОЛЬШОЙ КРУГ",goal="Проехать с Тео гонку «Большой круг»",cash=4000,
             say={{"theo","Большой круг. Едем столько раз, сколько нужно, пока один из нас не признает очевидное. Я там знаю каждый люк. Два люка знают меня."}}}},
       fin={{"theo","Хорошо, признаю очевидное. Теперь у тебя есть титул, а у меня новая отговорка."}}},
     {id="camera",who="walter",title="ТОЧНОСТЬ",hook="Инженер на пенсии проверяет, не врёт ли его камера",at="radar",xp=220,steps={
@@ -14411,6 +14448,13 @@ Guns.INFO={
 }
 Guns.INFO.ar15=Guns.INFO.rifle
 Guns.MODEL={ar15="rifle",taser="netgun"} -- R85: sold under another name, the same meshes
+-- R145: more names for the counter of the shop and for the lockers of UNIT 9: a twin has the meshes, places and parts of its elder
+Guns.TWIN={sp5="smg",tommy="thompson",benelli="shotgun",mk="ak",ar10="rifle",r700="polar",hk416="rifle",breach="shotgun",l115="polar",minimi="belt",netsix="six"}
+Guns.DEFAULT={tigr={opt="pso"},ar15={fur="fsan"},sp5={fur="grey"},tommy={fur="waln"},benelli={met="blck"},mk={fur="waln"},ar10={fur="foli"},r700={fur="waln",met="nick"},
+    hk416={opt="holo",und="vgrip",side="peq",muz="comp",fur="fsan"},breach={opt="reflex",side="light",fur="bpol"},l115={und="bipod",muz="dtk",fur="fsan"},minimi={opt="holo",und="bipod",side="peq"},netsix={opt="reflex"}}
+function Guns.family(kind) return Guns.TWIN[kind] or kind end
+local function share(t,self) for k,of in pairs(Guns.TWIN) do if t[k]==nil then t[k]=self and (t[of] or of) or t[of] end end return t end Guns.share=share
+share(Guns.INFO) share(Guns.MODEL,true)
 Guns.ASSETS={{"g59_kit",104469545583084},{"g59_pistol",94256934041290},{"g59_makarov",81762421308928},{"g59_m1911",93416583105201},{"g59_snub",87713140686596},{"g59_netgun",89666577428138},{"net_dome",136412894486276},{"g59_smg",90613192722419},{"g59_thompson",111752600305041},{"g59_shotgun",94063799842018},{"g59_saiga",94923003744050},{"g59_rifle",124898991152297},{"g59_ak",134656642570836},{"g59_tigr",82089523963224},{"g59_polar",72234521941550},{"g59_belt",106718291601478},{"g59_minigun",105955757843155},{"g59_six",108926625316967},{"g59_rocket",89311005809840},{"g59_grenade",72368204821405},{"g59_uzi",111263971210473},{"g59_obrez",86101219918633},{"g59_molotov",89326820264720}}
 -- ===================================================================== sections and what fits where
 Guns.SLOTS={{"muz","ДУЛО"},{"opt","ПРИЦЕЛ"},{"mag","МАГАЗИН"},{"und","РУКОЯТЬ"},{"side","ЛАЗЕР И ФОНАРЬ"},{"met","МЕТАЛЛ"},{"fur","НАКЛАДКИ"}}
@@ -14473,16 +14517,19 @@ Guns.FIT={
  uzi={muz={"silP","silS","comp"},opt={"rmr"},mag={"pext"}},obrez={},
 }
 Guns.FIT.ar15=table.clone(Guns.FIT.rifle)
+for k,of in pairs(Guns.TWIN) do Guns.FIT[k]=table.clone(Guns.FIT[of]) end
 -- rounds of the bigger magazines
 Guns.ROUNDS={pistol={pext=33},makarov={pext=12},m1911={pext=11},smg={ext=40},thompson={ext=40,drumR=50},shotgun={tube=9},saiga={ext=8,drum=20},rifle={ext=40,drum=60},ak={ext=45,drum=75},tigr={ext=15},polar={ext=8},belt={ext=200},uzi={pext=50},ar15={ext=30,drum=60}}
 Guns.STOCKSIGHT={polar={glass="mil",zoom=10,sharp=.44,aim=1.25}}
+share(Guns.ROUNDS) share(Guns.STOCKSIGHT)
+for k,q in pairs({ar10={ext=30,drum=50},r700={ext=8},benelli={tube=9},breach={tube=10},hk416={ext=40,drum=60},l115={ext=8},minimi={ext=300}}) do Guns.ROUNDS[k]=q end
 for kind,f in pairs(Guns.FIT) do
     if kind~="taser" and kind~="minigun" and kind~="grenade" and kind~="molotov" then
         local m={} for i,r in ipairs(MET) do m[i]=r[1] end f.met=m
         if kind~="snub" then local q={} for i,r in ipairs(FUR) do q[i]=r[1] end f.fur=q end
     end
 end
-Guns.WEIGHT={uzi=.8,obrez=.7,ar15=1,pistol=.8,makarov=.8,m1911=.9,snub=1,smg=.9,thompson=1,shotgun=.9,saiga=1.1,rifle=1.1,ak=1.1,tigr=1.3,polar=1.4,belt=1.5,minigun=1.9,six=1.5,rocket=1.5}
+Guns.WEIGHT={uzi=.8,obrez=.7,ar15=1,pistol=.8,makarov=.8,m1911=.9,snub=1,smg=.9,thompson=1,shotgun=.9,saiga=1.1,rifle=1.1,ak=1.1,tigr=1.3,polar=1.4,belt=1.5,minigun=1.9,six=1.5,rocket=1.5} share(Guns.WEIGHT)
 function Guns.price(kind,id) local p=P[id] return p and floor(p.p*(Guns.WEIGHT[kind] or 1)/50+.5)*50 or 0 end
 function Guns.fits(kind,slot,id) local f=Guns.FIT[kind] f=f and f[slot] return f~=nil and table.find(f,id)~=nil end
 function Guns.slotOf(kind,id) for slot,list in pairs(Guns.FIT[kind] or {}) do if table.find(list,id) then return slot end end end
@@ -14516,6 +14563,7 @@ end
 local BACK={ar15=.17,uzi=.05,rifle=.17,ak=.2,tigr=.2,belt=.1,saiga=.0,smg=.02,pistol=.03,m1911=.03,makarov=.03}
 local LOW={ak={pso=-.1},tigr={pso=-.06},saiga={pso=-.05}}
 Guns.NECK={ak={0,.25,-.585},rifle={0,.03,-.475},ar15={0,.03,-.475},saiga={0,.13,-.5},thompson={0,.17,-.39}}
+share(BACK) share(LOW) share(Guns.NECK)
 function Guns.back(kind,id) return kind=="tigr" and (id=="dtk" or id=="fh") and 0 or BACK[kind] or 0 end
 function Guns.place(kind,on)
     local i=Guns.INFO[kind] local o={} if not i then return o end
@@ -14527,8 +14575,8 @@ function Guns.place(kind,on)
     local m=on.mag
     if m=="pext" then add(m,i.mag) elseif m=="tube" then add(m,i.muz,0,-.115,-.2)
     elseif m=="drum" or m=="drumR" then add(m,Guns.NECK[kind]) o.nomag=true
-    elseif m=="ext" then o.stretch=kind=="belt" and 1.3 or 1.38 end
-    if kind=="polar" and on.opt then o.noscope=true end
+    elseif m=="ext" then o.stretch=Guns.family(kind)=="belt" and 1.3 or 1.38 end
+    if Guns.family(kind)=="polar" and on.opt then o.noscope=true end
     return o
 end
 -- the end of the barrel with whatever is screwed on it
@@ -14561,6 +14609,7 @@ end
 Guns.read=read
 -- colours of the sources that look wrong next to the others: ammunition box, warhead, launcher
 Guns.TINT={minigun={S=0x6A6E75},belt={M=0x47523A},rocket={R=0x5B6238},six={poly=0x84725A}}
+share(Guns.TINT) Guns.TINT.netsix={poly=0x1F2124}
 local function rgb(n) return Color3.fromRGB(floor(n/65536),floor(n/256)%256,n%256) end
 -- R102: the net of the net gun (tools/guns/netgun.py), open, its floor at the origin of `at`. Used by the server (module Cops) and by the devices
 function Guns.net(at,parent)
@@ -14653,6 +14702,7 @@ end
 function Guns.drop(r) if r then for _,p in ipairs(r.parts) do p:Destroy() end end end
 -- ===================================================================== the bench of the gun store: the weapon lies in front of the player
 local GROUP={uzi="Пистолет-пулемёт",obrez="Дробовик",ar15="Полуавтомат",molotov="Зажигательная смесь",pistol="Пистолет",makarov="Пистолет",m1911="Пистолет",snub="Револьвер",taser="Ловит сетью",smg="Пистолет-пулемёт",thompson="Пистолет-пулемёт",shotgun="Дробовик",saiga="Дробовик",rifle="Автомат",ak="Автомат",tigr="Снайперская винтовка",polar="Снайперская винтовка",belt="Пулемёт",minigun="Пулемёт",grenade="Граната",six="Гранатомёт",rocket="Гранатомёт",baton="Ближний бой",chainsaw="Ближний бой"}
+share(GROUP) for k,n in pairs({sp5="Карабин",tommy="Карабин",mk="Карабин",ar10="Полуавтомат"}) do GROUP[k]=n end
 function Guns.bench(c)
 local G,player,camera,shop=c.G,c.player,c.camera,c.shop
 local Text=c.Shoot -- module Arms: fall of the damage
@@ -14783,7 +14833,7 @@ draw=function()
         if not dark and c.black then rows[#rows+1]={t="Автоматы и взрывчатка",s="В магазине запрещено. Чёрный рынок",r="НА КАРТЕ ›",rc=P.sub,act=function() c.black() B.close() end} end
     elseif page==2 then
         for _,s in ipairs(Guns.SLOTS) do local f=Guns.FIT[it.kind][s[1]] if f then
-            rows[#rows+1]={t=s[2],s=now[s[1]] and P_(now[s[1]]) or (s[1]=="opt" and it.kind=="polar" and "Штатный ×8" or Guns.STOCK[s[1]]),r=#f.." ›",rc=P.sub,lit=now[s[1]]~=nil,act=function() slot=s[1] look=now[slot] or "none" go(3) end}
+            rows[#rows+1]={t=s[2],s=now[s[1]] and P_(now[s[1]]) or (s[1]=="opt" and Guns.family(it.kind)=="polar" and "Штатный ×8" or Guns.STOCK[s[1]]),r=#f.." ›",rc=P.sub,lit=now[s[1]]~=nil,act=function() slot=s[1] look=now[slot] or "none" go(3) end}
         end end
     else
         local list={"none"} for _,id in ipairs(Guns.FIT[it.kind][slot]) do list[#list+1]=id end
@@ -14791,7 +14841,7 @@ draw=function()
             local p=Guns.PARTS[id] local mounted=(now[slot] or "none")==id
             local rounds=slot=="mag" and Guns.ROUNDS[it.kind] and Guns.ROUNDS[it.kind][id]
             local price=p and Guns.price(it.kind,id) or 0 local mine=not p or has(it,id)
-            rows[i]={t=p and p.t or (slot=="opt" and it.kind=="polar" and "Штатный прицел ×8" or Guns.STOCK[slot]),s=rounds and rounds.." патронов" or p and p.d~="" and p.d or not p and "Как с завода" or "Окраска",r=mounted and "СТОИТ" or mine and "ЕСТЬ" or money(price),rc=mounted and P.green or mine and P.fg or price>cash() and P.red or P.amber,on=look==id,chip=p and p.color,
+            rows[i]={t=p and p.t or (slot=="opt" and Guns.family(it.kind)=="polar" and "Штатный прицел ×8" or Guns.STOCK[slot]),s=rounds and rounds.." патронов" or p and p.d~="" and p.d or not p and "Как с завода" or "Окраска",r=mounted and "СТОИТ" or mine and "ЕСТЬ" or money(price),rc=mounted and P.green or mine and P.fg or price>cash() and P.red or P.amber,on=look==id,chip=p and p.color,
                 act=function() B.scroll=B.list and B.list.CanvasPosition.Y or 0 look=id draw() end}
         end
     end
@@ -18945,6 +18995,19 @@ function Convoy.server(c)
         if s then p:SetAttribute("CashTruck",nil) M.due[p]=now()+lerp(Convoy.NEXT) if c.robbed then c.robbed(p) end end
         return s
     end
+    -- R145: somebody drives the truck away. What was still in the hold is his; the police know him now
+    function M.take(p,pos)
+        for i,s in ipairs(M.scenes) do
+            if s.stage~="guards" and (s.cf.Position-pos).Magnitude<24 then
+                local rest=0 for k=4-s.left,3 do rest+=s.bags[k] end s.left=0 s.got={}
+                M.stage(s,"taken") Guards.remove(s.group) s.model:Destroy() table.remove(M.scenes,i)
+                if rest>0 then c.wallet(p,rest,"cash_truck") end c.wanted("add",p,rest>0 and 2 or 1,"cash_truck")
+                local net=c.store:FindFirstChild("ShopVisit") if net and rest>0 then net:FireClient(p,"bag",rest,3) end
+                return true,rest
+            end
+        end
+        return false
+    end
     remote.OnServerEvent:Connect(function(p,op,a,b,d,e) if op=="hit" then M.hit(p,a,b,d,e) end end)
     local function leave(s,p,sum) -- he goes away with what he has
         s.got[p]=nil
@@ -19044,7 +19107,7 @@ function Convoy.client(c)
     end
     local function erase(m)
         local s=M.drawn[m] if not s then return end
-        M.drawn[m]=nil if s.body then s.body:Destroy() end
+        M.drawn[m]=nil if s.door then s.door:Destroy() end if s.body then s.body:Destroy() end
         local i=table.find(M.boxes,s.box) if i then table.remove(M.boxes,i) end
     end
     street.solid=M.boxes -- module Chase: street cars drive round it, the police and the player's car hit it
@@ -19057,15 +19120,31 @@ function Convoy.client(c)
         local left=s.m:GetAttribute("Left") or 0
         for i,b in ipairs(s.bags) do local a=(want==1 and i>3-left) and 0 or 1 if b[1].Transparency~=a then b[1].Transparency=a b[2].Transparency=a end end
     end
+    -- R145: the door of the driver: the truck itself is worth something
+    local pick for i,m in ipairs(c.Motors or {}) do if m.id=="street_cash" then pick=i end end
+    function M.drive(s)
+        if not pick or not street.on or street.menu or not s.m.Parent then return false end local cf=s.cf local l=cf.LookVector
+        local rest=s.m:GetAttribute("Left") or 0 s.gone=true if s.pr then s.pr.Enabled=false end if s.body then s.body.Parent=nil end local i=table.find(M.boxes,s.box) if i then table.remove(M.boxes,i) end for _,q in ipairs(s.m:GetChildren()) do if q:IsA("BasePart") then q.CanCollide=false end end
+        local stub=Instance.new("Model") street.seize({x=cf.X,y=cf.Y,z=cf.Z,yaw=math.atan2(l.X,-l.Z)},stub,pick,"cash") stub:Destroy()
+        if c.ui and c.ui.message then c.ui:message(rest>0 and "ФУРГОН ВАШ ВМЕСТЕ С ДЕНЬГАМИ  •  СБЫТ: АВТОРАЗБОР" or "ФУРГОН ВАШ  •  СБЫТ: АВТОРАЗБОР",5,c.now and c.now() or 0) end return true
+    end
+    local function wheel(s)
+        local stage=s.m:GetAttribute("Stage") local on=pick~=nil and not s.gone and (stage=="locked" or stage=="open" or stage=="empty") and street.on and not (G.swat and G.swat.on and G.swat.on())
+        if on and not s.pr then
+            local p=part(c.parent,s.cf*C(-4.6,4.4,-3.4),V(1,1,1),0,nil,{Transparency=1,Name="VanDoor"}) s.door=p
+            local q=Instance.new("ProximityPrompt") q.Name="DriveVan" q.ActionText="Угнать фургон" q.ObjectText="IRONSIDE" q.HoldDuration=1.4 q.MaxActivationDistance=10 q.RequiresLineOfSight=false q.Style=Enum.ProximityPromptStyle.Custom q.Parent=p q.Triggered:Connect(function() M.drive(s) end) s.pr=q
+        end
+        if s.pr and s.pr.Enabled~=on then s.pr.Enabled=on end
+    end
     -- which robbery is it about, for the line at the top (module Arms)
     function M.goal(pos)
         local best,bd=nil,110
-        for _,s in pairs(M.drawn) do local d=(s.cf.Position-pos).Magnitude if d<bd then best,bd=s,d end end
+        for _,s in pairs(M.drawn) do if s.gone then continue end local d=(s.cf.Position-pos).Magnitude if d<bd then best,bd=s,d end end
         if not best then return end
         local stage=best.m:GetAttribute("Stage")
         local door=best.cf*V(0,4,13)
         if stage=="guards" then return "ИНКАССАТОРЫ","УБЕРИТЕ ОХРАНУ, ОСТАЛОСЬ:",tostring(best.m:GetAttribute("Guards") or 0),best.cf.Position
-        elseif stage=="locked" then return "ВСКРОЙТЕ ДВЕРИ","СЗАДИ МАШИНЫ, УДЕРЖИВАЙТЕ КНОПКУ",nil,door
+        elseif stage=="locked" then return "ВСКРОЙТЕ ДВЕРИ","СЗАДИ МАШИНЫ. ИЛИ УГОНИТЕ ЕЁ ЦЕЛИКОМ",nil,door
         elseif stage=="open" then return "ЗАБЕРИТЕ МЕШКИ","СТОЙТЕ У ДВЕРЕЙ, ОСТАЛОСЬ:",tostring(best.m:GetAttribute("Left") or 0),door end
     end
     function M.alarm() if M.car and M.car.cash then M.car.cash.hit=true end end
@@ -19078,7 +19157,7 @@ function Convoy.client(c)
                     draw(m)
                 end
             end
-            for m,s in pairs(M.drawn) do if not m.Parent then erase(m) else pose(s,dt) end end
+            for m,s in pairs(M.drawn) do if not m.Parent then erase(m) elseif not s.gone then pose(s,dt) wheel(s) end end
         end
         local serial=player:GetAttribute("CashTruck")
         local a=M.car
@@ -23595,12 +23674,12 @@ Armour.TRUNNION=V(0,6.52,-4.05)
 Armour.MUZZLE=9.4 -- from the trunnion to the end of the barrel
 Armour.LOW,Armour.HIGH=-.16,.55
 -- the boards on the sides: what is written, where (frame: the car, nose to -Z)
-local BOARD={swat={text="S.W.A.T.",color=Color3.fromRGB(236,240,244)},army={text="АРМИЯ",color=Color3.fromRGB(226,226,204)}}
+local BOARD={swat={text="S.W.A.T.",color=Color3.fromRGB(236,240,244)},army={text="АРМИЯ",color=Color3.fromRGB(226,226,204)},cash={text="IRONSIDE",color=Color3.fromRGB(240,226,188),at={4.29,5.7,4.4},size={1.5,7.6}}}
 function Armour.boards(model,frame,kind)
     local b=BOARD[kind] if not b then return end
     for _,q in ipairs({-1,1}) do
-        local p=Instance.new("Part") p.Name="Board" p.Size=V(.04,1.05,4.1) p.Transparency=1 p.Anchored=true p.CanCollide=false p.CanQuery=false p.CanTouch=false p.CastShadow=false
-        p.CFrame=frame*C(q*3.8,5.05,7.1) p.Parent=model
+        local p=Instance.new("Part") p.Name="Board" p.Size=b.size and V(.04,b.size[1],b.size[2]) or V(.04,1.05,4.1) p.Transparency=1 p.Anchored=true p.CanCollide=false p.CanQuery=false p.CanTouch=false p.CastShadow=false
+        p.CFrame=b.at and frame*C(q*b.at[1],b.at[2],b.at[3]) or frame*C(q*3.8,5.05,7.1) p.Parent=model
         local g=Instance.new("SurfaceGui") g.Face=q<0 and Enum.NormalId.Left or Enum.NormalId.Right g.LightInfluence=.9 g.SizingMode=Enum.SurfaceGuiSizingMode.PixelsPerStud g.PixelsPerStud=40 g.Parent=p
         local t=Instance.new("TextLabel") t.Size=UDim2.fromScale(1,1) t.BackgroundTransparency=1 t.Font=Enum.Font.GothamBlack t.TextScaled=true t.Text=b.text t.TextColor3=b.color t.Parent=g
     end
@@ -26277,6 +26356,8 @@ police_t3={grid={x={-3.680,0.000,3.680},y={0.000,2.813,5.626},z={-8.890,-5.840,-
  sek_t3={grid={x={-3.623,0.000,3.623},y={0.000,2.542,5.084},z={-8.415,-5.430,-2.446,0.538,3.522,6.507,9.491}},doors={L={x=-3.27,z=-3.514,z1=1.826,y0=0.655,y1=4.678},R={x=3.269,z=-3.514,z1=1.826,y0=0.655,y1=4.678}},exhaust={{-1.111,1.037,9.14},{1.111,1.037,9.14}},dims={front=-8.36,rear=9.44,width=7.15,height=5.03,axle=5.062,rad=1.191,track=2.646},lamps={h={2.30,2.33,-7.24},t={2.10,2.49,9.24}},steer={c={-1.34,3.0139,-1.5825},n={0,0.3907,0.9205},r=0.73}},
  evo30_v3={grid={x={-3.216,-1.619,-0.023,1.573,3.169},y={0.000,1.653,3.305,4.958},z={-7.435,-6.008,-4.581,-3.153,-1.726,-0.299,1.128,2.556,3.983,5.410,6.837,8.265}},doors={L={x=-2.998,z=-3.197,z1=1.483,y0=0.606,y1=4.566},R={x=2.952,z=-3.197,z1=1.483,y0=0.606,y1=4.566}},exhaust={{-1.09,0.877,7.91},{1.09,0.877,7.91}},dims={front=-7.39,rear=8.21,width=6.28,height=4.91,axle=4.63,rad=1.102,track=2.596},lamps={h={1.89,1.94,-6.85},t={1.94,2.32,7.91}},steer={c={-1.34,2.8886,-1.539},n={0,0.3907,0.9205},r=0.65}},
  evo30_t3={grid={x={-3.216,-0.023,3.169},y={0.000,2.479,4.958},z={-7.435,-4.819,-2.202,0.415,3.031,5.648,8.265}},doors={L={x=-2.998,z=-3.197,z1=1.483,y0=0.606,y1=4.566},R={x=2.952,z=-3.197,z1=1.483,y0=0.606,y1=4.566}},exhaust={{-1.09,0.866,7.91},{1.09,0.866,7.91}},dims={front=-7.39,rear=8.21,width=6.28,height=4.91,axle=4.63,rad=1.102,track=2.596},lamps={h={1.89,1.94,-6.85},t={1.85,2.34,7.91}},steer={c={-1.34,2.8886,-1.539},n={0,0.3907,0.9205},r=0.65}},
+ cash_v3={grid={x={-4.250,-2.125,0.000,2.125,4.250},y={0.000,2.933,5.867,8.800},z={-9.900,-7.909,-5.918,-3.927,-1.936,0.055,2.045,4.036,6.027,8.018,10.009,12.000}},doors={L={x=-4.2,z=-4.6,z1=-0.6,y0=1.6,y1=8.2},R={x=4.2,z=-4.6,z1=-0.6,y0=1.6,y1=8.2}},exhaust={{-1.6,1.4,11.6},{1.6,1.4,11.6}},dims={front=-9.9,rear=12,width=8.5,height=8.9,axle=6.91,rad=1.66,track=3.42},lamps={h={3.20,3.55,-9.35},t={3.40,3.50,11.10}},steer={c={-1.4,5.9827,-3.1447},n={0,0.4384,0.8988},r=0.76}},
+ cash_t3={grid={x={-4.250,-2.125,0.000,2.125,4.250},y={0.000,2.933,5.867,8.800},z={-9.900,-7.909,-5.918,-3.927,-1.936,0.055,2.045,4.036,6.027,8.018,10.009,12.000}},doors={L={x=-4.2,z=-4.6,z1=-0.6,y0=1.6,y1=8.2},R={x=4.2,z=-4.6,z1=-0.6,y0=1.6,y1=8.2}},exhaust={{-1.6,1.4,11.6},{1.6,1.4,11.6}},dims={front=-9.9,rear=12,width=8.5,height=8.9,axle=6.91,rad=1.66,track=3.42},lamps={h={3.20,3.55,-9.35},t={3.40,3.50,11.10}},steer={c={-1.4,5.9827,-3.1447},n={0,0.4384,0.8988},r=0.76}},
  bastion_v3={grid={x={-4.357,-2.193,-0.029,2.134,4.298},y={0.000,2.822,5.644,8.465},z={-10.375,-8.511,-6.647,-4.784,-2.920,-1.056,0.807,2.671,4.534,6.398,8.262,10.125}},doors={L={x=-3.759,z=-3.753,z1=1.245,y0=1.099,y1=7.812},R={x=3.7,z=-3.753,z1=1.245,y0=1.099,y1=7.812}},exhaust={{-1.365,2.652,9.78},{1.365,2.652,9.78}},dims={front=-10.32,rear=10.08,width=8.56,height=8.4,axle=6.352,rad=1.999,track=3.25},lamps={h={2.90,5.09,-9.30},t={3.11,3.92,10.01}},steer={c={-1.4,5.9827,-3.1447},n={0,0.4384,0.8988},r=0.76}},
  bastion_t3={grid={x={-4.354,-0.029,4.295},y={0.000,4.233,8.465},z={-10.383,-6.965,-3.547,-0.129,3.289,6.707,10.125}},doors={L={x=-3.759,z=-3.753,z1=1.245,y0=1.099,y1=7.812},R={x=3.7,z=-3.753,z1=1.245,y0=1.099,y1=7.812}},exhaust={{-1.365,2.621,9.78},{1.365,2.621,9.78}},dims={front=-10.32,rear=10.08,width=8.56,height=8.4,axle=6.352,rad=1.999,track=3.25},lamps={h={2.90,5.09,-9.30},t={3.07,3.94,10.01}},steer={c={-1.4,5.9827,-3.1447},n={0,0.4384,0.8988},r=0.76}},
  btr_v3={grid={x={-4.621,-2.311,0.000,2.311,4.621},y={0.000,2.111,4.223,6.334},z={-11.878,-9.787,-7.696,-5.605,-3.514,-1.424,0.667,2.758,4.849,6.940,9.031,11.122}},doors={L={x=-4.38,z=-4.578,z1=2.292,y0=0.984,y1=5.84},R={x=4.38,z=-4.578,z1=2.292,y0=0.984,y1=5.84}},exhaust={},dims={front=-11.83,rear=11.07,width=9.14,height=6.28,axle=6.904,rad=1.789,track=3.761},lamps={h={3.49,4.63,-9.80},t={2.75,4.50,10.98}}},
@@ -26988,13 +27069,16 @@ local Swat={}
 local V,C,A=Vector3.new,CFrame.new,CFrame.Angles
 local floor,ceil,min,max,clamp,abs=math.floor,math.ceil,math.min,math.max,math.clamp,math.abs
 Swat.LOT=4
-Swat.RANKS={{"СТАЖЁР",0},{"БОЕЦ",120},{"СТАРШИЙ БОЕЦ",350},{"СЕРЖАНТ",800},{"ЛЕЙТЕНАНТ",1600},{"КАПИТАН",3000},{"КОМАНДИР",5500}}
+Swat.RANKS={{"СТАЖЁР",0},{"БОЕЦ",60},{"СТАРШИЙ БОЕЦ",180},{"СЕРЖАНТ",400},{"ЛЕЙТЕНАНТ",750},{"КАПИТАН",1300},{"КОМАНДИР",2200}} -- R145: more than twice as near as before
 Swat.CARS={{id="unit9_cruiser",rank=1},{id="unit9_pursuit",rank=2},{id="unit9_gelande",rank=3},{id="unit9_bastion",rank=4},{id="unit9_zero",rank=6}}
 Swat.ORDERS={{k="patrol",name="ПАТРУЛЬ",text="Ещё машины за целью",rank=4,cd=60,sec=45},{k="block",name="КОРДОН",text="Дорогу перекроют шипами",rank=5,cd=75,sec=50},{k="air",name="ВЕРТОЛЁТ",text="Стрелок с воздуха",rank=6,cd=130,sec=60},{k="armour",name="БРОНЯ",text="Тяжёлые машины",rank=7,cd=190,sec=60}}
 Swat.PAY={600,1400,3000,6000,10000}
-Swat.XP={20,40,80,140,220}
-Swat.WAGE=250 -- dollars a minute on duty
-Swat.TAKE=.65 -- what of a blow reaches an officer
+Swat.XP={30,60,110,180,280}
+Swat.WAGE={250,350,500,700,950,1250,1600} -- dollars a minute on duty, by rank
+Swat.TAKE={.65,.62,.59,.56,.52,.48,.44} -- what of a blow reaches an officer
+-- R145: every rank has weapons of its own (lent for the time of duty)
+Swat.KIT={{"taser","smg"},{"taser","rifle"},{"taser","rifle","breach"},{"taser","hk416","breach"},{"taser","hk416","breach","l115"},{"netsix","hk416","breach","l115"},{"netsix","hk416","breach","l115","minimi"}}
+Swat.GAIN={"Сеткомёт и MP5, служебный седан","M4A1, перехватчик, импульс: глушит чужой двигатель","Штурмовой дробовик, внедорожник, шипы, снабжение в любом месте","HK416, броневик BASTION, команда «Патруль»","Снайперская L115A3, команда «Кордон»","Сетевой гранатомёт на 30 метров, спорткар, «Вертолёт»","Пулемёт FN Minimi, команда «Броня»"}
 Swat.DEAL=1.2 -- and what of his own reaches a criminal
 Swat.HOLD=1.2
 Swat.NET=4.6
@@ -27056,12 +27140,16 @@ function Swat.server(c)
     -- ---------- ranks
     function S.rank(p) local l=life(p) return l and Swat.rank(l.x or 0) or 1 end
     local function sign(p) local q=S.on[p] local l=life(p) p:SetAttribute("Swat",q and S.rank(p) or nil) p:SetAttribute("SwatX",l and l.x or 0) p:SetAttribute("SwatIn",l and l.j==1 or nil) p:SetAttribute("SwatN",l and l.n or 0) end S.sign=sign
-    function S.xp(p,d) local l=life(p) if not l then return end local a=Swat.rank(l.x or 0) l.x=max(0,(l.x or 0)+d) local b=Swat.rank(l.x) c.touch(p) sign(p) if b>a then tell(p,"rank",b) if c.event then c.event(p,"rank") end end return b end
+    function S.xp(p,d) local l=life(p) if not l then return end local a=Swat.rank(l.x or 0) l.x=max(0,(l.x or 0)+d) local b=Swat.rank(l.x) c.touch(p) sign(p) if b>a then if S.on[p] then S.arm(p) end tell(p,"rank",b) if c.event then c.event(p,"rank") end end return b end
     -- ---------- on duty and off
+    function S.arm(p) -- what the rank gives, and nothing of the ranks below that something better has replaced
+        local q=S.on[p] if not q then return end local want={} for _,k in ipairs(Swat.KIT[S.rank(p)]) do want[k]=true end
+        local old={} for k in pairs(q.lent) do if not want[k] then old[k]=true q.lent[k]=nil end end if next(old) then c.take(p,old) end
+        for k in pairs(want) do if c.give(p,k) then q.lent[k]=true end end
+    end
     local function kit(p) -- uniform, armour, weapons of the service; again after every new body
         local q=S.on[p] local ch=p.Character if not q or not ch or q.body==ch or p:GetAttribute("OnFoot")~=true then return end
-        q.body=ch pcall(Swat.dress,ch,"swat") p:SetAttribute("Armor",100)
-        for _,k in ipairs(S.rank(p)>=2 and {"taser","rifle"} or {"taser","smg"}) do if c.give(p,k) then q.lent[k]=true end end
+        q.body=ch pcall(Swat.dress,ch,"swat") p:SetAttribute("Armor",100) S.arm(p)
     end S.kit=kit
     function S.refuse(p) -- why not
         if c.stars(p)>0 then return "С РОЗЫСКОМ НА СЛУЖБУ НЕ БЕРУТ" end if p:GetAttribute("Peace") then return "В МИРНОМ РЕЖИМЕ НЕ СЛУЖАТ  •  ВЫКЛЮЧИТЕ ЕГО В ТЕЛЕФОНЕ" end
@@ -27097,7 +27185,7 @@ function Swat.server(c)
         end
         if p:GetAttribute("Peace") then return false,"У ВАС МИРНЫЙ РЕЖИМ" end return true
     end
-    function S.weight(p,q) if S.on[q] and not S.on[p] then return Swat.TAKE elseif S.on[p] and not S.on[q] then return Swat.DEAL end return 1 end
+    function S.weight(p,q) if S.on[q] and not S.on[p] then return Swat.TAKE[S.rank(q)] elseif S.on[p] and not S.on[q] then return Swat.DEAL end return 1 end
     -- ---------- the reward
     function S.reward(p,q,how,n)
         n=clamp(n or c.stars(q),1,5) local seen=S.pairs[p] or {} S.pairs[p]=seen local again=(seen[q.UserId] or -1e9)>now()-600 seen[q.UserId]=now()
@@ -27199,15 +27287,59 @@ function Swat.server(c)
         else local e,d,u=R.near(r.Position.X,r.Position.Z) if not e or d>95 then S.cds[p].car=nil c.note(p,"ПОДОЙДИТЕ БЛИЖЕ К ДОРОГЕ") return end u=clamp(u,8,max(8,e.len-8)) local half=min((e.curb or 20)*.5,9) pos=V(e.a.x+e.dx*u-e.dz*half,(e.a.y or 0)+u*(e.grade or 0)+.1,e.a.z+e.dz*u+e.dx*half) yaw=math.atan2(e.dx,-e.dz) end
         return c.car(p,q.id,pos,yaw)
     end
-    function S.supply(p) if not S.on[p] then c.note(p,"ШКАФЧИК БОЙЦА: СНАЧАЛА ПОСТУПИТЕ НА СЛУЖБУ") return end local ok,left=cool(p,"locker",45) if not ok then c.note(p,"СНАБЖЕНИЕ ЧЕРЕЗ "..ceil(left).." С") return end p:SetAttribute("Armor",100) local _,h=c.rootOf(p) if h then h.Health=h.MaxHealth end for _,k in ipairs({"taser",S.rank(p)>=2 and "rifle" or "smg","pistol"}) do c.give(p,k) end return true end
+    function S.supply(p,far) if not S.on[p] then c.note(p,"ШКАФЧИК БОЙЦА: СНАЧАЛА ПОСТУПИТЕ НА СЛУЖБУ") return end if far and S.rank(p)<3 then tell(p,"say","СНАБЖЕНИЕ В ГОРОДЕ: С РАНГА СТАРШЕГО БОЙЦА") return end if far and p:GetAttribute("OnFoot")~=true then tell(p,"say","ВЫЙДИТЕ ИЗ МАШИНЫ") return end local ok,left=cool(p,"locker",far and 75 or 45) if not ok then c.note(p,"СНАБЖЕНИЕ ЧЕРЕЗ "..ceil(left).." С") return end p:SetAttribute("Armor",100) local _,h=c.rootOf(p) if h then h.Health=h.MaxHealth end S.arm(p) for _,k in ipairs(Swat.KIT[S.rank(p)]) do if k~="taser" then c.give(p,k) end end c.give(p,"pistol") if far then tell(p,"say","СНАБЖЕНИЕ ДОСТАВЛЕНО","БРОНЯ, ЗДОРОВЬЕ, ПАТРОНЫ") tell(p,"cool","supply",75) end return true end
     -- ---------- calls: robbers of the city, while nobody else is wanted
     Swat.CALLS=Swat.CALLS or {{-1986,1420,"ОГРАБЛЕНИЕ НА ВЕСТ-САЙДЕ"},{-664,2120,"НАЛЁТ НА ШЕСТОЙ АВЕНЮ"},{146,1500,"НАЛЁТ НА ПЯТОЙ АВЕНЮ"},{786,2980,"ВЗЛОМ НА МЭДИСОН"},{1176,1480,"ОГРАБЛЕНИЕ НА ПАРК-АВЕНЮ"},{1816,3080,"НАЛЁТ НА ТРЕТЬЕЙ АВЕНЮ"},{-1404,1420,"СТРЕЛЬБА НА БРОДВЕЕ"},{-1986,3060,"ВЗЛОМ НА ВЕСТ-САЙДЕ"}}
-    function S.callOut()
-        local i=rnd:NextInteger(1,#Swat.CALLS) if S.lastCall==i then i=i%#Swat.CALLS+1 end S.lastCall=i local q=Swat.CALLS[i] local at=V(X+q[1],3.3,q[2]) local n=3+min(2,(function() local k=0 for _ in pairs(S.on) do k+=1 end return k end)())
-        local posts={} for k=1,n do local a=k/n*6.28 posts[k]={cf=C(at+V(math.sin(a)*1.6,0,(k-n/2)*7))*A(0,a,0),gun=({"pistol","shotgun","rifle","pistol","rifle"})[k]} end
-        S.call={at=at,name=q[3],n=n,till=now()+240,g=c.Guards.group({at=at,posts=posts,reach=17,hear=60,cap=0,stars=0,near=420,once=true,tag="",look="thug"})} workspace:SetAttribute("NYDCall",game:GetService("HttpService"):JSONEncode({x=at.X,z=at.Z,n=q[3],k=n})) squad("call",q[3],at,n) return S.call
+    -- R145: a call comes from a street near one of the squad, and it is not always the same one
+    Swat.KINDS={
+        raid={words={"НАЛЁТ НА МАГАЗИН","ОГРАБЛЕНИЕ НА УЛИЦЕ","СТРЕЛЬБА У БАНКА"},pay=1100,xp=45,time=240},
+        boss={words={"ВСТРЕЧА ГЛАВАРЕЙ","СХОДКА БАНДЫ"},pay=1900,xp=65,time=260},
+        bomb={words={"ЗАЛОЖЕНА БОМБА","ВЗРЫВЧАТКА НА УЛИЦЕ"},pay=1700,xp=60,time=110},
+        stash={words={"ПАРТИЯ ОРУЖИЯ","СКЛАД КОНТРАБАНДЫ"},pay=1500,xp=55,time=240},
+    }
+    local TURNS={"raid","bomb","stash","boss"}
+    local function level(x,z) local e,d,along=R.near(x,z) return e and (e.a.y or 0)+(e.grade or 0)*along or 0,e,d end
+    -- a free piece of pavement 150 to 620 studs from a point
+    function S.near(at)
+        local list={} for _,e in ipairs(R.edges) do if e.len>70 then local dx,dz=(e.a.x+e.dx*e.len*.5-at.X),(e.a.z+e.dz*e.len*.5-at.Z) if dx*dx+dz*dz<(620+e.len*.5)^2 then list[#list+1]=e end end end
+        for try=1,#list>0 and 48 or 0 do
+            local e=list[rnd:NextInteger(1,#list)] local u=rnd:NextNumber(.2,.8)*e.len local side=rnd:NextInteger(0,1)*2-1 local off=(e.curb or 20)+6.5
+            local x,z=e.a.x+e.dx*u-e.dz*off*side,e.a.z+e.dz*u+e.dx*off*side local d=((x-at.X)^2+(z-at.Z)^2)^.5
+            if d>150 and d<620 then S.tried=(S.tried or 0)+1
+                local y,_,n=level(x,z) local pos=V(x,y+3.3,z) local cf=CFrame.lookAt(pos,pos+V(e.dz*side,0,-e.dx*side)) -- its face to the road
+                if n and n>(e.curb or 20)+3 and abs(y-(at.Y or 0))<40 and #workspace:GetPartBoundsInBox(cf*C(0,.6,0),V(try<30 and 14 or 9,4.4,try<30 and 4 or 3))==0 then local hit=true for _,s in ipairs({-6,0,6}) do local q=workspace:Raycast((cf*C(s,0,0)).Position,V(0,-6,0)) if not q or q.Instance.Name=="Water" or abs(q.Position.Y-y)>1.4 then hit=false end end if hit then return cf end end
+            end
+        end
     end
-    function S.callEnd(done) local k=S.call if not k then return end S.call=nil c.Guards.remove(k.g) workspace:SetAttribute("NYDCall",nil) S.callAt=now()+45 if done then for p in pairs(S.on) do local w=c.place(p) if w and (w-k.at).Magnitude<130 then local sum=700+150*k.n c.Economy.add(p,sum,"swat") S.xp(p,28) tell(p,"cleared",k.name,sum) if c.event then c.event(p,"call") end end end end end
+    local function prop(model_,size,cf,color,mat) local p=Instance.new("Part") p.Anchored=true p.CanTouch=false p.Size=size p.CFrame=cf p.Color=rgb(color) p.Material=mat or Enum.Material.SmoothPlastic p.TopSurface=Enum.SurfaceType.Smooth p.BottomSurface=Enum.SurfaceType.Smooth p.Parent=model_ return p end
+    local function ask(p,name,action,object,hold,fn) local q=Instance.new("ProximityPrompt") q.Name=name q.ActionText=action q.ObjectText=object q.HoldDuration=hold q.MaxActivationDistance=9 q.RequiresLineOfSight=false q.Style=Enum.ProximityPromptStyle.Custom q.Parent=p q.Triggered:Connect(function(who) if S.on[who] and near(who,p.Position,13) then fn(who) elseif not S.on[who] then c.note(who,"ЭТО ДЕЛО SWAT  •  ШТАБ UNIT 9 НА ВЕСТ-САЙДЕ") end end) return q end
+    function S.show() local k=S.call workspace:SetAttribute("NYDCall",k and game:GetService("HttpService"):JSONEncode({x=k.at.X,z=k.at.Z,n=k.name,k=k.n,o=k.kind,l=k.left,t=k.kind=="bomb" and floor(workspace:GetServerTimeNow()+k.till-now()) or nil}) or nil) end
+    function S.callOut(kind)
+        local list={} for p in pairs(S.on) do if p.Parent and c.place(p) then list[#list+1]=p end end
+        local who=#list>0 and list[rnd:NextInteger(1,#list)] local cf=who and S.near(c.place(who))
+        if not cf then local best,bd local at=who and c.place(who) or base.Position for i,q in ipairs(Swat.CALLS) do local d=(V(X+q[1],3.3,q[2])-at).Magnitude if i~=S.lastCall and (not bd or d<bd) then best,bd=i,d end end S.lastCall=best local q=Swat.CALLS[best] cf=C(X+q[1],3.3,q[2]) end
+        S.turn=(S.turn or 0)%#TURNS+1 kind=kind or TURNS[S.turn] local o=Swat.KINDS[kind] local at=cf.Position local extra=min(2,#list-1)
+        local guns=({raid={"pistol","shotgun","rifle","pistol","rifle"},boss={"rifle","shotgun","rifle","rifle","shotgun"},bomb={"pistol","rifle","shotgun","rifle"},stash={"pistol","shotgun","rifle","rifle","pistol"}})[kind]
+        local n=(kind=="bomb" and 2 or 3)+extra local posts={} for k=1,n do posts[k]={cf=cf*C((k-(n+1)/2)*3.6,0,k%2*1.2-.6),gun=guns[k],look=kind=="boss" and (k==1 and "body" or "guard") or "thug"} end
+        local k={at=at,cf=cf,kind=kind,name=o.words[rnd:NextInteger(1,#o.words)],n=n,till=now()+o.time,g=c.Guards.group({at=at,posts=posts,reach=17,hear=60,cap=0,stars=0,near=420,once=true,tag=kind=="boss" and "ОХРАНА" or "",look="thug"})} S.call=k
+        local m=Instance.new("Model") m.Name="SwatCall" local ground=cf*C(0,-3.2,0)
+        if kind=="bomb" then
+            local b=prop(m,V(2.2,1.1,1.5),ground*C(0,.6,3.2),0x23272B,Enum.Material.Metal) prop(m,V(1.9,.12,1.2),b.CFrame*C(0,.6,0),0xC9A227,Enum.Material.Metal) for i=-1,1 do local t=prop(m,V(.34,1.5,.34),b.CFrame*C(i*.5,.82,0)*A(0,0,math.pi/2),0xB3261E) t.Shape=Enum.PartType.Cylinder end
+            local eye=prop(m,V(.8,.36,.08),b.CFrame*C(0,.1,-.78),0xFF3A2C,Enum.Material.Neon) local lamp=Instance.new("PointLight") lamp.Color=rgb(0xFF3A2C) lamp.Range=14 lamp.Brightness=2 lamp.Parent=eye
+            ask(b,"SwatBomb","Обезвредить","Взрывное устройство",4.5,function() if S.call==k then S.callEnd(true) end end)
+        elseif kind=="stash" then
+            k.left=3 for i=1,3 do local b=prop(m,V(2.6,1.7,1.9),ground*C((i-2)*3.4,.9,3.4)*A(0,(i-2)*.2,0),0x6B5A3C,Enum.Material.WoodPlanks) prop(m,V(2.7,.16,2),b.CFrame*C(0,.5,0),0x2B2E33,Enum.Material.Metal) prop(m,V(2.7,.16,2),b.CFrame*C(0,-.5,0),0x2B2E33,Enum.Material.Metal)
+                ask(b,"SwatCrate"..i,"Изъять","Ящик с оружием",1.4,function(who) if S.call~=k or b:GetAttribute("Taken") then return end b:SetAttribute("Taken",true) for _,q in ipairs(m:GetChildren()) do if (q.Position-b.Position).Magnitude<1.2 and q~=b then q:Destroy() end end b:Destroy() k.left-=1 S.show() squad("say","ИЗЪЯТО: "..(3-k.left).." ИЗ 3",who.DisplayName) if k.left<=0 then S.callEnd(true) end end) end
+        end
+        k.model=m m.Parent=workspace S.show() squad("call",k.name,at,n,kind) return k
+    end
+    -- the sum for a call: more with the rank and with every call in a row
+    function S.worth(p,k) local o=Swat.KINDS[k.kind] local q=S.on[p] return floor((o.pay+150*k.n)*(1+.12*(S.rank(p)-1))*(1+.1*min(5,q and q.row or 0))/10)*10,o.xp end
+    function S.callEnd(done)
+        local k=S.call if not k then return end S.call=nil c.Guards.remove(k.g) if k.model then k.model:Destroy() end S.show() S.callAt=now()+(done and 11 or 20)
+        for p,q in pairs(S.on) do local w=c.place(p) if done and w and (w-k.at).Magnitude<150 then local sum,xp=S.worth(p,k) q.row=(q.row or 0)+1 c.Economy.add(p,sum,"swat") S.xp(p,xp) tell(p,"cleared",k.name,sum,xp,q.row) if c.event then c.event(p,"call") end elseif not done then q.row=0 end end
+        if not done and k.kind=="bomb" and c.blast then pcall(c.blast,k.at) end
+    end
     -- ---------- five times a second: arrests, nets. Once a second: wages, fear, the list of the wanted
     local slow,eyes=0,0
     function S.tick()
@@ -27237,19 +27369,19 @@ function Swat.server(c)
         if t>=eyes then eyes=t+1
             local any=false
             for p,q in pairs(S.on) do if not p.Parent then S.on[p]=nil else any=true
-                kit(p) if t>=q.payAt then q.payAt=t+60 c.Economy.add(p,Swat.WAGE,"swat") S.xp(p,3) end
+                kit(p) if t>=q.payAt then q.payAt=t+60 c.Economy.add(p,Swat.WAGE[S.rank(p)],"swat") S.xp(p,6) end
                 local g=S.target(p) if not g and #list>0 then local at=c.place(p) local best,bd for _,o in ipairs(list) do if o.x and not o.lost then local d=at and ((o.x-at.X)^2+(o.z-at.Z)^2)^.5 or 0 local score=o.s*400-d if not bd or score>bd then best,bd=o,score end end end if best then S.pick(p,best.u) g=S.target(p) end end
                 tell(p,"eyes",list,g and g.UserId or nil) end end
             if any and c.Guards then
-                if S.call then if t>S.call.till then S.callEnd(false) squad("say","ГРАБИТЕЛИ УШЛИ") elseif #S.call.g.men>0 and c.Guards.alive(S.call.g)==0 then S.callEnd(true) else for p in pairs(S.on) do local w=c.place(p) if w and (w-S.call.at).Magnitude<75 then c.Guards.alarm(S.call.g,p,12) end end end
-                elseif #list==0 then S.callAt=S.callAt or t+14 if t>=S.callAt then S.callOut() end end
+                if S.call then if t>S.call.till then S.callEnd(false) squad("say","НЕ УСПЕЛИ","СЛЕДУЮЩИЙ ВЫЗОВ СКОРО") elseif #S.call.g.men>0 and c.Guards.alive(S.call.g)==0 and (S.call.kind=="raid" or S.call.kind=="boss") then S.callEnd(true) else local head=S.call.kind=="boss" and S.call.g.men[1] if head and not S.call.named then S.call.named=true head.h.MaxHealth=320 head.h.Health=320 local n=head.m:FindFirstChild("Tag") n=n and n:FindFirstChildWhichIsA("TextLabel",true) if n then n.Text="ГЛАВАРЬ" end end for p in pairs(S.on) do local w=c.place(p) if w and (w-S.call.at).Magnitude<75 then c.Guards.alarm(S.call.g,p,12) end end end
+                elseif #list==0 then S.callAt=S.callAt or t+7 if t>=S.callAt then S.callOut() end end
             elseif S.call then S.callEnd(false) end
         end
     end
     function S.gone(p) S.free(p,true) S.on[p]=nil S.holds[p]=nil end
     function S.escape(p,by,left) squad("breakout",p.DisplayName,by and by.DisplayName) end
     -- ---------- what the devices ask
-    local ops={duty=function(p,on) if on==true then local l=life(p) if not l or l.j~=1 then c.note(p,"СНАЧАЛА ПОСТУПИТЕ В ШТАБЕ UNIT 9") return end S.start(p) else S.stop(p,"self") end end,hold=S.hold,drop=S.drop,tear=S.tear,bribe=S.bribe,bribed=S.bribed,spikes=S.spikes,pop=S.popped,pulse=S.pulse,pick=S.pick,order=S.order,car=S.car,siren=function(p,on) p:SetAttribute("Siren",on==true and p:GetAttribute("OnFoot")~=true or nil) end}
+    local ops={duty=function(p,on) if on==true then local l=life(p) if not l or l.j~=1 then c.note(p,"СНАЧАЛА ПОСТУПИТЕ В ШТАБЕ UNIT 9") return end S.start(p) else S.stop(p,"self") end end,hold=S.hold,drop=S.drop,tear=S.tear,bribe=S.bribe,bribed=S.bribed,spikes=S.spikes,pop=S.popped,pulse=S.pulse,pick=S.pick,order=S.order,car=S.car,supply=function(p) return S.supply(p,true) end,siren=function(p,on) p:SetAttribute("Siren",on==true and p:GetAttribute("OnFoot")~=true or nil) end}
     S.ops=ops
     function S.ask(p,op,a,b) local f=type(op)=="string" and ops[op] if f then return f(p,a,b) end end
     spot(mark("join"),"SwatJoin","Поступить на службу","UNIT 9  •  спецотряд",{reach=11,hold=.5}).Triggered:Connect(function(p) if S.on[p] then S.stop(p,"self") else S.enlist(p) end end)
@@ -27288,7 +27420,7 @@ function Swat.client(c)
         if not K.on() then return end
         local q=K.target and K.wanted(K.target)
         if q then local p=spotOf(q) return (q.hot and "ЗА БОЙЦА: " or "ЦЕЛЬ: ")..q.n.."  "..string.rep("★",max(1,q.s)),q.lost and "СКРЫЛСЯ  •  ПОСЛЕДНЕЕ МЕСТО" or q.car and "В МАШИНЕ" or "ПЕШКОМ",p and metres((p-at).Magnitude),p,nil,q.hot and RED or GOLD end
-        local k=K.call if k then local p=V(k.x,3,k.z) return k.n,"ОБЕЗВРЕДЬТЕ ГРАБИТЕЛЕЙ",metres((p-at).Magnitude),p,nil,BLUE end
+        local k=K.call if k then local p=V(k.x,3,k.z) local left=k.t and max(0,floor(k.t-now())) return k.n..(left and "  •  "..left.." С" or ""),k.o=="bomb" and "ОБЕЗВРЕДЬТЕ БОМБУ" or k.o=="stash" and "ИЗЫМИТЕ ЯЩИКИ: ОСТАЛОСЬ "..(k.l or 3) or k.o=="boss" and "ВОЗЬМИТЕ ГЛАВАРЯ И ОХРАНУ" or "ОБЕЗВРЕДЬТЕ ГРАБИТЕЛЕЙ",metres((p-at).Magnitude),p,nil,left and left<30 and RED or BLUE end
         return "НА СЛУЖБЕ: "..Swat.title(K.rank()),"В ГОРОДЕ ТИХО  •  ЖДИТЕ ВЫЗОВА",nil,nil,nil,BLUE
     end
     function K.pins(out)
@@ -27336,10 +27468,10 @@ function Swat.client(c)
     function on.hired() c.say("ДОБРО ПОЖАЛОВАТЬ В UNIT 9","ЛОВИТЕ ТЕХ, У КОГО ЗВЁЗДЫ: ДО $10,000 ЗА ОДНОГО",6,BLUE) c.chime() end
     on["on"]=function(r) c.say("ВЫ НА СЛУЖБЕ","SWAT  •  "..Swat.title(r),4,BLUE) c.chime() end
     function on.off(why) K.list={} K.target=nil c.say(why=="crime" and "ВАС ОТСТРАНИЛИ ОТ СЛУЖБЫ" or why=="corrupt" and "СЛУЖБА ВНУТРЕННЕЙ БЕЗОПАСНОСТИ" or "СЛУЖБА ОКОНЧЕНА",why=="crime" and "ПРЕСТУПЛЕНИЕ НА СЛУЖБЕ  •  ТЕПЕРЬ ИЩУТ ВАС" or why=="corrupt" and "ВЗЯТКУ ВИДЕЛИ  •  БЕГИТЕ" or nil,4.4,why~="self" and RED or BLUE) end
-    function on.rank(r) c.say("НОВОЕ ЗВАНИЕ: "..Swat.title(r),r==2 and "ИМПУЛЬС В МАШИНЕ, ВИНТОВКА" or r==3 and "ШИПЫ И ВНЕДОРОЖНИК" or r==4 and "BASTION И ПЕРВАЯ КОМАНДА: ПАТРУЛЬ" or r==5 and "КОМАНДА: КОРДОН" or r==6 and "ВЕРТОЛЁТ И ПЕРЕХВАТЧИК" or r==7 and "ВСЕ КОМАНДЫ ГОРОДА" or nil,6,GOLD) c.chime() end
+    function on.rank(r) c.say("НОВОЕ ЗВАНИЕ: "..Swat.title(r),Swat.GAIN[r],7,GOLD) c.chime() end
     function on.eyes(list,target) K.list=type(list)=="table" and list or {} if target~=K.target then K.target=target end end
-    function on.call(name) c.say(name,"ВСЕМ БОЙЦАМ: ГРАБИТЕЛИ С ОРУЖИЕМ",4.4,BLUE) c.chime() end
-    function on.cleared(name,sum) c.say("ВЫЗОВ ЗАКРЫТ","+"..cash(sum),4,GREEN) c.chime() end
+    function on.call(name,_,_,kind) c.say(name,kind=="bomb" and "ДВЕ МИНУТЫ ДО ВЗРЫВА  •  ДЕРЖИТЕ КНОПКУ У БОМБЫ" or kind=="stash" and "ЗАБЕРИТЕ ТРИ ЯЩИКА, ПОКА ИХ НЕ УВЕЗЛИ" or kind=="boss" and "ГЛАВАРЬ С ОХРАНОЙ" or "ГРАБИТЕЛИ С ОРУЖИЕМ, РЯДОМ С ВАМИ",4.4,BLUE) c.chime() end
+    function on.cleared(name,sum,xp,row) c.say("ВЫЗОВ ЗАКРЫТ","+"..cash(sum).."   •   ОПЫТ +"..(xp or 0)..((row or 0)>1 and "   •   ПОДРЯД: "..row or ""),4,GREEN) c.chime() end
     function on.caught(n,sum,xp,cop) c.say((cop and "ПОЙМАН ЗА БОЙЦА: " or "ЗАДЕРЖАН: ")..n,"+"..cash(sum).."   •   ОПЫТ +"..xp,4.4,GREEN) c.chime() end
     function on.assist(n,sum) c.say("ПОМОЩЬ В ЗАДЕРЖАНИИ: "..n,"+"..cash(sum),3,GREEN) end
     function on.downed(n,sum,xp) c.say("ОБЕЗВРЕЖЕН: "..n,"+"..cash(sum).."   •   АРЕСТ СТОИТ ВТРОЕ БОЛЬШЕ",4,GREEN) end
@@ -27397,7 +27529,7 @@ function Swat.client(c)
         end
         local cw=(w-4*6)/5 for i,q in ipairs(Swat.CARS) do local m for _,o in ipairs(Motors) do if o.id==q.id then m=o end end local ok=r>=q.rank local b=btn(p,(i-1)*(cw+6),y,cw,50,"",11,ok and P.panel or P.ink,P.paper,function() send("car",i) u.close() end) b.Name="SwatCar"..i text(b,2,7,cw-4,18,m and m.series or q.id,u.tall and (#(m and m.series or "")>20 and 8 or 10) or 12,ok and P.paper or P.dim,u.mid,u.heavy) text(b,2,27,cw-4,15,ok and "ВЫЗВАТЬ" or Swat.title(q.rank),u.tall and 9 or 10,ok and P.mint or P.dim,u.mid) end y+=58
         local ow=(w-3*6)/4 for i,o in ipairs(Swat.ORDERS) do local ok=r>=o.rank local l=left(o.k) local b=btn(p,(i-1)*(ow+6),y,ow,50,"",11,ok and 0x1D2A3C or P.ink,P.paper,function() send("order",o.k) u.close() end) b.Name="SwatOrder"..i text(b,2,7,ow-4,18,o.name,u.tall and 11 or 13,ok and P.paper or P.dim,u.mid,u.heavy) text(b,2,27,ow-4,15,not ok and Swat.title(o.rank) or l>0 and ceil(l).." С" or "ПО ЦЕЛИ",u.tall and 9 or 10,ok and P.amber or P.dim,u.mid) end y+=60
-        text(p,2,y,w,18,#K.list>0 and "В РОЗЫСКЕ" or "СЕЙЧАС НИКОГО НЕ ИЩУТ",12,P.dim,u.left,u.heavy) y+=22 local at=me() local list=u.scroll(p,0,y,w,max(40,h-y),#K.list*48) list.Name="SwatList"
+        text(p,2,y,w,18,#K.list>0 and "В РОЗЫСКЕ" or "СЕЙЧАС НИКОГО НЕ ИЩУТ",12,P.dim,u.left,u.heavy) if r>=3 then local l=left("supply") btn(p,w-150,y-3,150,24,l>0 and "СНАБЖЕНИЕ "..ceil(l).." С" or "СНАБЖЕНИЕ",11,P.line,P.paper,function() send("supply") u.close() end).Name="SwatSupply" end y+=24 local at=me() local list=u.scroll(p,0,y,w,max(40,h-y),#K.list*48) list.Name="SwatList"
         for i,q in ipairs(K.list) do local row=box_(list,0,(i-1)*48,w-12,43,q.u==K.target and 0x3A2C18 or P.panel,0,12) text(row,12,4,w-170,19,q.n.."   "..string.rep("★",max(1,q.s)),14,q.hot and 0xFF7A5C or P.paper,u.left,u.heavy) local d=at and spotOf(q) text(row,12,23,w-170,16,(q.lost and "Скрылся" or q.car and "В машине" or "Пешком")..(d and "  •  "..metres((d-at).Magnitude) or "")..(q.hot and "  •  вывел из строя бойца" or ""),11,P.dim) btn(row,w-126,5,106,33,q.u==K.target and "ЦЕЛЬ" or "ВЫБРАТЬ",12,q.u==K.target and P.amber or P.line,q.u==K.target and P.ink or P.paper,function() send("pick",q.u) K.target=q.u u.draw() end).Name="SwatPick"..q.u end
     end
     -- ---------- every frame
@@ -29491,7 +29623,8 @@ local Ten={}
 local Cast=require(script.Parent:WaitForChild("Cast")) -- R144: how they look
 local V,C,A=Vector3.new,CFrame.new,CFrame.Angles
 local floor,min,max,pi=math.floor,math.min,math.max,math.pi
--- kinds of a job: hit (him and his guards, then away from the police), car (bring his car home with the police behind you), race (win it)
+-- kinds of a job: hit (him and his guards, then away from the police), car (bring his car home with the police behind you), hunt (R145: he runs in
+-- his car through the city, stop him; it took the place of the two races one had to win: they held people up)
 Ten.list={ -- from the last to the first
     {no=10,name="ТОММИ ШНУРОК",role="перекупает краденое",at="dealer_yard",who=3,cast="Tommy",color=0xE3A81C,car="treff",keep=true,pay=3000,
         duel={kind="hit",men=2,look="thug",guns={"pistol"},stars=2,time=720,word="РАЗБЕРИТЕСЬ С ТОММИ"},
@@ -29502,8 +29635,8 @@ Ten.list={ -- from the last to the first
         say={"Двенадцать магазинов платят мне за тишину. А ты шумишь.","Мою машину? С места не тронешься."},call="Лу любит свою машину больше людей. Пригони её к нам.",
         gain={"robbery",1.15,"Кассы дают на 15 % больше"},last="Ладно. Хоть кто-то работает руками."},
     {no=8,name="БРАТ КЛАКСОН",role="король ночных гонок",at="race1",who=5,cast="Klaxon",color=0xE0622E,car="skyr",pay=7000,
-        duel={kind="race",race="race1",time=600,word="ВЫИГРАЙТЕ ГОНКУ НА ТАЙМС-СКВЕР"},
-        say={"На Таймс-сквер есть одно правило: первым приезжаю я.","Становись на линию. Проиграешь, будешь мыть мне диски."},call="Клаксон при всех сказал, что он быстрее тебя.",
+        duel={kind="hunt",track=1,speed=92,stars=2,time=480,word="ДОГОНИТЕ КЛАКСОНА"},
+        say={"На Таймс-сквер есть одно правило: первым приезжаю я.","Догони, если сможешь."},call="Клаксон при всех сказал, что он быстрее тебя.",
         gain={"race",1.15,"Призы гонок на 15 % больше"},last="Мне просто светофор не понравился."},
     {no=7,name="САПЁР ГАС",role="у него своя полиция",at="shop1",who=2,cast="Gus",color=0x6B705C,car="rampart",pay=10000,
         duel={kind="hit",men=3,look="guard",guns={"pistol","shotgun"},stars=3,time=720,word="РАЗБЕРИТЕСЬ С САПЁРОМ"},
@@ -29518,8 +29651,8 @@ Ten.list={ -- from the last to the first
         say={"Через мой пирс идёт всё, у чего нет документов.","Кроме тебя. Ты дальше пирса не пройдёшь."},call="Риф закрыл нам порт. У охраны автоматы, готовься.",
         gain={"fine",.5,"Штраф при аресте вдвое меньше"},last="Море большое. Найду другой пирс."},
     {no=4,name="НЕОН",role="ей платят все клубы",at="aurora",who=12,cast="Neon",color=0x2FD0C8,car="aervelto",pay=28000,
-        duel={kind="race",race="race3",time=720,word="ВЫИГРАЙТЕ «БОЛЬШОЙ КРУГ»"},
-        say={"Этот город красив только на скорости. Остальное реклама.","Большой круг. Без отговорок."},call="Неон ставит город на «Большой круг». Забери у неё город.",
+        duel={kind="hunt",track=3,speed=112,stars=3,time=600,word="ДОГОНИТЕ НЕОН"},
+        say={"Этот город красив только на скорости. Остальное реклама.","Не отставай."},call="Неон ставит город на «Большой круг». Забери у неё город.",
         gain={"paycheck",2,"Зарплата города вдвое больше"},last="Красиво едешь. Почти как я."},
     {no=3,name="ГЕНЕРАЛ ХОЛТ",role="его броневики возят чужие деньги",at="arms",who=4,cast="Holt",color=0x7B8794,car="kaban",pay=40000,
         duel={kind="hit",men=5,look="armor",guns={"rifle","rifle","shotgun"},stars=4,time=780,word="РАЗБЕРИТЕСЬ С ГЕНЕРАЛОМ"},
@@ -29633,7 +29766,8 @@ function Ten.server(c)
         if asked[p] and now()-asked[p]<.25 and op~="go" then return end asked[p]=now()
         if op=="hello" then S.push(p) elseif op=="take" then S.take(p) elseif op=="later" then S.later(p)
         elseif op=="go" then if not S.begin(p) then tell(p,"no") end
-        elseif op=="quit" and S.duel[p] then finish(p,false,"quit") end
+        elseif op=="quit" and S.duel[p] then finish(p,false,"quit")
+        elseif (op=="caught" or op=="fled") and S.duel[p] and S.duel[p].b.duel.kind=="hunt" then local d=S.duel[p] if op=="fled" then finish(p,false,"fled") elseif now()-d.t>9 then finish(p,true) end end
     end)
     if not c.still then task.spawn(function() while true do task.wait(.5) local ok,err=pcall(S.tick) if not ok then warn("[NYD] ten: "..tostring(err)) task.wait(4) end end end) end
     return S
@@ -29654,6 +29788,7 @@ function Ten.client(c)
         if d then
             local left=K.left() local clock=string.format("%d:%02d",floor(left/60),floor(left%60)) local q=b.duel
             if q.kind=="car" then return q.word,"ОСТАЛОСЬ "..clock,d.goal and metres(flat(d.goal,at)) or "",d.goal,nil,RED end
+            if q.kind=="hunt" then local h=G.life and G.life.hunt local a=h and h.a local p=a and V(a.x,3,a.z) if not h then return q.word,"ОСТАЛОСЬ "..clock,"",nil,nil,RED end return h.down and "МАШИНА РАЗБИТА" or not h.go and "САДИТЕСЬ В МАШИНУ" or q.word,h.down and "ОН ВЫХОДИТ" or not h.go and "ОН СЕЙЧАС УЕДЕТ" or (h.far or 0)>4 and "УХОДИТ! ДОГОНЯЙТЕ" or "ТАРАНЬТЕ И СТРЕЛЯЙТЕ  •  "..clock,p and metres(flat(p,at)) or "",p,1-(h.hp or 100)/100,RED end
             if q.kind=="race" then local s=byId[q.race] return q.word,"ОСТАЛОСЬ "..clock,s and metres(flat(s.p,at)) or "",s and s.p,nil,GOLD end
             if d.down then return "ОТОРВИТЕСЬ ОТ ПОЛИЦИИ","ПОКА НЕ ПОГАСНУТ ЗВЁЗДЫ",clock,nil,nil,RED end
             return q.word,"ОН И ЕГО ОХРАНА",d.goal and metres(flat(d.goal,at)) or "",d.goal,nil,RED
@@ -29725,13 +29860,17 @@ function Ten.client(c)
         end)
     end
     -- ---------- what the server says
+    function K.chase(b) -- R145: his car starts from where he stood
+        local cf=place(b) local spec for _,m in ipairs(c.Motors) do if m.id==b.car then spec=m end end if not cf or not spec or not (G.life and G.life.huntBegin) then return false end
+        return G.life.huntBegin({track=b.duel.track,kit=spec.asset.."_v3",color=c.palette[spec.color] or b.color,speed=b.duel.speed,at=cf.Position,ended=function(ok,why) if net then net:FireServer(ok and "caught" or "fled") end if ok then c.say("ОСТАНОВЛЕН",b.name,3,GREEN) end end})
+    end
     local on={} K.words=on
     function on.state(s) local d=s.duel K.s=s K.till=d and os.clock()+d.left or nil if not K.ringing then K.callAt=os.clock()+max(0,s.call or 0) end if c.draw then c.draw() end end
     function on.down(no) c.chime() c.say("ГОТОВО","ТЕПЕРЬ УХОДИТЕ ОТ ПОЛИЦИИ",5,GREEN) end
-    function on.duel(no) local b=current() if not b then return end c.go(nil) c.say(b.duel.word,b.duel.kind=="hit" and "ПОТОМ УХОДИТЕ ОТ ПОЛИЦИИ" or "ВРЕМЯ ПОШЛО",5,RED) if b.duel.kind=="race" and byId[b.duel.race] then c.go({kind="mark",icon="★",name="СТАРТ",p=byId[b.duel.race].p}) end end
+    function on.duel(no) local b=current() if not b then return end c.go(nil) c.say(b.duel.word,b.duel.kind=="hit" and "ПОТОМ УХОДИТЕ ОТ ПОЛИЦИИ" or b.duel.kind=="hunt" and "САДИТЕСЬ В МАШИНУ  •  ТАРАНЬТЕ ЕГО" or "ВРЕМЯ ПОШЛО",5,RED) if b.duel.kind=="hunt" then K.chase(b) end if b.duel.kind=="race" and byId[b.duel.race] then c.go({kind="mark",icon="★",name="СТАРТ",p=byId[b.duel.race].p}) end end
     function on.again() c.say("НЕ ПЕРВЫЙ","ПОКА ИДЁТ ВРЕМЯ, МОЖНО ЕЩЁ РАЗ",4,RED) end
     function on.no() K.wait=os.clock()+3 end
-    function on.lost(why,no) K.till=nil c.say("НЕ ВЫШЛО",(why=="late" and "ВРЕМЯ ВЫШЛО" or why=="bust" and "ВАС ВЗЯЛИ" or why=="left" and "ВЫ БРОСИЛИ МАШИНУ" or "ВЫ ОТКАЗАЛИСЬ").."  •  МОЖНО ПОПРОБОВАТЬ СНОВА",6,RED) end
+    function on.lost(why,no) K.till=nil if G.life and G.life.hunt then G.life.huntEnd() end c.say("НЕ ВЫШЛО",(why=="late" and "ВРЕМЯ ВЫШЛО" or why=="bust" and "ВАС ВЗЯЛИ" or why=="fled" and "ОН УШЁЛ" or why=="left" and "ВЫ БРОСИЛИ МАШИНУ" or "ВЫ ОТКАЗАЛИСЬ").."  •  МОЖНО ПОПРОБОВАТЬ СНОВА",6,RED) end
     function on.won(no,pay,new)
         local b for _,q in ipairs(Ten.list) do if q.no==no then b=q end end if not b then return end c.go(nil) K.fresh=os.clock()+30
         task.spawn(function()
@@ -29770,7 +29909,7 @@ function Ten.client(c)
         if b then
             local hot=u.box(p,0,y,w,150,panel,0,16) u.box(hot,0,14,5,122,b.color,0,3)
             u.text(hot,18,8,w-36,22,"№"..b.no.."  "..b.name,18,b.color,Enum.TextXAlignment.Left,Enum.Font.GothamBlack) u.text(hot,18,30,w-36,16,b.role,12,dim)
-            local what=b.duel.kind=="hit" and "Он сам и охрана: "..b.duel.men.." чел. Потом уйти от полиции" or b.duel.kind=="race" and "Выиграть у всех гонку" or "Угнать машину и довезти до базы"
+            local what=b.duel.kind=="hit" and "Он сам и охрана: "..b.duel.men.." чел. Потом уйти от полиции" or b.duel.kind=="hunt" and "Он уезжает. Догнать и разбить его машину" or "Угнать машину и довезти до базы"
             u.text(hot,18,52,w-36,20,what,14,paper) u.text(hot,18,74,w-36,20,b.duel.stars and "Полиция: "..string.rep("★",b.duel.stars) or "Без полиции",13,dim)
             u.text(hot,18,118,w-190,22,"Награда "..cash(b.pay)..(b.keep and " + машина" or ""),13,0xF2C14E)
             if s.duel then u.button(hot,w-160,112,146,32,"СДАТЬСЯ",12,0x5A2A2A,paper,function() if net then net:FireServer("quit") end u.close() end)
@@ -30815,6 +30954,10 @@ do
             e.top=math.floor(m.top*1.04) e.accel=m.accel*1.06 e.grip=m.grip+.03 e.gears[#e.gears]=e.top table.insert(M,e) break end end
     end
 end
+-- R145: the cash truck, once its guards are gone, can be driven away and sold (module Convoy). Never a car of the street
+for _,m in ipairs(M) do if m.id=="street_swat" then local e={} for k,v in pairs(m) do e[k]=v end
+    e.id="street_cash" e.name="IRONSIDE" e.title="ИНКАССАЦИЯ" e.series="IRONSIDE" e.asset="cash" e.cabin="bastion" e.paint=0x27463F e.squad=nil e.police=nil e.van=true e.mass=7200 e.armour=.3 e.fence=14000
+    e.top=168 e.accel=27 e.gears={28,54,82,112,142,168} e.rad=1.66 e.track=3.42 e.axle=6.91 e.eye=7.3 e.seat=-1.9 e.accent=0xC9A227 table.insert(M,e) break end end
 return M
 ]]></ProtectedString>
         </Properties>
@@ -45034,7 +45177,7 @@ if b.kind~=0 and a.e and b.e==a.e and b.sign~=a.sign and not b.curve and not a.f
             if a.obj and part:IsDescendantOf(a.obj) then
                 a.cool=math.max(a.cool,self.time+1.2)
                 a.guns=a.guns or {hp=(a.cash or a.kind==9) and 1e9 or nil} -- R134: an armoured truck stops, it does not burst; nor does a rival in a race
-                if a.cash then a.cash.hit=true end
+                if a.cash then a.cash.hit=true end if a.onShot then a.onShot(harm or 20) end
                 local boom,what,out=G.carShot(a.obj,part,pos,a.guns,harm,dir,normal)
                 -- R67: a bullet that goes on through the glass or the door meets the driver
                 if dir and G.driverPool and a.kind~=9 and a.e and not a.spilled and not unavailable(a) then
@@ -48422,6 +48565,7 @@ local CAR_ASSETS={ -- loaded in this order: player cars first, then the light tr
     {"evo30_v3",118981452664983},{"evo30_t3",128916967974115},
     -- R89: the armoured car of the squad and the army, the carrier (its light body carries a fixed turret)
     {"bastion_v3",104429350578300},{"bastion_t3",100206898831469},{"btr_v3",94746701368135},{"btr_t3",112963829106408},
+    {"cash_v3",103989945446275},{"cash_t3",103989945446275}, -- R145: the cash truck one can take away
     -- R91: whole and light bodies
     {"bolide_v3",84413552283449},{"bolide_t3",118621280822007},
     {"ramp_v3",75685831042695},{"ramp_t3",128941276401834},
@@ -48637,10 +48781,22 @@ local WEAPONS={
     uzi={title="Micro Uzi",damage=18,rate=.052,mag=32,reserve=128,reload=1.8,spread=.02,auto=true,range=320,speed=1250,zero=90,kick=.009,price=3200,black=true},
     obrez={title="Обрез",damage=14,rate=.3,mag=2,reserve=30,reload=1.9,pellets=11,spread=.095,range=95,speed=1350,kick=.075,price=2400,black=true},
     molotov={title="Коктейль Молотова",damage=30,rate=.9,mag=1,reserve=4,reload=1,spread=.02,range=140,kick=.006,price=350,arc=60,radius=9.5,drop=71,fire=8,black=true},
+    -- R145: more for the counter (all semi-automatic or bolt action) and the weapons of UNIT 9: those are lent for the time of duty only (pass)
+    sp5={title="H&K SP5",damage=26,rate=.11,mag=30,reserve=120,reload=2.1,spread=.011,range=430,speed=1440,zero=120,kick=.008,price=5600},
+    tommy={title="Thompson 1927",damage=32,rate=.12,mag=30,reserve=120,reload=2.5,spread=.013,range=400,speed=1010,zero=120,kick=.013,price=6400},
+    benelli={title="Benelli M4",damage=12,rate=.3,mag=7,reserve=42,reload=.5,shells=true,pellets=9,spread=.052,range=165,speed=1450,kick=.044,price=11000},
+    mk={title="Сайга-МК",damage=41,rate=.15,mag=30,reserve=90,reload=2.5,spread=.006,range=1400,speed=2580,zero=360,kick=.017,price=9200},
+    ar10={title="AR-10",damage=56,rate=.2,mag=20,reserve=60,reload=2.4,spread=.0036,range=1900,speed=2900,zero=600,kick=.022,price=13500},
+    r700={title="Remington 700",damage=128,rate=1.35,mag=5,reserve=25,reload=2.7,spread=.001,range=2900,speed=3000,zero=1200,kick=.045,price=17500,hip=.045},
+    hk416={title="HK416 SWAT",damage=38,rate=.068,mag=30,reserve=180,reload=2.1,spread=.0042,auto=true,range=1600,speed=3000,zero=360,kick=.009,pass="swat"},
+    breach={title="Штурмовой дробовик",damage=17,rate=.32,mag=8,reserve=48,reload=.5,shells=true,pellets=9,spread=.048,range=175,speed=1450,kick=.045,pass="swat"},
+    l115={title="L115A3",damage=190,rate=1.15,mag=5,reserve=30,reload=2.5,spread=.0006,range=3600,speed=3290,zero=1500,kick=.046,hip=.045,pass="swat"},
+    minimi={title="FN Minimi",damage=42,rate=.068,mag=200,reserve=400,reload=6.2,spread=.009,auto=true,range=1900,speed=2970,zero=360,kick=.012,pass="swat"},
+    netsix={title="Сетевой гранатомёт",taser=true,damage=0,rate=1.1,mag=4,reserve=24,reload=4.6,spread=.002,range=110,kick=.02,pass="swat"},
     baton={title="Дубинка",asset="gun_baton",melee=true,damage=40,rate=.55,range=7.5,price=300},
     chainsaw={title="Бензопила",asset="gun_chainsaw",melee=true,damage=20,rate=.12,auto=true,range=7,price=4000},
 }
-local ORDER={"pistol","makarov","m1911","snub","taser","uzi","smg","thompson","shotgun","saiga","obrez","ar15","rifle","ak","tigr","polar","belt","minigun","molotov","grenade","six","rocket","baton","chainsaw"}
+local ORDER={"pistol","makarov","m1911","snub","taser","netsix","uzi","sp5","smg","tommy","thompson","shotgun","benelli","breach","saiga","obrez","ar15","mk","ar10","rifle","hk416","ak","tigr","r700","polar","l115","belt","minimi","minigun","molotov","grenade","six","rocket","baton","chainsaw"}
 local Atelier={}
 Atelier.showcaseParking=setmetatable({},{__mode="k"})
 Atelier.showcaseIndex=setmetatable({},{__mode="k"})
@@ -48666,7 +48822,7 @@ function A.fitOf(pr,k)
     pr.life=type(pr.life)=="table" and pr.life or {}
     local all=type(pr.life.guns)=="table" and pr.life.guns or {} pr.life.guns=all
     local f=all[k]
-    if type(f)~="table" then f={on=k=="tigr" and {opt="pso"} or k=="ar15" and {fur="fsan"} or {},own=k=="tigr" and {pso=true} or k=="ar15" and {fsan=true} or {}} all[k]=f end
+    if type(f)~="table" then f={on=table.clone(Guns.DEFAULT[k] or {}),own={}} for _,id in pairs(f.on) do f.own[id]=true end all[k]=f end
     if type(f.on)~="table" then f.on={} end if type(f.own)~="table" then f.own={} end
     return f
 end
@@ -48674,7 +48830,7 @@ function A.tune(pr,k)
     local w=table.clone(WEAPONS[k])
     if w.melee then return w end
     Guns.tune(w,k,Guns.clean(k,A.fitOf(pr,k).on))
-    w.heat=({uzi=.032,ar15=.03,ak=.047,belt=.032,minigun=.012,saiga=.1,smg=.041,thompson=.042,rifle=.046})[k] or .05 -- R55: a full standard magazine never overheats, only drums and belts do
+    w.heat=({hk416=.03,minimi=.02,uzi=.032,ar15=.03,ak=.047,belt=.032,minigun=.012,saiga=.1,smg=.041,thompson=.042,rifle=.046})[k] or .05 -- R55: a full standard magazine never overheats, only drums and belts do
     w.cool=.24
     return w
 end
@@ -49648,6 +49804,7 @@ footRemote.OnServerEvent:Connect(function(p,op,arg,car0,how)
         local tank=how=="tank" or how=="tank2" -- R89: a carrier of the army is long
         if p:GetAttribute("InStore") or p:GetAttribute("InApartment") or not p:GetAttribute("OnFoot") or p:GetAttribute("Ride") or not root or not ((root.Position-arg).Magnitude<=(tank and 26 or 20)) then return end
         if tank then if not Force.take(p,how,root.Position) then return end how="police" end
+        local van=type(car0)=="number" and Atelier.motors and Atelier.motors[car0] and Atelier.motors[car0].id=="street_cash" if (how=="cash")~=(van==true) then return end if van and not (Atelier.convoy and Atelier.convoy.take(p,root.Position)) then return end
         if Atelier.cannonCar(car0) and not tank then return end
         carAt[p]=arg carStamp[p]=os.clock() p:SetAttribute("CarPos",arg) p:SetAttribute("NoCar",false) p:SetAttribute("NYDOwnDriving",nil)
         p:SetAttribute("Stolen",type(car0)=="number" or nil)
@@ -49955,7 +50112,9 @@ do
             car=give,event=event,dress=function(p,on) if p.Character then SwatM.dress(p.Character,on and "inmate" or nil) end end,onEscape=function(p,by,left) if Atelier.swat then Atelier.swat.escape(p,by,left) end end})
         Atelier.swat=SwatM.server({R=R,store=store,players=function() return Players:GetPlayers() end,profile=profile,touch=touch,rootOf=rootOf,carAt=carAt,pace=Atelier.pace,bearing=carBearing,Economy=Economy,note=note,stars=stars,setStars=setStars,Guards=Atelier.guards,
             place=Atelier.guards.place,young=function(p) return Atelier.gang~=nil and Atelier.gang.young(p) end,bust=bust,stand=stand,car=give,dome=dome,jail=function() return Atelier.jail end,event=event,
-            give=function(p,k) local pr=profile[p] local had=pr and (pr.owned[k] or pr.found and pr.found[k]) return Atelier.pick(p,k) and not had end,
+            give=function(p,k) local pr=profile[p] local had=pr and (pr.owned[k] or pr.found and pr.found[k]) if had and pr.ammo[k] and pr.ammo[k].stock>=WEAPONS[k].reserve then return false end local ok=Atelier.pick(p,k)
+                if ok and pr.ammo[k] and WEAPONS[k].reserve then pr.ammo[k].stock=math.max(pr.ammo[k].stock,WEAPONS[k].reserve) for _,b in ipairs({p:FindFirstChild("Backpack") or false,p.Character or false}) do if b then for _,t in ipairs(b:GetChildren()) do if t:IsA("Tool") and t:GetAttribute("Kind")==k then Atelier.sync(t,pr.ammo[k]) end end end end end return ok and not had end,
+            blast=function(at) armsRemote:FireAllClients("blast",0,at,13,0,"grenade") end,
             take=function(p,kinds) local pr=profile[p] if not pr then return end for k in pairs(kinds or {}) do if not pr.owned[k] and pr.found and pr.found[k] then pr.found[k]=nil pr.ammo[k]=nil for _,b in ipairs({p:FindFirstChild("Backpack") or false,p.Character or false}) do if b then for _,t in ipairs(b:GetChildren()) do if t:IsA("Tool") and t:GetAttribute("Kind")==k then t:Destroy() end end end end end end end,
             indoors=function(p) return p:GetAttribute("InApartment") or p:GetAttribute("InParking") or p:GetAttribute("Studio") or p:GetAttribute("InScene") or p:GetAttribute("GuestVisit") end})
     end)
@@ -50865,7 +51024,7 @@ local function spawn()
     spec=G.tune(spec,G.mods) -- R58: engine, gearbox, brakes, tyres, exhaust
     rig=Cars.build(G,spec,spec.police and spec.paint or palette[paint],Shell,module("CoachMesh"),garage)
     rig.paintHex=spec.police and spec.paint or palette[paint]
-    if spec.police and G.badge then G.safe("police rig",G.badge) end -- R83: light bar, white doors
+    if spec.van then module("Armour").boards(rig.body,rig.body.PrimaryPart.CFrame,"cash") end if spec.police and G.badge then G.safe("police rig",G.badge) end -- R83: light bar, white doors
     if G.workshopCapture and G.workshopCaptureThread==coroutine.running() then rig.workshopRecords=G.workshopCapture rig.workshopID=spec.id end
     rig.low=G.lowerBy(G.mods)
     rig:place(car)
@@ -51822,7 +51981,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-18) versionTag.TextSize=9 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R144" versionTag.Parent=hud
+versionTag.Text="NYD R145" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -52980,7 +53139,7 @@ function G.photoFrame(dt) -- the city goes on around the player who takes pictur
     mix.away=nil
 end
 do local ok,res=pcall(function() return module("Copter").client({flow=flow,G=G,R=R,player=player,input=input,street=street,mix=mix,ui=ui,root=root,freeze=G.freeze,now=function() return now end}) end) if ok then G.copter=res else warn("[NYD] helicopters: "..tostring(res)) end end
-do local ok,res=pcall(function() return module("Convoy").client({G=G,R=R,D=D,flow=flow,street=street,player=player,store=root,parent=scene,ui=ui,now=function() return now end}) end) if ok then G.convoy=res else warn("[NYD] cash truck: "..tostring(res)) end end
+do local ok,res=pcall(function() return module("Convoy").client({Motors=Motors,G=G,R=R,D=D,flow=flow,street=street,player=player,store=root,parent=scene,ui=ui,now=function() return now end}) end) if ok then G.convoy=res else warn("[NYD] cash truck: "..tostring(res)) end end
 do local ok,res=pcall(function() return module("Rise").client({G=G,R=R,player=player,street=street,mix=mix,Motors=Motors,freeze=G.freeze}) end) if ok then G.rise=res else warn("[NYD] rise: "..tostring(res)) end end
 do local ok,res=pcall(function() local kanzo for _,m in ipairs(Motors) do if m.id=="kanzo" then kanzo={asset=m.asset,paint=palette[m.color]} end end
     do local ok,res=pcall(function() return module("Voice").client({muted=function() return mix.muted end}) end) if ok then G.voice=res else warn("[NYD] voices: "..tostring(res)) end end -- R140
@@ -53315,6 +53474,17 @@ print("[NYD] Ready",#R.edges,"road segments",#Motors,"cars")
       </Item>
     </Item>
   </Item>
+
+
+
+
+
+
+
+
+
+
+
 
 
 

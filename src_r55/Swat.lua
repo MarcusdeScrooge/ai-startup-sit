@@ -6,13 +6,16 @@ local Swat={}
 local V,C,A=Vector3.new,CFrame.new,CFrame.Angles
 local floor,ceil,min,max,clamp,abs=math.floor,math.ceil,math.min,math.max,math.clamp,math.abs
 Swat.LOT=4
-Swat.RANKS={{"СТАЖЁР",0},{"БОЕЦ",120},{"СТАРШИЙ БОЕЦ",350},{"СЕРЖАНТ",800},{"ЛЕЙТЕНАНТ",1600},{"КАПИТАН",3000},{"КОМАНДИР",5500}}
+Swat.RANKS={{"СТАЖЁР",0},{"БОЕЦ",60},{"СТАРШИЙ БОЕЦ",180},{"СЕРЖАНТ",400},{"ЛЕЙТЕНАНТ",750},{"КАПИТАН",1300},{"КОМАНДИР",2200}} -- R145: more than twice as near as before
 Swat.CARS={{id="unit9_cruiser",rank=1},{id="unit9_pursuit",rank=2},{id="unit9_gelande",rank=3},{id="unit9_bastion",rank=4},{id="unit9_zero",rank=6}}
 Swat.ORDERS={{k="patrol",name="ПАТРУЛЬ",text="Ещё машины за целью",rank=4,cd=60,sec=45},{k="block",name="КОРДОН",text="Дорогу перекроют шипами",rank=5,cd=75,sec=50},{k="air",name="ВЕРТОЛЁТ",text="Стрелок с воздуха",rank=6,cd=130,sec=60},{k="armour",name="БРОНЯ",text="Тяжёлые машины",rank=7,cd=190,sec=60}}
 Swat.PAY={600,1400,3000,6000,10000}
-Swat.XP={20,40,80,140,220}
-Swat.WAGE=250 -- dollars a minute on duty
-Swat.TAKE=.65 -- what of a blow reaches an officer
+Swat.XP={30,60,110,180,280}
+Swat.WAGE={250,350,500,700,950,1250,1600} -- dollars a minute on duty, by rank
+Swat.TAKE={.65,.62,.59,.56,.52,.48,.44} -- what of a blow reaches an officer
+-- R145: every rank has weapons of its own (lent for the time of duty)
+Swat.KIT={{"taser","smg"},{"taser","rifle"},{"taser","rifle","breach"},{"taser","hk416","breach"},{"taser","hk416","breach","l115"},{"netsix","hk416","breach","l115"},{"netsix","hk416","breach","l115","minimi"}}
+Swat.GAIN={"Сеткомёт и MP5, служебный седан","M4A1, перехватчик, импульс: глушит чужой двигатель","Штурмовой дробовик, внедорожник, шипы, снабжение в любом месте","HK416, броневик BASTION, команда «Патруль»","Снайперская L115A3, команда «Кордон»","Сетевой гранатомёт на 30 метров, спорткар, «Вертолёт»","Пулемёт FN Minimi, команда «Броня»"}
 Swat.DEAL=1.2 -- and what of his own reaches a criminal
 Swat.HOLD=1.2
 Swat.NET=4.6
@@ -74,12 +77,16 @@ function Swat.server(c)
     -- ---------- ranks
     function S.rank(p) local l=life(p) return l and Swat.rank(l.x or 0) or 1 end
     local function sign(p) local q=S.on[p] local l=life(p) p:SetAttribute("Swat",q and S.rank(p) or nil) p:SetAttribute("SwatX",l and l.x or 0) p:SetAttribute("SwatIn",l and l.j==1 or nil) p:SetAttribute("SwatN",l and l.n or 0) end S.sign=sign
-    function S.xp(p,d) local l=life(p) if not l then return end local a=Swat.rank(l.x or 0) l.x=max(0,(l.x or 0)+d) local b=Swat.rank(l.x) c.touch(p) sign(p) if b>a then tell(p,"rank",b) if c.event then c.event(p,"rank") end end return b end
+    function S.xp(p,d) local l=life(p) if not l then return end local a=Swat.rank(l.x or 0) l.x=max(0,(l.x or 0)+d) local b=Swat.rank(l.x) c.touch(p) sign(p) if b>a then if S.on[p] then S.arm(p) end tell(p,"rank",b) if c.event then c.event(p,"rank") end end return b end
     -- ---------- on duty and off
+    function S.arm(p) -- what the rank gives, and nothing of the ranks below that something better has replaced
+        local q=S.on[p] if not q then return end local want={} for _,k in ipairs(Swat.KIT[S.rank(p)]) do want[k]=true end
+        local old={} for k in pairs(q.lent) do if not want[k] then old[k]=true q.lent[k]=nil end end if next(old) then c.take(p,old) end
+        for k in pairs(want) do if c.give(p,k) then q.lent[k]=true end end
+    end
     local function kit(p) -- uniform, armour, weapons of the service; again after every new body
         local q=S.on[p] local ch=p.Character if not q or not ch or q.body==ch or p:GetAttribute("OnFoot")~=true then return end
-        q.body=ch pcall(Swat.dress,ch,"swat") p:SetAttribute("Armor",100)
-        for _,k in ipairs(S.rank(p)>=2 and {"taser","rifle"} or {"taser","smg"}) do if c.give(p,k) then q.lent[k]=true end end
+        q.body=ch pcall(Swat.dress,ch,"swat") p:SetAttribute("Armor",100) S.arm(p)
     end S.kit=kit
     function S.refuse(p) -- why not
         if c.stars(p)>0 then return "С РОЗЫСКОМ НА СЛУЖБУ НЕ БЕРУТ" end if p:GetAttribute("Peace") then return "В МИРНОМ РЕЖИМЕ НЕ СЛУЖАТ  •  ВЫКЛЮЧИТЕ ЕГО В ТЕЛЕФОНЕ" end
@@ -115,7 +122,7 @@ function Swat.server(c)
         end
         if p:GetAttribute("Peace") then return false,"У ВАС МИРНЫЙ РЕЖИМ" end return true
     end
-    function S.weight(p,q) if S.on[q] and not S.on[p] then return Swat.TAKE elseif S.on[p] and not S.on[q] then return Swat.DEAL end return 1 end
+    function S.weight(p,q) if S.on[q] and not S.on[p] then return Swat.TAKE[S.rank(q)] elseif S.on[p] and not S.on[q] then return Swat.DEAL end return 1 end
     -- ---------- the reward
     function S.reward(p,q,how,n)
         n=clamp(n or c.stars(q),1,5) local seen=S.pairs[p] or {} S.pairs[p]=seen local again=(seen[q.UserId] or -1e9)>now()-600 seen[q.UserId]=now()
@@ -217,15 +224,59 @@ function Swat.server(c)
         else local e,d,u=R.near(r.Position.X,r.Position.Z) if not e or d>95 then S.cds[p].car=nil c.note(p,"ПОДОЙДИТЕ БЛИЖЕ К ДОРОГЕ") return end u=clamp(u,8,max(8,e.len-8)) local half=min((e.curb or 20)*.5,9) pos=V(e.a.x+e.dx*u-e.dz*half,(e.a.y or 0)+u*(e.grade or 0)+.1,e.a.z+e.dz*u+e.dx*half) yaw=math.atan2(e.dx,-e.dz) end
         return c.car(p,q.id,pos,yaw)
     end
-    function S.supply(p) if not S.on[p] then c.note(p,"ШКАФЧИК БОЙЦА: СНАЧАЛА ПОСТУПИТЕ НА СЛУЖБУ") return end local ok,left=cool(p,"locker",45) if not ok then c.note(p,"СНАБЖЕНИЕ ЧЕРЕЗ "..ceil(left).." С") return end p:SetAttribute("Armor",100) local _,h=c.rootOf(p) if h then h.Health=h.MaxHealth end for _,k in ipairs({"taser",S.rank(p)>=2 and "rifle" or "smg","pistol"}) do c.give(p,k) end return true end
+    function S.supply(p,far) if not S.on[p] then c.note(p,"ШКАФЧИК БОЙЦА: СНАЧАЛА ПОСТУПИТЕ НА СЛУЖБУ") return end if far and S.rank(p)<3 then tell(p,"say","СНАБЖЕНИЕ В ГОРОДЕ: С РАНГА СТАРШЕГО БОЙЦА") return end if far and p:GetAttribute("OnFoot")~=true then tell(p,"say","ВЫЙДИТЕ ИЗ МАШИНЫ") return end local ok,left=cool(p,"locker",far and 75 or 45) if not ok then c.note(p,"СНАБЖЕНИЕ ЧЕРЕЗ "..ceil(left).." С") return end p:SetAttribute("Armor",100) local _,h=c.rootOf(p) if h then h.Health=h.MaxHealth end S.arm(p) for _,k in ipairs(Swat.KIT[S.rank(p)]) do if k~="taser" then c.give(p,k) end end c.give(p,"pistol") if far then tell(p,"say","СНАБЖЕНИЕ ДОСТАВЛЕНО","БРОНЯ, ЗДОРОВЬЕ, ПАТРОНЫ") tell(p,"cool","supply",75) end return true end
     -- ---------- calls: robbers of the city, while nobody else is wanted
     Swat.CALLS=Swat.CALLS or {{-1986,1420,"ОГРАБЛЕНИЕ НА ВЕСТ-САЙДЕ"},{-664,2120,"НАЛЁТ НА ШЕСТОЙ АВЕНЮ"},{146,1500,"НАЛЁТ НА ПЯТОЙ АВЕНЮ"},{786,2980,"ВЗЛОМ НА МЭДИСОН"},{1176,1480,"ОГРАБЛЕНИЕ НА ПАРК-АВЕНЮ"},{1816,3080,"НАЛЁТ НА ТРЕТЬЕЙ АВЕНЮ"},{-1404,1420,"СТРЕЛЬБА НА БРОДВЕЕ"},{-1986,3060,"ВЗЛОМ НА ВЕСТ-САЙДЕ"}}
-    function S.callOut()
-        local i=rnd:NextInteger(1,#Swat.CALLS) if S.lastCall==i then i=i%#Swat.CALLS+1 end S.lastCall=i local q=Swat.CALLS[i] local at=V(X+q[1],3.3,q[2]) local n=3+min(2,(function() local k=0 for _ in pairs(S.on) do k+=1 end return k end)())
-        local posts={} for k=1,n do local a=k/n*6.28 posts[k]={cf=C(at+V(math.sin(a)*1.6,0,(k-n/2)*7))*A(0,a,0),gun=({"pistol","shotgun","rifle","pistol","rifle"})[k]} end
-        S.call={at=at,name=q[3],n=n,till=now()+240,g=c.Guards.group({at=at,posts=posts,reach=17,hear=60,cap=0,stars=0,near=420,once=true,tag="",look="thug"})} workspace:SetAttribute("NYDCall",game:GetService("HttpService"):JSONEncode({x=at.X,z=at.Z,n=q[3],k=n})) squad("call",q[3],at,n) return S.call
+    -- R145: a call comes from a street near one of the squad, and it is not always the same one
+    Swat.KINDS={
+        raid={words={"НАЛЁТ НА МАГАЗИН","ОГРАБЛЕНИЕ НА УЛИЦЕ","СТРЕЛЬБА У БАНКА"},pay=1100,xp=45,time=240},
+        boss={words={"ВСТРЕЧА ГЛАВАРЕЙ","СХОДКА БАНДЫ"},pay=1900,xp=65,time=260},
+        bomb={words={"ЗАЛОЖЕНА БОМБА","ВЗРЫВЧАТКА НА УЛИЦЕ"},pay=1700,xp=60,time=110},
+        stash={words={"ПАРТИЯ ОРУЖИЯ","СКЛАД КОНТРАБАНДЫ"},pay=1500,xp=55,time=240},
+    }
+    local TURNS={"raid","bomb","stash","boss"}
+    local function level(x,z) local e,d,along=R.near(x,z) return e and (e.a.y or 0)+(e.grade or 0)*along or 0,e,d end
+    -- a free piece of pavement 150 to 620 studs from a point
+    function S.near(at)
+        local list={} for _,e in ipairs(R.edges) do if e.len>70 then local dx,dz=(e.a.x+e.dx*e.len*.5-at.X),(e.a.z+e.dz*e.len*.5-at.Z) if dx*dx+dz*dz<(620+e.len*.5)^2 then list[#list+1]=e end end end
+        for try=1,#list>0 and 48 or 0 do
+            local e=list[rnd:NextInteger(1,#list)] local u=rnd:NextNumber(.2,.8)*e.len local side=rnd:NextInteger(0,1)*2-1 local off=(e.curb or 20)+6.5
+            local x,z=e.a.x+e.dx*u-e.dz*off*side,e.a.z+e.dz*u+e.dx*off*side local d=((x-at.X)^2+(z-at.Z)^2)^.5
+            if d>150 and d<620 then S.tried=(S.tried or 0)+1
+                local y,_,n=level(x,z) local pos=V(x,y+3.3,z) local cf=CFrame.lookAt(pos,pos+V(e.dz*side,0,-e.dx*side)) -- its face to the road
+                if n and n>(e.curb or 20)+3 and abs(y-(at.Y or 0))<40 and #workspace:GetPartBoundsInBox(cf*C(0,.6,0),V(try<30 and 14 or 9,4.4,try<30 and 4 or 3))==0 then local hit=true for _,s in ipairs({-6,0,6}) do local q=workspace:Raycast((cf*C(s,0,0)).Position,V(0,-6,0)) if not q or q.Instance.Name=="Water" or abs(q.Position.Y-y)>1.4 then hit=false end end if hit then return cf end end
+            end
+        end
     end
-    function S.callEnd(done) local k=S.call if not k then return end S.call=nil c.Guards.remove(k.g) workspace:SetAttribute("NYDCall",nil) S.callAt=now()+45 if done then for p in pairs(S.on) do local w=c.place(p) if w and (w-k.at).Magnitude<130 then local sum=700+150*k.n c.Economy.add(p,sum,"swat") S.xp(p,28) tell(p,"cleared",k.name,sum) if c.event then c.event(p,"call") end end end end end
+    local function prop(model_,size,cf,color,mat) local p=Instance.new("Part") p.Anchored=true p.CanTouch=false p.Size=size p.CFrame=cf p.Color=rgb(color) p.Material=mat or Enum.Material.SmoothPlastic p.TopSurface=Enum.SurfaceType.Smooth p.BottomSurface=Enum.SurfaceType.Smooth p.Parent=model_ return p end
+    local function ask(p,name,action,object,hold,fn) local q=Instance.new("ProximityPrompt") q.Name=name q.ActionText=action q.ObjectText=object q.HoldDuration=hold q.MaxActivationDistance=9 q.RequiresLineOfSight=false q.Style=Enum.ProximityPromptStyle.Custom q.Parent=p q.Triggered:Connect(function(who) if S.on[who] and near(who,p.Position,13) then fn(who) elseif not S.on[who] then c.note(who,"ЭТО ДЕЛО SWAT  •  ШТАБ UNIT 9 НА ВЕСТ-САЙДЕ") end end) return q end
+    function S.show() local k=S.call workspace:SetAttribute("NYDCall",k and game:GetService("HttpService"):JSONEncode({x=k.at.X,z=k.at.Z,n=k.name,k=k.n,o=k.kind,l=k.left,t=k.kind=="bomb" and floor(workspace:GetServerTimeNow()+k.till-now()) or nil}) or nil) end
+    function S.callOut(kind)
+        local list={} for p in pairs(S.on) do if p.Parent and c.place(p) then list[#list+1]=p end end
+        local who=#list>0 and list[rnd:NextInteger(1,#list)] local cf=who and S.near(c.place(who))
+        if not cf then local best,bd local at=who and c.place(who) or base.Position for i,q in ipairs(Swat.CALLS) do local d=(V(X+q[1],3.3,q[2])-at).Magnitude if i~=S.lastCall and (not bd or d<bd) then best,bd=i,d end end S.lastCall=best local q=Swat.CALLS[best] cf=C(X+q[1],3.3,q[2]) end
+        S.turn=(S.turn or 0)%#TURNS+1 kind=kind or TURNS[S.turn] local o=Swat.KINDS[kind] local at=cf.Position local extra=min(2,#list-1)
+        local guns=({raid={"pistol","shotgun","rifle","pistol","rifle"},boss={"rifle","shotgun","rifle","rifle","shotgun"},bomb={"pistol","rifle","shotgun","rifle"},stash={"pistol","shotgun","rifle","rifle","pistol"}})[kind]
+        local n=(kind=="bomb" and 2 or 3)+extra local posts={} for k=1,n do posts[k]={cf=cf*C((k-(n+1)/2)*3.6,0,k%2*1.2-.6),gun=guns[k],look=kind=="boss" and (k==1 and "body" or "guard") or "thug"} end
+        local k={at=at,cf=cf,kind=kind,name=o.words[rnd:NextInteger(1,#o.words)],n=n,till=now()+o.time,g=c.Guards.group({at=at,posts=posts,reach=17,hear=60,cap=0,stars=0,near=420,once=true,tag=kind=="boss" and "ОХРАНА" or "",look="thug"})} S.call=k
+        local m=Instance.new("Model") m.Name="SwatCall" local ground=cf*C(0,-3.2,0)
+        if kind=="bomb" then
+            local b=prop(m,V(2.2,1.1,1.5),ground*C(0,.6,3.2),0x23272B,Enum.Material.Metal) prop(m,V(1.9,.12,1.2),b.CFrame*C(0,.6,0),0xC9A227,Enum.Material.Metal) for i=-1,1 do local t=prop(m,V(.34,1.5,.34),b.CFrame*C(i*.5,.82,0)*A(0,0,math.pi/2),0xB3261E) t.Shape=Enum.PartType.Cylinder end
+            local eye=prop(m,V(.8,.36,.08),b.CFrame*C(0,.1,-.78),0xFF3A2C,Enum.Material.Neon) local lamp=Instance.new("PointLight") lamp.Color=rgb(0xFF3A2C) lamp.Range=14 lamp.Brightness=2 lamp.Parent=eye
+            ask(b,"SwatBomb","Обезвредить","Взрывное устройство",4.5,function() if S.call==k then S.callEnd(true) end end)
+        elseif kind=="stash" then
+            k.left=3 for i=1,3 do local b=prop(m,V(2.6,1.7,1.9),ground*C((i-2)*3.4,.9,3.4)*A(0,(i-2)*.2,0),0x6B5A3C,Enum.Material.WoodPlanks) prop(m,V(2.7,.16,2),b.CFrame*C(0,.5,0),0x2B2E33,Enum.Material.Metal) prop(m,V(2.7,.16,2),b.CFrame*C(0,-.5,0),0x2B2E33,Enum.Material.Metal)
+                ask(b,"SwatCrate"..i,"Изъять","Ящик с оружием",1.4,function(who) if S.call~=k or b:GetAttribute("Taken") then return end b:SetAttribute("Taken",true) for _,q in ipairs(m:GetChildren()) do if (q.Position-b.Position).Magnitude<1.2 and q~=b then q:Destroy() end end b:Destroy() k.left-=1 S.show() squad("say","ИЗЪЯТО: "..(3-k.left).." ИЗ 3",who.DisplayName) if k.left<=0 then S.callEnd(true) end end) end
+        end
+        k.model=m m.Parent=workspace S.show() squad("call",k.name,at,n,kind) return k
+    end
+    -- the sum for a call: more with the rank and with every call in a row
+    function S.worth(p,k) local o=Swat.KINDS[k.kind] local q=S.on[p] return floor((o.pay+150*k.n)*(1+.12*(S.rank(p)-1))*(1+.1*min(5,q and q.row or 0))/10)*10,o.xp end
+    function S.callEnd(done)
+        local k=S.call if not k then return end S.call=nil c.Guards.remove(k.g) if k.model then k.model:Destroy() end S.show() S.callAt=now()+(done and 11 or 20)
+        for p,q in pairs(S.on) do local w=c.place(p) if done and w and (w-k.at).Magnitude<150 then local sum,xp=S.worth(p,k) q.row=(q.row or 0)+1 c.Economy.add(p,sum,"swat") S.xp(p,xp) tell(p,"cleared",k.name,sum,xp,q.row) if c.event then c.event(p,"call") end elseif not done then q.row=0 end end
+        if not done and k.kind=="bomb" and c.blast then pcall(c.blast,k.at) end
+    end
     -- ---------- five times a second: arrests, nets. Once a second: wages, fear, the list of the wanted
     local slow,eyes=0,0
     function S.tick()
@@ -255,19 +306,19 @@ function Swat.server(c)
         if t>=eyes then eyes=t+1
             local any=false
             for p,q in pairs(S.on) do if not p.Parent then S.on[p]=nil else any=true
-                kit(p) if t>=q.payAt then q.payAt=t+60 c.Economy.add(p,Swat.WAGE,"swat") S.xp(p,3) end
+                kit(p) if t>=q.payAt then q.payAt=t+60 c.Economy.add(p,Swat.WAGE[S.rank(p)],"swat") S.xp(p,6) end
                 local g=S.target(p) if not g and #list>0 then local at=c.place(p) local best,bd for _,o in ipairs(list) do if o.x and not o.lost then local d=at and ((o.x-at.X)^2+(o.z-at.Z)^2)^.5 or 0 local score=o.s*400-d if not bd or score>bd then best,bd=o,score end end end if best then S.pick(p,best.u) g=S.target(p) end end
                 tell(p,"eyes",list,g and g.UserId or nil) end end
             if any and c.Guards then
-                if S.call then if t>S.call.till then S.callEnd(false) squad("say","ГРАБИТЕЛИ УШЛИ") elseif #S.call.g.men>0 and c.Guards.alive(S.call.g)==0 then S.callEnd(true) else for p in pairs(S.on) do local w=c.place(p) if w and (w-S.call.at).Magnitude<75 then c.Guards.alarm(S.call.g,p,12) end end end
-                elseif #list==0 then S.callAt=S.callAt or t+14 if t>=S.callAt then S.callOut() end end
+                if S.call then if t>S.call.till then S.callEnd(false) squad("say","НЕ УСПЕЛИ","СЛЕДУЮЩИЙ ВЫЗОВ СКОРО") elseif #S.call.g.men>0 and c.Guards.alive(S.call.g)==0 and (S.call.kind=="raid" or S.call.kind=="boss") then S.callEnd(true) else local head=S.call.kind=="boss" and S.call.g.men[1] if head and not S.call.named then S.call.named=true head.h.MaxHealth=320 head.h.Health=320 local n=head.m:FindFirstChild("Tag") n=n and n:FindFirstChildWhichIsA("TextLabel",true) if n then n.Text="ГЛАВАРЬ" end end for p in pairs(S.on) do local w=c.place(p) if w and (w-S.call.at).Magnitude<75 then c.Guards.alarm(S.call.g,p,12) end end end
+                elseif #list==0 then S.callAt=S.callAt or t+7 if t>=S.callAt then S.callOut() end end
             elseif S.call then S.callEnd(false) end
         end
     end
     function S.gone(p) S.free(p,true) S.on[p]=nil S.holds[p]=nil end
     function S.escape(p,by,left) squad("breakout",p.DisplayName,by and by.DisplayName) end
     -- ---------- what the devices ask
-    local ops={duty=function(p,on) if on==true then local l=life(p) if not l or l.j~=1 then c.note(p,"СНАЧАЛА ПОСТУПИТЕ В ШТАБЕ UNIT 9") return end S.start(p) else S.stop(p,"self") end end,hold=S.hold,drop=S.drop,tear=S.tear,bribe=S.bribe,bribed=S.bribed,spikes=S.spikes,pop=S.popped,pulse=S.pulse,pick=S.pick,order=S.order,car=S.car,siren=function(p,on) p:SetAttribute("Siren",on==true and p:GetAttribute("OnFoot")~=true or nil) end}
+    local ops={duty=function(p,on) if on==true then local l=life(p) if not l or l.j~=1 then c.note(p,"СНАЧАЛА ПОСТУПИТЕ В ШТАБЕ UNIT 9") return end S.start(p) else S.stop(p,"self") end end,hold=S.hold,drop=S.drop,tear=S.tear,bribe=S.bribe,bribed=S.bribed,spikes=S.spikes,pop=S.popped,pulse=S.pulse,pick=S.pick,order=S.order,car=S.car,supply=function(p) return S.supply(p,true) end,siren=function(p,on) p:SetAttribute("Siren",on==true and p:GetAttribute("OnFoot")~=true or nil) end}
     S.ops=ops
     function S.ask(p,op,a,b) local f=type(op)=="string" and ops[op] if f then return f(p,a,b) end end
     spot(mark("join"),"SwatJoin","Поступить на службу","UNIT 9  •  спецотряд",{reach=11,hold=.5}).Triggered:Connect(function(p) if S.on[p] then S.stop(p,"self") else S.enlist(p) end end)
@@ -306,7 +357,7 @@ function Swat.client(c)
         if not K.on() then return end
         local q=K.target and K.wanted(K.target)
         if q then local p=spotOf(q) return (q.hot and "ЗА БОЙЦА: " or "ЦЕЛЬ: ")..q.n.."  "..string.rep("★",max(1,q.s)),q.lost and "СКРЫЛСЯ  •  ПОСЛЕДНЕЕ МЕСТО" or q.car and "В МАШИНЕ" or "ПЕШКОМ",p and metres((p-at).Magnitude),p,nil,q.hot and RED or GOLD end
-        local k=K.call if k then local p=V(k.x,3,k.z) return k.n,"ОБЕЗВРЕДЬТЕ ГРАБИТЕЛЕЙ",metres((p-at).Magnitude),p,nil,BLUE end
+        local k=K.call if k then local p=V(k.x,3,k.z) local left=k.t and max(0,floor(k.t-now())) return k.n..(left and "  •  "..left.." С" or ""),k.o=="bomb" and "ОБЕЗВРЕДЬТЕ БОМБУ" or k.o=="stash" and "ИЗЫМИТЕ ЯЩИКИ: ОСТАЛОСЬ "..(k.l or 3) or k.o=="boss" and "ВОЗЬМИТЕ ГЛАВАРЯ И ОХРАНУ" or "ОБЕЗВРЕДЬТЕ ГРАБИТЕЛЕЙ",metres((p-at).Magnitude),p,nil,left and left<30 and RED or BLUE end
         return "НА СЛУЖБЕ: "..Swat.title(K.rank()),"В ГОРОДЕ ТИХО  •  ЖДИТЕ ВЫЗОВА",nil,nil,nil,BLUE
     end
     function K.pins(out)
@@ -354,10 +405,10 @@ function Swat.client(c)
     function on.hired() c.say("ДОБРО ПОЖАЛОВАТЬ В UNIT 9","ЛОВИТЕ ТЕХ, У КОГО ЗВЁЗДЫ: ДО $10,000 ЗА ОДНОГО",6,BLUE) c.chime() end
     on["on"]=function(r) c.say("ВЫ НА СЛУЖБЕ","SWAT  •  "..Swat.title(r),4,BLUE) c.chime() end
     function on.off(why) K.list={} K.target=nil c.say(why=="crime" and "ВАС ОТСТРАНИЛИ ОТ СЛУЖБЫ" or why=="corrupt" and "СЛУЖБА ВНУТРЕННЕЙ БЕЗОПАСНОСТИ" or "СЛУЖБА ОКОНЧЕНА",why=="crime" and "ПРЕСТУПЛЕНИЕ НА СЛУЖБЕ  •  ТЕПЕРЬ ИЩУТ ВАС" or why=="corrupt" and "ВЗЯТКУ ВИДЕЛИ  •  БЕГИТЕ" or nil,4.4,why~="self" and RED or BLUE) end
-    function on.rank(r) c.say("НОВОЕ ЗВАНИЕ: "..Swat.title(r),r==2 and "ИМПУЛЬС В МАШИНЕ, ВИНТОВКА" or r==3 and "ШИПЫ И ВНЕДОРОЖНИК" or r==4 and "BASTION И ПЕРВАЯ КОМАНДА: ПАТРУЛЬ" or r==5 and "КОМАНДА: КОРДОН" or r==6 and "ВЕРТОЛЁТ И ПЕРЕХВАТЧИК" or r==7 and "ВСЕ КОМАНДЫ ГОРОДА" or nil,6,GOLD) c.chime() end
+    function on.rank(r) c.say("НОВОЕ ЗВАНИЕ: "..Swat.title(r),Swat.GAIN[r],7,GOLD) c.chime() end
     function on.eyes(list,target) K.list=type(list)=="table" and list or {} if target~=K.target then K.target=target end end
-    function on.call(name) c.say(name,"ВСЕМ БОЙЦАМ: ГРАБИТЕЛИ С ОРУЖИЕМ",4.4,BLUE) c.chime() end
-    function on.cleared(name,sum) c.say("ВЫЗОВ ЗАКРЫТ","+"..cash(sum),4,GREEN) c.chime() end
+    function on.call(name,_,_,kind) c.say(name,kind=="bomb" and "ДВЕ МИНУТЫ ДО ВЗРЫВА  •  ДЕРЖИТЕ КНОПКУ У БОМБЫ" or kind=="stash" and "ЗАБЕРИТЕ ТРИ ЯЩИКА, ПОКА ИХ НЕ УВЕЗЛИ" or kind=="boss" and "ГЛАВАРЬ С ОХРАНОЙ" or "ГРАБИТЕЛИ С ОРУЖИЕМ, РЯДОМ С ВАМИ",4.4,BLUE) c.chime() end
+    function on.cleared(name,sum,xp,row) c.say("ВЫЗОВ ЗАКРЫТ","+"..cash(sum).."   •   ОПЫТ +"..(xp or 0)..((row or 0)>1 and "   •   ПОДРЯД: "..row or ""),4,GREEN) c.chime() end
     function on.caught(n,sum,xp,cop) c.say((cop and "ПОЙМАН ЗА БОЙЦА: " or "ЗАДЕРЖАН: ")..n,"+"..cash(sum).."   •   ОПЫТ +"..xp,4.4,GREEN) c.chime() end
     function on.assist(n,sum) c.say("ПОМОЩЬ В ЗАДЕРЖАНИИ: "..n,"+"..cash(sum),3,GREEN) end
     function on.downed(n,sum,xp) c.say("ОБЕЗВРЕЖЕН: "..n,"+"..cash(sum).."   •   АРЕСТ СТОИТ ВТРОЕ БОЛЬШЕ",4,GREEN) end
@@ -415,7 +466,7 @@ function Swat.client(c)
         end
         local cw=(w-4*6)/5 for i,q in ipairs(Swat.CARS) do local m for _,o in ipairs(Motors) do if o.id==q.id then m=o end end local ok=r>=q.rank local b=btn(p,(i-1)*(cw+6),y,cw,50,"",11,ok and P.panel or P.ink,P.paper,function() send("car",i) u.close() end) b.Name="SwatCar"..i text(b,2,7,cw-4,18,m and m.series or q.id,u.tall and (#(m and m.series or "")>20 and 8 or 10) or 12,ok and P.paper or P.dim,u.mid,u.heavy) text(b,2,27,cw-4,15,ok and "ВЫЗВАТЬ" or Swat.title(q.rank),u.tall and 9 or 10,ok and P.mint or P.dim,u.mid) end y+=58
         local ow=(w-3*6)/4 for i,o in ipairs(Swat.ORDERS) do local ok=r>=o.rank local l=left(o.k) local b=btn(p,(i-1)*(ow+6),y,ow,50,"",11,ok and 0x1D2A3C or P.ink,P.paper,function() send("order",o.k) u.close() end) b.Name="SwatOrder"..i text(b,2,7,ow-4,18,o.name,u.tall and 11 or 13,ok and P.paper or P.dim,u.mid,u.heavy) text(b,2,27,ow-4,15,not ok and Swat.title(o.rank) or l>0 and ceil(l).." С" or "ПО ЦЕЛИ",u.tall and 9 or 10,ok and P.amber or P.dim,u.mid) end y+=60
-        text(p,2,y,w,18,#K.list>0 and "В РОЗЫСКЕ" or "СЕЙЧАС НИКОГО НЕ ИЩУТ",12,P.dim,u.left,u.heavy) y+=22 local at=me() local list=u.scroll(p,0,y,w,max(40,h-y),#K.list*48) list.Name="SwatList"
+        text(p,2,y,w,18,#K.list>0 and "В РОЗЫСКЕ" or "СЕЙЧАС НИКОГО НЕ ИЩУТ",12,P.dim,u.left,u.heavy) if r>=3 then local l=left("supply") btn(p,w-150,y-3,150,24,l>0 and "СНАБЖЕНИЕ "..ceil(l).." С" or "СНАБЖЕНИЕ",11,P.line,P.paper,function() send("supply") u.close() end).Name="SwatSupply" end y+=24 local at=me() local list=u.scroll(p,0,y,w,max(40,h-y),#K.list*48) list.Name="SwatList"
         for i,q in ipairs(K.list) do local row=box_(list,0,(i-1)*48,w-12,43,q.u==K.target and 0x3A2C18 or P.panel,0,12) text(row,12,4,w-170,19,q.n.."   "..string.rep("★",max(1,q.s)),14,q.hot and 0xFF7A5C or P.paper,u.left,u.heavy) local d=at and spotOf(q) text(row,12,23,w-170,16,(q.lost and "Скрылся" or q.car and "В машине" or "Пешком")..(d and "  •  "..metres((d-at).Magnitude) or "")..(q.hot and "  •  вывел из строя бойца" or ""),11,P.dim) btn(row,w-126,5,106,33,q.u==K.target and "ЦЕЛЬ" or "ВЫБРАТЬ",12,q.u==K.target and P.amber or P.line,q.u==K.target and P.ink or P.paper,function() send("pick",q.u) K.target=q.u u.draw() end).Name="SwatPick"..q.u end
     end
     -- ---------- every frame

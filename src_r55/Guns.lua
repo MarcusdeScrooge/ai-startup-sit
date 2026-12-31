@@ -29,6 +29,13 @@ Guns.INFO={
 }
 Guns.INFO.ar15=Guns.INFO.rifle
 Guns.MODEL={ar15="rifle",taser="netgun"} -- R85: sold under another name, the same meshes
+-- R145: more names for the counter of the shop and for the lockers of UNIT 9: a twin has the meshes, places and parts of its elder
+Guns.TWIN={sp5="smg",tommy="thompson",benelli="shotgun",mk="ak",ar10="rifle",r700="polar",hk416="rifle",breach="shotgun",l115="polar",minimi="belt",netsix="six"}
+Guns.DEFAULT={tigr={opt="pso"},ar15={fur="fsan"},sp5={fur="grey"},tommy={fur="waln"},benelli={met="blck"},mk={fur="waln"},ar10={fur="foli"},r700={fur="waln",met="nick"},
+    hk416={opt="holo",und="vgrip",side="peq",muz="comp",fur="fsan"},breach={opt="reflex",side="light",fur="bpol"},l115={und="bipod",muz="dtk",fur="fsan"},minimi={opt="holo",und="bipod",side="peq"},netsix={opt="reflex"}}
+function Guns.family(kind) return Guns.TWIN[kind] or kind end
+local function share(t,self) for k,of in pairs(Guns.TWIN) do if t[k]==nil then t[k]=self and (t[of] or of) or t[of] end end return t end Guns.share=share
+share(Guns.INFO) share(Guns.MODEL,true)
 Guns.ASSETS={{"g59_kit",104469545583084},{"g59_pistol",94256934041290},{"g59_makarov",81762421308928},{"g59_m1911",93416583105201},{"g59_snub",87713140686596},{"g59_netgun",89666577428138},{"net_dome",136412894486276},{"g59_smg",90613192722419},{"g59_thompson",111752600305041},{"g59_shotgun",94063799842018},{"g59_saiga",94923003744050},{"g59_rifle",124898991152297},{"g59_ak",134656642570836},{"g59_tigr",82089523963224},{"g59_polar",72234521941550},{"g59_belt",106718291601478},{"g59_minigun",105955757843155},{"g59_six",108926625316967},{"g59_rocket",89311005809840},{"g59_grenade",72368204821405},{"g59_uzi",111263971210473},{"g59_obrez",86101219918633},{"g59_molotov",89326820264720}}
 -- ===================================================================== sections and what fits where
 Guns.SLOTS={{"muz","ДУЛО"},{"opt","ПРИЦЕЛ"},{"mag","МАГАЗИН"},{"und","РУКОЯТЬ"},{"side","ЛАЗЕР И ФОНАРЬ"},{"met","МЕТАЛЛ"},{"fur","НАКЛАДКИ"}}
@@ -91,16 +98,19 @@ Guns.FIT={
  uzi={muz={"silP","silS","comp"},opt={"rmr"},mag={"pext"}},obrez={},
 }
 Guns.FIT.ar15=table.clone(Guns.FIT.rifle)
+for k,of in pairs(Guns.TWIN) do Guns.FIT[k]=table.clone(Guns.FIT[of]) end
 -- rounds of the bigger magazines
 Guns.ROUNDS={pistol={pext=33},makarov={pext=12},m1911={pext=11},smg={ext=40},thompson={ext=40,drumR=50},shotgun={tube=9},saiga={ext=8,drum=20},rifle={ext=40,drum=60},ak={ext=45,drum=75},tigr={ext=15},polar={ext=8},belt={ext=200},uzi={pext=50},ar15={ext=30,drum=60}}
 Guns.STOCKSIGHT={polar={glass="mil",zoom=10,sharp=.44,aim=1.25}}
+share(Guns.ROUNDS) share(Guns.STOCKSIGHT)
+for k,q in pairs({ar10={ext=30,drum=50},r700={ext=8},benelli={tube=9},breach={tube=10},hk416={ext=40,drum=60},l115={ext=8},minimi={ext=300}}) do Guns.ROUNDS[k]=q end
 for kind,f in pairs(Guns.FIT) do
     if kind~="taser" and kind~="minigun" and kind~="grenade" and kind~="molotov" then
         local m={} for i,r in ipairs(MET) do m[i]=r[1] end f.met=m
         if kind~="snub" then local q={} for i,r in ipairs(FUR) do q[i]=r[1] end f.fur=q end
     end
 end
-Guns.WEIGHT={uzi=.8,obrez=.7,ar15=1,pistol=.8,makarov=.8,m1911=.9,snub=1,smg=.9,thompson=1,shotgun=.9,saiga=1.1,rifle=1.1,ak=1.1,tigr=1.3,polar=1.4,belt=1.5,minigun=1.9,six=1.5,rocket=1.5}
+Guns.WEIGHT={uzi=.8,obrez=.7,ar15=1,pistol=.8,makarov=.8,m1911=.9,snub=1,smg=.9,thompson=1,shotgun=.9,saiga=1.1,rifle=1.1,ak=1.1,tigr=1.3,polar=1.4,belt=1.5,minigun=1.9,six=1.5,rocket=1.5} share(Guns.WEIGHT)
 function Guns.price(kind,id) local p=P[id] return p and floor(p.p*(Guns.WEIGHT[kind] or 1)/50+.5)*50 or 0 end
 function Guns.fits(kind,slot,id) local f=Guns.FIT[kind] f=f and f[slot] return f~=nil and table.find(f,id)~=nil end
 function Guns.slotOf(kind,id) for slot,list in pairs(Guns.FIT[kind] or {}) do if table.find(list,id) then return slot end end end
@@ -134,6 +144,7 @@ end
 local BACK={ar15=.17,uzi=.05,rifle=.17,ak=.2,tigr=.2,belt=.1,saiga=.0,smg=.02,pistol=.03,m1911=.03,makarov=.03}
 local LOW={ak={pso=-.1},tigr={pso=-.06},saiga={pso=-.05}}
 Guns.NECK={ak={0,.25,-.585},rifle={0,.03,-.475},ar15={0,.03,-.475},saiga={0,.13,-.5},thompson={0,.17,-.39}}
+share(BACK) share(LOW) share(Guns.NECK)
 function Guns.back(kind,id) return kind=="tigr" and (id=="dtk" or id=="fh") and 0 or BACK[kind] or 0 end
 function Guns.place(kind,on)
     local i=Guns.INFO[kind] local o={} if not i then return o end
@@ -145,8 +156,8 @@ function Guns.place(kind,on)
     local m=on.mag
     if m=="pext" then add(m,i.mag) elseif m=="tube" then add(m,i.muz,0,-.115,-.2)
     elseif m=="drum" or m=="drumR" then add(m,Guns.NECK[kind]) o.nomag=true
-    elseif m=="ext" then o.stretch=kind=="belt" and 1.3 or 1.38 end
-    if kind=="polar" and on.opt then o.noscope=true end
+    elseif m=="ext" then o.stretch=Guns.family(kind)=="belt" and 1.3 or 1.38 end
+    if Guns.family(kind)=="polar" and on.opt then o.noscope=true end
     return o
 end
 -- the end of the barrel with whatever is screwed on it
@@ -179,6 +190,7 @@ end
 Guns.read=read
 -- colours of the sources that look wrong next to the others: ammunition box, warhead, launcher
 Guns.TINT={minigun={S=0x6A6E75},belt={M=0x47523A},rocket={R=0x5B6238},six={poly=0x84725A}}
+share(Guns.TINT) Guns.TINT.netsix={poly=0x1F2124}
 local function rgb(n) return Color3.fromRGB(floor(n/65536),floor(n/256)%256,n%256) end
 -- R102: the net of the net gun (tools/guns/netgun.py), open, its floor at the origin of `at`. Used by the server (module Cops) and by the devices
 function Guns.net(at,parent)
@@ -271,6 +283,7 @@ end
 function Guns.drop(r) if r then for _,p in ipairs(r.parts) do p:Destroy() end end end
 -- ===================================================================== the bench of the gun store: the weapon lies in front of the player
 local GROUP={uzi="Пистолет-пулемёт",obrez="Дробовик",ar15="Полуавтомат",molotov="Зажигательная смесь",pistol="Пистолет",makarov="Пистолет",m1911="Пистолет",snub="Револьвер",taser="Ловит сетью",smg="Пистолет-пулемёт",thompson="Пистолет-пулемёт",shotgun="Дробовик",saiga="Дробовик",rifle="Автомат",ak="Автомат",tigr="Снайперская винтовка",polar="Снайперская винтовка",belt="Пулемёт",minigun="Пулемёт",grenade="Граната",six="Гранатомёт",rocket="Гранатомёт",baton="Ближний бой",chainsaw="Ближний бой"}
+share(GROUP) for k,n in pairs({sp5="Карабин",tommy="Карабин",mk="Карабин",ar10="Полуавтомат"}) do GROUP[k]=n end
 function Guns.bench(c)
 local G,player,camera,shop=c.G,c.player,c.camera,c.shop
 local Text=c.Shoot -- module Arms: fall of the damage
@@ -401,7 +414,7 @@ draw=function()
         if not dark and c.black then rows[#rows+1]={t="Автоматы и взрывчатка",s="В магазине запрещено. Чёрный рынок",r="НА КАРТЕ ›",rc=P.sub,act=function() c.black() B.close() end} end
     elseif page==2 then
         for _,s in ipairs(Guns.SLOTS) do local f=Guns.FIT[it.kind][s[1]] if f then
-            rows[#rows+1]={t=s[2],s=now[s[1]] and P_(now[s[1]]) or (s[1]=="opt" and it.kind=="polar" and "Штатный ×8" or Guns.STOCK[s[1]]),r=#f.." ›",rc=P.sub,lit=now[s[1]]~=nil,act=function() slot=s[1] look=now[slot] or "none" go(3) end}
+            rows[#rows+1]={t=s[2],s=now[s[1]] and P_(now[s[1]]) or (s[1]=="opt" and Guns.family(it.kind)=="polar" and "Штатный ×8" or Guns.STOCK[s[1]]),r=#f.." ›",rc=P.sub,lit=now[s[1]]~=nil,act=function() slot=s[1] look=now[slot] or "none" go(3) end}
         end end
     else
         local list={"none"} for _,id in ipairs(Guns.FIT[it.kind][slot]) do list[#list+1]=id end
@@ -409,7 +422,7 @@ draw=function()
             local p=Guns.PARTS[id] local mounted=(now[slot] or "none")==id
             local rounds=slot=="mag" and Guns.ROUNDS[it.kind] and Guns.ROUNDS[it.kind][id]
             local price=p and Guns.price(it.kind,id) or 0 local mine=not p or has(it,id)
-            rows[i]={t=p and p.t or (slot=="opt" and it.kind=="polar" and "Штатный прицел ×8" or Guns.STOCK[slot]),s=rounds and rounds.." патронов" or p and p.d~="" and p.d or not p and "Как с завода" or "Окраска",r=mounted and "СТОИТ" or mine and "ЕСТЬ" or money(price),rc=mounted and P.green or mine and P.fg or price>cash() and P.red or P.amber,on=look==id,chip=p and p.color,
+            rows[i]={t=p and p.t or (slot=="opt" and Guns.family(it.kind)=="polar" and "Штатный прицел ×8" or Guns.STOCK[slot]),s=rounds and rounds.." патронов" or p and p.d~="" and p.d or not p and "Как с завода" or "Окраска",r=mounted and "СТОИТ" or mine and "ЕСТЬ" or money(price),rc=mounted and P.green or mine and P.fg or price>cash() and P.red or P.amber,on=look==id,chip=p and p.color,
                 act=function() B.scroll=B.list and B.list.CanvasPosition.Y or 0 look=id draw() end}
         end
     end

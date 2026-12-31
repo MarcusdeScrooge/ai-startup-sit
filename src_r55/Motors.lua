@@ -282,4 +282,8 @@ do
             e.top=math.floor(m.top*1.04) e.accel=m.accel*1.06 e.grip=m.grip+.03 e.gears[#e.gears]=e.top table.insert(M,e) break end end
     end
 end
+-- R145: the cash truck, once its guards are gone, can be driven away and sold (module Convoy). Never a car of the street
+for _,m in ipairs(M) do if m.id=="street_swat" then local e={} for k,v in pairs(m) do e[k]=v end
+    e.id="street_cash" e.name="IRONSIDE" e.title="ИНКАССАЦИЯ" e.series="IRONSIDE" e.asset="cash" e.cabin="bastion" e.paint=0x27463F e.squad=nil e.police=nil e.van=true e.mass=7200 e.armour=.3 e.fence=14000
+    e.top=168 e.accel=27 e.gears={28,54,82,112,142,168} e.rad=1.66 e.track=3.42 e.axle=6.91 e.eye=7.3 e.seat=-1.9 e.accent=0xC9A227 table.insert(M,e) break end end
 return M

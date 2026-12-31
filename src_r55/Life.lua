@@ -484,6 +484,7 @@ function Life.client(c)
         if not quiet then flow.protect=flow.time+1.2 end
     end
     local function raceBegin(id)
+        if L.hunt then return end
         local s=byId[id]
         local t=Life.tracks[s.track]
         local path=Life.path(R,t)
@@ -521,6 +522,36 @@ function Life.client(c)
             if L.race~=r then return end
             count.Text="ПОЕХАЛИ!" r.go=true r.at=os.clock() G.hold=nil task.wait(.8) count.Visible=false
         end)
+    end
+    -- R145: a hunt. Somebody runs from the player along the line of a course; he is stopped by ramming and by shots, not by being first.
+    -- o: track (number), kit, color, speed, at (Vector3 he starts from), ended(ok,why)
+    function L.huntBegin(o)
+        if L.race or L.hunt then return false end
+        local t=Life.tracks[o.track] local path=Life.path(R,t) local best,bd=0,1e18 for i=0,path.count-1 do local p=path.pts[i+1] local d=(p.x-o.at.X)^2+(p.z-o.at.Z)^2 if d<bd then best,bd=i,d end end
+        local h={hp=100,o=o,path=path,born=os.clock(),far=0} L.hunt=h
+        local spec for _,m in ipairs(c.Motors or {}) do if m.asset and o.kit==m.asset.."_v3" then spec=m end end local _,mine=c.state()
+        local field=c.rivals.field({path=path,total=1e9,level=2,trim=1,spec=spec and spec.top and spec or mine,form=0,at=Life.at,lane=c.lane,count=1}) h.field=field
+        local a=flow:grid(path,o.kit,{best*path.step+46,0},o.color,function(a)
+            if not h.go or h.down then return 0 end
+            local want=field.think(field.cars[1],a,os.clock()-h.go,flow.cars) local d=h.d or 0
+            local cap=o.speed*(d<70 and 1.08 or d<190 and 1 or d<330 and .82 or .6)*(.5+.5*h.hp/100) -- he waits for nobody, but he does not vanish either
+            return math.min(want,cap)
+        end)
+        h.a=a a.guns={hp=1e9}
+        local function hurt(n,how) if h.down or n<=0 then return end h.hp=math.max(0,h.hp-n) h.last=how if h.hp<=0 then h.down=os.clock() a.wreck=true a.wreckUntil=flow.time+60 a.onHit,a.onShot=nil,nil mix:chime() end end h.hurt=hurt
+        a.onHit=function() local t_=os.clock() if t_-(h.hitAt or 0)<.35 then return end h.hitAt=t_ hurt(9+27*math.min(1.2,a.struck and a.struck.power or .4),"ram") field.hit(field.cars[1],t_-(h.go or t_)) end
+        a.onShot=function(harm) hurt(math.min(9,harm*.11),"shot") end
+        return true
+    end
+    function L.huntEnd(quiet) local h=L.hunt if not h then return end L.hunt=nil flow:ungrid() if not quiet then flow.protect=flow.time+1 end end
+    local function huntTick(x,z,foot,garage)
+        local h=L.hunt if not h then return end local now=os.clock() local a=h.a local dt=math.clamp(now-(h.tick or now),0,.2) h.tick=now
+        if garage then L.huntEnd(true) h.o.ended(false,"left") return end
+        local v=c.state() h.d=math.sqrt((a.x-x)^2+(a.z-z)^2)
+        if not h.go and (not foot and now-h.born>1.5 or now-h.born>16) then h.go=now end
+        h.field.player(a.s-h.d,foot and 0 or math.abs(v.speed),0,dt)
+        if h.down then if now-h.down>2.4 and not h.told then h.told=true h.o.ended(true) end if now-h.down>9 then L.huntEnd() end return end
+        h.far=h.d>640 and h.go and h.far+dt or 0 if h.far>24 then L.huntEnd() h.o.ended(false,"fled") end
     end
     local function raceTick()
         local r=L.race
@@ -843,10 +874,10 @@ function Life.client(c)
         local v,spec,index,garage,visiting,trial=c.state()
         gui.Enabled=not garage
         if garage or visiting or G.limbo or trial.bench then stopVisual("jobTicket") stopVisual("jobExit") end
-        if garage then if L.race then raceEnd(true) end if map then L.close() end return end
+        if garage then if L.race then raceEnd(true) end if L.hunt then huntTick(0,0,false,true) end if map then L.close() end return end
         local x,z,yaw,y=where()
         local foot=street.on
-        raceTick()
+        raceTick() huntTick(x,z,foot)
         if L.jobTicket then
             local ticket=L.jobTicket local stop=L.job and byId[L.job.pick]
             if not ticket.valid or ticket.done and not ticket.model then L.jobTicket=nil

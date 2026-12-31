@@ -5,7 +5,8 @@ local Ten={}
 local Cast=require(script.Parent:WaitForChild("Cast")) -- R144: how they look
 local V,C,A=Vector3.new,CFrame.new,CFrame.Angles
 local floor,min,max,pi=math.floor,math.min,math.max,math.pi
--- kinds of a job: hit (him and his guards, then away from the police), car (bring his car home with the police behind you), race (win it)
+-- kinds of a job: hit (him and his guards, then away from the police), car (bring his car home with the police behind you), hunt (R145: he runs in
+-- his car through the city, stop him; it took the place of the two races one had to win: they held people up)
 Ten.list={ -- from the last to the first
     {no=10,name="ТОММИ ШНУРОК",role="перекупает краденое",at="dealer_yard",who=3,cast="Tommy",color=0xE3A81C,car="treff",keep=true,pay=3000,
         duel={kind="hit",men=2,look="thug",guns={"pistol"},stars=2,time=720,word="РАЗБЕРИТЕСЬ С ТОММИ"},
@@ -16,8 +17,8 @@ Ten.list={ -- from the last to the first
         say={"Двенадцать магазинов платят мне за тишину. А ты шумишь.","Мою машину? С места не тронешься."},call="Лу любит свою машину больше людей. Пригони её к нам.",
         gain={"robbery",1.15,"Кассы дают на 15 % больше"},last="Ладно. Хоть кто-то работает руками."},
     {no=8,name="БРАТ КЛАКСОН",role="король ночных гонок",at="race1",who=5,cast="Klaxon",color=0xE0622E,car="skyr",pay=7000,
-        duel={kind="race",race="race1",time=600,word="ВЫИГРАЙТЕ ГОНКУ НА ТАЙМС-СКВЕР"},
-        say={"На Таймс-сквер есть одно правило: первым приезжаю я.","Становись на линию. Проиграешь, будешь мыть мне диски."},call="Клаксон при всех сказал, что он быстрее тебя.",
+        duel={kind="hunt",track=1,speed=92,stars=2,time=480,word="ДОГОНИТЕ КЛАКСОНА"},
+        say={"На Таймс-сквер есть одно правило: первым приезжаю я.","Догони, если сможешь."},call="Клаксон при всех сказал, что он быстрее тебя.",
         gain={"race",1.15,"Призы гонок на 15 % больше"},last="Мне просто светофор не понравился."},
     {no=7,name="САПЁР ГАС",role="у него своя полиция",at="shop1",who=2,cast="Gus",color=0x6B705C,car="rampart",pay=10000,
         duel={kind="hit",men=3,look="guard",guns={"pistol","shotgun"},stars=3,time=720,word="РАЗБЕРИТЕСЬ С САПЁРОМ"},
@@ -32,8 +33,8 @@ Ten.list={ -- from the last to the first
         say={"Через мой пирс идёт всё, у чего нет документов.","Кроме тебя. Ты дальше пирса не пройдёшь."},call="Риф закрыл нам порт. У охраны автоматы, готовься.",
         gain={"fine",.5,"Штраф при аресте вдвое меньше"},last="Море большое. Найду другой пирс."},
     {no=4,name="НЕОН",role="ей платят все клубы",at="aurora",who=12,cast="Neon",color=0x2FD0C8,car="aervelto",pay=28000,
-        duel={kind="race",race="race3",time=720,word="ВЫИГРАЙТЕ «БОЛЬШОЙ КРУГ»"},
-        say={"Этот город красив только на скорости. Остальное реклама.","Большой круг. Без отговорок."},call="Неон ставит город на «Большой круг». Забери у неё город.",
+        duel={kind="hunt",track=3,speed=112,stars=3,time=600,word="ДОГОНИТЕ НЕОН"},
+        say={"Этот город красив только на скорости. Остальное реклама.","Не отставай."},call="Неон ставит город на «Большой круг». Забери у неё город.",
         gain={"paycheck",2,"Зарплата города вдвое больше"},last="Красиво едешь. Почти как я."},
     {no=3,name="ГЕНЕРАЛ ХОЛТ",role="его броневики возят чужие деньги",at="arms",who=4,cast="Holt",color=0x7B8794,car="kaban",pay=40000,
         duel={kind="hit",men=5,look="armor",guns={"rifle","rifle","shotgun"},stars=4,time=780,word="РАЗБЕРИТЕСЬ С ГЕНЕРАЛОМ"},
@@ -147,7 +148,8 @@ function Ten.server(c)
         if asked[p] and now()-asked[p]<.25 and op~="go" then return end asked[p]=now()
         if op=="hello" then S.push(p) elseif op=="take" then S.take(p) elseif op=="later" then S.later(p)
         elseif op=="go" then if not S.begin(p) then tell(p,"no") end
-        elseif op=="quit" and S.duel[p] then finish(p,false,"quit") end
+        elseif op=="quit" and S.duel[p] then finish(p,false,"quit")
+        elseif (op=="caught" or op=="fled") and S.duel[p] and S.duel[p].b.duel.kind=="hunt" then local d=S.duel[p] if op=="fled" then finish(p,false,"fled") elseif now()-d.t>9 then finish(p,true) end end
     end)
     if not c.still then task.spawn(function() while true do task.wait(.5) local ok,err=pcall(S.tick) if not ok then warn("[NYD] ten: "..tostring(err)) task.wait(4) end end end) end
     return S
@@ -168,6 +170,7 @@ function Ten.client(c)
         if d then
             local left=K.left() local clock=string.format("%d:%02d",floor(left/60),floor(left%60)) local q=b.duel
             if q.kind=="car" then return q.word,"ОСТАЛОСЬ "..clock,d.goal and metres(flat(d.goal,at)) or "",d.goal,nil,RED end
+            if q.kind=="hunt" then local h=G.life and G.life.hunt local a=h and h.a local p=a and V(a.x,3,a.z) if not h then return q.word,"ОСТАЛОСЬ "..clock,"",nil,nil,RED end return h.down and "МАШИНА РАЗБИТА" or not h.go and "САДИТЕСЬ В МАШИНУ" or q.word,h.down and "ОН ВЫХОДИТ" or not h.go and "ОН СЕЙЧАС УЕДЕТ" or (h.far or 0)>4 and "УХОДИТ! ДОГОНЯЙТЕ" or "ТАРАНЬТЕ И СТРЕЛЯЙТЕ  •  "..clock,p and metres(flat(p,at)) or "",p,1-(h.hp or 100)/100,RED end
             if q.kind=="race" then local s=byId[q.race] return q.word,"ОСТАЛОСЬ "..clock,s and metres(flat(s.p,at)) or "",s and s.p,nil,GOLD end
             if d.down then return "ОТОРВИТЕСЬ ОТ ПОЛИЦИИ","ПОКА НЕ ПОГАСНУТ ЗВЁЗДЫ",clock,nil,nil,RED end
             return q.word,"ОН И ЕГО ОХРАНА",d.goal and metres(flat(d.goal,at)) or "",d.goal,nil,RED
@@ -239,13 +242,17 @@ function Ten.client(c)
         end)
     end
     -- ---------- what the server says
+    function K.chase(b) -- R145: his car starts from where he stood
+        local cf=place(b) local spec for _,m in ipairs(c.Motors) do if m.id==b.car then spec=m end end if not cf or not spec or not (G.life and G.life.huntBegin) then return false end
+        return G.life.huntBegin({track=b.duel.track,kit=spec.asset.."_v3",color=c.palette[spec.color] or b.color,speed=b.duel.speed,at=cf.Position,ended=function(ok,why) if net then net:FireServer(ok and "caught" or "fled") end if ok then c.say("ОСТАНОВЛЕН",b.name,3,GREEN) end end})
+    end
     local on={} K.words=on
     function on.state(s) local d=s.duel K.s=s K.till=d and os.clock()+d.left or nil if not K.ringing then K.callAt=os.clock()+max(0,s.call or 0) end if c.draw then c.draw() end end
     function on.down(no) c.chime() c.say("ГОТОВО","ТЕПЕРЬ УХОДИТЕ ОТ ПОЛИЦИИ",5,GREEN) end
-    function on.duel(no) local b=current() if not b then return end c.go(nil) c.say(b.duel.word,b.duel.kind=="hit" and "ПОТОМ УХОДИТЕ ОТ ПОЛИЦИИ" or "ВРЕМЯ ПОШЛО",5,RED) if b.duel.kind=="race" and byId[b.duel.race] then c.go({kind="mark",icon="★",name="СТАРТ",p=byId[b.duel.race].p}) end end
+    function on.duel(no) local b=current() if not b then return end c.go(nil) c.say(b.duel.word,b.duel.kind=="hit" and "ПОТОМ УХОДИТЕ ОТ ПОЛИЦИИ" or b.duel.kind=="hunt" and "САДИТЕСЬ В МАШИНУ  •  ТАРАНЬТЕ ЕГО" or "ВРЕМЯ ПОШЛО",5,RED) if b.duel.kind=="hunt" then K.chase(b) end if b.duel.kind=="race" and byId[b.duel.race] then c.go({kind="mark",icon="★",name="СТАРТ",p=byId[b.duel.race].p}) end end
     function on.again() c.say("НЕ ПЕРВЫЙ","ПОКА ИДЁТ ВРЕМЯ, МОЖНО ЕЩЁ РАЗ",4,RED) end
     function on.no() K.wait=os.clock()+3 end
-    function on.lost(why,no) K.till=nil c.say("НЕ ВЫШЛО",(why=="late" and "ВРЕМЯ ВЫШЛО" or why=="bust" and "ВАС ВЗЯЛИ" or why=="left" and "ВЫ БРОСИЛИ МАШИНУ" or "ВЫ ОТКАЗАЛИСЬ").."  •  МОЖНО ПОПРОБОВАТЬ СНОВА",6,RED) end
+    function on.lost(why,no) K.till=nil if G.life and G.life.hunt then G.life.huntEnd() end c.say("НЕ ВЫШЛО",(why=="late" and "ВРЕМЯ ВЫШЛО" or why=="bust" and "ВАС ВЗЯЛИ" or why=="fled" and "ОН УШЁЛ" or why=="left" and "ВЫ БРОСИЛИ МАШИНУ" or "ВЫ ОТКАЗАЛИСЬ").."  •  МОЖНО ПОПРОБОВАТЬ СНОВА",6,RED) end
     function on.won(no,pay,new)
         local b for _,q in ipairs(Ten.list) do if q.no==no then b=q end end if not b then return end c.go(nil) K.fresh=os.clock()+30
         task.spawn(function()
@@ -284,7 +291,7 @@ function Ten.client(c)
         if b then
             local hot=u.box(p,0,y,w,150,panel,0,16) u.box(hot,0,14,5,122,b.color,0,3)
             u.text(hot,18,8,w-36,22,"№"..b.no.."  "..b.name,18,b.color,Enum.TextXAlignment.Left,Enum.Font.GothamBlack) u.text(hot,18,30,w-36,16,b.role,12,dim)
-            local what=b.duel.kind=="hit" and "Он сам и охрана: "..b.duel.men.." чел. Потом уйти от полиции" or b.duel.kind=="race" and "Выиграть у всех гонку" or "Угнать машину и довезти до базы"
+            local what=b.duel.kind=="hit" and "Он сам и охрана: "..b.duel.men.." чел. Потом уйти от полиции" or b.duel.kind=="hunt" and "Он уезжает. Догнать и разбить его машину" or "Угнать машину и довезти до базы"
             u.text(hot,18,52,w-36,20,what,14,paper) u.text(hot,18,74,w-36,20,b.duel.stars and "Полиция: "..string.rep("★",b.duel.stars) or "Без полиции",13,dim)
             u.text(hot,18,118,w-190,22,"Награда "..cash(b.pay)..(b.keep and " + машина" or ""),13,0xF2C14E)
             if s.duel then u.button(hot,w-160,112,146,32,"СДАТЬСЯ",12,0x5A2A2A,paper,function() if net then net:FireServer("quit") end u.close() end)

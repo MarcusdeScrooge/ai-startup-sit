@@ -1586,7 +1586,7 @@ if b.kind~=0 and a.e and b.e==a.e and b.sign~=a.sign and not b.curve and not a.f
             if a.obj and part:IsDescendantOf(a.obj) then
                 a.cool=math.max(a.cool,self.time+1.2)
                 a.guns=a.guns or {hp=(a.cash or a.kind==9) and 1e9 or nil} -- R134: an armoured truck stops, it does not burst; nor does a rival in a race
-                if a.cash then a.cash.hit=true end
+                if a.cash then a.cash.hit=true end if a.onShot then a.onShot(harm or 20) end
                 local boom,what,out=G.carShot(a.obj,part,pos,a.guns,harm,dir,normal)
                 -- R67: a bullet that goes on through the glass or the door meets the driver
                 if dir and G.driverPool and a.kind~=9 and a.e and not a.spilled and not unavailable(a) then

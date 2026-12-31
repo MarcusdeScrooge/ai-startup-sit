@@ -101,6 +101,7 @@ local CAR_ASSETS={ -- loaded in this order: player cars first, then the light tr
     {"evo30_v3",118981452664983},{"evo30_t3",128916967974115},
     -- R89: the armoured car of the squad and the army, the carrier (its light body carries a fixed turret)
     {"bastion_v3",104429350578300},{"bastion_t3",100206898831469},{"btr_v3",94746701368135},{"btr_t3",112963829106408},
+    {"cash_v3",103989945446275},{"cash_t3",103989945446275}, -- R145: the cash truck one can take away
     -- R91: whole and light bodies
     {"bolide_v3",84413552283449},{"bolide_t3",118621280822007},
     {"ramp_v3",75685831042695},{"ramp_t3",128941276401834},
@@ -316,10 +317,22 @@ local WEAPONS={
     uzi={title="Micro Uzi",damage=18,rate=.052,mag=32,reserve=128,reload=1.8,spread=.02,auto=true,range=320,speed=1250,zero=90,kick=.009,price=3200,black=true},
     obrez={title="Обрез",damage=14,rate=.3,mag=2,reserve=30,reload=1.9,pellets=11,spread=.095,range=95,speed=1350,kick=.075,price=2400,black=true},
     molotov={title="Коктейль Молотова",damage=30,rate=.9,mag=1,reserve=4,reload=1,spread=.02,range=140,kick=.006,price=350,arc=60,radius=9.5,drop=71,fire=8,black=true},
+    -- R145: more for the counter (all semi-automatic or bolt action) and the weapons of UNIT 9: those are lent for the time of duty only (pass)
+    sp5={title="H&K SP5",damage=26,rate=.11,mag=30,reserve=120,reload=2.1,spread=.011,range=430,speed=1440,zero=120,kick=.008,price=5600},
+    tommy={title="Thompson 1927",damage=32,rate=.12,mag=30,reserve=120,reload=2.5,spread=.013,range=400,speed=1010,zero=120,kick=.013,price=6400},
+    benelli={title="Benelli M4",damage=12,rate=.3,mag=7,reserve=42,reload=.5,shells=true,pellets=9,spread=.052,range=165,speed=1450,kick=.044,price=11000},
+    mk={title="Сайга-МК",damage=41,rate=.15,mag=30,reserve=90,reload=2.5,spread=.006,range=1400,speed=2580,zero=360,kick=.017,price=9200},
+    ar10={title="AR-10",damage=56,rate=.2,mag=20,reserve=60,reload=2.4,spread=.0036,range=1900,speed=2900,zero=600,kick=.022,price=13500},
+    r700={title="Remington 700",damage=128,rate=1.35,mag=5,reserve=25,reload=2.7,spread=.001,range=2900,speed=3000,zero=1200,kick=.045,price=17500,hip=.045},
+    hk416={title="HK416 SWAT",damage=38,rate=.068,mag=30,reserve=180,reload=2.1,spread=.0042,auto=true,range=1600,speed=3000,zero=360,kick=.009,pass="swat"},
+    breach={title="Штурмовой дробовик",damage=17,rate=.32,mag=8,reserve=48,reload=.5,shells=true,pellets=9,spread=.048,range=175,speed=1450,kick=.045,pass="swat"},
+    l115={title="L115A3",damage=190,rate=1.15,mag=5,reserve=30,reload=2.5,spread=.0006,range=3600,speed=3290,zero=1500,kick=.046,hip=.045,pass="swat"},
+    minimi={title="FN Minimi",damage=42,rate=.068,mag=200,reserve=400,reload=6.2,spread=.009,auto=true,range=1900,speed=2970,zero=360,kick=.012,pass="swat"},
+    netsix={title="Сетевой гранатомёт",taser=true,damage=0,rate=1.1,mag=4,reserve=24,reload=4.6,spread=.002,range=110,kick=.02,pass="swat"},
     baton={title="Дубинка",asset="gun_baton",melee=true,damage=40,rate=.55,range=7.5,price=300},
     chainsaw={title="Бензопила",asset="gun_chainsaw",melee=true,damage=20,rate=.12,auto=true,range=7,price=4000},
 }
-local ORDER={"pistol","makarov","m1911","snub","taser","uzi","smg","thompson","shotgun","saiga","obrez","ar15","rifle","ak","tigr","polar","belt","minigun","molotov","grenade","six","rocket","baton","chainsaw"}
+local ORDER={"pistol","makarov","m1911","snub","taser","netsix","uzi","sp5","smg","tommy","thompson","shotgun","benelli","breach","saiga","obrez","ar15","mk","ar10","rifle","hk416","ak","tigr","r700","polar","l115","belt","minimi","minigun","molotov","grenade","six","rocket","baton","chainsaw"}
 local Atelier={}
 Atelier.showcaseParking=setmetatable({},{__mode="k"})
 Atelier.showcaseIndex=setmetatable({},{__mode="k"})
@@ -345,7 +358,7 @@ function A.fitOf(pr,k)
     pr.life=type(pr.life)=="table" and pr.life or {}
     local all=type(pr.life.guns)=="table" and pr.life.guns or {} pr.life.guns=all
     local f=all[k]
-    if type(f)~="table" then f={on=k=="tigr" and {opt="pso"} or k=="ar15" and {fur="fsan"} or {},own=k=="tigr" and {pso=true} or k=="ar15" and {fsan=true} or {}} all[k]=f end
+    if type(f)~="table" then f={on=table.clone(Guns.DEFAULT[k] or {}),own={}} for _,id in pairs(f.on) do f.own[id]=true end all[k]=f end
     if type(f.on)~="table" then f.on={} end if type(f.own)~="table" then f.own={} end
     return f
 end
@@ -353,7 +366,7 @@ function A.tune(pr,k)
     local w=table.clone(WEAPONS[k])
     if w.melee then return w end
     Guns.tune(w,k,Guns.clean(k,A.fitOf(pr,k).on))
-    w.heat=({uzi=.032,ar15=.03,ak=.047,belt=.032,minigun=.012,saiga=.1,smg=.041,thompson=.042,rifle=.046})[k] or .05 -- R55: a full standard magazine never overheats, only drums and belts do
+    w.heat=({hk416=.03,minimi=.02,uzi=.032,ar15=.03,ak=.047,belt=.032,minigun=.012,saiga=.1,smg=.041,thompson=.042,rifle=.046})[k] or .05 -- R55: a full standard magazine never overheats, only drums and belts do
     w.cool=.24
     return w
 end
@@ -1327,6 +1340,7 @@ footRemote.OnServerEvent:Connect(function(p,op,arg,car0,how)
         local tank=how=="tank" or how=="tank2" -- R89: a carrier of the army is long
         if p:GetAttribute("InStore") or p:GetAttribute("InApartment") or not p:GetAttribute("OnFoot") or p:GetAttribute("Ride") or not root or not ((root.Position-arg).Magnitude<=(tank and 26 or 20)) then return end
         if tank then if not Force.take(p,how,root.Position) then return end how="police" end
+        local van=type(car0)=="number" and Atelier.motors and Atelier.motors[car0] and Atelier.motors[car0].id=="street_cash" if (how=="cash")~=(van==true) then return end if van and not (Atelier.convoy and Atelier.convoy.take(p,root.Position)) then return end
         if Atelier.cannonCar(car0) and not tank then return end
         carAt[p]=arg carStamp[p]=os.clock() p:SetAttribute("CarPos",arg) p:SetAttribute("NoCar",false) p:SetAttribute("NYDOwnDriving",nil)
         p:SetAttribute("Stolen",type(car0)=="number" or nil)
@@ -1634,7 +1648,9 @@ do
             car=give,event=event,dress=function(p,on) if p.Character then SwatM.dress(p.Character,on and "inmate" or nil) end end,onEscape=function(p,by,left) if Atelier.swat then Atelier.swat.escape(p,by,left) end end})
         Atelier.swat=SwatM.server({R=R,store=store,players=function() return Players:GetPlayers() end,profile=profile,touch=touch,rootOf=rootOf,carAt=carAt,pace=Atelier.pace,bearing=carBearing,Economy=Economy,note=note,stars=stars,setStars=setStars,Guards=Atelier.guards,
             place=Atelier.guards.place,young=function(p) return Atelier.gang~=nil and Atelier.gang.young(p) end,bust=bust,stand=stand,car=give,dome=dome,jail=function() return Atelier.jail end,event=event,
-            give=function(p,k) local pr=profile[p] local had=pr and (pr.owned[k] or pr.found and pr.found[k]) return Atelier.pick(p,k) and not had end,
+            give=function(p,k) local pr=profile[p] local had=pr and (pr.owned[k] or pr.found and pr.found[k]) if had and pr.ammo[k] and pr.ammo[k].stock>=WEAPONS[k].reserve then return false end local ok=Atelier.pick(p,k)
+                if ok and pr.ammo[k] and WEAPONS[k].reserve then pr.ammo[k].stock=math.max(pr.ammo[k].stock,WEAPONS[k].reserve) for _,b in ipairs({p:FindFirstChild("Backpack") or false,p.Character or false}) do if b then for _,t in ipairs(b:GetChildren()) do if t:IsA("Tool") and t:GetAttribute("Kind")==k then Atelier.sync(t,pr.ammo[k]) end end end end end return ok and not had end,
+            blast=function(at) armsRemote:FireAllClients("blast",0,at,13,0,"grenade") end,
             take=function(p,kinds) local pr=profile[p] if not pr then return end for k in pairs(kinds or {}) do if not pr.owned[k] and pr.found and pr.found[k] then pr.found[k]=nil pr.ammo[k]=nil for _,b in ipairs({p:FindFirstChild("Backpack") or false,p.Character or false}) do if b then for _,t in ipairs(b:GetChildren()) do if t:IsA("Tool") and t:GetAttribute("Kind")==k then t:Destroy() end end end end end end end,
             indoors=function(p) return p:GetAttribute("InApartment") or p:GetAttribute("InParking") or p:GetAttribute("Studio") or p:GetAttribute("InScene") or p:GetAttribute("GuestVisit") end})
     end)
