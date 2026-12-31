@@ -255,9 +255,10 @@ function Phone.client(c)
     end
     -- R151: what has come to the city since somebody was here last. Read once, and the mark goes
     function K.unreadNews() return st~=nil and st.welcome~="pending" and Career.level(st.xp or 0)>1 and (tonumber(st.news) or 0)<Career.NEWS end
-    local function show(id) return function() K.close() local L=G.life local s=L and L.byId and L.byId[id] if id=="plates" and G.plates then local out={} G.plates.pins(out) local q=out[1] s=q and {kind="story",icon="◆",name=q.name or "НОМЕРА",p=Vector3.new(q.x,0,q.z)} end if s then L.go(s,true) tell({kind="feed",title=s.name,text="отмечено на карте"}) end end end
+    local function show(id) return function() K.close() local L=G.life local s=L and L.byId and L.byId[id] local who=id=="plates" and G.plates or id=="list" and G.port if who then local out={} who.pins(out) local q=out[1] s=q and {kind="story",icon="◆",name=q.name or "НОМЕРА",p=Vector3.new(q.x,0,q.z)} end if s then L.go(s,true) tell({kind="feed",title=s.name,text="отмечено на карте"}) end end end
     local function people(key) return function() page="people" sub.people=key draw() end end
     local NEWS={
+        {"СПИСОК ПОКУПАТЕЛЯ","Двенадцать редких машин стоят в гаражах особняков RIVERDALE. Вскройте замок, уйдите от полиции и загоните машину в контейнер под краном в порту REDWATER. Чем целее машина, тем больше денег.",0xFFC24A,"НА КАРТУ",show("list")},
         {"ОДИН БОЛЬШОЙ ОСТРОВ","Все районы теперь соединены землёй: леса, набережная BATTERY PARK, мост через бухту и парквей вокруг аэропорта, по которому можно гонять по кругу.",0x9BE36C},
         {"ЗОЛОТОЙ ЧЕМОДАН","Раз в десять минут стоит где-то в городе. Кто его держит, тому платят $45 в секунду. Отнять просто: держитесь рядом три секунды.",0xFFC24A},
         {"ЗАЕЗД С СОСЕДОМ","Встаньте рядом с машиной другого игрока: появится кнопка. Финиш на другом конце города, дорогу выбираете сами.",0xFFC24A},

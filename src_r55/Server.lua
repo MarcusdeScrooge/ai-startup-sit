@@ -155,7 +155,7 @@ for _,a in ipairs(Force.assets) do CAR_ASSETS[#CAR_ASSETS+1]=a end
 CAR_ASSETS[#CAR_ASSETS+1]={"r69_jet",136758512464517}
 for _,a in ipairs(require(store:WaitForChild("Kerb")).ASSETS) do CAR_ASSETS[#CAR_ASSETS+1]=a end -- R126
 for _,a in ipairs(require(store:WaitForChild("Luna")).ASSETS) do CAR_ASSETS[#CAR_ASSETS+1]=a end -- R97
-for _,n in ipairs({"RedwaterData","ParkData"}) do for k,d in pairs(require(store:WaitForChild(n))) do if (d.asset or 0)>0 then CAR_ASSETS[#CAR_ASSETS+1]={d.model,d.asset} end end end -- R149, R153
+for _,n in ipairs({"RedwaterData","ParkData","BoroughData"}) do for k,d in pairs(require(store:WaitForChild(n))) do if (d.asset or 0)>0 then CAR_ASSETS[#CAR_ASSETS+1]={d.model,d.asset} end end end -- R149, R153
 CAR_ASSETS[#CAR_ASSETS+1]={"hills_roads",require(store:WaitForChild("Hills")).ROADS} CAR_ASSETS[#CAR_ASSETS+1]={"house_far",require(store:WaitForChild("Hills")).FAR} CAR_ASSETS[#CAR_ASSETS+1]={"land_mesh",require(store:WaitForChild("Land")).ASSET} -- R107
 for _,a in ipairs(require(store:WaitForChild("Copter")).assets) do CAR_ASSETS[#CAR_ASSETS+1]=a end
 for _,a in ipairs(require(store:WaitForChild("Guns")).ASSETS) do CAR_ASSETS[#CAR_ASSETS+1]=a end
@@ -838,7 +838,7 @@ local function bust(p,kind,who,takes)
     if Atelier.swat and Atelier.jail and not officer then local ok,sec,why,by=pcall(Atelier.swat.term,p,kind) if ok and sec then Atelier.jail.sentence(p,sec,why,by) end end
     if fine>0 then Economy.spend(p,fine,kind) end
     setStars(p,0)
-    if Atelier.party then Atelier.party.lose(p) end if Atelier.hustle then Atelier.hustle.drop(p) end if Atelier.burglar then Atelier.burglar.drop(p,"bust") end
+    if Atelier.list then Atelier.list.lose(p,"bust") end if Atelier.party then Atelier.party.lose(p) end if Atelier.hustle then Atelier.hustle.drop(p) end if Atelier.burglar then Atelier.burglar.drop(p,"bust") end
     if Atelier.career and kind~="blown" then Atelier.career.event(p,"bust") end
     p:SetAttribute("OnFoot",false)
     p:SetAttribute("CarHealth",100)
@@ -1179,7 +1179,7 @@ local function hooked(p)
 end
 Players.PlayerAdded:Connect(hooked)
 for _,p in ipairs(Players:GetPlayers()) do task.spawn(hooked,p) end
-Players.PlayerRemoving:Connect(function(p) if Atelier.redwater then Atelier.redwater.gone(p) end if Atelier.season then Atelier.season.gone(p) end if Atelier.gang then Atelier.gang.gone(p) end if Atelier.swat then Atelier.swat.gone(p) end if Atelier.jail then Atelier.jail.gone(p) end if Atelier.coral then Atelier.coral.gone(p) end Atelier.showcaseParking[p]=nil Atelier.showcaseIndex[p]=nil carAt[p]=nil carBearing[p]=nil carStamp[p]=nil seenAt[p]=nil shotAt[p]=nil bustAt[p]=nil collisionAt[p]=nil earnWindow[p]=nil end)
+Players.PlayerRemoving:Connect(function(p) if Atelier.list then Atelier.list.gone(p) end if Atelier.redwater then Atelier.redwater.gone(p) end if Atelier.season then Atelier.season.gone(p) end if Atelier.gang then Atelier.gang.gone(p) end if Atelier.swat then Atelier.swat.gone(p) end if Atelier.jail then Atelier.jail.gone(p) end if Atelier.coral then Atelier.coral.gone(p) end Atelier.showcaseParking[p]=nil Atelier.showcaseIndex[p]=nil carAt[p]=nil carBearing[p]=nil carStamp[p]=nil seenAt[p]=nil shotAt[p]=nil bustAt[p]=nil collisionAt[p]=nil earnWindow[p]=nil end)
 local Wanted={}
 -- R80: stars are earned. Deeds are added up; the next star comes when the sum has reached its level AND some time has passed since
 -- the last one. So one killed officer is not a star any more, and five stars are the end of a long fight, not of three shots.
@@ -1989,6 +1989,13 @@ do
         note=function(p,text) footRemote:FireClient(p,"note",text) end}) end)
     if not ok then warn("[NYD] luna: "..tostring(err)) end
     ok,err=pcall(function() require(store:WaitForChild("Land")).raise(R.origin) end) if not ok then warn("[NYD] land: "..tostring(err)) end -- R154
+    ok,err=pcall(function() local Q=require(store:WaitForChild("Quarter")) for n,m in pairs({NYDRiverdaleGround="Riverdale",NYDPortGround="Port"}) do Q.server(require(store:WaitForChild(m)),n,R.origin) end -- R155
+        Atelier.list=require(store:WaitForChild("Port")).server({R=R,store=store,motors=require(store:WaitForChild("Motors")),players=function() return Players:GetPlayers() end,rootOf=rootOf,life=function(p) local pr=profile[p] if not pr then return end if type(pr.life)~="table" then pr.life={} end return pr.life end,
+            touch=function(p) local pr=profile[p] if pr then pr.rev=(pr.rev or 0)+1 dirty[p]=true end end,earn=function(p,sum,why) return Economy.add(p,sum,why) end,stars=stars,setStars=setStars,carAt=carAt,give=function(p,id,pos,yaw) return Atelier.estate and Atelier.estate.give(p,id,pos,yaw) end,
+            leave=function(p,cf) return Atelier.estate.leaveAt(p,cf) end,guard=function(o) return Atelier.guards.group(o) end,unguard=function(g) Atelier.guards.remove(g) end,alarm=function(g,p) Atelier.guards.alarm(g,p,20) end,
+            own=function(p,id) local pr=profile[p] if not pr or pr.readOnly or pr.owned[id] then return false end pr.owned[id]=true pr.rev=(pr.rev or 0)+1 dirty[p]=true publish(p) return true end,
+            busy=function(p) return Atelier.ten~=nil and Atelier.ten.duel[p]~=nil or Atelier.start~=nil and Atelier.start.on[p]~=nil or p:GetAttribute("Jail")~=nil and p:GetAttribute("Jail")~=false end,officer=function(p) return Atelier.swat~=nil and Atelier.swat.on[p]~=nil end,
+            event=function(p,kind) if Atelier.count then Atelier.count(p,kind) end if Atelier.career then pcall(Atelier.career.event,p,kind) end end,note=function(p,text) footRemote:FireClient(p,"note",text) end}) end) if not ok then warn("[NYD] the list: "..tostring(err)) end
     ok,err=pcall(function() require(store:WaitForChild("Quarter")).server(require(store:WaitForChild("Parkside")),"NYDParksideGround",R.origin) end) if not ok then warn("[NYD] park side: "..tostring(err)) end -- R153
     ok,err=pcall(function() Atelier.redwater=require(store:WaitForChild("Redwater")).server({R=R,store=store,players=function() return Players:GetPlayers() end,rootOf=rootOf,profile=profile,carAt=carAt, -- R149
         touch=function(p) local pr=profile[p] if pr then pr.rev=(pr.rev or 0)+1 dirty[p]=true end end,earn=function(p,sum,why) return Economy.add(p,sum,why) end,note=function(p,t) footRemote:FireClient(p,"note",t) end}) end)

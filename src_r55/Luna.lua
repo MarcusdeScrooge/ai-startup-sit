@@ -70,7 +70,7 @@ function Luna.deck(emit) -- kinds: Ground, Road (asphalt), Sand, Rail (a wall)
     emit("Road",C(-4386,-.95,1955),V(28,2,2110)) emit("Road",C(-4414,-.96,2996),V(84,2,50)) emit("Road",C(-4414,-.96,916),V(84,2,60)) -- and the way back
     emit("Road",C(-4010,-.95,2510),V(620,2,900)) emit("Road",C(-3960,-.955,1965),V(70,2,200)) -- the arena and its gate
     emit("Road",C(-3530,-.95,1950),V(150,2,120)) -- the car park
-    emit("Sand",C(-3530,-.6,2560),V(240,1.4,1060))
+    emit("Sand",C(-3530,-.6,2184),V(240,1.4,308)) -- R155: south of it the container terminal (module Port)
     if Luna.LAPS then -- R120: the circuit; R149: gone with the island and the way to it from the avenue
         local L=Luna.LAP for i,p in ipairs(L) do local q=L[i%#L+1] local a,b=V(p.x,0,p.z),V(q.x,0,q.z) emit("Track",CFrame.lookAt((a+b)/2,b)*C(0,-.93+i%2*.004,0),V(Luna.TRACKW,2,(b-a).Magnitude+math.abs(p.bend)*Luna.TRACKW*.5+.6)) end
         emit("Road",C(-3985,-.945,1790),V(60,2,84))

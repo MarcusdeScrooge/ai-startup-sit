@@ -261,10 +261,10 @@ function Park.client(c)
         for k=0,3 do for j=0,2 do part(f,O*C(-4474-j*3.2,1.4+j*1.9,s.start-60-k*46),V(3.2,.5,42),0x9A6236,M.WoodPlanks) part(f,O*C(-4474-j*3.2,.7+j*.9,s.start-60-k*46),V(.6,1.4+j*1.9,40),0x8A909C,M.Metal) end end
         pause()
         -- the beach towards the city
-        for i=0,11 do local x,z=-3440-(i%3)*48,2110+i*82 if not G.winter then part(f,O*C(x,4.4,z),V(.3,8.8,.3),0xF7EFE2) for k=0,7 do local q=k*pi/4 part(f,O*C(x,8.6,z)*A(0,q,0)*C(0,0,2.6)*A(.32,0,0),V(4.3,.12,5.4),k%2==0 and ({0xE8486B,0x3FA7D6,0xFFC24A})[i%3+1] or 0xFFFFFF,M.Fabric) end end
+        for i=1,2 do local x,z=-3440-(i%3)*48,2110+i*82 if not G.winter then part(f,O*C(x,4.4,z),V(.3,8.8,.3),0xF7EFE2) for k=0,7 do local q=k*pi/4 part(f,O*C(x,8.6,z)*A(0,q,0)*C(0,0,2.6)*A(.32,0,0),V(4.3,.12,5.4),k%2==0 and ({0xE8486B,0x3FA7D6,0xFFC24A})[i%3+1] or 0xFFFFFF,M.Fabric) end end
             for _,s_ in ipairs({-1,1}) do part(f,O*C(x+s_*3.4,.9,z+3)*A(0,.12*s_,0),V(2.6,.35,6.6),0xF7EFE2,M.WoodPlanks) part(f,O*C(x+s_*3.4,1.9,z+6.6)*A(-.7,.12*s_,0),V(2.6,.3,2.6),0xF7EFE2,M.WoodPlanks) end if i%4==3 then pause() end end
         for i=0,5 do lampPost(f,-3650,2130+i*170,i%2==0) end for _,z in ipairs({2080,2960}) do lampPost(f,-4330,z,true) lampPost(f,-3690,z,true) end
-        if G.tree then for i=0,9 do G.tree(f,O*C(-3664,0,2170+i*88),25+i%3*3,i*17+5) if i%4==3 then pause() end end end
+        if G.tree then for i=0,1 do G.tree(f,O*C(-3664,0,2170+i*88),25+i%3*3,i*17+5) if i%4==3 then pause() end end end
         for i=0,8 do line(-3590+i*15,1950,.4,40) end
         if not G.winter then for i,q in ipairs({{-3592,2100},{-3468,2104},{-3596,2048},{-3464,2052},{-3560,2126},{-3500,2128}}) do if G.tree then G.tree(f,O*C(q[1],0,q[2]),22+i%3*3,i*11+3) end end end -- R99: round BOARDWALK HOUSE; on SOLITUDE it is always summer
     end
