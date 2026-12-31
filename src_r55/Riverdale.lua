@@ -26,7 +26,7 @@ end
 side(1,-3760,-1742,-150,{"tudor","manor","stone","manor2","tudor","stone2","manor","tudor","stone","manor2"},{[1]=true,[3]=true,[5]=true,[7]=true,[9]=true})
 side(3,-3760,-1742,-934,{"stone","tudor","manor2","stone2","tudor"},{}) side(3,-3760,-826,564,{"manor","tudor","stone","manor2","tudor","stone2","manor","tudor"},{})
 side(1,-3428,-1742,-934,{"tudor","stone2","manor","tudor","stone"},{}) side(1,-3428,-826,564,{"stone","manor2","tudor","stone2","manor","tudor","stone","tudor"},{})
-side(3,-3428,-1742,560,{"manor2","tudor","stone","manor","tudor","stone2","manor2","tudor","stone","manor","tudor","stone2","manor","tudor"},{[2]=true,[6]=true,[10]=true})
+side(3,-3428,-1742,-742,{"manor2","tudor","stone","manor","tudor","stone2"},{[2]=true,[5]=true}) side(3,-3428,-654,560,{"manor2","tudor","stone","manor","tudor","stone2","manor","tudor"},{[3]=true}) -- R158: W 79 STREET comes in between
 for _,h in ipairs(P.HOUSES) do h.cf=C(0,Y,0)*h.cf end
 for _,g in ipairs(P.GARAGES) do local m=P.DATA.carriage.marks g.cf=g.h.cf
     g.car=g.cf*C(m.car[1],0,m.car[3])*A(0,pi,0) g.pad=(g.cf*C(m.pad[1],m.pad[2],m.pad[3])).Position g.door=g.cf*C(m.door[1],m.door[2],m.door[3]) g.front=(g.cf*C(0,3,34)).Position end -- the car looks out of the door

@@ -2023,8 +2023,7 @@ function NY.build(G,R,folder,progress)
             end
         end
     end
-    for i=1,18 do tower(rand(1640,2260),rand(-1260,-130),rand(119,163),159,rand(148,477),i) end
-    for i=1,16 do tower(rand(-2280,-1770),rand(-1280,-142),130,157,rand(199,498),i) end
+    for i=1,120 do seed:NextNumber() end -- R158: the lone towers beside the park made room for real streets (module Uptown); what comes after them keeps its numbers
     -- Central Park Tower, cantilever and crown
     tower(-985,253,133,126,1090,3,"parktower")
     storeys(nil,C(X-1015,1090,245),89,100,101,0x647B8B,M.Glass,.14)

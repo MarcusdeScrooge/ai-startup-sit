@@ -445,7 +445,7 @@ function Life.client(c)
         for _,p in ipairs(G.folk()) do seen[#seen+1]={key="p"..p.uid,icon="friend",color=p.color,name=p.name..(p.stars>0 and "  "..string.rep("★",p.stars) or ""),x=p.x,z=p.z} end
         if player:GetAttribute("OnFoot") and not player:GetAttribute("NoCar") then local v=c.state() if v and v.x then seen[#seen+1]={key="car",icon="mycar",color=0xFFFFFF,x=v.x,z=v.z} end end
         local cash_=G.convoy and G.convoy.pin if cash_ and cash_.p.Y> -100 then seen[#seen+1]={key="cash",icon="cash",color=0x9BE36C,x=cash_.p.X,z=cash_.p.Z} end
-        if G.port then G.port.pins(seen) end if G.scrap then G.scrap.pins(seen) end if G.spray then G.spray.pins(seen) end if G.gangs then G.gangs.pins(seen) end if G.swat then G.swat.pins(seen) end if G.jail then G.jail.pins(seen) end if G.gold then G.gold.pins(seen) end if G.coral then G.coral.pins(seen) end if G.fight then G.fight.pins(seen) end if G.party then G.party.pins(seen) end if G.plates then G.plates.pins(seen) end if G.hills then G.hills.pins(seen) end if G.burglar then G.burglar.pins(seen) end
+        if G.port then G.port.pins(seen) end if G.scrap then G.scrap.pins(seen) end if G.spray then G.spray.pins(seen) end if G.museum then G.museum.pins(seen) end if G.gangs then G.gangs.pins(seen) end if G.swat then G.swat.pins(seen) end if G.jail then G.jail.pins(seen) end if G.gold then G.gold.pins(seen) end if G.coral then G.coral.pins(seen) end if G.fight then G.fight.pins(seen) end if G.party then G.party.pins(seen) end if G.plates then G.plates.pins(seen) end if G.hills then G.hills.pins(seen) end if G.burglar then G.burglar.pins(seen) end
         for i,k in ipairs(street.cops or {}) do if not k.dead and k.v then seen[#seen+1]={key="cop"..i,icon="police",color=0x6FA8FF,x=k.v.x,z=k.v.z} end end
         return seen
     end
@@ -7881,7 +7881,7 @@ local DEED={
 local TOUR={ -- three places a day
     {"times","terminal","river"},{"broadway","park","port"},{"rink","empire","hudson"},{"cathedral","spire","bellevue"},{"bryant","p432","murray"},{"south","third","s34"},{"stage","madison","tanks"},
 }
-Career.NEWS=157 -- the last number of the page «НОВОЕ» in the phone (Phone.lua); whoever has not read it is told once
+Career.NEWS=158 -- the last number of the page «НОВОЕ» in the phone (Phone.lua); whoever has not read it is told once
 Career.ALL={cash=2500,xp=250,step=250,week=10000}
 local placeBy={} for i,p in ipairs(Career.places) do placeBy[p[1]]=i end
 Career.placeBy=placeBy
@@ -10952,9 +10952,11 @@ function Phone.client(c)
     end
     -- R151: what has come to the city since somebody was here last. Read once, and the mark goes
     function K.unreadNews() return st~=nil and st.welcome~="pending" and Career.level(st.xp or 0)>1 and (tonumber(st.news) or 0)<Career.NEWS end
-    local function show(id) return function() K.close() local L=G.life local s=L and L.byId and L.byId[id] local who=id=="plates" and G.plates or id=="list" and G.port or id=="scrap" and G.scrap or id=="spray" and G.spray if who then local out={} who.pins(out) local q=out[1] s=q and {kind="story",icon="◆",name=q.name or "НОМЕРА",p=Vector3.new(q.x,0,q.z)} end if s then L.go(s,true) tell({kind="feed",title=s.name,text="отмечено на карте"}) end end end
+    local function show(id) return function() K.close() local L=G.life local s=L and L.byId and L.byId[id] local who=id=="plates" and G.plates or id=="list" and G.port or id=="scrap" and G.scrap or id=="spray" and G.spray or id=="museum" and G.museum if who then local out={} who.pins(out) local q=out[1] s=q and {kind="story",icon="◆",name=q.name or "НОМЕРА",p=Vector3.new(q.x,0,q.z)} end if s then L.go(s,true) tell({kind="feed",title=s.name,text="отмечено на карте"}) end end end
     local function people(key) return function() page="people" sub.people=key draw() end end
     local NEWS={
+        {"МУЗЕЙ И ЛУЧИ","UPTOWN MUSEUM стоит на Пятой авеню напротив парка, вход свободный. В западных залах горят лучи: пройдите между ними, снимите картины или возьмите камень и отвезите коллекционеру в RIVERDALE без хвоста.",0xFFC24A,"НА КАРТУ",show("museum")},
+        {"КВАРТАЛЫ У ПАРКА","По обе стороны Центрального парка новые улицы с высотками и особняками. По ним можно доехать прямо до RIVERDALE и QUEENS.",0x9BE36C},
         {"ГРАФФИТИ В REDWATER","Двенадцать больших стен. Встаньте у стены и рисуйте: работу увидят все, а каждая ваша стена платит раз в минуту. Соберите все двенадцать, и вы король района. На станции можно раскрасить и вагон, пока поезд стоит.",0xFF72B4,"НА КАРТУ",show("spray")},
         {"QUEENS ЗАСТРОЕН","Внутри кварталов шесть новых улиц: ряды кирпичных домов, дворы, гаражи, школа и парк.",0x9BE36C},
         {"QUEENS И ПРЕСС","Рабочий район на востоке острова. На свалке WILLETS POINT угнанную машину можно сдать под пресс: две звезды долой, деньги за металл и детали. Из деталей там же собирают старую машину, и она ваша.",0xFF8E62,"НА КАРТУ",show("scrap")},
@@ -19636,8 +19638,8 @@ local function id(n) return "rbxassetid://"..string.format("%.0f",n) end
 Atlas.X0,Atlas.Z0,Atlas.W,Atlas.H=-5000,-4800,12400,10400 -- what the picture shows, in studs from the city's zero point
 Atlas.WATER=0x173A52
 Atlas.ICONS=95412304926220
-Atlas.ALL=120997690899802
-Atlas.TILES={["11"]=120735010761117,["12"]=105424287919437,["13"]=95166522916235,["14"]=125164833144610,["15"]=70518974387918,["21"]=101378550400182,["22"]=84722247733487,["23"]=88197873770387,["24"]=122661339100144,["25"]=137888592749367,["31"]=126945457162609,["32"]=89678688207476,["33"]=103587405247373,["34"]=87105854569723,["35"]=102343113659595,["41"]=136907617698962,["42"]=96340313908530,["43"]=119782510498343,["44"]=125769337031587,["45"]=74079971877049,["51"]=125062069314523,["52"]=131854868272305,["53"]=115679482455436,["54"]=134557444386680,["55"]=76472866572757,["62"]=108610823135280,["63"]=98351107136313,["64"]=97991984128101,["65"]=114030511759437}
+Atlas.ALL=82234661117834
+Atlas.TILES={["11"]=116436874210791,["12"]=132688401489143,["13"]=133542753336349,["14"]=127730079474499,["15"]=84361735858617,["21"]=96895072891162,["22"]=104862103745282,["23"]=122552692631227,["24"]=75753230199505,["25"]=123369613670345,["31"]=83042880670338,["32"]=113815767667678,["33"]=132102710913195,["34"]=123574740297459,["35"]=140551836159782,["41"]=132745708774312,["42"]=108909461046734,["43"]=109025294783609,["44"]=124930957150821,["45"]=73375517368197,["51"]=93725777485523,["52"]=80512018079256,["53"]=77017906376264,["54"]=85374093541841,["55"]=134453175445263,["62"]=120472596875820,["63"]=111414788374179,["64"]=95761829272717,["65"]=115093541663508}
 Atlas.COLS,Atlas.ROWS=6,5
 local names="home dealer arms style bank market coffee burger gems pharmacy fuel bakery shop fence race radar drift jump fish taxi parcel airport heli frame patrol guest cash hide heist market2 mark mycar friend star police eye eyeoff plus minus locate close gear route skull laptop drill bag users lock unlock bomb mask van phone bolt clock check cart chevron down list yacht camera info"
 Atlas.CELL={} do local i=0 for n in names:gmatch("%S+") do Atlas.CELL[n]=i i+=1 end end
@@ -29943,7 +29945,7 @@ Ten.list={ -- from the last to the first
         say={"Одиннадцатый. В гараже твоего друга теперь прачечная.","Дальше этой двери ещё никто не прошёл."},call="Это он. Король. Другого звонка не будет.",
         gain={"crime",1.15,"Корона: все дела приносят ещё на 15 % больше"},last="Окна выходят на парк. Поливай цветы."},
 }
-Ten.CRIME={robbery=true,tide_vault=true,fence=true,gold=true,burglary=true,atm=true,turf=true,list=true,scrap=true,spray=true}
+Ten.CRIME={robbery=true,tide_vault=true,fence=true,gold=true,burglary=true,atm=true,turf=true,list=true,scrap=true,spray=true,museum=true}
 Ten.REACH=24
 Ten.CALL={35,95,240} -- seconds to the call of Vince: after somebody has come in, after a job, after "later"
 function Ten.reach(b) return b.duel.kind=="hit" and 58 or Ten.REACH end
@@ -32821,8 +32823,8 @@ P.SIZE={twin={154,104},mans={142,100},slab={122,94},brick={104,90},glass={96,96}
 P.LAND={-1700,-1700,1600,-100}
 local Y=.16 -- the pavement of the city
 -- Central Park West: fronts to the east; Fifth Avenue: to the west; Central Park North: to the south
-P.row(1,-1574,-1288,-720,{"twin","slab","brick","mans"}) P.row(1,-1574,-676,-112,{"deco","slab","twin","brick"})
-P.row(3,1374,-1186,-640,{"mans","slab","glass","deco"}) P.row(3,1374,-600,-128,{"twin","brick","slab"})
+P.row(1,-1574,-1288,-730,{"twin","slab","brick","mans"}) P.row(1,-1574,-666,-112,{"deco","slab","twin","brick"}) -- R158: W 79 and E 79 STREET go through
+P.row(3,1374,-1186,-692,{"mans","slab","glass","deco"}) P.row(3,1374,-290,-128,{"twin"}) -- between them the museum (module Museum)
 P.row(0,-1438,-1478,-692,{"slab","twin","brick","deco","modern","slab"}) P.row(0,-1438,-588,848,{"mans","glass","slab","brick","twin","deco","modern","slab","mans","glass","brick"}) P.row(0,-1438,952,1312,{"twin","slab"})
 for _,h in ipairs(P.HOUSES) do h.cf=C(0,Y,0)*h.cf end
 -- the viaduct
@@ -32983,7 +32985,7 @@ local Land={}
 local C,V=CFrame.new,Vector3.new
 local M=Enum.Material
 local pi,sin,cos,abs,min,max,floor,ceil,clamp,sqrt=math.pi,math.sin,math.cos,math.abs,math.min,math.max,math.floor,math.ceil,math.clamp,math.sqrt
-Land.ASSET=86398128070255 -- roads and squares of wood (tools/land/mesh.py)
+Land.ASSET=132984044027841 -- roads and squares of wood (tools/land/mesh.py)
 Land.TOP=-.3 -- the level lawn; roads lie at 0
 Land.SEA=-6
 Land.BANK=74 -- how wide a shore is
@@ -33043,7 +33045,10 @@ Land.HALF=17.5
 Land.STREETS={
     {-2765,620,-3760,620,"96 STREET",2},{-3760,620,-3760,-1800,"RIVERSIDE AVENUE",5},{-1400,-1800,-3760,-1800,"MAPLE AVENUE",5},{-3428,905,-3428,-1800,"PALISADE AVENUE",6},{-3428,-880,-3760,-880,"INDEPENDENCE LANE",1},
     {1190,-80,5900,-80,"NORTHERN BOULEVARD",10},{3360,-80,3360,-1800,"STEINWAY STREET",4},{4300,-80,4300,-1800,"JUNCTION AVENUE",4},{1400,-1800,5240,-1800,"MAPLE AVENUE",7},{3360,-880,5240,-880,"QUEENS BOULEVARD",4},{5240,-80,5240,-1800,"UTOPIA PARKWAY",3},{5440,900,5900,900,"OCEAN DRIVE",1},{5900,900,5900,-80,"CROSS BAY ROAD",2},
-    {3360,-280,5240,-280,"31 AVENUE",1},{3360,-470,4300,-470,"34 AVENUE",1},{3360,-660,5240,-660,"35 AVENUE",1},{3360,-1115,5240,-1115,"43 AVENUE",1},{3360,-1320,5240,-1320,"45 AVENUE",1},{3360,-1525,5240,-1525,"47 AVENUE",1}} -- R157: the inner streets of QUEENS
+    {3360,-280,5240,-280,"31 AVENUE",1},{3360,-470,4300,-470,"34 AVENUE",1},{3360,-660,5240,-660,"35 AVENUE",1},{3360,-1115,5240,-1115,"43 AVENUE",1},{3360,-1320,5240,-1320,"45 AVENUE",1},{3360,-1525,5240,-1525,"47 AVENUE",1}, -- R157: the inner streets of QUEENS
+    -- R158: the streets beside Central Park (module Uptown), from there on to RIVERDALE and QUEENS
+    {-2010,0,-2010,-1180,"COLUMBUS AVENUE",3},{-2420,92,-2420,-1800,"AMSTERDAM AVENUE",4},{-2790,-330,-2790,-1180,"WEST END AVENUE",2},{-1510,-698,-3428,-698,"W 79 STREET",4},{-2010,-330,-2790,-330,"W 72 STREET",1},{-2010,-1180,-2790,-1180,"W 110 STREET",1},
+    {1840,445,1840,-1115,"THIRD AVENUE",5},{2300,-80,2300,-1115,"SECOND AVENUE",3},{2720,-80,2720,-1115,"YORK AVENUE",2},{1310,-660,3360,-660,"E 79 STREET",4},{1840,-370,2720,-370,"E 72 STREET",1},{1840,-1115,3360,-1115,"E 96 STREET",3}}
 Land.PATHS={
     {name="BELT PARKWAY",half=17.5,cars=16,knots={{5900,900,0},{6080,903,0},{6300,918,0},{6540,985,0},{6770,1130,0},{6930,1340,0},{7000,1620,0},{7022,2000,0},{7026,2600,0},{7020,3200,0},{6985,3540,0},{6880,3790,0},{6680,3930,0},{6380,3975,0},{5900,3985,0},{5400,3988,0},{4900,3984,0},{4520,3965,0},{4270,3890,0},{4085,3730,0},{3985,3480,0},{3955,3120,0},{3955,2600,0},{3935,2300,0},{3830,2085,0},{3660,1960,0},{3580,1840,.6},{3560,1740,4},{3560,1600,10},{3560,1460,14.6},{3560,1340,16},{3560,1220,14.6},{3560,1100,9.2},{3560,1000,3.4},{3560,950,1.1},{3560,924,.36},{3560,900,0}}},
     {name="RIVER ROAD",half=15,cars=4,knots={{-3760,-1800,0},{-3772,-1960,0},{-3760,-2200,0},{-3690,-2500,0},{-3540,-2780,0},{-3330,-3010,0},{-3130,-3240,0},{-2940,-3470,0},{-2780,-3650,0},{-2620,-3720,0},{-2470,-3660,0},{-2400,-3500,0},{-2392,-3200,0},{-2430,-2850,0},{-2470,-2520,0},{-2425,-2180,0},{-2400,-1960,0},{-2400,-1800,0}}},
@@ -33553,7 +33558,7 @@ end
 side(1,-3760,-1742,-150,{"tudor","manor","stone","manor2","tudor","stone2","manor","tudor","stone","manor2"},{[1]=true,[3]=true,[5]=true,[7]=true,[9]=true})
 side(3,-3760,-1742,-934,{"stone","tudor","manor2","stone2","tudor"},{}) side(3,-3760,-826,564,{"manor","tudor","stone","manor2","tudor","stone2","manor","tudor"},{})
 side(1,-3428,-1742,-934,{"tudor","stone2","manor","tudor","stone"},{}) side(1,-3428,-826,564,{"stone","manor2","tudor","stone2","manor","tudor","stone","tudor"},{})
-side(3,-3428,-1742,560,{"manor2","tudor","stone","manor","tudor","stone2","manor2","tudor","stone","manor","tudor","stone2","manor","tudor"},{[2]=true,[6]=true,[10]=true})
+side(3,-3428,-1742,-742,{"manor2","tudor","stone","manor","tudor","stone2"},{[2]=true,[5]=true}) side(3,-3428,-654,560,{"manor2","tudor","stone","manor","tudor","stone2","manor","tudor"},{[3]=true}) -- R158: W 79 STREET comes in between
 for _,h in ipairs(P.HOUSES) do h.cf=C(0,Y,0)*h.cf end
 for _,g in ipairs(P.GARAGES) do local m=P.DATA.carriage.marks g.cf=g.h.cf
     g.car=g.cf*C(m.car[1],0,m.car[3])*A(0,pi,0) g.pad=(g.cf*C(m.pad[1],m.pad[2],m.pad[3])).Position g.door=g.cf*C(m.door[1],m.door[2],m.door[3]) g.front=(g.cf*C(0,3,34)).Position end -- the car looks out of the door
@@ -33629,7 +33634,7 @@ local F1,F2,F3={"fam_a","fam_b","fam_c","fam_b"},{"fam_c","fam_a","garden","fam_
 local N,Q,U=-80,-880,-1800
 front(0,N,3400,4262,{"deli","fam_a","fam_b","garden","fam_c","fam_a","fam_b","garden","fam_c"}) front(0,N,4338,5202,{"deli","fam_c","garden","fam_a","fam_b","fam_c","garden","fam_a"})
 front(2,N,3010,3330,F1) front(2,N,3396,4262,{"fam_b","fam_a","fam_c","auto","fam_a","fam_b"},14) front(2,N,4338,5202,{"fam_c","fam_b","garden","fam_a","fam_c","fam_b","fam_a"},14)
-front(1,3360,-1738,-944,F2) front(1,3360,-816,-150,F1,13)
+front(1,3360,-1738,-1152,F2) front(1,3360,-1078,-944,{"fam_b","fam_a"}) front(1,3360,-816,-697,{"fam_a","fam_c"},13) front(1,3360,-623,-150,F1,13) -- R158: E 79 and E 96 STREET come in here
 front(2,Q,3470,4190,{"deli","fam_a","fam_c","fam_b","garden","fam_a"}) front(2,Q,4410,5130,{"fam_b","garden","fam_c","fam_a","deli"})
 -- R157: the blocks inside. Along the avenues terraces of five houses stand back to back with their yards between them; the avenues that cross leave gaps
 P.IN={{-280,3360,5240},{-470,3360,4300},{-660,3360,5240},{-1115,3360,5240},{-1320,3360,5240},{-1525,3360,5240}}
@@ -33979,6 +33984,217 @@ function P.client(c)
     return K
 end
 return P
+]]></ProtectedString>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="NYD_Museum">
+        <Properties>
+          <string name="Name">Museum</string>
+          <ProtectedString name="Source"><![CDATA[-- R158. The UPTOWN MUSEUM on Fifth Avenue. Everybody may walk in and look at the pictures of the east halls. In the west halls and in the treasury the
+-- light beams are on: curtains that flicker, curtains with a gap that wanders, spokes that turn round the stone. Two pictures and the STAR OF THE HUDSON
+-- can be taken; who touches a beam has the police on him, who lifts the stone too. A collector in RIVERDALE pays, but only to one without a tail.
+-- The beams follow the clock of the server, so everybody sees the same. The server keeps what is gone and who carries it (workspace.NYDMuseum="a;b;c;alarm").
+local Quarter=require(script.Parent:WaitForChild("Quarter"))
+local P=Quarter.plan({DATA=require(script.Parent:WaitForChild("UptownData"))})
+local C,V,A=CFrame.new,Vector3.new,CFrame.Angles
+local pi,abs,min,max,floor,clamp,sin,cos,sqrt=math.pi,math.abs,math.min,math.max,math.floor,math.clamp,math.sin,math.cos,math.sqrt
+P.SIZE={museum={228,139},museum_in={224,108}}
+P.LAND={1360,-640,1700,-130}
+P.HOUSE=C(1453,.16,-500)*A(0,pi*1.5,0) -- its steps look west, to the park
+do local h=P.set("museum",1453,-500,3) h.cf=P.HOUSE h=P.set("museum_in",1453,-500,3) h.cf=P.HOUSE end
+P.FY=3.4 -- the floor
+P.ITEMS={{id="a",name="«РАССВЕТ НАД ХОЛМАМИ»",pay=5000,at=V(-109.8,12.2,18),turn=pi/2,hold=1.2},{id="b",name="«ОРАНЖЕВЫЙ ПАРУС»",pay=9000,at=V(-109.8,12.2,-36),turn=pi/2,hold=1.2},{id="c",name="ЗВЕЗДА ГУДЗОНА",pay=18000,at=V(0,9.7,-38),turn=0,hold=1.8}}
+P.IMAGES={a=79517796551077,b=114868749324895}
+P.BACK,P.RING=600,28 -- seconds until a thing hangs there again; how long the alarm rings
+-- ---- the beams. local frame of the house, y above the floor. on: burns now, warn: is about to
+P.DARK={-111,-34.6,-60.5,42.5} -- the west halls and the treasury: x0,x1,z0,z1 (the lobby lies east of x0..x1)
+local B={} for i=1,33 do B[i]={a=V(0,0,0),b=V(0,0,0)} end
+function P.beams(t) -- answers the list and how many of it
+    local n=0 local function beam(ax,y,az,bx,bz,on,warn) n+=1 local q=B[n] q.a=V(ax,y,az) q.b=V(bx,y,bz) q.on,q.warn=on,warn end
+    for i,x in ipairs({-50,-66,-80}) do local u=(t+i*1.5)%4.6 local on=u<2.5 for _,y in ipairs({1.3,3.4,5.6}) do beam(x,y,-9,x,42,on,u>4.1) end end
+    for i,q in ipairs({{-100,.8,0,13},{-74,.7,2,15},{-55,.9,4,15}}) do local g=-36+q[4]*sin(t*q[2]+q[3]) for _,y in ipairs({1.6,4.6}) do beam(q[1],y,-60,q[1],g-5,true) beam(q[1],y,g+5,q[1],-11,true) end end
+    for i=0,2 do local a=t*.55+i*2*pi/3 for _,y in ipairs({1.6,4.2}) do beam(4*cos(a),y,-38+4*sin(a),21.4*cos(a),-38+21.4*sin(a),true) end end
+    return B,n
+end
+-- does a body whose feet are at p (local) touch one of them
+function P.touch(p,t,slim)
+    local list,n=P.beams(t) local r=slim or .95
+    for i=1,n do local q=list[i] if q.on then local y=q.a.Y+P.FY if y>p.Y+.2 and y<p.Y+5.3 then
+        local dx,dz=q.b.X-q.a.X,q.b.Z-q.a.Z local l=dx*dx+dz*dz local k=l>0 and clamp(((p.X-q.a.X)*dx+(p.Z-q.a.Z)*dz)/l,0,1) or 0 local ex,ez=p.X-q.a.X-dx*k,p.Z-q.a.Z-dz*k if ex*ex+ez*ez<r*r then return i end end end end
+end
+function P.inside(l) return l.X>-112 and l.X<112 and l.Z>-62 and l.Z<44 and l.Y>0 and l.Y<40 end
+-- the collector: at the door of a house on PALISADE AVENUE
+local buyer function P.buyer() if not buyer then local Ri=require(script.Parent:WaitForChild("Riverdale")) local best,bd for _,w in ipairs(Ri.WALKS) do local d=abs(w[2]+760)+(w[1]>-3500 and w[1]<-3380 and 0 or 900) if not bd or d<bd then best,bd=w,d end end buyer=V((best[1]+best[3])/2,0,best[2]) end return buyer end
+function P.deck(emit) -- kinds: Lawn, Path (flat), House
+    emit("Lawn",C(1448,-.74,-340),V(146,2,84)) emit("Path",C(1448,-.72,-340),V(146,2,9)) emit("Path",C(1448,-.725,-340),V(9,2,84)) emit("Lawn",C(1552,-.745,-470),V(66,2,280)) Quarter.solids(P,emit)
+end
+function P.pack(back,ring) return string.format("%.1f;%.1f;%.1f;%.1f",back.a or 0,back.b or 0,back.c or 0,ring or 0) end
+function P.read(s) if type(s)~="string" then return {a=0,b=0,c=0},0 end local a,b,c,r=s:match("^([%d%.]+);([%d%.]+);([%d%.]+);([%d%.]+)$") return {a=tonumber(a) or 0,b=tonumber(b) or 0,c=tonumber(c) or 0},tonumber(r) or 0 end
+-- ================================================================================================ the server
+-- c: R,store,players(),rootOf(p),carAt,earn(p,sum,why),stars(p),setStars(p,n),officer(p),busy(p),event(p,kind),note(p,text)
+function P.server(c)
+    local X=c.R.origin local O=C(X,0,0)*P.HOUSE local S={back={},bag={},ring=0,told={},touched={},errors=0} local clock=c.now or function() return workspace:GetServerTimeNow() end
+    local net=Instance.new("RemoteEvent") net.Name="MuseumNet" net.Parent=c.store S.net=net local function tell(p,...) if c.tell then c.tell(p,...) else net:FireClient(p,...) end end
+    local function show() workspace:SetAttribute("NYDMuseum",P.pack(S.back,S.ring)) end show()
+    local group=Instance.new("Folder") group.Name="NYDMuseumSpots" group.Parent=workspace
+    local function items(b) local n,sum=0,0 for _,q in ipairs(P.ITEMS) do if b[q.id] then n+=1 sum+=q.pay end end return n,sum end
+    local function push(p) local b=S.bag[p] local s="" for _,q in ipairs(P.ITEMS) do if b and b[q.id] then s=s..q.id end end p:SetAttribute("Loot",s~="" and s or nil) end
+    function S.alarm(p,stone)
+        if c.officer and c.officer(p) then return false end S.ring=clock()+P.RING show() local w=c.stars(p) or 0 local n=(stone or S.bag[p]) and 3 or 2 if w<n then c.setStars(p,n) end
+        for _,q in ipairs(c.players()) do local r=c.rootOf(q) if r and P.inside(O:PointToObjectSpace(r.Position)) then tell(q,"alarm",q==p,stone==true) end end return true
+    end
+    function S.touch(p) -- the device of the player says he has met a beam; it must be possible where he stands
+        local r=c.rootOf(p) if not r then return false end local l=O:PointToObjectSpace(r.Position) if not P.inside(l) or l.X>30 or clock()-(S.touched[p] or -9)<4 then return false end S.touched[p]=clock() return S.alarm(p)
+    end
+    function S.take(p,i)
+        local q=P.ITEMS[i] local r,h=c.rootOf(p) if not q or not r or not h or h.Health<=0 or p:GetAttribute("OnFoot")~=true or c.busy and c.busy(p) then return false end if (O:PointToObjectSpace(r.Position)-q.at).Magnitude>16 then return false end
+        if c.officer and c.officer(p) then c.note(p,"ВЫ НА СЛУЖБЕ") return false end if (S.back[q.id] or 0)>clock() then c.note(p,"ЗДЕСЬ УЖЕ ПУСТО") return false end
+        S.back[q.id]=clock()+P.BACK S.bag[p]=S.bag[p] or {} S.bag[p][q.id]=true push(p) show() if c.event then c.event(p,"museum") end local n,sum=items(S.bag[p]) tell(p,"took",i,n,sum) if q.id=="c" then S.alarm(p,true) end return true
+    end
+    function S.lose(p,why) local b=S.bag[p] if not b then return end S.bag[p]=nil for id in pairs(b) do S.back[id]=min(S.back[id] or 0,clock()+60) end show() if p.Parent then push(p) tell(p,"lost",why) end end
+    function S.tick()
+        local at=P.buyer() for p,b in pairs(S.bag) do local r,h=c.rootOf(p) if not p.Parent then S.lose(p) elseif r and h and h.Health<=0 or p:GetAttribute("Jail")~=nil and p:GetAttribute("Jail")~=false then S.lose(p,"caught") else
+            local pos=p:GetAttribute("OnFoot")~=true and c.carAt and c.carAt[p] or r and r.Position if pos and abs(pos.X-X-at.X)<22 and abs(pos.Z-at.Z)<22 and abs(pos.Y)<14 then
+                if (c.stars(p) or 0)>1 then if clock()-(S.told[p] or -99)>7 then S.told[p]=clock() c.note(p,"СНАЧАЛА ОТОРВИТЕСЬ ОТ ПОЛИЦИИ: НУЖНО НЕ БОЛЬШЕ ОДНОЙ ЗВЕЗДЫ") end
+                else local n,sum=items(b) S.bag[p]=nil push(p) c.earn(p,sum,"museum") if c.event then c.event(p,"collector") end tell(p,"sold",n,sum) end end end end
+    end
+    function S.gone(p) S.lose(p) S.told[p]=nil S.touched[p]=nil end
+    for i,q in ipairs(P.ITEMS) do local a=Instance.new("Part") a.Name="MuseumTake"..i a.Size=V(1,1,1) a.CFrame=O*C(q.at.X+(q.id=="c" and 0 or 3),P.FY+3.4,q.at.Z) a.Transparency=1 a.Anchored=true a.CanCollide=false a.CanTouch=false a.CanQuery=false a.Parent=group
+        local k=Instance.new("ProximityPrompt") k.Name=a.Name k.ActionText="ЗАБРАТЬ" k.ObjectText=q.name k.MaxActivationDistance=q.id=="c" and 8 or 9 k.HoldDuration=q.hold k.RequiresLineOfSight=false k.Style=Enum.ProximityPromptStyle.Custom k.Parent=a k.Triggered:Connect(function(p) S.take(p,i) end) end
+    net.OnServerEvent:Connect(function(p,what) if what=="touch" then S.touch(p) end end)
+    if not c.still then task.spawn(function() while true do task.wait(.5) local ok,err=pcall(S.tick) if not ok then S.errors+=1 warn("[NYD] museum: "..tostring(err)) task.wait(3) end end end) end
+    return S
+end
+-- ================================================================================================ the device
+-- c: G,R,Park,Rooms,breathe(),player,store,say(a,b,sec,color),chime(),go(q),sound(start,length,volume,parent,looped)
+function P.client(c)
+    local M=Enum.Material local G,R=c.G,c.R local X=R.origin local O=C(X,0,0) local H=O*P.HOUSE local part=c.Park.part local clock=c.now or function() return workspace:GetServerTimeNow() end
+    local K=Quarter.client({G=G,R=R,Park=c.Park,Rooms=c.Rooms,breathe=c.breathe,P=P,name="NYDMuseum",beat=9,reach=1.35,look={Lawn=G.winter and {0xD6DEE6,M.Snow} or {0x566A34,M.Grass},Path={0x9A948A,M.Pavement}}})
+    local top=K.top local live=Instance.new("Folder") live.Name="Beams" local lights={}
+    -- the garden beside it: benches, four stones as sculptures
+    for _,s in ipairs({-1,1}) do for _,x in ipairs({-46,-20,20,46}) do local f=O*C(1448+x,.26,-340+s*8) part(K.base,f*C(0,1.7,0),V(8,.35,2.2),0x6A4F36,M.WoodPlanks) for _,k in ipairs({-1,1}) do part(K.base,f*C(k*3.2,.8,0),V(.4,1.7,2),0x2A2D30,M.Metal) end end end
+    for i,q in ipairs({{-52,-28,0xB8553C},{52,-28,0x2F5A78},{-52,28,0xD9B45C},{52,28,0xE9E4D8}}) do local f=O*C(1448+q[1],.26,-340+q[2]) part(K.base,f*C(0,.8,0),V(8,1.6,8),0xCFC6B2,M.Concrete) for k=0,2 do part(K.base,f*C(sin(k*2.1+i)*1.2,4.2+k*3.4,cos(k*1.7+i)*1.2)*A(k*.5+i,k*.9,i*.4),V(4.6-k,4.4-k*.6,4.6-k),q[3],M.SmoothPlastic) end end
+    local rods={} for i=1,27 do local p=part(live,C(0,-900,0),V(.14,.14,1),0xFF2B3C,M.Neon) p.CanCollide=false p.CanQuery=false p.CastShadow=false p.Name="Beam" rods[i]=p end
+    -- the lamps at both ends of the curtains
+    for _,x in ipairs({-50,-66,-80}) do for _,z in ipairs({-8.6,41.6}) do part(live,H*C(x,P.FY+3.6,z),V(.7,6.6,.5),0x16181A,M.Metal) end end for _,x in ipairs({-100,-74,-55}) do for _,z in ipairs({-59.6,-11.2}) do part(live,H*C(x,P.FY+3.6,z),V(.7,6.6,.5),0x16181A,M.Metal) end end
+    local red={} for i,q in ipairs({{-73,18},{-73,-36},{0,-38},{0,16}}) do local p=part(live,H*C(q[1],P.FY+22.6,q[2]),V(3,.4,3),0x5A1014,M.SmoothPlastic) local l=Instance.new("PointLight") l.Color=Color3.fromRGB(255,40,40) l.Range=56 l.Brightness=2.4 l.Shadows=false l.Enabled=false l.Parent=p red[i]={p=p,l=l} end
+    -- what can be taken
+    local things={} for i,q in ipairs(P.ITEMS) do if P.IMAGES[q.id] then local w,h=q.id=="a" and 12 or 13,q.id=="a" and 9 or 9.5 local p=part(live,H*C(q.at+V(.1,0,0))*A(0,pi/2,0),V(w,h,.12),0xFFFFFF) p.Name="Picture" local d=Instance.new("Decal") d.Face=Enum.NormalId.Back d.Texture="rbxassetid://"..string.format("%.0f",P.IMAGES[q.id]) d.Parent=p things[q.id]={p=p,d=d} end end
+    local function stone() if things.c then return end local shelf=game:GetService("ReplicatedStorage"):FindFirstChild("NYDAssets") local src=shelf and shelf:FindFirstChild(P.DATA.gem.model) if not src then return end local m=Instance.new("Model") m.Name="Stone" if c.Rooms.dress(m,src,C())==0 then m:Destroy() return end
+        for _,p in ipairs(m:GetChildren()) do if p:IsA("BasePart") then p.CanCollide=false p.CanQuery=false p.Reflectance=.25 end end local l=Instance.new("PointLight") l.Color=Color3.fromRGB(170,215,255) l.Range=14 l.Brightness=1.6 l.Shadows=false l.Parent=m:FindFirstChildWhichIsA("BasePart") m.WorldPivot=C() m.Parent=live things.c={m=m} end
+    local me=c.player local on={} K.on=on local sent=-99 local flash
+    local function cash(n) return "$"..tostring(floor(n)):reverse():gsub("(%d%d%d)","%1,"):reverse():gsub("^,","") end
+    function K.route() local b=P.buyer() c.go({name="КОЛЛЕКЦИОНЕР",p=V(X+b.X,0,b.Z),kind="story",icon="◆"}) end
+    function on.took(i,n,sum) c.say(P.ITEMS[i].name,i==3 and "Под камнем были весы. Уходите!" or "Тихо к выходу. Всего на "..cash(sum),4.5,0xFFC24A) c.chime() K.route() end
+    function on.alarm(mine,stone_) if not stone_ then c.say("ТРЕВОГА",mine and "Вы задели луч. Полиция едет" or "Кто-то задел луч",3.5,0xFF5E5E) end end
+    function on.sold(n,sum) c.go(nil) c.say("КОЛЛЕКЦИОНЕР ДОВОЛЕН","+"..cash(sum),5,0x9BE36C) c.chime() end
+    function on.lost() c.go(nil) c.say("ДОБЫЧА ВЕРНУЛАСЬ В МУЗЕЙ",nil,4,0xFFA24A) end
+    local net=c.store:WaitForChild("MuseumNet",40) if net then net.OnClientEvent:Connect(function(what,...) local f=on[what] if f then local ok,err=pcall(f,...) if not ok then warn("[NYD] museum: "..tostring(err)) end end end) end
+    function K.pins(out) out[#out+1]={key="museum",icon="heist",color=0xFFC24A,name="МУЗЕЙ: картины и камень",x=X+1360,z=-500} if me:GetAttribute("Loot") then local b=P.buyer() out[#out+1]={key="collector",icon="cash",color=0x9BE36C,name="КОЛЛЕКЦИОНЕР",x=X+b.X,z=b.Z} end end
+    local base=K.tick local frame=0 local horn,been
+    function K.step(eye)
+        base(eye) frame+=1 local t=clock() local l=H:PointToObjectSpace(eye) local near=abs(l.X)<170 and abs(l.Z)<150
+        if near~=(live.Parent~=nil) then live.Parent=near and top or nil end
+        local back,ring=K.back or {a=0,b=0,c=0},K.ring or 0 if frame%20==4 or not K.back then back,ring=P.read(workspace:GetAttribute("NYDMuseum")) K.back,K.ring=back,ring end
+        local loud=near and t<ring if loud and not horn and not G.muted and c.sound then local h=part(top,H*C(-20,P.FY+16,0),V(1,1,1),0,nil,{alpha=1}) h.CanCollide=false local s=c.sound(1,8,.5,h,true) horn={h=h,s=s} elseif horn and not loud then if horn.s then horn.s:Destroy() end horn.h:Destroy() horn=nil end
+        if not near then been=nil return end
+        stone() for _,q in ipairs(P.ITEMS) do local e=things[q.id] local there=(back[q.id] or 0)<=t if e then if q.id=="c" then e.m:PivotTo(there and H*C(q.at+V(0,sin(t*1.3)*.12,0))*A(0,t*.6,0) or C(0,-900,0)) elseif e.there~=there then e.there=there e.p.Transparency=there and 0 or 1 e.d.Transparency=there and 0 or 1 end end end
+        local blink=loud and t%1<.5 if blink~=K.blink then K.blink=blink for _,q in ipairs(red) do q.l.Enabled=blink==true q.p.Material=blink and M.Neon or M.SmoothPlastic q.p.Color=blink and Color3.fromRGB(255,50,50) or Color3.fromRGB(90,16,20) end end
+        local list,n=P.beams(t) for i,p in ipairs(rods) do local q=list[i] if i<=n and (q.on or q.warn and t%.16<.08) then local a,b=q.a+V(0,P.FY,0),q.b+V(0,P.FY,0) local d=b-a local len=d.Magnitude p.Size=V(.14,.14,len) p.CFrame=H*CFrame.lookAt((a+b)/2,b) p.Transparency=q.on and .1 or .6 elseif p.Transparency~=1 then p.Transparency=1 end end
+        local ch=me.Character local r=ch and ch:FindFirstChild("HumanoidRootPart") if r and me:GetAttribute("OnFoot")==true then local f=H:PointToObjectSpace(r.Position)-V(0,3,0)
+            if P.inside(f+V(0,3,0)) then if not been then been=true if not me:GetAttribute("Loot") then c.say("UPTOWN MUSEUM","Справа выставка. Слева лучи, за ними картины и камень",4.5,0xF4ECD8) end end if f.X<30 and t-sent>4 and P.touch(f,t) then sent=t if net then net:FireServer("touch") end if K.touched then K.touched() end end elseif been and (abs(f.X)>125 or abs(f.Z)>95) then been=nil end end
+    end
+    K.live,K.rods,K.goods=live,rods,things return K
+end
+return P
+]]></ProtectedString>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="NYD_Uptown">
+        <Properties>
+          <string name="Name">Uptown</string>
+          <ProtectedString name="Source"><![CDATA[-- R158. The streets on both sides of Central Park. In the west COLUMBUS, AMSTERDAM and WEST END AVENUE with W 72, W 79 and W 110 STREET, the 79th runs on
+-- to RIVERDALE; in the east THIRD, SECOND and YORK AVENUE with E 72, E 79 and E 96 STREET, the last two run on into QUEENS. Along the avenues the tall
+-- houses, in the side streets rows of town houses; north of the 110th and of the 96th the plain blocks and towers of the poorer end.
+-- Houses: tools/rooms/parkrow.py, redwater.py, uptown.py; the streets themselves: module Land; everything that comes and goes: module Quarter.
+local Quarter=require(script.Parent:WaitForChild("Quarter"))
+local P=Quarter.plan({DATA=require(script.Parent:WaitForChild("UptownData"))})
+local C,V=CFrame.new,Vector3.new
+local abs,min,max,floor=math.abs,math.min,math.max,math.floor
+P.SIZE={twin={154,104},mans={142,100},slab={122,94},brick={104,90},glass={96,96},deco={132,102},modern={116,84},walk_red={48,48},walk_tan={48,48},walk_dark={48,48},walk_plum={48,48},brown={100,58},block_red={74,54},block_tan={74,54},tower={84,66},town_a={100,52},town_b={100,52}}
+P.LAND={-2936,-1572,2936,300}
+local Y=.16 -- the pavement of the city
+local LINE=28 -- from the middle of a street to the fronts
+-- a front from a to b: as many of the kinds, one after another, as there is room for
+local function front(turn,street,a,b,kinds,gap)
+    local s=(turn==0 or turn==1) and -1 or 1 local list,w={},0 while #list<40 do local k=kinds[#list%#kinds+1] local n=P.SIZE[k][1] if w+n>b-a then break end list[#list+1]=k w+=n+(gap or 4) end if #list>0 then P.row(turn,street+s*LINE,a,b,list) end
+end
+local A1,A2,A3,A4={"deco","brick","slab","mans"},{"twin","modern","brick","deco"},{"glass","mans","slab","brick"},{"slab","deco","modern","twin"}
+-- ---- WEST
+front(3,-2010,-302,-62,A2) front(3,-2010,-670,-358,A1) front(3,-2010,-1300,-726,A4)
+front(1,-2010,-302,-62,A3) front(1,-2010,-670,-358,A2) front(1,-2010,-1152,-726,A1)
+front(3,-2420,-302,-62,A1) front(3,-2420,-670,-358,A4) front(3,-2420,-1152,-726,A2)
+front(1,-2420,-302,-40,{"brick","slab"}) front(1,-2420,-670,-358,A3) front(1,-2420,-1152,-726,A4)
+front(3,-2790,-670,-358,A2) front(3,-2790,-1152,-726,A3)
+front(1,-2790,-670,-358,{"town_a","town_b"},2) front(1,-2790,-1152,-726,{"town_b","town_a"},2)
+local TW,TV={"town_a","brown"},{"town_b","brown"}
+for _,z in ipairs({-330,-698,-1180}) do for _,q in ipairs({{-2284,-2146},{-2652,-2558}}) do if z~=-1180 then front(0,z,q[1],q[2],z==-698 and {"town_b"} or {"town_a"}) end front(2,z,q[1],q[2],z==-330 and {"brown"} or {"town_a"}) end end
+front(0,-698,-1868,-1690,{"town_a","walk_tan"},2) front(2,-698,-1868,-1690,{"town_b","walk_red"},2)
+front(0,-1180,-2394,-2040,{"block_red","block_tan","walk_dark","block_red","walk_plum"},6) front(0,-1180,-2790,-2448,{"walk_red","block_tan","block_red","walk_tan","walk_dark"},6)
+for i,q in ipairs({{-2110,-1360},{-2250,-1420},{-2110,-1500},{-2330,-1510},{-2560,-1370},{-2700,-1420},{-2560,-1510},{-1800,-1400},{-1650,-1420},{-1890,-1500},{-1720,-1520}}) do P.set("tower",q[1],q[2],(i*3)%4) end
+-- ---- EAST
+front(1,1840,-52,240,{"slab","mans"}) front(3,1840,-52,246,A3)
+front(1,1840,-632,-108,A2) front(1,1840,-1087,-688,A1) front(3,1840,-342,-108,A4) front(3,1840,-632,-398,A3) front(3,1840,-1087,-688,A2)
+front(1,2300,-342,-108,A2) front(1,2300,-632,-398,A4) front(1,2300,-1087,-688,A3) front(3,2300,-342,-108,A1) front(3,2300,-632,-398,A2) front(3,2300,-1087,-688,A4)
+front(1,2720,-342,-108,A4) front(1,2720,-632,-398,A3) front(1,2720,-1087,-688,A1) front(3,2720,-632,-108,A1) front(3,2720,-1087,-688,A2)
+for _,q in ipairs({{1974,2166},{2434,2584}}) do front(0,-370,q[1],q[2],{"town_a","walk_tan"},2) front(2,-370,q[1],q[2],{"town_b","walk_red"},2) front(0,-660,q[1],q[2],{"town_b","walk_dark"},2) front(2,-660,q[1],q[2],{"town_a","walk_tan"},2) front(2,-1115,q[1],q[2],{"brown","walk_plum"},2) end
+front(0,-80,2434,2584,{"brown"}) front(0,-80,1974,2166,{"slab"}) front(2,-80,1990,2780,{"modern","slab","brick","deco","modern","glass"},10)
+front(0,-660,1496,1706,{"town_a","town_b"},2) front(2,-660,1600,1706,{"town_b"},2)
+front(0,-1115,1870,2272,{"block_red","walk_plum","block_tan","walk_red","block_red"},8) front(0,-1115,2328,2692,{"block_tan","walk_dark","block_red","walk_tan","block_tan"},8)
+for i,q in ipairs({{1940,-1310},{2080,-1370},{1940,-1450},{2200,-1480},{2230,-1300},{2400,-1360},{2560,-1310},{2420,-1500},{2600,-1470},{2760,-1390},{2790,-1230},{1480,-1330},{1620,-1290},{1480,-1470},{1660,-1440}}) do P.set("tower",q[1],q[2],(i*3)%4) end
+for _,h in ipairs(P.HOUSES) do h.cf=C(0,Y,0)*h.cf end
+-- lawns between the towers, yards behind the rows
+P.LAWNS={{-1866,-1290,-1690,-792},{-1866,-604,-1690,-70},{-2380,-1550,-2040,-1252},{-2784,-1550,-2462,-1252},{-1960,-1550,-1600,-1330},{1880,-1550,2290,-1188},{2312,-1550,2780,-1188},{1400,-1550,1760,-1210},{-2280,-640,-2150,-388},{-2280,-1120,-2150,-756},{-2652,-640,-2560,-388},{-2652,-1120,-2560,-756},{1520,-1060,1700,-746},{1980,-1050,2160,-746},{2440,-1050,2580,-746}}
+function P.deck(emit) -- kinds: Lawn (flat), House
+    for _,q in ipairs(P.LAWNS) do emit("Lawn",C((q[1]+q[3])/2,-.74,(q[2]+q[4])/2),V(q[3]-q[1],2,q[4]-q[2])) end Quarter.solids(P,emit)
+end
+local boxes={} for _,h in ipairs(P.HOUSES) do local s=P.SIZE[h.kind] local a,b=s[1]/2+3,s[2]/2+3 if h.turn%2==1 then a,b=b,a end boxes[#boxes+1]={h.x-a,h.z-b,h.x+a,h.z+b} end P.boxes=boxes
+function P.free(x,z) for _,b in ipairs(boxes) do if x>b[1] and x<b[3] and z>b[2] and z<b[4] then return false end end return true end
+-- c: G,R,Park,Rooms,breathe()
+function P.client(c)
+    local G=c.G return Quarter.client({G=G,R=c.R,Park=c.Park,Rooms=c.Rooms,breathe=c.breathe,P=P,name="NYDUptown",beat=7,look={Lawn=G.winter and {0xD6DEE6,Enum.Material.Snow} or {0x566A34,Enum.Material.Grass}}})
+end
+return P
+]]></ProtectedString>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="NYD_UptownData">
+        <Properties>
+          <string name="Name">UptownData</string>
+          <ProtectedString name="Source"><![CDATA[-- written by tools/rooms/quarter_data.py: boxes, lamps and signs of the houses of module UptownData
+return {
+ twin={model="r153_twin",asset=86567596925095,far=1,solids={{p={0,99,0},s={150,198,100}},{p={0,210,-8},s={120,24,66}},{p={-44,244,2},s={40,92,40}},{p={44,244,2},s={40,92,40}}},live={{p={0,9.4,54},c="ffdca8",r=26,b=1.1},{p={-48,12,56},c="ffdca8",r=30,b=.8},{p={48,12,56},c="ffdca8",r=30,b=.8}}},
+ mans={model="r153_mans",asset=82421976890685,far=2,solids={{p={0,59,0},s={138,118,96}}},live={{p={0,9.4,52},c="ffdca8",r=26,b=1.1},{p={-44.16,12,54},c="ffdca8",r=30,b=.8},{p={44.16,12,54},c="ffdca8",r=30,b=.8}}},
+ slab={model="r153_slab",asset=103934095704640,far=3,solids={{p={0,92,0},s={118,184,90}},{p={0,196.5,-6},s={92,25,64}},{p={8,220.5,-10},s={56,23,42}}},live={{p={0,9.4,49},c="ffdca8",r=26,b=1.1},{p={-37.76,12,51},c="ffdca8",r=30,b=.8},{p={37.76,12,51},c="ffdca8",r=30,b=.8}}},
+ brick={model="r153_brick",asset=73124353129728,far=4,solids={{p={0,82,0},s={100,164,86}}},live={{p={0,9.4,47},c="ffdca8",r=26,b=1.1},{p={-32,12,49},c="ffdca8",r=30,b=.8},{p={32,12,49},c="ffdca8",r=30,b=.8}}},
+ glass={model="r153_glass",asset=130436571912598,far=5,solids={{p={0,125,0},s={92,250,92}},{p={0,340,-6},s={76,180,76}},{p={-6,510,-10},s={56,160,56}}},live={{p={0,9.4,50},c="ffdca8",r=26,b=1.1},{p={-29.44,12,52},c="ffdca8",r=30,b=.8},{p={29.44,12,52},c="ffdca8",r=30,b=.8}}},
+ deco={model="r153_deco",asset=80149617686172,far=6,solids={{p={0,104,0},s={128,208,98}},{p={0,254,-2},s={96,92,72}},{p={0,336,-2},s={62,72,50}}},live={{p={0,9.4,53},c="ffdca8",r=26,b=1.1},{p={-40.96,12,55},c="ffdca8",r=30,b=.8},{p={40.96,12,55},c="ffdca8",r=30,b=.8}}},
+ modern={model="r153_modern",asset=134011848916449,far=7,solids={{p={0,161,0},s={112,322,80}}},live={{p={0,9.4,44},c="ffdca8",r=26,b=1.1},{p={-35.84,12,46},c="ffdca8",r=30,b=.8},{p={35.84,12,46},c="ffdca8",r=30,b=.8}}},
+ walk_red={model="r149_walk_red",asset=87459204207556,far=8,solids={{p={0,30.2,0},s={48,60.4,46}}},live={{p={0,10,29},c="ffd9a0",r=24,b=1}},marks={door={20.1,1,27,0}}},
+ walk_tan={model="r149_walk_tan",asset=126950468418358,far=9,solids={{p={0,30.2,0},s={48,60.4,46}}},live={{p={0,10,29},c="ffd9a0",r=24,b=1}},marks={door={20.1,1,27,0}}},
+ walk_dark={model="r149_walk_dark",asset=81106577522558,far=10,solids={{p={0,35.7,0},s={48,71.4,46}}},live={{p={0,10,29},c="ffd9a0",r=24,b=1}},marks={door={20.1,1,27,0}}},
+ walk_plum={model="r149_walk_plum",asset=109453967034380,far=11,solids={{p={0,30.2,0},s={48,60.4,46}}},live={{p={0,10,29},c="ffd9a0",r=24,b=1}},marks={door={20.1,1,27,0}}},
+ brown={model="r149_brown",asset=71427184343372,far=12,solids={{p={-37.5,22.5,0},s={25,45,42}},{p={-43.9,2.6,27.5},s={7.4,1.2,12.6},r={1,0,0,0,.8698,-.4934,0,.4934,.8698}},{p={-43.9,2.9,21.9},s={6.4,5.9,2}},{p={-12.5,22.5,0},s={25,45,42}},{p={-18.9,2.6,27.5},s={7.4,1.2,12.6},r={1,0,0,0,.8698,-.4934,0,.4934,.8698}},{p={-18.9,2.9,21.9},s={6.4,5.9,2}},{p={12.5,28,0},s={25,56,42}},{p={6.1,2.6,27.5},s={7.4,1.2,12.6},r={1,0,0,0,.8698,-.4934,0,.4934,.8698}},{p={6.1,2.9,21.9},s={6.4,5.9,2}},{p={37.5,22.5,0},s={25,45,42}},{p={31.1,2.6,27.5},s={7.4,1.2,12.6},r={1,0,0,0,.8698,-.4934,0,.4934,.8698}},{p={31.1,2.9,21.9},s={6.4,5.9,2}}},live={{p={0,9,33},c="ffd9a0",r=30,b=1}}},
+ block_red={model="r149_block_red",asset=133559629643840,far=13,solids={{p={0,35.2,0},s={74,70.4,50}}},live={{p={0,11,32},c="ffdca8",r=26,b=1.1}},marks={door={0,1,30,0}}},
+ block_tan={model="r149_block_tan",asset=91383751375863,far=14,solids={{p={0,35.2,0},s={74,70.4,50}}},live={{p={0,11,32},c="ffdca8",r=26,b=1.1}},marks={door={0,1,30,0}}},
+ tower={model="r149_tower",asset=115914536023316,far=15,solids={{p={0,71.5,0},s={84,143,30}},{p={0,71.5,0},s={30,143,66}}},live={{p={0,10,40},c="ffdca8",r=36,b=1.2}},marks={door={0,1,38,0}}},
+ town_a={model="r158_town_a",asset=122964038902655,far=16,solids={{p={-34.6,.6,20.6},s={7.4,1.2,3.6}},{p={-25.4,.6,20.6},s={7.4,1.2,3.6}},{p={5.4,.6,20.6},s={7.4,1.2,3.6}},{p={14.6,.6,20.6},s={7.4,1.2,3.6}},{p={45.4,.6,20.6},s={7.4,1.2,3.6}},{p={0,30.6,-3},s={100,61.2,42}}},live={{p={-34.6,8,21.4},c="ffd9a0",r=24,b=1},{p={5.4,8,21.4},c="ffd9a0",r=24,b=1},{p={45.4,8,21.4},c="ffd9a0",r=24,b=1}}},
+ town_b={model="r158_town_b",asset=138326069577016,far=17,solids={{p={-34.6,.6,20.6},s={7.4,1.2,3.6}},{p={-25.4,.6,20.6},s={7.4,1.2,3.6}},{p={5.4,.6,20.6},s={7.4,1.2,3.6}},{p={14.6,.6,20.6},s={7.4,1.2,3.6}},{p={45.4,.6,20.6},s={7.4,1.2,3.6}},{p={0,30.6,-3},s={100,61.2,42}}},live={{p={-34.6,8,21.4},c="ffd9a0",r=24,b=1},{p={5.4,8,21.4},c="ffd9a0",r=24,b=1},{p={45.4,8,21.4},c="ffd9a0",r=24,b=1}}},
+ museum={model="r158_museum",asset=128029088001398,far=18,solids={{p={0,1.7,53.6},s={92,3.4,19.2}},{p={0,1.45,70.6},s={84,.7,16.6},r={1,0,0,0,.9782,-.2079,0,.2079,.9782}},{p={-45.6,2.7,70},s={7,5.4,15}},{p={45.6,2.7,70},s={7,5.4,15}},{p={-40.6,18,59},s={4.6,29,4.6}},{p={-29,18,59},s={4.6,29,4.6}},{p={-17.4,18,59},s={4.6,29,4.6}},{p={-5.8,18,59},s={4.6,29,4.6}},{p={5.8,18,59},s={4.6,29,4.6}},{p={17.4,18,59},s={4.6,29,4.6}},{p={29,18,59},s={4.6,29,4.6}},{p={40.6,18,59},s={4.6,29,4.6}},{p={-60,23,43},s={104,46,2}},{p={60,23,43},s={104,46,2}},{p={0,33,43},s={16,26,2}},{p={-58.5,23,-61},s={107,46,2}},{p={58.5,23,-61},s={107,46,2}},{p={0,28.5,-61},s={10,35,2}},{p={-111,23,-9},s={2,46,106}},{p={111,23,-9},s={2,46,106}},{p={0,46.5,-9},s={224,1,106}}},live={{p={-26,30,52},c="ffe0b0",r=46,b=1.5},{p={26,30,52},c="ffe0b0",r=46,b=1.5},{p={-52,10,72},c="ffe0b0",r=34,b=1.2},{p={52,10,72},c="ffe0b0",r=34,b=1.2}}},
+ museum_in={model="r158_museum_in",asset=111642040892783,far=19,solids={{p={-35,24.7,-52.5},s={1.6,42.6,15}},{p={-35,24.7,-10.25},s={1.6,42.6,49.5}},{p={-35,24.7,33.75},s={1.6,42.6,16.5}},{p={-35,31.2,20},s={11,29.6,1.6},y=1.5708},{p={-35,30.7,-40},s={10,30.6,1.6},y=1.5708},{p={35,24.7,-22.75},s={1.6,42.6,74.5}},{p={35,24.7,33.75},s={1.6,42.6,16.5}},{p={35,31.2,20},s={11,29.6,1.6},y=1.5708},{p={0,24.7,-15},s={68,42.6,1.6}},{p={-102.75,24.7,-10},s={14.5,42.6,1.6}},{p={-60.25,24.7,-10},s={48.5,42.6,1.6}},{p={-90,30.7,-10},s={11,30.6,1.6}},{p={60.25,24.7,-10},s={48.5,42.6,1.6}},{p={102.75,24.7,-10},s={14.5,42.6,1.6}},{p={90,30.7,-10},s={11,30.6,1.6}},{p={0,1.7,-9},s={220,3.4,105.8}},{p={-24,17.4,-4},s={3.4,28,3.4}},{p={-24,17.4,12},s={3.4,28,3.4}},{p={-24,17.4,28},s={3.4,28,3.4}},{p={24,17.4,-4},s={3.4,28,3.4}},{p={24,17.4,12},s={3.4,28,3.4}},{p={24,17.4,28},s={3.4,28,3.4}},{p={0,4.4,14},s={10,2,10}},{p={-13,5.4,-9},s={13,4,3}},{p={0,5.8,-38},s={4.4,4.8,4.4}},{p={-73,4.4,18},s={14,2.1,4}},{p={-73,4.4,-34},s={14,2.1,4}},{p={73,4.4,18},s={14,2.1,4}},{p={73,4.4,-34},s={14,2.1,4}},{p={52,6.8,2},s={3.2,6.8,3.2}},{p={92,6.8,2},s={3.2,6.8,3.2}},{p={52,6.8,-52},s={3.2,6.8,3.2}},{p={98,6.8,-20},s={3.2,6.8,3.2}},{p={-52,6.8,-52},s={3.2,6.8,3.2}},{p={28,6.8,-22},s={3.2,6.8,3.2}},{p={-28,6.8,-22},s={3.2,6.8,3.2}}},live={{p={0,21.4,16},c="fff0d8",r=44,b=.9},{p={-73,17.4,18},c="fff0d8",r=44,b=.9},{p={73,17.4,18},c="fff0d8",r=44,b=.9},{p={-73,17.4,-34},c="fff0d8",r=44,b=.9},{p={73,17.4,-34},c="fff0d8",r=44,b=.9},{p={0,17.4,-38},c="dfe8ff",r=34,b=1.1}},marks={a={-109.83,12.2,18,1.57},b={-109.83,12.2,-36,1.57},c={0,9.6,-38,0}}},
+ gem={model="r158_gem",asset=119291124418490,far=20,solids={}},
+ far={model="r158_far",asset=108823063367164},
+}
 ]]></ProtectedString>
         </Properties>
       </Item>
@@ -34554,10 +34770,18 @@ end
 R.bounds={west=-4600,east=6900,north=-1570,south=4520}
 R.greens[25]={-2144,4296,-2034,4464} -- R154: BATTERY DRIVE goes past this little park
 -- R154: streets of the island that leave the city: its pavements and kerbs open for them. x0,z0,x1,z1
+for i=#R.walls,1,-1 do local w=R.walls[i] if w[2]<-60 and (w[1]<-1600 or w[1]>1400) then table.remove(R.walls,i) end end -- R158: the lone towers beside the park are gone
 do local Q={{1226,-97.5,2936,-62.5},{-2025,4267.5,-1995,4516},{1825,4267.5,1855,4516},{-2936,602.5,-2766,637.5}}
+    -- R158: the streets beside the park: the rectangle of the asphalt, and where its kerbs end at the great loop. {upright, middle, from, to, kerbs from, kerbs to}
+    local LOOP={["COLUMBUS AVENUE"]={nil,0},["AMSTERDAM AVENUE"]={nil,92},["THIRD AVENUE"]={nil,445},["W 79 STREET"]={nil,-1510},["E 79 STREET"]={1310,nil}} local up={}
+    for _,q in ipairs(Land.STREETS) do local v=q[1]==q[3] local m=v and q[1] or q[2] local a,b=v and math.min(q[2],q[4]) or math.min(q[1],q[3]),v and math.max(q[2],q[4]) or math.max(q[1],q[3]) local box=v and {-1572,445} or {-2936,2936}
+        if q[5]~="NORTHERN BOULEVARD" and q[5]~="96 STREET" and (v and math.abs(m)<2936 or not v and m>-1572 and m<445) and a<box[2] and b>box[1] then local e=LOOP[q[5]] or {} local k0,k1=e[1] and a+46 or a-17,e[2] and b-46 or b+17 a,b=e[1] and a or a-17,e[2] and b or b+17
+            a,b,k0,k1=math.max(a,box[1]),math.min(b,box[2]),math.max(k0,box[1]),math.min(k1,box[2]) up[#up+1]={v,m,k0,k1} Q[#Q+1]=v and {m-17.5,a,m+17.5,b} or {a,m-17.5,b,m+17.5} end end
     R.blocks=Land.minus(R.blocks,Q) local out={}
     for _,k in ipairs(R.kerbs) do local list={{k[1],k[2],math.max(k[3],k[1]+.01),math.max(k[4],k[2]+.01)}} for _,r in ipairs(Land.minus(list,Q)) do local flat=k[4]-k[2]<.02 out[#out+1]={r[1],r[2],flat and r[3] or k[3],flat and k[4] or r[4]} end end
-    for i,q in ipairs(Q) do if i==1 then out[#out+1]={1290,q[2],2786,q[2]} out[#out+1]={1290,q[4],2786,q[4]} elseif i<4 then out[#out+1]={q[1],q[2],q[1],4500} out[#out+1]={q[3],q[2],q[3],4500} end end R.kerbs=out end
+    for i,q in ipairs(Q) do if i==1 then local cuts={} for k=5,#Q do cuts[#cuts+1]=Q[k] end for _,e in ipairs({2,4}) do for _,r in ipairs(Land.minus({{1290,q[e],2786,q[e]+.01}},cuts)) do out[#out+1]={r[1],q[e],r[3],q[e]} end end elseif i<4 then out[#out+1]={q[1],q[2],q[1],4500} out[#out+1]={q[3],q[2],q[3],4500} end end
+    for i,u in ipairs(up) do for _,e in ipairs({-17.5,17.5}) do local l=u[2]+e local cuts={} for k,o in ipairs(Q) do if k~=i+4 then cuts[#cuts+1]={o[1]-(up[k-4] and .5 or 0),o[2]-.5,o[3]+.5,o[4]+.5} end end
+        for _,r in ipairs(Land.minus({u[1] and {l,u[3],l+.01,u[4]} or {u[3],l,u[4],l+.01}},cuts)) do if math.max(r[3]-r[1],r[4]-r[2])>2 then out[#out+1]=u[1] and {l,r[2],l,r[4]} or {r[1],l,r[3],l} end end end end R.kerbs=out end
 -- East River. A single layout feeds both the car index and server Humanoids.
 R.stunt={-4330,2060,-3690,2960} -- R97: the arena of LUNA SHORE
 R.piers={{428,102,38,"YORKVILLE"},{628,124,44,"SUTTON"},{1990,152,52,"MIDTOWN"},{3108,110,40,"MURRAY"},{3945,131,46,"BELLEVUE"}}
@@ -42353,6 +42577,8 @@ function Peds.crowd(G,R,parent)
     for _,q in ipairs({{-3262,1823},{-3354,1823},{-3560,1452},{-3700,1128},{-3860,1497},{-4180,1823}}) do for _,sign in ipairs({-1,1}) do
         local t=C(X+q[1],.36,q[2])*A(0,q[1]*.7,0) local track=path(t*C(0,0,sign*2.3)*A(0,sign==1 and 0 or math.pi,0),0) track.chat=sign track.center=t.Position
     end end
+    for _,q in ipairs(R.land.STREETS) do local v=q[1]==q[3] local m=v and q[1] or q[2] local a,b=v and math.min(q[2],q[4]) or math.min(q[1],q[3]),v and math.max(q[2],q[4]) or math.max(q[1],q[3]) -- R158: the pavements of UPTOWN, QUEENS and RIVERDALE
+        for s=a+70,b-60,131 do for _,side in ipairs({-1,1}) do local x,z=v and m+side*22.5 or s,v and s or m+side*22.5 local city=x&gt;-2936 and x&lt;2936 and z&gt;-1572 path(C(X+x,city and .17 or .41,z)*A(0,v and 0 or math.pi/2,0),124) end end end
     -- lawns behind the buildings (R49): a stroll along each gravel walk
     for i,g in ipairs(R.greens or {}) do
         if R.greenUse(i)=="park" then
@@ -45252,8 +45478,7 @@ function NY.build(G,R,folder,progress)
             end
         end
     end
-    for i=1,18 do tower(rand(1640,2260),rand(-1260,-130),rand(119,163),159,rand(148,477),i) end
-    for i=1,16 do tower(rand(-2280,-1770),rand(-1280,-142),130,157,rand(199,498),i) end
+    for i=1,120 do seed:NextNumber() end -- R158: the lone towers beside the park made room for real streets (module Uptown); what comes after them keeps its numbers
     -- Central Park Tower, cantilever and crown
     tower(-985,253,133,126,1090,3,"parktower")
     storeys(nil,C(X-1015,1090,245),89,100,101,0x647B8B,M.Glass,.14)
@@ -52093,7 +52318,7 @@ for _,a in ipairs(Force.assets) do CAR_ASSETS[#CAR_ASSETS+1]=a end
 CAR_ASSETS[#CAR_ASSETS+1]={"r69_jet",136758512464517}
 for _,a in ipairs(require(store:WaitForChild("Kerb")).ASSETS) do CAR_ASSETS[#CAR_ASSETS+1]=a end -- R126
 for _,a in ipairs(require(store:WaitForChild("Luna")).ASSETS) do CAR_ASSETS[#CAR_ASSETS+1]=a end -- R97
-for _,n in ipairs({"RedwaterData","ParkData","BoroughData"}) do for k,d in pairs(require(store:WaitForChild(n))) do if (d.asset or 0)>0 then CAR_ASSETS[#CAR_ASSETS+1]={d.model,d.asset} end end end -- R149, R153
+for _,n in ipairs({"RedwaterData","ParkData","BoroughData","UptownData"}) do for k,d in pairs(require(store:WaitForChild(n))) do if (d.asset or 0)>0 and not CAR_ASSETS[d.model] then CAR_ASSETS[d.model]=true CAR_ASSETS[#CAR_ASSETS+1]={d.model,d.asset} end end end -- R149, R153, R158: a house used in two quarters is fetched once
 CAR_ASSETS[#CAR_ASSETS+1]={"hills_roads",require(store:WaitForChild("Hills")).ROADS} CAR_ASSETS[#CAR_ASSETS+1]={"house_far",require(store:WaitForChild("Hills")).FAR} CAR_ASSETS[#CAR_ASSETS+1]={"land_mesh",require(store:WaitForChild("Land")).ASSET} -- R107
 for _,a in ipairs(require(store:WaitForChild("Copter")).assets) do CAR_ASSETS[#CAR_ASSETS+1]=a end
 for _,a in ipairs(require(store:WaitForChild("Guns")).ASSETS) do CAR_ASSETS[#CAR_ASSETS+1]=a end
@@ -53117,7 +53342,7 @@ local function hooked(p)
 end
 Players.PlayerAdded:Connect(hooked)
 for _,p in ipairs(Players:GetPlayers()) do task.spawn(hooked,p) end
-Players.PlayerRemoving:Connect(function(p) if Atelier.list then Atelier.list.gone(p) end if Atelier.scrap then Atelier.scrap.gone(p) end if Atelier.spray then Atelier.spray.gone(p) end if Atelier.redwater then Atelier.redwater.gone(p) end if Atelier.season then Atelier.season.gone(p) end if Atelier.gang then Atelier.gang.gone(p) end if Atelier.swat then Atelier.swat.gone(p) end if Atelier.jail then Atelier.jail.gone(p) end if Atelier.coral then Atelier.coral.gone(p) end Atelier.showcaseParking[p]=nil Atelier.showcaseIndex[p]=nil carAt[p]=nil carBearing[p]=nil carStamp[p]=nil seenAt[p]=nil shotAt[p]=nil bustAt[p]=nil collisionAt[p]=nil earnWindow[p]=nil end)
+Players.PlayerRemoving:Connect(function(p) if Atelier.list then Atelier.list.gone(p) end if Atelier.scrap then Atelier.scrap.gone(p) end if Atelier.spray then Atelier.spray.gone(p) end if Atelier.museum then Atelier.museum.gone(p) end if Atelier.redwater then Atelier.redwater.gone(p) end if Atelier.season then Atelier.season.gone(p) end if Atelier.gang then Atelier.gang.gone(p) end if Atelier.swat then Atelier.swat.gone(p) end if Atelier.jail then Atelier.jail.gone(p) end if Atelier.coral then Atelier.coral.gone(p) end Atelier.showcaseParking[p]=nil Atelier.showcaseIndex[p]=nil carAt[p]=nil carBearing[p]=nil carStamp[p]=nil seenAt[p]=nil shotAt[p]=nil bustAt[p]=nil collisionAt[p]=nil earnWindow[p]=nil end)
 local Wanted={}
 -- R80: stars are earned. Deeds are added up; the next star comes when the sum has reached its level AND some time has passed since
 -- the last one. So one killed officer is not a star any more, and five stars are the end of a long fight, not of three shots.
@@ -53927,7 +54152,7 @@ do
         note=function(p,text) footRemote:FireClient(p,"note",text) end}) end)
     if not ok then warn("[NYD] luna: "..tostring(err)) end
     ok,err=pcall(function() require(store:WaitForChild("Land")).raise(R.origin) end) if not ok then warn("[NYD] land: "..tostring(err)) end -- R154
-    ok,err=pcall(function() local Q=require(store:WaitForChild("Quarter")) for n,m in pairs({NYDRiverdaleGround="Riverdale",NYDPortGround="Port",NYDQueensGround="Queens",NYDScrapGround="Scrap"}) do Q.server(require(store:WaitForChild(m)),n,R.origin) end -- R155
+    ok,err=pcall(function() local Q=require(store:WaitForChild("Quarter")) for n,m in pairs({NYDRiverdaleGround="Riverdale",NYDPortGround="Port",NYDQueensGround="Queens",NYDScrapGround="Scrap",NYDUptownGround="Uptown",NYDMuseumGround="Museum"}) do Q.server(require(store:WaitForChild(m)),n,R.origin) end -- R155
         Atelier.list=require(store:WaitForChild("Port")).server({R=R,store=store,motors=require(store:WaitForChild("Motors")),players=function() return Players:GetPlayers() end,rootOf=rootOf,life=function(p) local pr=profile[p] if not pr then return end if type(pr.life)~="table" then pr.life={} end return pr.life end,
             touch=function(p) local pr=profile[p] if pr then pr.rev=(pr.rev or 0)+1 dirty[p]=true end end,earn=function(p,sum,why) return Economy.add(p,sum,why) end,stars=stars,setStars=setStars,carAt=carAt,give=function(p,id,pos,yaw) return Atelier.estate and Atelier.estate.give(p,id,pos,yaw) end,
             leave=function(p,cf) return Atelier.estate.leaveAt(p,cf) end,guard=function(o) return Atelier.guards.group(o) end,unguard=function(g) Atelier.guards.remove(g) end,alarm=function(g,p) Atelier.guards.alarm(g,p,20) end,
@@ -53941,6 +54166,8 @@ do
     ok,err=pcall(function() Atelier.spray=require(store:WaitForChild("Spray")).server({R=R,store=store,players=function() return Players:GetPlayers() end,rootOf=rootOf,life=function(p) local pr=profile[p] if not pr then return end if type(pr.life)~="table" then pr.life={} end return pr.life end, -- R157
         touch=function(p) local pr=profile[p] if pr then pr.rev=(pr.rev or 0)+1 dirty[p]=true end end,earn=function(p,sum,why) return Economy.add(p,sum,why) end,stars=stars,setStars=setStars,officer=function(p) return Atelier.swat~=nil and Atelier.swat.on[p]~=nil end,
         busy=function(p) return Atelier.ten~=nil and Atelier.ten.duel[p]~=nil or p:GetAttribute("Jail")~=nil and p:GetAttribute("Jail")~=false end,event=function(p,kind) if Atelier.count then Atelier.count(p,kind) end if Atelier.career then pcall(Atelier.career.event,p,kind) end end,note=function(p,text) footRemote:FireClient(p,"note",text) end}) end) if not ok then warn("[NYD] graffiti: "..tostring(err)) end
+    ok,err=pcall(function() Atelier.museum=require(store:WaitForChild("Museum")).server({R=R,store=store,players=function() return Players:GetPlayers() end,rootOf=rootOf,carAt=carAt,earn=function(p,sum,why) return Economy.add(p,sum,why) end,stars=stars,setStars=setStars, -- R158
+        officer=function(p) return Atelier.swat~=nil and Atelier.swat.on[p]~=nil end,busy=function(p) return Atelier.ten~=nil and Atelier.ten.duel[p]~=nil or p:GetAttribute("Jail")~=nil and p:GetAttribute("Jail")~=false end,event=function(p,kind) if Atelier.count then Atelier.count(p,kind) end if Atelier.career then pcall(Atelier.career.event,p,kind) end end,note=function(p,text) footRemote:FireClient(p,"note",text) end}) end) if not ok then warn("[NYD] museum: "..tostring(err)) end
     ok,err=pcall(function() require(store:WaitForChild("Quarter")).server(require(store:WaitForChild("Parkside")),"NYDParksideGround",R.origin) end) if not ok then warn("[NYD] park side: "..tostring(err)) end -- R153
     ok,err=pcall(function() Atelier.redwater=require(store:WaitForChild("Redwater")).server({R=R,store=store,players=function() return Players:GetPlayers() end,rootOf=rootOf,profile=profile,carAt=carAt, -- R149
         touch=function(p) local pr=profile[p] if pr then pr.rev=(pr.rev or 0)+1 dirty[p]=true end end,earn=function(p,sum,why) return Economy.add(p,sum,why) end,note=function(p,t) footRemote:FireClient(p,"note",t) end}) end)
@@ -55558,7 +55785,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-18) versionTag.TextSize=9 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R157" versionTag.Parent=hud
+versionTag.Text="NYD R158" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -56351,7 +56578,7 @@ function G.around(walker,delta,up)
     if G.parkside then G.safe("parkside",G.parkside.tick,camera.CFrame.Position) end
     if G.coral then G.safe("coral",G.coral.tick,camera.CFrame.Position,math.min(delta,.1)) end
     if G.landView then G.safe("land",G.landView.tick,camera.CFrame.Position) end
-    if G.riverdale then G.safe("riverdale",function(e,d) G.riverdale.tick(e) G.riverdale.swing(d) end,camera.CFrame.Position,math.min(delta,.1)) end if G.queens then G.safe("queens",G.queens.tick,camera.CFrame.Position) end if G.scrap then G.safe("scrapyard",G.scrap.step,camera.CFrame.Position,math.min(delta,.1)) end if G.spray then G.safe("graffiti",G.spray.step,camera.CFrame.Position) end if G.port then G.safe("port",G.port.step,camera.CFrame.Position,math.min(delta,.1)) end
+    if G.riverdale then G.safe("riverdale",function(e,d) G.riverdale.tick(e) G.riverdale.swing(d) end,camera.CFrame.Position,math.min(delta,.1)) end if G.queens then G.safe("queens",G.queens.tick,camera.CFrame.Position) end if G.scrap then G.safe("scrapyard",G.scrap.step,camera.CFrame.Position,math.min(delta,.1)) end if G.spray then G.safe("graffiti",G.spray.step,camera.CFrame.Position) end if G.uptown then G.safe("uptown",G.uptown.tick,camera.CFrame.Position) end if G.museum then G.safe("museum",G.museum.step,camera.CFrame.Position) end if G.port then G.safe("port",G.port.step,camera.CFrame.Position,math.min(delta,.1)) end
     if G.hills then G.safe("hills",G.hills.tick,camera.CFrame.Position,math.min(delta,.1),Vector3.new(walker.x,walker.y or 0,walker.z)) end
     if up then
         if G.liberty and walker.x>R.origin+1700 then G.safe("airport gates",G.liberty.tick,walker.x-R.origin,walker.z,math.min(delta,.1)) end
@@ -56803,7 +57030,7 @@ do local ok,res=pcall(function() return module("Garage").client({G=G,R=R,player=
 do local ok,res=pcall(function() return module("Burglar").client({Atlas=module("Atlas"),G=G,R=R,player=player,street=street,Park=module("LunaPark"),Rooms=module("Rooms"),Peds=module("Peds"),store=root,input=input,say=function(a,b,s,k) if street.on then arms.say(a,b,s,k) else ui:message(b and a.."  •  "..b or a,s or 3,now) end end,chime=function() mix:chime() end,go=function(q) if G.life then pcall(G.life.go,q,q~=nil) end end,
     carPos=function() if player:GetAttribute("NoCar") then return nil end return Vector3.new(v.x,v.y or 0,v.z),v.yaw end,fences=(function() local t={} for _,s in ipairs(module("Life").spots(R)) do if s.kind=="fence" then t[#t+1]=s.p end end return t end)()}) end) if ok then G.burglar=res else warn("[NYD] burglar: "..tostring(res)) end end -- R108
 do local ok,res=pcall(function() local kit={G=G,R=R,Park=module("LunaPark"),Rooms=module("Rooms"),breathe=function() task.wait() end} G.riverdale=module("Riverdale").client(kit) kit.player,kit.street,kit.store,kit.Motors,kit.palette,kit.estate=player,street,root,Motors,palette,G.riverdale
-    kit.say=function(a,b,s,k) if street.on then arms.say(a,b,s,k) else ui:message(b and a.."  •  "..b or a,s or 3,now) end end kit.chime=function() mix:chime() end kit.go=function(q) if G.life then pcall(G.life.go,q,q~=nil) end end kit.oneShot=function(...) if street.oneShot then street.oneShot(...) end end G.queens=module("Queens").client(kit) G.scrap=module("Scrap").client(kit) G.spray=module("Spray").client(kit) return module("Port").client(kit) end) if ok then G.port=res else warn("[NYD] port: "..tostring(res)) end end -- R155
+    kit.say=function(a,b,s,k) if street.on then arms.say(a,b,s,k) else ui:message(b and a.."  •  "..b or a,s or 3,now) end end kit.chime=function() mix:chime() end kit.go=function(q) if G.life then pcall(G.life.go,q,q~=nil) end end kit.oneShot=function(...) if street.oneShot then street.oneShot(...) end end G.queens=module("Queens").client(kit) G.scrap=module("Scrap").client(kit) G.spray=module("Spray").client(kit) kit.sound=sound G.uptown=module("Uptown").client(kit) G.museum=module("Museum").client(kit) return module("Port").client(kit) end) if ok then G.port=res else warn("[NYD] port: "..tostring(res)) end end -- R155
 -- R138: THE TEN (the thread of the whole game) and the cash machines
 do local ok,res=pcall(function() return module("Pay").client({player=player,store=root,chime=function() mix:chime() end,say=function(a,b,s) if street.on then arms.say(a,b,s) else ui:message(b and a.."  •  "..b or a,s or 4,os.clock()) end end}) end) if ok then G.pay=res else warn("[NYD] pay: "..tostring(res)) end end
 do local ok,res=pcall(function() return module("Atm").client({G=G,R=R,store=root,player=player,sound=function(at,how) mix.crash(how=="ram" and "h" or "l",.8,1.05,at) mix.crash("d",.5,1.1,at) end}) end) if ok then G.atm=res else warn("[NYD] cash machines: "..tostring(res)) end end
@@ -57092,6 +57319,12 @@ print("[NYD] Ready",#R.edges,"road segments",#Motors,"cars")
       </Item>
     </Item>
   </Item>
+
+
+
+
+
+
 
 
 

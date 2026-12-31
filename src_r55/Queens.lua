@@ -26,7 +26,7 @@ local F1,F2,F3={"fam_a","fam_b","fam_c","fam_b"},{"fam_c","fam_a","garden","fam_
 local N,Q,U=-80,-880,-1800
 front(0,N,3400,4262,{"deli","fam_a","fam_b","garden","fam_c","fam_a","fam_b","garden","fam_c"}) front(0,N,4338,5202,{"deli","fam_c","garden","fam_a","fam_b","fam_c","garden","fam_a"})
 front(2,N,3010,3330,F1) front(2,N,3396,4262,{"fam_b","fam_a","fam_c","auto","fam_a","fam_b"},14) front(2,N,4338,5202,{"fam_c","fam_b","garden","fam_a","fam_c","fam_b","fam_a"},14)
-front(1,3360,-1738,-944,F2) front(1,3360,-816,-150,F1,13)
+front(1,3360,-1738,-1152,F2) front(1,3360,-1078,-944,{"fam_b","fam_a"}) front(1,3360,-816,-697,{"fam_a","fam_c"},13) front(1,3360,-623,-150,F1,13) -- R158: E 79 and E 96 STREET come in here
 front(2,Q,3470,4190,{"deli","fam_a","fam_c","fam_b","garden","fam_a"}) front(2,Q,4410,5130,{"fam_b","garden","fam_c","fam_a","deli"})
 -- R157: the blocks inside. Along the avenues terraces of five houses stand back to back with their yards between them; the avenues that cross leave gaps
 P.IN={{-280,3360,5240},{-470,3360,4300},{-660,3360,5240},{-1115,3360,5240},{-1320,3360,5240},{-1525,3360,5240}}

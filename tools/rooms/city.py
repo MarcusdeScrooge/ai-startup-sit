@@ -3,7 +3,7 @@ python3 city.py out.jpg "eye x,y,z" "to x,y,z" fov plan.json [plan.json ...]"""
 import sys,json,math,os,struct,io; A=sys.argv[1:]; sys.argv=['x']; sys.path[:0]=['/home/claude/rooms']
 import numpy as np,cv2
 from room import L_,c32,F32,unit
-D='/home/claude/rooms/out/'; COL=dict(Walk='9a958c',Belt='5c6b36',End='8d8579',Road='45474b',Lawn='66763f',Yard='66655f',Sand='cdb98c',Dock='77746e',Land='66763f',Water='38586a',Plaza='8c5d4a',Wood='8f6b47',Rail='8d8579',Dirt='7a6a50',Quay='8a857a',Path='9a948a',Court='4f6e62',Alley='55575a',Lot='6a6d70')
+D='/home/claude/rooms/out/'; COL=dict(Walk='9a958c',Belt='5c6b36',End='8d8579',Road='45474b',Lawn='66763f',Yard='66655f',Sand='cdb98c',Dock='77746e',Land='66763f',Water='38586a',Plaza='8b8882',Wood='8f6b47',Rail='8d8579',Dirt='7a6a50',Quay='8a857a',Path='9a948a',Court='4f6e62',Alley='55575a',Lot='6a6d70',Asph='45474b')
 def glb(path):
     b=open(path,'rb').read(); n=struct.unpack('<I',b[12:16])[0]; j=json.loads(b[20:20+n]); bn=b[28+n:]; out=[]
     def acc(i): a=j['accessors'][i]; v=j['bufferViews'][a['bufferView']]; o=v.get('byteOffset',0)+a.get('byteOffset',0); t={5123:np.uint16,5125:np.uint32,5126:np.float32,5121:np.uint8}[a['componentType']]; k={'SCALAR':1,'VEC2':2,'VEC3':3,'VEC4':4}[a['type']]; return np.frombuffer(bn,t,a['count']*k,o).reshape(a['count'],k)

@@ -983,6 +983,8 @@ function Peds.crowd(G,R,parent)
     for _,q in ipairs({{-3262,1823},{-3354,1823},{-3560,1452},{-3700,1128},{-3860,1497},{-4180,1823}}) do for _,sign in ipairs({-1,1}) do
         local t=C(X+q[1],.36,q[2])*A(0,q[1]*.7,0) local track=path(t*C(0,0,sign*2.3)*A(0,sign==1 and 0 or math.pi,0),0) track.chat=sign track.center=t.Position
     end end
+    for _,q in ipairs(R.land.STREETS) do local v=q[1]==q[3] local m=v and q[1] or q[2] local a,b=v and math.min(q[2],q[4]) or math.min(q[1],q[3]),v and math.max(q[2],q[4]) or math.max(q[1],q[3]) -- R158: the pavements of UPTOWN, QUEENS and RIVERDALE
+        for s=a+70,b-60,131 do for _,side in ipairs({-1,1}) do local x,z=v and m+side*22.5 or s,v and s or m+side*22.5 local city=x>-2936 and x<2936 and z>-1572 path(C(X+x,city and .17 or .41,z)*A(0,v and 0 or math.pi/2,0),124) end end end
     -- lawns behind the buildings (R49): a stroll along each gravel walk
     for i,g in ipairs(R.greens or {}) do
         if R.greenUse(i)=="park" then

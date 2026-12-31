@@ -255,10 +255,18 @@ end
 R.bounds={west=-4600,east=6900,north=-1570,south=4520}
 R.greens[25]={-2144,4296,-2034,4464} -- R154: BATTERY DRIVE goes past this little park
 -- R154: streets of the island that leave the city: its pavements and kerbs open for them. x0,z0,x1,z1
+for i=#R.walls,1,-1 do local w=R.walls[i] if w[2]<-60 and (w[1]<-1600 or w[1]>1400) then table.remove(R.walls,i) end end -- R158: the lone towers beside the park are gone
 do local Q={{1226,-97.5,2936,-62.5},{-2025,4267.5,-1995,4516},{1825,4267.5,1855,4516},{-2936,602.5,-2766,637.5}}
+    -- R158: the streets beside the park: the rectangle of the asphalt, and where its kerbs end at the great loop. {upright, middle, from, to, kerbs from, kerbs to}
+    local LOOP={["COLUMBUS AVENUE"]={nil,0},["AMSTERDAM AVENUE"]={nil,92},["THIRD AVENUE"]={nil,445},["W 79 STREET"]={nil,-1510},["E 79 STREET"]={1310,nil}} local up={}
+    for _,q in ipairs(Land.STREETS) do local v=q[1]==q[3] local m=v and q[1] or q[2] local a,b=v and math.min(q[2],q[4]) or math.min(q[1],q[3]),v and math.max(q[2],q[4]) or math.max(q[1],q[3]) local box=v and {-1572,445} or {-2936,2936}
+        if q[5]~="NORTHERN BOULEVARD" and q[5]~="96 STREET" and (v and math.abs(m)<2936 or not v and m>-1572 and m<445) and a<box[2] and b>box[1] then local e=LOOP[q[5]] or {} local k0,k1=e[1] and a+46 or a-17,e[2] and b-46 or b+17 a,b=e[1] and a or a-17,e[2] and b or b+17
+            a,b,k0,k1=math.max(a,box[1]),math.min(b,box[2]),math.max(k0,box[1]),math.min(k1,box[2]) up[#up+1]={v,m,k0,k1} Q[#Q+1]=v and {m-17.5,a,m+17.5,b} or {a,m-17.5,b,m+17.5} end end
     R.blocks=Land.minus(R.blocks,Q) local out={}
     for _,k in ipairs(R.kerbs) do local list={{k[1],k[2],math.max(k[3],k[1]+.01),math.max(k[4],k[2]+.01)}} for _,r in ipairs(Land.minus(list,Q)) do local flat=k[4]-k[2]<.02 out[#out+1]={r[1],r[2],flat and r[3] or k[3],flat and k[4] or r[4]} end end
-    for i,q in ipairs(Q) do if i==1 then out[#out+1]={1290,q[2],2786,q[2]} out[#out+1]={1290,q[4],2786,q[4]} elseif i<4 then out[#out+1]={q[1],q[2],q[1],4500} out[#out+1]={q[3],q[2],q[3],4500} end end R.kerbs=out end
+    for i,q in ipairs(Q) do if i==1 then local cuts={} for k=5,#Q do cuts[#cuts+1]=Q[k] end for _,e in ipairs({2,4}) do for _,r in ipairs(Land.minus({{1290,q[e],2786,q[e]+.01}},cuts)) do out[#out+1]={r[1],q[e],r[3],q[e]} end end elseif i<4 then out[#out+1]={q[1],q[2],q[1],4500} out[#out+1]={q[3],q[2],q[3],4500} end end
+    for i,u in ipairs(up) do for _,e in ipairs({-17.5,17.5}) do local l=u[2]+e local cuts={} for k,o in ipairs(Q) do if k~=i+4 then cuts[#cuts+1]={o[1]-(up[k-4] and .5 or 0),o[2]-.5,o[3]+.5,o[4]+.5} end end
+        for _,r in ipairs(Land.minus({u[1] and {l,u[3],l+.01,u[4]} or {u[3],l,u[4],l+.01}},cuts)) do if math.max(r[3]-r[1],r[4]-r[2])>2 then out[#out+1]=u[1] and {l,r[2],l,r[4]} or {r[1],l,r[3],l} end end end end R.kerbs=out end
 -- East River. A single layout feeds both the car index and server Humanoids.
 R.stunt={-4330,2060,-3690,2960} -- R97: the arena of LUNA SHORE
 R.piers={{428,102,38,"YORKVILLE"},{628,124,44,"SUTTON"},{1990,152,52,"MIDTOWN"},{3108,110,40,"MURRAY"},{3945,131,46,"BELLEVUE"}}

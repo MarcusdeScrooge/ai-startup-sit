@@ -255,9 +255,11 @@ function Phone.client(c)
     end
     -- R151: what has come to the city since somebody was here last. Read once, and the mark goes
     function K.unreadNews() return st~=nil and st.welcome~="pending" and Career.level(st.xp or 0)>1 and (tonumber(st.news) or 0)<Career.NEWS end
-    local function show(id) return function() K.close() local L=G.life local s=L and L.byId and L.byId[id] local who=id=="plates" and G.plates or id=="list" and G.port or id=="scrap" and G.scrap or id=="spray" and G.spray if who then local out={} who.pins(out) local q=out[1] s=q and {kind="story",icon="◆",name=q.name or "НОМЕРА",p=Vector3.new(q.x,0,q.z)} end if s then L.go(s,true) tell({kind="feed",title=s.name,text="отмечено на карте"}) end end end
+    local function show(id) return function() K.close() local L=G.life local s=L and L.byId and L.byId[id] local who=id=="plates" and G.plates or id=="list" and G.port or id=="scrap" and G.scrap or id=="spray" and G.spray or id=="museum" and G.museum if who then local out={} who.pins(out) local q=out[1] s=q and {kind="story",icon="◆",name=q.name or "НОМЕРА",p=Vector3.new(q.x,0,q.z)} end if s then L.go(s,true) tell({kind="feed",title=s.name,text="отмечено на карте"}) end end end
     local function people(key) return function() page="people" sub.people=key draw() end end
     local NEWS={
+        {"МУЗЕЙ И ЛУЧИ","UPTOWN MUSEUM стоит на Пятой авеню напротив парка, вход свободный. В западных залах горят лучи: пройдите между ними, снимите картины или возьмите камень и отвезите коллекционеру в RIVERDALE без хвоста.",0xFFC24A,"НА КАРТУ",show("museum")},
+        {"КВАРТАЛЫ У ПАРКА","По обе стороны Центрального парка новые улицы с высотками и особняками. По ним можно доехать прямо до RIVERDALE и QUEENS.",0x9BE36C},
         {"ГРАФФИТИ В REDWATER","Двенадцать больших стен. Встаньте у стены и рисуйте: работу увидят все, а каждая ваша стена платит раз в минуту. Соберите все двенадцать, и вы король района. На станции можно раскрасить и вагон, пока поезд стоит.",0xFF72B4,"НА КАРТУ",show("spray")},
         {"QUEENS ЗАСТРОЕН","Внутри кварталов шесть новых улиц: ряды кирпичных домов, дворы, гаражи, школа и парк.",0x9BE36C},
         {"QUEENS И ПРЕСС","Рабочий район на востоке острова. На свалке WILLETS POINT угнанную машину можно сдать под пресс: две звезды долой, деньги за металл и детали. Из деталей там же собирают старую машину, и она ваша.",0xFF8E62,"НА КАРТУ",show("scrap")},

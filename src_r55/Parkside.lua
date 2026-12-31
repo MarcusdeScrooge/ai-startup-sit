@@ -10,8 +10,8 @@ P.SIZE={twin={154,104},mans={142,100},slab={122,94},brick={104,90},glass={96,96}
 P.LAND={-1700,-1700,1600,-100}
 local Y=.16 -- the pavement of the city
 -- Central Park West: fronts to the east; Fifth Avenue: to the west; Central Park North: to the south
-P.row(1,-1574,-1288,-720,{"twin","slab","brick","mans"}) P.row(1,-1574,-676,-112,{"deco","slab","twin","brick"})
-P.row(3,1374,-1186,-640,{"mans","slab","glass","deco"}) P.row(3,1374,-600,-128,{"twin","brick","slab"})
+P.row(1,-1574,-1288,-730,{"twin","slab","brick","mans"}) P.row(1,-1574,-666,-112,{"deco","slab","twin","brick"}) -- R158: W 79 and E 79 STREET go through
+P.row(3,1374,-1186,-692,{"mans","slab","glass","deco"}) P.row(3,1374,-290,-128,{"twin"}) -- between them the museum (module Museum)
 P.row(0,-1438,-1478,-692,{"slab","twin","brick","deco","modern","slab"}) P.row(0,-1438,-588,848,{"mans","glass","slab","brick","twin","deco","modern","slab","mans","glass","brick"}) P.row(0,-1438,952,1312,{"twin","slab"})
 for _,h in ipairs(P.HOUSES) do h.cf=C(0,Y,0)*h.cf end
 -- the viaduct
