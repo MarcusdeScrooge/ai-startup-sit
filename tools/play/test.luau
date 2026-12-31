@@ -10052,6 +10052,16 @@ local flat=0
     report("ORDERS151 sold",K.notice,pr.cash-c0,"rest",pr.life.orders[1].t-os.time()) ok(pr.cash-c0==pay and not pr.owned.ironvale and pr.life.orders[1].s~=seed and pr.life.orders[1].t>os.time()+800,"not sold") shot("phone_after") ok(not M_.call(me,"order",seed,"asti").ok,"twice") K.close()
     pr.cash,pr.owned,pr.life=cash0,owned0,life0 H.economy.add(me,0,"test") live_(.4) _G.DUMP=table.concat(pics,"\n") report(#bad==0 and "ORDERS151 PASS" or "ORDERS151 FAIL "..table.concat(bad," | "):sub(1,900))
   end)
+  guard("news152",function() -- R152: the page of news: told once, read once, every button leads somewhere, three sizes
+    local bad={} local function ok(c_,w) if not c_ then bad[#bad+1]=w end return c_ end local shot,pics=shooter() local P=G.career local pr=H.profile[me] local s=pr.life.career ok(s~=nil,"no book") local xp0,news0,wel=s.xp,s.news,s.welcome s.xp=5000 s.news=0 s.welcome="free" for _,k in ipairs({"InApartment","InParking","InStore"}) do player:SetAttribute(k,nil) end
+    onFoot(Vector3.new(R.origin-640,3.2,1500)) player:SetAttribute("OnFoot",true) H.economy.add(me,0,"test") remote("Career"):FireServer("hello") live_(2.5) report("NEWS152 state",P.state and P.state.news,P.state and P.state.welcome,P.state and P.state.xp,"unread",P.unreadNews and P.unreadNews())
+    if P.state then P.state.xp=5000 P.state.news=0 P.state.welcome="free" end ok(P.unreadNews(),"nothing unread")
+    for _,q in ipairs({{"phone",844,390},{"land",1180,820},{"port",390,844}}) do VIEW=Vector2.new(q[2],q[3]) live_(.3) if P.isOpen() then P.close() end P.state.news=0 P.open() live_(.6) local v_=P.test.view().root local n=0 for i=1,#P.NEWS do if v_:FindFirstChild("News_"..i,true) then n+=1 end end ok(n==#P.NEWS,q[1].." cards "..n) shot(q[1].."_news")
+      local list=v_:FindFirstChild("TodayNews",true) ok(list and list.CanvasSize.Y.Offset>100,"no list") for _,o in ipairs(list:GetDescendants()) do if o:IsA("TextLabel") and not o.TextFits and o.TextTruncate==Enum.TextTruncate.None then ok(false,q[1]..": does not fit: "..o.Text:sub(1,30)) end end ok(not P.unreadNews(),"still unread") P.close() live_(.1) end VIEW=Vector2.new(844,390)
+    live_(.6) report("NEWS152 saved",s.news) P.open() live_(.3) ok(P.test.view().root:FindFirstChild("TodayNews",true)==nil,"shown again") P.close() live_(.2)
+    for i,q in ipairs(P.NEWS) do if q[5] then P.open("today") live_(.2) G.life.nav=nil q[5]() live_(.4) local open_=P.isOpen() local m=G.market and G.market.on report("NEWS152 button",i,q[1],"map",G.life.nav and G.life.nav.name,"phone",open_,"site",m) ok(G.life.nav or open_ or m,"leads nowhere: "..q[1]) if m then G.market.close() end if P.isOpen() then P.close() end live_(.1) end end G.life.go(nil)
+    s.xp,s.news,s.welcome=xp0,news0,wel player:SetAttribute("OnFoot",false) frames(3) _G.DUMP=table.concat(pics,"\n") report(#bad==0 and "NEWS152 PASS" or "NEWS152 FAIL "..table.concat(bad," | "):sub(1,900))
+  end)
   guard("red149",function() -- R149: REDWATER: ground, houses, streets, trains, ball, pictures of what is near
     local bad={} local function ok(c,w) if not c then bad[#bad+1]=w end end local X=R.origin local V=Vector3.new local Red=module("Redwater") local K=G.red ok(K~=nil,"no view") flow.enabled=false player:SetAttribute("Wanted",0)
     local S=H.redwater ok(S~=nil,"no server") report("RED149 houses",#Red.HOUSES,"spans",#Red.SPANS,"server parts",S and #S.ground:GetChildren(),"round",Red.ROUND)
@@ -10207,7 +10217,7 @@ local flat=0
     local function sync() ctl.poke(me,true) task.wait(.2) end
     local function openToday(default)
       if K.isOpen() then K.close() end if L.isOpen() then L.close() end
-      if default then K.open() else K.open("today") end task.wait(.12)
+      K.open("today") -- R139: without a page the phone opens at THE TEN task.wait(.12)
       return assert(K.test.view() and K.test.view().box,"actual Today phone did not open")
     end
     local function root() return assert(K.test.view() and K.test.view().box) end
@@ -10226,7 +10236,7 @@ local flat=0
     local function same(t,u) for k,v in pairs(t) do assert(u[k]==v,"state changed "..tostring(k)) end for k,v in pairs(u) do assert(t[k]==v,"state added "..tostring(k)) end end
     local function hasText(f,msg) for _,v in ipairs(f:GetDescendants()) do if v:IsA("TextLabel") and v.Text==msg then return true end end return false end
     local shot,pics=shooter()
-    sync() K.unread=2
+    H.profile[me].life.career.news=1e6 sync() K.state.news=1e6 K.unread=2 -- R152: the news has been read
     for _,q in ipairs({{"phone",Vector2.new(844,390)},{"tablet",Vector2.new(1180,820)},{"portrait",Vector2.new(390,844)}}) do
       VIEW=q[2] frames(4) local r=openToday(true)
       -- Returning player, even with unread correspondence, sees ways to play first.
@@ -10290,6 +10300,7 @@ local flat=0
     s.welcome="pending" s.skip=true sync() r=openToday(true) assert(r:FindFirstChild("Welcome_free",true) and not r:FindFirstChild("TodayEarn_crime",true),"pending first-session choice overwritten") K.close()
     player:SetAttribute("OnFoot",true) player:SetAttribute("InApartment","studio") player:SetAttribute("NoCar",true) player:SetAttribute("InParking",false)
     s.welcome="story" s.step=4 s.skip=nil sync() r=openToday(true)
+    K.close() K.open("stories") task.wait(.12) r=root() -- R139: THE TEN comes first
     assert(not r:FindFirstChild("TodayEarn_crime",true) and hasText(r,"ПЕРВЫЕ СУТКИ   4 / "..#C.first.steps),"explicit active story no longer opens guide") K.close()
     s.welcome=nil s.step=#C.first.steps+1 s.skip=true s.finds,s.been=oldFinds,oldBeen pr.daily=oldDaily
     L.mapFilter=oldFilter L.job,L.jobNav=oldJob,oldJobNav L.go(oldNav,oldManual)

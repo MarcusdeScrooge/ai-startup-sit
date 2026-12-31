@@ -355,6 +355,7 @@ function Life.client(c)
             orders=function() local t={} for _,i in ipairs(L.orders()) do t[#t+1]=(Motors[i].title or "").." "..(Motors[i].series or "") end return t end})
     end
     function L.filterMap(key) if map then map.filter(key) end end
+    L.byId=byId
     function L.mapObject() return map end
     function L.orders()
         local out={}

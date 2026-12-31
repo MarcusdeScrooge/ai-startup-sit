@@ -300,6 +300,7 @@ local DEED={
 local TOUR={ -- three places a day
     {"times","terminal","river"},{"broadway","park","port"},{"rink","empire","hudson"},{"cathedral","spire","bellevue"},{"bryant","p432","murray"},{"south","third","s34"},{"stage","madison","tanks"},
 }
+Career.NEWS=151 -- the last number of the page «НОВОЕ» in the phone (Phone.lua); whoever has not read it is told once
 Career.ALL={cash=2500,xp=250,step=250,week=10000}
 local placeBy={} for i,p in ipairs(Career.places) do placeBy[p[1]]=i end
 Career.placeBy=placeBy
@@ -515,6 +516,7 @@ function Career.server(c)
         s.skip=s.skip==true or nil
         if s.welcome~="pending" and s.welcome~="free" and s.welcome~="story" then s.welcome=nil end
         if s.welcome=="pending" then s.skip=true end -- even ignoring the invitation leaves the whole city open
+        s.news=math.floor(num(s.news,0,1e6,0))
         for _,k in ipairs({"log","finds","cards","side","seen","titles","fade","been","stats"}) do s[k]=tab(s[k]) end
         -- Legacy saves need no migration; bound the new journal to its six known keys.
         local old=tab(s.frames) local seen,today=tab(old.seen),tab(old.today) local day=Career.day()
@@ -974,6 +976,7 @@ function Career.server(c)
         elseif id==false then s.title=nil end
         badge(p) hold(p)
     end
+    function ops.news(p,s) if s.news<Career.NEWS then s.news=Career.NEWS hold(p) end end
     function ops.welcome(p,s,q,mode)
         local pr=c.profile[p]
         if not pr or pr.readOnly or p:GetAttribute("WalletTemporary") or s.welcome~="pending" or s.run or (mode~="free" and mode~="story") then return end

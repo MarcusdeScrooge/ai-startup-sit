@@ -457,6 +457,7 @@ function Life.client(c)
             orders=function() local t={} for _,i in ipairs(L.orders()) do t[#t+1]=(Motors[i].title or "").." "..(Motors[i].series or "") end return t end})
     end
     function L.filterMap(key) if map then map.filter(key) end end
+    L.byId=byId
     function L.mapObject() return map end
     function L.orders()
         local out={}
@@ -7877,6 +7878,7 @@ local DEED={
 local TOUR={ -- three places a day
     {"times","terminal","river"},{"broadway","park","port"},{"rink","empire","hudson"},{"cathedral","spire","bellevue"},{"bryant","p432","murray"},{"south","third","s34"},{"stage","madison","tanks"},
 }
+Career.NEWS=151 -- the last number of the page «НОВОЕ» in the phone (Phone.lua); whoever has not read it is told once
 Career.ALL={cash=2500,xp=250,step=250,week=10000}
 local placeBy={} for i,p in ipairs(Career.places) do placeBy[p[1]]=i end
 Career.placeBy=placeBy
@@ -8092,6 +8094,7 @@ function Career.server(c)
         s.skip=s.skip==true or nil
         if s.welcome~="pending" and s.welcome~="free" and s.welcome~="story" then s.welcome=nil end
         if s.welcome=="pending" then s.skip=true end -- even ignoring the invitation leaves the whole city open
+        s.news=math.floor(num(s.news,0,1e6,0))
         for _,k in ipairs({"log","finds","cards","side","seen","titles","fade","been","stats"}) do s[k]=tab(s[k]) end
         -- Legacy saves need no migration; bound the new journal to its six known keys.
         local old=tab(s.frames) local seen,today=tab(old.seen),tab(old.today) local day=Career.day()
@@ -8551,6 +8554,7 @@ function Career.server(c)
         elseif id==false then s.title=nil end
         badge(p) hold(p)
     end
+    function ops.news(p,s) if s.news<Career.NEWS then s.news=Career.NEWS hold(p) end end
     function ops.welcome(p,s,q,mode)
         local pr=c.profile[p]
         if not pr or pr.readOnly or p:GetAttribute("WalletTemporary") or s.welcome~="pending" or s.run or (mode~="free" and mode~="story") then return end
@@ -10938,8 +10942,24 @@ function Phone.client(c)
     end
     function K.openWish() if view then page="wish" draw() end end
     function K.todayTab(key)
-        if view and page=="today" and (key=="earn" or key=="daily") then sub.today=key draw() end
+        if view and page=="today" and (key=="earn" or key=="daily" or key=="new") then sub.today=key draw() end
     end
+    -- R151: what has come to the city since somebody was here last. Read once, and the mark goes
+    function K.unreadNews() return st~=nil and st.welcome~="pending" and Career.level(st.xp or 0)>1 and (tonumber(st.news) or 0)<Career.NEWS end
+    local function show(id) return function() K.close() local L=G.life local s=L and L.byId and L.byId[id] if id=="plates" and G.plates then local out={} G.plates.pins(out) local q=out[1] s=q and {kind="story",icon="◆",name=q.name or "НОМЕРА",p=Vector3.new(q.x,0,q.z)} end if s then L.go(s,true) tell({kind="feed",title=s.name,text="отмечено на карте"}) end end end
+    local function people(key) return function() page="people" sub.people=key draw() end end
+    local NEWS={
+        {"ЗОЛОТОЙ ЧЕМОДАН","Раз в десять минут стоит где-то в городе. Кто его держит, тому платят $45 в секунду. Отнять просто: держитесь рядом три секунды.",0xFFC24A},
+        {"ЗАЕЗД С СОСЕДОМ","Встаньте рядом с машиной другого игрока: появится кнопка. Финиш на другом конце города, дорогу выбираете сами.",0xFFC24A},
+        {"ПОДНИМИТЕ ДРУГА","Рядом с другими вас не выводят из строя сразу: 14 секунд любой может помочь встать.",0x9BE36C},
+        {"ЗАКАЗЫ НА МАШИНЫ","Горожане ищут машину с нужными улучшениями и платят больше, чем вы вложили.",0xFF8E62,"ОТКРЫТЬ",function() K.close() if G.market then G.market.open("order") end end},
+        {"РАЙОН REDWATER","Кирпичный район у воды: поезд над улицей, баскетбол, доки, лоурайдер-пати.",0x7FDDEC,"НА КАРТУ",show("luna")},
+        {"НОМЕРА","Российские или американские. Обычные, со своими цифрами или со своими буквами.",0xF1F5FB,"НА КАРТУ",show("plates")},
+        {"БРОНЯ, ШИНЫ, КОЛЁСА","В мастерской гаража: броня держит ракету, шины не боятся пуль и шипов, колёса больше.",0xF1F5FB},
+        {"КЛЮЧИ ДРУЗЬЯМ","Дайте другу или всей банде ездить на ваших машинах. Машина остаётся вашей.",0x7CF0A8,"ОТКРЫТЬ",people("keys")},
+        {"НАГРАДА ЗА ГОЛОВУ","Чем больше у игрока звёзд, тем больше за него платят. Забрать может любой, не только полиция.",0xFF6A4C},
+        {"НОВЫЕ МАШИНЫ","PICO и WAGON у UNCLE MO, SPIRIT и IMPERA в BROADWAY AUTO, FALKE GT в APEX MOTORSPORT и TITAN, который давит машины.",0xFFD479,"НА КАРТУ",show("dealer_auto")}}
+    K.NEWS=NEWS
     -- These are just shortcuts to the existing pages/map. No job, duty, race or reward is started here.
     function K.openEarning(key)
         if not view then return end
@@ -10965,6 +10985,13 @@ function Phone.client(c)
         return s
     end
     local pages={} local season
+    local function newsPage(p,y,w,h)
+        if K.unreadNews() then st.news=Career.NEWS net:FireServer("news") end
+        local list=scroll(p,0,y,w,h-y) list.Name="TodayNews" local cols=w>560 and 2 or 1 local cw=(w-10-(cols-1)*8)/cols local at={} for i=1,cols do at[i]=0 end
+        for i,n in ipairs(NEWS) do local col=(i-1)%cols+1 local tall_=high(n[2],12,cw-30)+4 local rh=36+tall_+(n[4] and 42 or 6) local r=box(list,(col-1)*(cw+8),at[col],cw,rh,panel,0,13) r.Name="News_"..i
+            text(r,14,8,cw-28,20,n[1],14,n[3],left,heavy) para(r,14,30,cw-28,tall_+4,n[2],12,paper) if n[4] then button(r,14,rh-42,130,34,n[4],12,amber,ink,n[5]).Name="NewsGo_"..i end at[col]+=rh+8 end
+        list.CanvasSize=UDim2.fromOffset(0,math.max(table.unpack(at)))
+    end
     local function welcome(p,w,h)
         text(p,0,0,w,30,"ДОБРО ПОЖАЛОВАТЬ",21,paper,left,heavy).Name="WelcomeTitle"
         para(p,0,34,w,44,"Нью-Йорк открыт сразу. Выберите, как провести первый день. Это можно изменить в телефоне позже.",14,dim)
@@ -11010,12 +11037,13 @@ function Phone.client(c)
         button(g,w-116,10,104,42,name and "ИЗМЕНИТЬ" or "ВЫБРАТЬ",12,amber,ink,K.openWish).Name="GoalSelect"
         y+=72
         -- Today starts with ways to play, not a task list. The original daily tasks remain one tap away.
-        local tw=(w-8)/2
-        for i,t in ipairs({{"earn","ЧЕМ ЗАНЯТЬСЯ"},{"daily","ЗАДАНИЯ ДНЯ"}}) do
+        local tw=(w-16)/3
+        for i,t in ipairs({{"earn","ЧЕМ ЗАНЯТЬСЯ"},{"daily","ЗАДАНИЯ ДНЯ"},{"new",K.unreadNews() and "НОВОЕ  •" or "НОВОЕ"}}) do
             local on=sub.today==t[1]
             button(p,(i-1)*(tw+8),y,tw,44,t[2],12,on and amber or line,on and ink or paper,function() K.todayTab(t[1]) end).Name="TodayTab_"..t[1]
         end
         y+=52
+        if sub.today=="new" then newsPage(p,y,w,h) return end
         if sub.today~="daily" then
             local L=G.life local job=L and L.job
             local T=G.trade local line_,about,now_ if T then line_,about,now_=T.line() end
@@ -11470,6 +11498,7 @@ function Phone.client(c)
         if G.radio then G.radio.close() end
         local _,_,step=current()
         page=which or (st and st.welcome=="pending" and "today") or G.ten and G.ten.s and "ten" or (step and (step.kind=="goal" and "today" or "stories")) or "today"
+        if not which and K.unreadNews() then page="today" sub.today="new" elseif sub.today=="new" then sub.today="earn" end
         if page=="stories" then sub.stories="letters" end
         if page=="people" and sub.people=="patrol" then K.refreshPatrol() elseif page=="people" and sub.people=="showcase" then K.openShowcase() end
         if street.on then street.menu=true street.clearInput() end
@@ -11635,6 +11664,7 @@ function Phone.client(c)
                 else local old=K.lastDraw or 0 if os.clock()-old>.9 then K.lastDraw=os.clock() draw() end end
             end
             if not before then guide() if view then draw() end end
+            if not K.newsTold and K.unreadNews() then K.newsTold=true tell({kind="news",title="НОВОЕ В ГОРОДЕ",text="Чемодан с деньгами, заезды, номера, броня, район REDWATER. Всё в телефоне.",mark="★",color=amber}) end
         elseif op=="patrolState" then
             if type(a)~="table" then return end
             local previous=K.patrol.selected
@@ -11726,7 +11756,7 @@ function Phone.client(c)
         if view and (garage or visiting or L and L.race) then K.close() end
         local busy=view~=nil
         call.Visible=not busy and not (street.on and street.menu)
-        local news=K.unread+season.waiting() dot.Visible=news>0 if dot.Visible then dotText.Text=news>9 and "9+" or tostring(news) call.Rotation=now%6<.5 and math.sin(now*40)*5 or 0 else call.Rotation=0 end
+        local news=K.unread+season.waiting()+(K.unreadNews() and 1 or 0) dot.Visible=news>0 if dot.Visible then dotText.Text=news>9 and "9+" or tostring(news) call.Rotation=now%6<.5 and math.sin(now*40)*5 or 0 else call.Rotation=0 end
         rep.Visible=now<repEnd and not busy
         -- the card at the left edge slides in, stays, slides out
         if note then
@@ -54293,7 +54323,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-18) versionTag.TextSize=9 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R151" versionTag.Parent=hud
+versionTag.Text="NYD R152" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -55810,6 +55840,9 @@ print("[NYD] Ready",#R.edges,"road segments",#Motors,"cars")
       </Item>
     </Item>
   </Item>
+
+
+
 
 
 
