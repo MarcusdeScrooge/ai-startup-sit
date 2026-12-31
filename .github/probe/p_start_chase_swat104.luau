@@ -1,4 +1,4 @@
-local PART={start=true,works63=true,black85=true,armour89=true}
+local PART={start=true,chase=true,swat104=true}
 
 local REAL=game
 local T0=os.clock()
@@ -2936,105 +2936,6 @@ function Q.race(id,place_,len)player:SetAttribute("Wanted",0)G.lifeNet:FireServe
 function Q.log()local n=#Q.book().log return Q.book().log[n]end
 return Q
 end
-guard("works63",function()
-_G.NYDVIEW=Vector2.new(844,390)wait_(2)local t0=os.clock()while not G.works and os.clock()-t0<30 do wait_(.3)end
-local W,Works=G.works,module("Works")local pr=H.profile[me]local ids={"hai","maywald"}
-local imported={}
-for _,m in ipairs(Motors)do if not m.hidden and m.workshop and not m.auctionOnly and not m.fixedLivery then ids[#ids+1]=m.id imported[m.id]=true end end
-assert(#ids==4 and imported.r63_sirocco and imported.r63_velaro,"two approved source models must be present")
-for _,id in ipairs(ids)do pr.owned[id]=true end
-pr.cash=500000 player:SetAttribute("Cash",pr.cash)player:SetAttribute("Owned",REAL:GetService("HttpService"):JSONEncode(ids))
-local raw=player:GetAttribute("Mods")G.estateNet:FireServer("mod","hai","upholstery",4)wait_(.4)assert(pr.cash==500000 and player:GetAttribute("Mods")==raw,"outside studio sale")
-local go=press("паркинг")or press("Паркинг")if go then go()end wait_(2)
-G.estateNet:FireServer("tune","hai")wait_(1.5)assert(spec.id=="hai"and player:GetAttribute("WorkshopCar")=="hai","wrong workshop car")
-command("works")frames(2)assert(W.open and Works.fits(spec,"upholstery")and Works.fits(spec,"cabintrim"),"legacy cabin is missing")
-local T=W.test
-local function swatches()
-local found={}
-if rig.cabin and rig.cabin.inside then for _,p in ipairs(rig.cabin.static)do if p.Name:match("^C_leather_")or p.Name:match("^C_soft_")or p.Name:match("^C_fabric_")then found[p.Name]={color=p.Color,tex=p.TextureID,mat=p.Material}end end end
-return found
-end
-T.slot("upholstery")frames(8)local initial=swatches()assert(next(initial),"actual detailed cabin unavailable")local c0=pr.cash
-T.pick(4)frames(8)local changed=swatches()local n=0
-for k,b in pairs(initial)do local a=changed[k]assert(a and a.tex==b.tex and a.mat==b.mat,"lost source texture or material")if a.color~=b.color then n+=1 end end
-assert(n>0 and pr.cash==c0 and player:GetAttribute("Mods")==raw and G.workshopCabin,"preview not local or visible")
-report("legacy interior tinted parts",n)
-T.buy()wait_(1)local price=Works.price(spec,"upholstery",4)assert(pr.cash==c0-price and W.mine("hai").upholstery==4,"incorrect purchase")
-local balance=pr.cash
-G.estateNet:FireServer("tune","maywald")
-G.estateNet:FireServer("mod","maywald","upholstery",3)G.estateNet:FireServer("mod","hai","upholstery",99)G.estateNet:FireServer("mod","hai","upholstery",2.5)wait_(.8)
-assert(pr.cash==balance and not W.mine("maywald")and player:GetAttribute("WorkshopCar")=="hai","invalid or wrong-car purchase / tune")
-pr.readOnly=true player:SetAttribute("WalletTemporary",true)T.pick(2)assert(T.request()==false,"readonly UI allowed a transaction")T.buy()wait_(.6)
-assert(pr.cash==balance and W.mine("hai").upholstery==4,"readonly workshop changed save")
-pr.readOnly=nil player:SetAttribute("WalletTemporary",false)
-T.pick(1)T.buy()wait_(.6)T.pick(4)T.buy()wait_(.6)assert(pr.cash==balance and W.mine("hai").upholstery==4,"reinstall paid item")
-T.pick(3)frames(4)W.close()frames(5)assert(not G.workshopCabin and G.mods.upholstery==4,"unpaid preview leaked on close")
-command("works")frames(3)T.slot("cabintrim")pr.cash=10 player:SetAttribute("Cash",10)T.pick(3)assert(T.request()==false,"short wallet UI sent a purchase")T.buy()wait_(.7)assert(pr.cash==10 and not W.mine("hai").cabintrim,"overdraw")
-local shot,pics=shooter()
-for _,vw in ipairs({{"land",Vector2.new(1180,820)},{"phone",Vector2.new(844,390)},{"port",Vector2.new(390,844)}})do _G.NYDVIEW=vw[2]frames(3)T.slot("upholstery")T.pick(4)frames(4)shot(vw[1].."_interior")T.slot("trim")T.pick(5)frames(6)shot(vw[1].."_aero")end
-W.close()H.dirty[me]=true H.saveWallet(me)local d=dataStore("NYD_Wallet_1"):GetAsync("u"..me.UserId)
-assert(d.life.mods.hai.on.upholstery==4 and d.life.mods.hai.own["upholstery:4"],"not saved")
-command("park")wait_(1.3)
-local modes={{"upholstery",4},{"cabintrim",3},{"rims",4},{"cal",4},{"trim",4},{"hood",2},{"boot",2}}
-local roleFor={upholstery="upholstery",cabintrim="cabintrim",rims="rim",cal="caliper",trim="aerotrim"}
-local function snapshot(slot)
-local found={}
-local function remember(p)
-local direct=p:FindFirstChildOfClass("SurfaceAppearance")local parked=p:FindFirstChild("NYDFlatStockAppearance")
-local a=direct or parked and parked:FindFirstChildOfClass("SurfaceAppearance")
-local maps=a and Motors.sourceMaps(a)or{}
-found[p.Name]={color=p.Color,tex=p.TextureID,material=p.Material,variant=p.MaterialVariant,reflect=p.Reflectance,
-sa=a~=nil,object=a,direct=direct~=nil,parked=parked,tint=a and a.Color or nil,maps=maps}
-end
-for _,k in ipairs(rig.skin.parts or{})do
-if slot=="hood"and k.e.panel=="HD"and k.e.cat=="P"or slot=="boot"and k.e.panel=="TK"and k.e.cat=="P"
-or roleFor[slot]and k.part.Name:match("_"..roleFor[slot].."$")then remember(k.part)end
-end
-if slot=="rims"then for _,w in ipairs(rig.wheels or{})do for _,q in ipairs(w.model:GetDescendants())do
-if q:IsA("MeshPart")and q.Name:match("_rim$")then remember(q)end
-end end end
-return found
-end
-pr.cash=500000 player:SetAttribute("Cash",pr.cash)
-for _,id in ipairs(ids)do
-if imported[id]then
-G.estateNet:FireServer("tune",id)wait_(1.5)
-assert(rig.kit and rig.kit.name==id.."_v3"and spec.id==id,"missing imported source kit "..id)command("works")frames(3)
-assert(W.open and player:GetAttribute("WorkshopCar")==id,"new workshop unavailable "..id)
-for _,q in ipairs(modes)do
-local slot,opt=q[1],q[2]assert(Works.fits(spec,slot),"advertised upgrade missing "..id.." "..slot)
-T.slot(slot)T.pick(1)frames(5)local before=snapshot(slot)assert(next(before),"no real part "..id.." "..slot)local balance=pr.cash
-T.pick(opt)frames(5)local after=snapshot(slot)local n=0
-for name,b in pairs(before)do
-local a=after[name]assert(a,"real geometry disappeared "..name)
-if slot~="hood"and slot~="boot"then
-local flat=slot=="rims"or slot=="cal"or slot=="upholstery"
-if flat then
-assert(a.tex==""and a.sa==b.sa and a.object==b.object and not a.direct and(not b.sa or b.direct and a.parked and a.object.Parent==a.parked),"uniform original source swatch was not preserved/reversibly parked "..name)
-else assert(a.tex==b.tex and a.sa==b.sa and a.object==b.object,"source atlas disappeared "..name)end
-for key,value in pairs(b.maps)do assert(a.maps[key]==value,"source map lost "..name.." "..key)end
-if slot=="upholstery"or slot=="cabintrim"then assert(a.material==b.material,"source upholstery material changed "..name)end
-end
-if a.color~=b.color or a.tint~=b.tint or a.variant~=b.variant or a.reflect~=b.reflect then n+=1 end
-end
-assert(n>0 and pr.cash==balance,"real upgrade preview did not change / spent cash "..id.." "..slot)
-report(id,slot,"actual rendered source roles changed",n)
-if slot=="upholstery"then
-T.buy()wait_(.7)
-assert(W.mine(id).upholstery==opt and pr.cash==balance-Works.price(spec,slot,opt),"new vehicle real purchase failed "..id)
-local bought=snapshot(slot)
-for name,a in pairs(after)do local b=bought[name]assert(b and a.color==b.color and a.tint==b.tint,"purchase did not keep preview "..name)end
-shot(id.."_interior")
-elseif slot=="trim"then shot(id.."_aero")end
-end
-W.close()command("park")wait_(1.4)
-end
-end
-H.dirty[me]=true H.saveWallet(me)
-local saved=dataStore("NYD_Wallet_1"):GetAsync("u"..me.UserId)
-assert(saved.life.mods.r63_sirocco.on.upholstery==4 and saved.life.mods.r63_velaro.on.upholstery==4,"new vehicle upgrades not persisted")
-_G.DUMP=table.concat(pics,"\n")report("R63 garage checks",#pics,"pictures")
-end)
 if not PART or not(PART.home or PART.halls or PART.dump or PART.music or PART.villa or PART.water or PART.doors or PART.walk or PART.save or PART.careerA or PART.careerB or PART.careerC or PART.careerui or PART.works or PART.worksui or PART.works63)then 
 wait_(1)player:SetAttribute("InApartment",false)player:SetAttribute("InParking",false)player:SetAttribute("NoCar",false)player:SetAttribute("OnFoot",false)G.limbo=false wait_(.3)launch(false)frames(3)
 end
@@ -3106,65 +3007,58 @@ if way>.02 then local dir=d.Unit local hit=workspace:Blockcast(CFrame.new(at),Ve
 local f=r:FindFirstChildOfClass("AlignOrientation")local look=f and f.Enabled and f.CFrame.LookVector or d.Magnitude>.2 and d.Unit or r.CFrame.LookVector
 m:PivotTo(CFrame.lookAt(at,at+Vector3.new(look.X,0,look.Z)))end end end
 end
-guard("armour89",function() 
-local V=Vector3.new local F,Ar=H.force,module("Armour")local C5=F.tiers[5].tank local delay0,jit0=C5.delay,C5.arrivalJitter C5.delay,C5.arrivalJitter=.2,0
-local btr for i,m in ipairs(Motors)do if m.id=="street_btr"then btr=i end end assert(btr)local t0=os.clock()while not G.kit3("btr_v3")and os.clock()-t0<60 do wait_(.5)end assert(G.kit3("btr_v3")and G.kit3("btr_t3"),"no body")
-local y,p=Ar.angles(V(0,6.52,-200))assert(math.abs(y)<.01 and math.abs(p)<.01)y=Ar.angles(V(200,6.5,-3))assert(math.abs(y+math.pi/2)<.03)y,p=Ar.angles(V(0,400,-200))assert(p==Ar.HIGH)
-local at0=V(R.origin-640+13,3,1500)onFoot(at0)live_(.5)local tool_=Instance.new("Tool")tool_.Name="Held"tool_.RequiresHandle=false tool_.Parent=player.Character local u,st local clock_=os.clock()for q=1,1500 do me:SetAttribute("SearchFrom",nil)me:SetAttribute("Wanted",5)player:SetAttribute("Wanted",5)clock_+=.1 st=F.step(me,clock_)if q%20==0 then live_(.05)end local h=player.Character and player.Character:FindFirstChildOfClass("Humanoid")if h then h.Health=h.MaxHealth end if st and st.tank and st.tank.pos then st.tank.stop=math.min(st.tank.stop,8)if q>60 then break end end end live_(.3)tool_:Destroy()
-local su=st and st.tank report("ARMOUR89 on the server",su~=nil,su and tostring(su.pos))assert(su and su.pos,"the army does not come")if not(street.force.tank and street.force.tank.frame)then street.force.event("move",{"tank",su.pos,su.axis,su.pos+su.axis*50,true,false})end u=street.force.tank
-report("ARMOUR89 carrier here",u~=nil,u and u.frame and tostring(u.frame.Position))assert(u,"no carrier")
-local function lie(pos,i,how)local before=me:GetAttribute("Stolen")footRemote:FireServer("hijack",pos,i,how)live_(.5)return me:GetAttribute("OnFoot")~=true end
-assert(not lie(player.Character.HumanoidRootPart.Position,btr,"tank"),"a carrier from afar")assert(not lie(player.Character.HumanoidRootPart.Position,btr,nil),"a carrier out of the air")
-local side=u.frame*V(7,3,2)onFoot(side)live_(.4)local hrp=player.Character.HumanoidRootPart hrp.CFrame=CFrame.new(u.frame*V(7,3,2))me:SetAttribute("Wanted",5)player:SetAttribute("Wanted",5)clock_+=.1 F.step(me,clock_)task.wait()report("ARMOUR89 state","exit",u.exit,"down",u.down,"hull",u.Hull~=nil,"place",tostring(u.frame:PointToObjectSpace(hrp.Position)),"same",street.force.tank==u)if street.force.tank~=u then street.force.event("move",{"tank",su.pos,su.axis,su.pos+su.axis*50,true,false})u=street.force.tank end u.exit=nil street.copDoors(hrp.Position.X,hrp.Position.Z)local pr=street.copPrompt
-report("ARMOUR89 prompt",pr and pr.Enabled,pr and pr.ObjectText,pr and pr.HoldDuration)assert(pr and pr.Enabled and pr.ObjectText:find("БТР"),"no prompt")
-C5.delay,C5.arrivalJitter=delay0,jit0 local where=u.frame.Position street.takeCop(street.copBest)live_(1)report("ARMOUR89 taken",Motors[index].id,"foot",street.on,"server foot",me:GetAttribute("OnFoot"),"hot",H.atelier.hustle and H.atelier.hustle.model(me),"their carrier",street.force.tank~=nil,"kit",rig.kit and rig.kit.name)
-assert(index==btr and not street.on and me:GetAttribute("OnFoot")~=true and street.force.tank==nil and rig.kit.name=="btr_v3"and H.atelier.hustle.model(me)=="street_btr"and F.step(me,clock_+.2).tank==nil)assert((V(v.x,0,v.z)-where*V(1,0,1)).Magnitude<12,"thrown away")
-me:SetAttribute("Wanted",0)player:SetAttribute("Wanted",0)chase.clear()live_(.4)
-local K=G.cannon assert(K and#K.parts==3,"turret "..tostring(K and#K.parts))place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi})v.speed=0 live_(1.5)local body=rig.body.PrimaryPart.CFrame local gun for _,q in ipairs(K.parts)do if q.gun then gun=q.p end end
-local l=body:PointToObjectSpace(gun.Position)report("ARMOUR89 gun ahead",tostring(l),"yaw",K.yaw,"ready",K.ready(),"button",ui.hopOn)assert(l.Z<-5 and math.abs(l.X)<1.6 and l.Y>5.8 and l.Y<8,"gun off its place")assert(ui.hopOn)
-local dirs=0 local foe=dummy((body*CFrame.new(0,3,-70)).Position,true)local hum=foe:FindFirstChildOfClass("Humanoid")hum.MaxHealth=1000 hum.Health=1000 K.aim=foe.HumanoidRootPart.Position local ok=K.fire()assert(ok and not K.fire(),"fires twice")live_(1.6)
-report("ARMOUR89 shell",hum.Health,"button text while loading",K.ready())assert(hum.Health<900,"the shell did nothing")local h1=hum.Health footRemote:FireServer("cannon",foe.HumanoidRootPart.Position)live_(.2)for _=1,5 do footRemote:FireServer("cannon",foe.HumanoidRootPart.Position)live_(.1)end live_(1.2)local h2=hum.Health report("ARMOUR89 a quick finger",h1,"->",h2)assert(h1-h2<230,"no loading time")foe:Destroy()
-footRemote:FireServer("cannon",V(0/0,1,1))footRemote:FireServer("cannon",V(1e9,1,1))live_(.3)
-me:SetAttribute("CarHealth",100)F.hit(me,V(0,0,1),V(0,0,-1),10)local left=me:GetAttribute("CarHealth")report("ARMOUR89 armour",left)assert(left>97.5 and left<99.5)
-cameraMode=3 setMode()live_(.5)local eye=rig.body.PrimaryPart.CFrame:PointToObjectSpace(workspace.CurrentCamera.CFrame.Position)report("ARMOUR89 eye",tostring(eye))assert(eye.Y>7)cameraMode=1 setMode()
-for _=1,240 do v.throttle=1 frames(1,1/60)end report("ARMOUR89 speed",math.floor(v.speed))
-for i,m in ipairs(Motors)do if m.id=="street_corolla"then index=i end end spawn()live_(.4)assert(#K.parts==0 and not K.fire(),"a gun on a saloon")
-me:SetAttribute("CarHealth",100)report("ARMOUR89 PASS")
-end)
-guard("black85",function() 
-local V=Vector3.new local pr=H.profile[me]local W,A=H.WEAPONS,H.atelier local shot,pics=shooter()local GN,He=module("Guns"),module("Heist")local X=V(R.origin,0,0)
-local own0=table.clone(pr.owned)local BLACK,LEGAL={},{}for k,w in pairs(W)do if w.black then BLACK[#BLACK+1]=k else LEGAL[#LEGAL+1]=k end end
-for k,w in pairs(W)do if w.auto and not w.melee or w.arc then assert(w.black or w.pass,k.." is sold in a shop")end end
-for _,k in ipairs(BLACK)do pr.owned[k]=nil pr.ammo[k]=nil end pr.cash=300000 player:SetAttribute("Cash",300000)
-local ch=onFoot(V(R.origin-640+22,3.2,1460))player:SetAttribute("InStore",true)ch:PivotTo(CFrame.new(-10287,44,1159.8))ch.HumanoidRootPart.Anchored=true frames(3)
-G.openCatalog()frames(2)local B=G.bench assert(B.on,"no bench in the shop")for _,it in ipairs(B.state().data.items)do assert(not it.kind or not W[it.kind].black,"on the shelf: "..tostring(it.kind))end
-local c0=pr.cash B.ask("ak")task.wait(.3)B.ask("rocket")task.wait(.3)assert(pr.cash==c0 and not pr.owned.ak and not pr.owned.rocket,"the shop sold an automatic")pr.owned.ar15=nil c0=pr.cash B.ask("ar15")local c9=pr.cash task.wait(.3)report("BLACK85 AR-15 paid",c0-c9,"owned",pr.owned.ar15)assert(pr.owned.ar15 and c9==c0-W.ar15.price,"AR-15 was not sold")
-_G.NYDVIEW=Vector2.new(844,390)frames(2)B.pick(1)for i,it in ipairs(B.state().data.items)do if it.kind=="ar15"then B.pick(i)end end shot("phone_shop")local hint for _,q in ipairs(pg.NYDBenchUi:GetDescendants())do if q:IsA("TextLabel")and q.Text=="НА КАРТЕ ›"then hint=q.Parent end end assert(hint,"no word about the black market")
-B.close()G.life.black()frames(2)report("BLACK85 way to the market",G.life.nav and G.life.nav.name,"bench",B.on)assert(G.life.nav and G.life.nav.kind=="black"and not B.on)G.life.go(nil)
-player:SetAttribute("InStore",false)ch.HumanoidRootPart.Anchored=false
-local market=X+He.MARKET ch=onFoot(market+V(-4,3.4,2))live_(1)for _,vw in ipairs({{"phone",844,390},{"port",390,844},{"land",1180,820}})do _G.NYDVIEW=Vector2.new(vw[2],vw[3])frames(3)G.heist.market()frames(2)shot(vw[1].."_market")end
-_G.NYDVIEW=Vector2.new(844,390)frames(2)G.heist.market()frames(2)local go for _,q in ipairs(pg:GetDescendants())do if q.Name=="Guns"and q:IsA("TextButton")then go=q end end assert(go,"no button for weapons")G.heist.close()G.openCatalog()frames(3)assert(B.on and B.state().data.mode=="black","market sells no weapons")
-local idx={}for i,it in ipairs(B.state().data.items)do assert(it.kind and W[it.kind].black,"legal at the van "..tostring(it.id))idx[it.kind]=i end for _,k in ipairs(BLACK)do assert(idx[k],k.." missing at the van")end
-local spent=0 for _,k in ipairs({"uzi","obrez","molotov","ak","grenade"})do local c1=pr.cash B.ask(k)task.wait(.25)assert(pr.owned[k]and c1-pr.cash==W[k].price,k)spent+=c1-pr.cash end
-do local c1=pr.cash B.ask("fill_molotov")task.wait(.25)assert(pr.ammo.molotov.stock==W.molotov.limit)B.ask("fit_uzi_muz_silS")task.wait(.25)B.ask("fit_uzi_mag_pext")task.wait(.25)report("BLACK85 paid for five",spent,"bottles and parts",c1-pr.cash,"uzi",B.state().data.items[idx.uzi].fit,B.state().data.items[idx.uzi].mag)assert(B.state().data.items[idx.uzi].mag==50)end
-c0=pr.cash B.ask("polar")task.wait(.25)assert(pr.cash==c0,"legal rifle bought at the van")
-for _,k in ipairs({"uzi","obrez","molotov"})do B.go(1)B.pick(idx[k])for _=1,40 do B.frame(1/30)end assert(B.state().rig and#B.state().rig.parts>=2,"no picture of "..k)shot("phone_"..k)end
-_G.NYDVIEW=Vector2.new(390,844)frames(2)B.pick(idx.belt)shot("port_belt")_G.NYDVIEW=Vector2.new(844,390)frames(2)B.close()
-ch=onFoot(V(R.origin-640+22,3.2,1500))player:SetAttribute("Wanted",0)flow.protect=flow.time+30 for _,k in ipairs({"uzi","obrez","ar15"})do
-local d=dummy(V(R.origin-640+22,3.2,1500+(k=="obrez"and 7 or 24)),false)local t=hold_(k)assert(t and t:FindFirstChild("Muzzle",true),k.." has no model")t:SetAttribute("LoadingUntil",nil)street.aiming=true live_(.5)look(d.HumanoidRootPart.Position)local h=d.Humanoid local n0=h.Health local r0=pr.ammo[k].clip
-for _=1,k=="uzi"and 14 or 2 do street.shotAt=0 AR.state.due=0 look(d.HumanoidRootPart.Position)street.fire()live_((W[k].rate or .1)+.05)end report("BLACK85",k,"damage",math.floor(n0-h.Health),"rounds",r0-pr.ammo[k].clip,"long",t:GetAttribute("Long"))assert(h.Health<n0,k.." does nothing")assert(pr.ammo[k].clip<r0)street.aiming=false d:Destroy()end
-if AR.set.fp==0 then AR.view_()end for _,k in ipairs({"uzi","obrez","molotov"})do hold_(k)live_(.4)assert(AR.vm and AR.vm.kind==k and#AR.vm.r.parts>3,"first person "..k)end if AR.set.fp==1 then AR.view_()end
-player:SetAttribute("Wanted",0)ch.Humanoid.Health=100 local t=hold_("molotov")pr.ammo.molotov.clip=1 t:SetAttribute("Rounds",1)t:SetAttribute("LoadingUntil",nil)live_(.4)
-local d=dummy(ch.HumanoidRootPart.Position+V(0,0,34),false)look(d.HumanoidRootPart.Position-V(0,2,0))local seen local con=armsRemote.OnClientEvent:Connect(function(op,_,at,_,_,kind)if op=="blast"then seen={at,kind,os.clock()}end end)
-street.shotAt=0 AR.state.due=0 assert(street.fire(),"the bottle stays in the hand")local t0=os.clock()while not seen and os.clock()-t0<5 do live_(.1)end assert(seen and seen[2]=="molotov","no fire")live_(.3)local pool=workspace.NYDBoom:FindFirstChild("Pool")assert(pool and pool.Fire.Rate>0,"nothing burns")
-H.atelier.blaze(me,d.HumanoidRootPart.Position-V(0,2.8,0),A.tune(pr,"molotov"),RaycastParams.new())live_(4.2)report("BLACK85 fire after",string.format("%.1f",seen[3]-t0),"s, distance to the man",math.floor((seen[1]-d.HumanoidRootPart.Position).Magnitude),"his health after four seconds",math.floor(d.Humanoid.Health))assert(d.Humanoid.Health<=0,"stands in the fire unhurt")
-d:Destroy()con:Disconnect()local car for _,a in ipairs(flow.cars)do if a.obj and not a.cash and not a.wreck and(not car or(a.obj:GetPivot().Position-ch.HumanoidRootPart.Position).Magnitude<(car.obj:GetPivot().Position-ch.HumanoidRootPart.Position).Magnitude)then car=a end end
-if car then car.guns=nil car.velocity=0 car.cruise=0 local at=car.obj:GetPivot().Position AR.landed(me.UserId,at+V(0,.3,0),9.5,777123,"molotov")local t1=os.clock()while not(car.guns and car.guns.burnt)and os.clock()-t1<9 do car.velocity=0 car.goal=0 live_(.1)end report("BLACK85 a car in the puddle goes up after",string.format("%.1f s",os.clock()-t1),"burnt",car.guns and car.guns.burnt)assert(car.guns and car.guns.burnt and os.clock()-t1>.8)end
-assert(H.pick(me,"rifle")and pr.found.rifle)local n0=#workspace.NYDLoot:GetChildren()H.guards.drop("obrez",ch.HumanoidRootPart.Position)assert(#workspace.NYDLoot:GetChildren()==n0+1,"no obrez on the ground")
-local gone=A.seize(me)table.sort(gone)report("BLACK85 taken",table.concat(gone,", "))assert(#gone==6)for _,k in ipairs(BLACK)do assert(not pr.owned[k]and not pr.ammo[k]and not(pr.found and pr.found[k]),k)end assert(pr.owned.ar15 and pr.life.guns.uzi.own.silS,"more was taken than forbidden")assert(#A.seize(me)==0)
-remote("Foot").OnClientEvent:Fire("busted","wasted",1200,nil,{"АК-74","РПГ-7"})frames(3)local text for _,q in ipairs(pg:GetDescendants())do if q:IsA("TextLabel")and q.Text:find("ИЗЪЯТО",1,true)then text=q.Text end end report("BLACK85 words",text and text:gsub("\n"," / "))assert(text)shot("phone_dead",nil)
-local E=H.economy local life0=pr.life.help pr.life.help=700 local c1=pr.cash E.add(me,500,"taxi")assert(pr.cash==c1+1000 and pr.life.help==200)E.add(me,500,"race")assert(pr.cash==c1+1700 and pr.life.help==0)E.add(me,500,"race")E.add(me,300,"story")assert(pr.cash==c1+2500)pr.life.help=life0
-pr.owned=own0 _G.DUMP=table.concat(pics,"\n")live_(1)report("BLACK85 PASS")
+guard("swat104",function() 
+local V=Vector3.new local X=R.origin local Sw,Ja=module("Swat"),module("Jail")local S,J=H.atelier.swat,H.atelier.jail local pr=H.profile[me]local function live_(t)local t1=os.clock()repeat if street.on then local r=player.Character and player.Character:FindFirstChild("HumanoidRootPart")if r then camera.CFrame=CFrame.lookAt(r.Position+Vector3.new(4,7,13),r.Position)end end frames(1)task.wait()until os.clock()-t1>t end
+assert(S and J and G.swat and G.jail,"a module is missing")flow.enabled=false local cash0,life0=pr.cash,pr.life pr.life={}pr.cash=60000
+local hq,jl=workspace:FindFirstChild("NYDUnit9"),workspace:FindFirstChild("NYDJail")assert(hq and jl,"places are missing")local base=Sw.frame(R)
+onFoot((base*CFrame.new(-17,3.6,46)).Position)live_(2)do local t0=os.clock()local a,b=G.swat.hall,G.jail.block do local n={}for _,q in ipairs(hq:GetChildren())do if q:IsA("Model")then n[#n+1]=q.Name end end report("SWAT104 state",table.concat(n,","),"shown",G.swat.shown,"foot",street.on,player:GetAttribute("OnFoot"),"at",tostring(player.Character.HumanoidRootPart.Position-Vector3.new(X,0,0)),"limbo",G.limbo,"garage",garage)end report("SWAT104 pictures: base",a and a.Parent,"prison",b and b.Parent,"eye",tostring(camera.CFrame.Position-Vector3.new(X,0,0)))assert(a and b and a.Parent and not b.Parent,"a picture is there where it is not needed")while not(a:GetAttribute("Baked")and b:GetAttribute("Baked"))and os.clock()-t0<60 do wait_(.5)end report("SWAT104 baked",a:GetAttribute("Baked"),b:GetAttribute("Baked"))assert(a:GetAttribute("Baked")and b:GetAttribute("Baked"),"no pictures")end
+onFoot((base*CFrame.new(-17,3.6,46)).Position)live_(2)
+local rp=OverlapParams.new()rp.FilterDescendantsInstances={hq,player.Character,workspace:FindFirstChild("MidtownPatrol")}rp.FilterType=Enum.RaycastFilterType.Exclude
+for _,q in ipairs(workspace:GetPartBoundsInBox(base*CFrame.new(5,8.6,3),V(106,14,50),rp))do assert(not(q.CanCollide and q.Transparency<.9 and q.Size.Y>.9)or q:FindFirstAncestor("Unit9Car"),"the base stands in "..q:GetFullName().." "..tostring(base:PointToObjectSpace(q.Position)))end
+local function clear(a,b,name)local r=RaycastParams.new()r.FilterDescendantsInstances={player.Character}r.RespectCanCollide=true for _,y in ipairs({-1.6,0,1.8})do local h=workspace:Spherecast(a+V(0,y,0),.9,b-a,r)assert(not h,name.." is shut by "..tostring(h and h.Instance:GetFullName()).." "..tostring(h and base:PointToObjectSpace(h.Position)))end end
+local function at_(k)return S.mark(k).Position end local P0=(base*CFrame.new(-17,3.8,40)).Position clear(P0,(base*CFrame.new(-17,3.8,12)).Position,"the door")clear((base*CFrame.new(34,3.8,40)).Position,(base*CFrame.new(34,3.8,-8)).Position,"the garage")clear((base*CFrame.new(-17,3.8,17)).Position,(base*CFrame.new(-31,3.8,17)).Position,"the desk")
+for _,k in ipairs({"join","arms","locker","table","spawn","garage"})do local r=RaycastParams.new()r.FilterDescendantsInstances={player.Character}r.RespectCanCollide=true local h=workspace:Raycast(at_(k)+V(0,1,0),V(0,-9,0),r)assert(h and math.abs(h.Position.Y-.63)<.25,k.." hangs over "..tostring(h and h.Position.Y))end
+player:SetAttribute("Wanted",2)assert(S.enlist(me)==false and not S.on[me],"a wanted man joins")player:SetAttribute("Wanted",0)player:SetAttribute("Peace",true)assert(S.enlist(me)==false)player:SetAttribute("Peace",nil)player.Character:PivotTo(S.mark("join"))live_(.3)
+assert(S.enlist(me)==true and S.on[me]and player:GetAttribute("Swat")==1)live_(1.2)local ch=player.Character assert(ch:FindFirstChild("NYDUniform")and#ch.NYDUniform:GetChildren()>12 and player:GetAttribute("Armor")==100,"no uniform")report("SWAT104 uniform",#ch.NYDUniform:GetChildren())
+local function has(k)for _,b in ipairs({bp,player.Character})do for _,t in ipairs(b:GetChildren())do if t:IsA("Tool")and t:GetAttribute("Kind")==k then return true end end end end assert(has("taser")and has("smg"),"no weapons of the service")
+local Players=REAL:GetService("Players")local bag2=Instance.new("Folder")bag2.Name="Crook"bag2.Parent=workspace local gch=Players:CreateHumanoidModelFromDescriptionAsync(Instance.new("HumanoidDescription"),Enum.HumanoidRigType.R15)gch.Name="CrookR15"gch.Parent=workspace
+local loads=0 local mate=proxy(bag2,{UserId=7654399,Name="Crook",DisplayName="Беглец",Character=gch,Parent=Players,LoadCharacter=function()loads+=1 end,IsA=function(_,c)return c=="Player"or c=="Instance"end,IsFriendsWith=function()return false end})guestTestPlayers[#guestTestPlayers+1]=mate guestTestOutbox[mate]={}H.profile[mate]={cash=20000,owned={studio=true},life={},gear={},ammo={},rev=0}
+for k,q in pairs({OnFoot=true,Level=9,Wanted=0})do mate:SetAttribute(k,q)end H.atelier.gang.since[mate]=-1e6 H.atelier.gang.since[me]=-1e6 local mh=gch:FindFirstChildOfClass("Humanoid")local function stand(off)for _,q in ipairs(gch:GetDescendants())do if q:IsA("BasePart")then q.Anchored=q.Name=="HumanoidRootPart"end end gch:PivotTo(player.Character.HumanoidRootPart.CFrame*off)end
+local function star(n)mate:SetAttribute("Wanted",0)if n>0 then H.wanted.add(mate,n,"test")end assert(mate:GetAttribute("Wanted")==n)end local function told(op)local n=0 for _,a in ipairs(guestTestOutbox[mate])do if a[1]==op then n+=1 end end return n end
+onFoot(V(X-640+30,3,1500))player:SetAttribute("Wanted",0)live_(.5)stand(CFrame.new(0,0,-7))
+assert(S.law(me,mate)==false and S.law(mate,me)==true,"law without stars")assert(S.hold(me,mate.UserId)==false,"an innocent man is arrested")star(3)assert(S.law(me,mate)==true and S.weight(me,mate)==Sw.DEAL and S.weight(mate,me)==Sw.TAKE[S.rank(me)])
+mate:SetAttribute("Peace",true)star(1)assert(S.law(me,mate)==false)mate:SetAttribute("Peace",nil)star(3)live_(2.6)assert(S.target(me)==mate,"no target of its own")assert(told("hunt")==1 and told("fear")>=2,"he is not afraid")report("SWAT104 told him: hunt",told("hunt"),"fear",told("fear"))
+local a1,a2,a3=G.swat.goal(player.Character.HumanoidRootPart.Position)report("SWAT104 line",a1,a2,a3)local pins={}G.swat.pins(pins)assert(#pins>=2)
+local h0=player:GetAttribute("Wanted")assert(S.net(me,mate,mh)==true and mate:GetAttribute("Net")and gch.HumanoidRootPart.Anchored,"the net does nothing")local taps=0 while S.netted[mate]and taps<40 do taps+=1 task.wait(.08)S.tear(mate)end report("SWAT104 taps to get out",taps)assert(taps>=8 and taps<=20)assert(S.net(me,mate,mh)==false,"no rest after the net")S.immune[mate]=nil
+assert(S.net(me,mate,mh)==true)local c1=H.profile[mate].cash assert(S.bribe(mate)==true and S.bribe(mate)==false)assert(S.bribed(me,mate.UserId,false)=="no"and H.profile[mate].cash==c1)
+S.free(mate,true)stand(CFrame.new(0,0,-30))assert(S.hold(me,mate.UserId)==false,"arrested from afar")stand(CFrame.new(0,0,-7))S.immune[mate]=nil local cash1=pr.cash assert(S.hold(me,mate.UserId))task.wait(.5)S.drop(me)assert(loads==0 and S.on[me])S.hold(me,mate.UserId)local t1=os.clock()while loads==0 and os.clock()-t1<4 do live_(.1)end
+report("SWAT104 arrested after",string.format("%.1f s",os.clock()-t1),"paid",pr.cash-cash1,"xp",pr.life.swat.x)assert(loads==1 and pr.cash-cash1==Sw.PAY[3]and pr.life.swat.n==1 and pr.life.swat.x>=Sw.XP[3])assert(H.profile[mate].life.jail and H.profile[mate].life.jail.s==Ja.TERM[3],"no sentence")assert(mate:GetAttribute("Wanted")==0)
+J.sentence(mate,120,"swat")J.due[mate]=nil H.profile[mate].life.jail=nil star(3)local cash2=pr.cash S.reward(me,mate,"arrest")report("SWAT104 the same man again",pr.cash-cash2)assert(pr.cash-cash2<Sw.PAY[3]*.2)
+mate:SetAttribute("OnFoot",true)stand(CFrame.new(0,0,-7))
+H.wanted.add(me,1,"shots")assert(S.on[me]and player:GetAttribute("Wanted")==0,"shots of an officer")H.wanted.add(me,1,"cop")assert(not S.on[me]and(player:GetAttribute("Wanted")or 0)>=0 and not player.Character:FindFirstChild("NYDUniform")and not has("smg"),"he keeps the uniform")pr.life.swat.ban=nil player:SetAttribute("Wanted",0)H.atelier.crime.sum[me]=0
+pr.life.swat.x=6000 assert(S.start(me))live_(.3)assert(player:GetAttribute("Swat")==7)star(4)live_(1.4)for _,o in ipairs(Sw.ORDERS)do assert(S.order(me,o.k)==true,o.k)assert(S.order(me,o.k)==nil,"no pause between orders")end assert(mate:GetAttribute("SwatPress")==5 and mate:GetAttribute("SwatBlock"))assert(told("force")==4)
+mate:SetAttribute("SwatUntil",0)mate:SetAttribute("SwatBlock",0)live_(1.2)assert(not mate:GetAttribute("SwatPress")and not mate:GetAttribute("SwatBlock"),"orders without an end")
+for n,q in ipairs(Sw.CARS)do S.cds[me].car=nil onFoot(V(X-640+30,3,1500))player:SetAttribute("Wanted",0)live_(.2)assert(S.car(me,n)==true,q.id)live_(1.4)report("SWAT104 car",Motors[index].id,"on foot",street.on,"bar",rig.bar~=nil,"siren",G.sirenOn,string.format("%.0f %.0f",v.x-X,v.z))assert(Motors[index].id==q.id and not street.on and rig.bar,"no car "..q.id)assert(math.abs(v.x-X+640)<60 and math.abs(v.z-1500)<60)end
+v.speed=0 live_(.4)H.carAt[mate]=nil mate:SetAttribute("OnFoot",false)mate:SetAttribute("NoCar",false)local fwd=V(math.sin(v.yaw),0,-math.cos(v.yaw))H.carAt[mate]=V(v.x,0,v.z)+fwd*60 assert(S.pulse(me)==mate and mate:GetAttribute("Stall")and S.pulse(me)==nil,"the pulse")local id=S.spikes(me)assert(id and S.spikes(me)==nil)assert(S.popped(mate,id)==nil,"spikes far away")H.carAt[mate]=S.strips[id].cf.Position assert(S.popped(mate,id)==true and S.popped(mate,id)==nil)live_(.3)local n=0 for _ in pairs(G.swat.strips)do n+=1 end assert(n>=1,"no strip on the road")
+S.stop(me,"self")live_(.3)player:SetAttribute("Wanted",2)local st for _,q in pairs(G.swat.strips)do st=q end st.done=nil st.z=nil for i=1,4 do v.corners[i]=0 end local c0=v.corners[1]+v.corners[3]local a=st.cf*CFrame.new(3,0,9)v.x,v.z=a.X,a.Z G.swat.tick(.016)a=st.cf*CFrame.new(3,0,-6)v.x,v.z=a.X,a.Z G.swat.tick(.016)report("SWAT104 wheels",c0,"->",v.corners[1]+v.corners[3])assert(v.corners[1]+v.corners[3]>c0+1,"the spikes do not bite")player:SetAttribute("Wanted",0)
+player:SetAttribute("Stall",workspace:GetServerTimeNow()+2)assert(G.swat.stalled())player:SetAttribute("Stall",nil)
+report("SWAT104 PASS rules")
+pr.life.swat.ban=nil S.stop(me,"self")S.on[mate]={since=0,payAt=1e9,lent={}}mate:SetAttribute("Swat",3)star(0)mate:SetAttribute("OnFoot",true)onFoot(V(X-640+30,3,1500))player:SetAttribute("Wanted",0)assert(S.felled(me,mate)==true and player:GetAttribute("CopKiller")and player:GetAttribute("Wanted")==4)assert(S.enlist(me)==false,"he joins after that")
+local sec,why=S.term(me,"wasted")assert(sec==900 and why=="cop")S.felled(me,mate)S.on[mate]=nil mate:SetAttribute("Swat",nil)live_(.4)
+H.wanted.bust(me,"busted")live_(.4)task.spawn(H.atelier.estate.arrive,me)local t2=os.clock()while not(player:GetAttribute("Jail")and player:GetAttribute("OnFoot"))and os.clock()-t2<14 do live_(.2)end live_(2)local at=player.Character.HumanoidRootPart.Position report("SWAT104 in prison",player:GetAttribute("Jail")and math.floor(player:GetAttribute("Jail")-workspace:GetServerTimeNow()),"at",string.format("%.0f %.1f %.0f",at.X-X,at.Y,at.Z),"room",player:GetAttribute("Room"))
+assert(J.inn[me]and J.inn[me].total==900 and not Ja.outside(R,at)and(at-J.mark("cell1").Position).Magnitude<60,"not in his cell")assert(not has("pistol"),"armed in prison")assert(G.jail.gui.Enabled,"no panel")
+pr.cash=1000 assert(S.pay==nil and J.pay(me)==false,"bail without money")local l0=J.left(me)local function to(k)player.Character.HumanoidRootPart.Anchored=false player.Character:PivotTo(J.mark(k))live_(.25)end
+for i,k in ipairs({"press","wash","shelf","press"})do to(k)local r=J.work(me,k)assert(r and r>5,k)J.inn[me].workAt=-9 end assert(J.work(me,"press")<5,"the same work twice")report("SWAT104 five pieces of work take",string.format("%.0f s",l0-J.left(me)))assert(l0-J.left(me)>32)assert(J.work(me,"wash")==nil,"work from afar")
+local w=J.watch assert(w)live_(3)report("SWAT104 warder",tostring(J.warder()))to("tunnel")local ow=J.warder J.warder=function()return J.mark("tunnel").Position+V(6,3,0)end local tl=J.left(me)assert(J.dig(me)=="caught"and J.left(me)>tl+10)J.warder=function()return nil end local digs=0 while not J.tunnel.open and digs<60 do digs+=1 J.inn[me].digAt=-9 J.dig(me)end report("SWAT104 spades",digs)assert(digs>=20 and digs<=30)J.warder=ow
+J.inn[me].digAt=-9 assert(J.dig(me)=="out")live_(1.6)at=player.Character.HumanoidRootPart.Position report("SWAT104 out through the drain",string.format("%.0f %.1f %.0f",at.X-X,at.Y,at.Z),"stars",player:GetAttribute("Wanted"))assert(not J.inn[me]and not player:GetAttribute("Jail")and Ja.outside(R,at)and at.Y>1 and player:GetAttribute("Wanted")==5 and has("pistol"))assert(J.drive(me)==true)live_(1.6)assert(Motors[index].id=="street_sialia"and not street.on,"the old car does not start")report("SWAT104 old car at",string.format("%.0f %.0f",v.x-X,v.z),"yaw",v.yaw)player:SetAttribute("Wanted",0)J.fled[me]=-100 local c5=pr.cash J.tick()assert(pr.cash>=c5+3000,"freedom pays nothing")
+player:SetAttribute("OnFoot",false)J.sentence(me,180,"swat")H.atelier.estate.arrive(me)live_(1.5)assert(J.inn[me]and J.left(me)>170,"not back")assert(J.call(me)>=1 and J.call(me)==false)assert(told("help")>=1)
+gch:PivotTo(Ja.side(R,1)*CFrame.new(5,3,0))H.profile[mate].cash=9000 star(0)assert(J.charge(mate,1)==nil,"the other wall")assert(J.charge(mate,2)==true and J.charge(mate,2)=="busy"and H.profile[mate].cash==9000-Ja.CHARGE)local wl=J.wall[2]wl.fuse=0 J.tick()assert(wl.open and wl.part.CanCollide==false and mate:GetAttribute("Wanted")>=3,"no hole")gch:PivotTo(Ja.side(R,1)*CFrame.new(24,3,14))live_(.5)
+clear((wl.f*CFrame.new(-9,3.4,0)).Position,(wl.f*CFrame.new(9,3.4,0)).Position,"the hole")player.Character:PivotTo(wl.f*CFrame.new(7,3.4,0))live_(1.4)report("SWAT104 friend gets",H.profile[mate].cash-6500,"I have stars",player:GetAttribute("Wanted"))assert(not J.inn[me]and player:GetAttribute("Wanted")==4 and H.profile[mate].cash>6500+1500)wl.open=0 J.tick()assert(wl.part.CanCollide and wl.ready>os.clock())
+player:SetAttribute("Wanted",0)player:SetAttribute("OnFoot",false)J.sentence(me,60,"npc")H.atelier.estate.arrive(me)live_(1.4)local c6=pr.cash local bill=J.pay(me)report("SWAT104 bail",bill)assert(bill and pr.cash==c6-bill)live_(2.4)assert(player:GetAttribute("InApartment")and not player:GetAttribute("Jail")and not pr.life.jail,"not at home")
+local W=R.space for _,q in ipairs({{-4386,900},{-4386,700},{-4386,500},{-4386,300},{-4386,120},{-4230,106},{-4076,240},{-4230,374}})do local y=W.sample(X+q[1],q[2])assert(y and math.abs(y)<.35,"no road at "..q[1].." "..q[2].." "..tostring(y))end for _,q in ipairs({{-4350,200},{-4110,248},{-4230,340},{-4230,140}})do assert(W.inside(V(X+q[1],3,q[2])),"no wall at "..q[1])end
+local rr=RaycastParams.new()rr.FilterDescendantsInstances={player.Character}for _,q in ipairs({{-4386,900},{-4386,700},{-4386,300},{-4230,260},{-4300,66}})do local h=workspace:Raycast(V(X+q[1],9,q[2]),V(0,-14,0),rr)assert(h and math.abs(h.Position.Y)<.5,"no floor for people at "..q[1].." "..q[2])end
+local net=module("Chase").graph(R)local e,t=net.locate(X-4386,300)assert(e and e.road.zone=="BLACKROCK ROAD"or e,"no road to the prison")
+S.gone(mate)J.gone(mate)table.remove(guestTestPlayers,table.find(guestTestPlayers,mate))guestTestOutbox[mate]=nil H.profile[mate]=nil bag2:Destroy()gch:Destroy()pr.cash=cash0 pr.life=life0 player:SetAttribute("Wanted",0)report("SWAT104 PASS")
 end)
 local qaEngineRoles={SE11_ffffff_bay=true,SE12_ffffff_rails=true,SE13_ffffff_bankl=true,SE14_ffffff_bankr=true,SE15_ffffff_ducts=true,SE16_ffffff_housing=true,SE17_ffffff_ribs=true,SE18_ffffff_fittings=true}
 local qaEngineID=107009182757896 
@@ -3391,6 +3285,64 @@ guard("qa65matrixq1",function()qa65matrix(1)end)
 guard("qa65matrixq2",function()qa65matrix(2)end)
 guard("qa65matrixq3",function()qa65matrix(3)end)
 guard("qa65matrixq4",function()qa65matrix(4)end)
+guard("chase",function()
+local Ch=module("Chase")local net=chase.net
+local okh,eh=pcall(function()local q=Instance.new("AudioSearchParams")q.SearchKeyword="car horn"q.AudioSubType=Enum.AudioSubType.SoundEffect local page=game:GetService("AssetService"):SearchAudioAsync(q):GetCurrentPage()for i=1,math.min(#page,7)do report("horn",page[i].Id,page[i].Title,page[i].Duration,page[i].Artist)end end)if not okh then report("horn search",tostring(eh):sub(1,120))end
+local tickCost,tickWorst,tickN=0,0,0 local real=chase.tick
+chase.tick=function(...)local t=os.clock()real(...)local d=os.clock()-t tickCost+=d tickN+=1 if d>tickWorst then tickWorst=d end end
+local function driveTo(route,pace,seconds,o)
+o=o or{}local wp,line,ls,lat,replan=1,nil,0,0,0 local T=0 local st={road=0,all=0,stuck=0,near=0,walls=0,first=nil,min=1e9,search=0}local t0=os.clock()local obs={}local lane,slow=3,999 local ft=0
+while T<seconds and not(o.til and o.til(T,st))do
+local dt=1/30 T+=dt
+local stop=o.stopAt and T>o.stopAt
+local g=route[wp]if(R.origin+g[1]-v.x)^2+(g[2]-v.z)^2<75^2 then wp=wp%#route+1 replan=0 end
+if T>=replan then replan=T+.4 g=route[wp]local e,t,dx,dz=net.locate(v.x,v.z)local gg,gt=net.locate(R.origin+g[1],g[2])
+local legs=Ch.route(net,e,t,(math.sin(v.yaw)*dx-math.cos(v.yaw)*dz)>=0 and 1 or -1,gg,gt,{back=60,beyond=60,uturn=9e5,reach=900})line=Ch.lay(net,legs,300)or line ls=Ch.project(line,v.x,v.z)
+local n=0 local d ls,d=Ch.project(line,v.x,v.z,ls,8)for _,a in ipairs(chase.near())do if(a.x-v.x)^2+(a.z-v.z)^2<160^2 then local s_,d_=Ch.project(line,a.x,a.z,ls,20)if s_>ls-24 and math.abs(d_)<30 then n+=1 obs[n]={s=s_,d=d_,v=a.velocity*math.cos(a.yaw-v.yaw),w=0,long=a.extra or 0}end end end
+lane,slow=Ch.lane(obs,n,ls,d,v.speed,3,pace,-12.5,12.5,false)end
+ls=Ch.project(line,v.x,v.z,ls,8)lat+=math.clamp(lane-lat,-.5,.5)
+local look_=math.clamp(8+v.speed*.26,12,60)local px,pz=Ch.point(line,ls+look_,lat)local a=D.turn(math.atan2(px-v.x,-(pz-v.z))-v.yaw)
+local target=stop and 0 or math.min(pace,slow,line.top[math.clamp(math.floor((ls+v.speed*.12)/9)+1,1,line.n)])
+local gas=math.clamp((target-v.speed)/6,-1,1)local most=math.min(math.abs(v.speed)*.067,2.01,122*spec.grip/math.max(1,math.abs(v.speed)))
+local steer=math.clamp(2*math.abs(v.speed)*math.sin(a)/math.max(8,look_)/math.max(.05,most),-1,1)
+if stop and math.abs(v.speed)<2 then gas=0 end
+if not stop then if ft<0 then ft+=dt gas=-1 steer=-steer elseif math.abs(v.speed)<3 then ft+=dt if ft>1 then ft=-1.3 end else ft=0 end end
+stick=steer rt=math.max(0,gas)lt=math.max(0,-gas)
+if v.failed or v.crashComplete or v.tumble then v.failed=false v.crashComplete=false v.tumble=nil v.inverted=false v.engine=0 v.temp=0 end
+frames(1,dt,9e9)if math.floor(T*30)%3==0 then local ahead=T-(os.clock()-t0)if ahead>0 then task.wait(math.min(ahead,.2))elseif math.floor(T*30)%15==0 then task.wait()end end
+if street.searching then st.search+=dt end
+if o.trace and T>=(st.tr or 0)then st.tr=T+3 local cp=player:GetAttribute("CarPos")local s_=""for _,k in ipairs(street.cops)do s_..=string.format(" %s d%d v%d w%d%s%s",k.role,k.far or 0,k.v.speed,k.want,k.out and " OUT"or "",k.leave and " LEAVE"or "")end
+local o_=""for _,m in ipairs(workspace.MidtownPatrol:GetChildren())do if m:IsA("Model")and m:FindFirstChild("HumanoidRootPart")then o_..=string.format(" %d/%d",(m.HumanoidRootPart.Position-Vector3.new(v.x,v.y,v.z)).Magnitude,m.Humanoid.Health)end end
+report(string.format("  T%d v%d stars %s from %s carpos off %s pinned %s |%s | officers%s",T,v.speed,tostring(player:GetAttribute("Wanted")),tostring(player:GetAttribute("SearchFrom")~=nil),cp and string.format("%d",(cp-Vector3.new(v.x,v.y,v.z)).Magnitude)or "-",tostring(chase.pinned),s_,o_))end
+for _,k in ipairs(street.cops)do if not k.out and not k.dead and k.line then local e,dd=R.near(k.v.x,k.v.z)st.all+=dt if e and dd<=e.curb then st.road+=dt end
+if k.back>0 or math.abs(k.v.speed)<3 and k.want>9 and not k.stop then st.stuck+=dt end
+if k.v.serial>(k.sr or 0)and k.v.hit.kind~="car"then st.walls+=1 end k.sr=k.v.serial
+local dq=math.sqrt((k.v.x-v.x)^2+(k.v.z-v.z)^2)st.min=math.min(st.min,dq)if dq<28 and not st.first then st.first=T end end end
+local m=1e9 for _,k in ipairs(street.cops)do m=math.min(m,(k.v.x-v.x)^2+(k.v.z-v.z)^2)end if m<60^2 then st.near+=dt end
+end
+stick,rt,lt=0,0,0 return st,T
+end
+local loop={{-640,1850},{810,1850},{810,3370},{-1380,3370},{-1380,1100},{-640,1100}}local zig={{-640,1850},{170,1850},{170,2600},{810,2600},{810,1850},{1200,1850},{1200,1100},{810,1100},{170,1100},{-640,1100}}
+local function begin(stars,car)chase.clear()table.clear(chase.stats)player:SetAttribute("Wanted",0)wait_(.7)index=1 for i,m in ipairs(Motors)do if m.id==(car or "kanzo")then index=i end end spawn()place({x=R.origin-640+4.6,y=0,z=1300,yaw=math.pi})v.speed=50 flow.protect=flow.time+2 wait_(.3)H.profile[me].cash=50000 player:SetAttribute("Wanted",stars)tickCost,tickWorst,tickN=0,0,0 end
+local function line_(name,st,T)local s=chase.stats report(string.format("%-14s first %s near %2.0f%% road %5.1f%% stuck %4.1f%% walls %d traffic %d hits %d moved %d search %.0f s | tick %.2f ms worst %.0f | routes %d blocks %d spikes %d",name,st.first and string.format("%.1f",st.first)or "-",st.near/T*100,st.road/math.max(st.all,.01)*100,st.stuck/math.max(st.all,.01)*100,st.walls,s.traffic or 0,s.hits or 0,s.moved or 0,st.search,tickCost/math.max(1,tickN)*1000,tickWorst*1000,s.routes or 0,s.blocks or 0,s.spikes or 0))end
+local sets={slow={60,2},normal={110,2},fast={160,3},zigzag={130,3},five={150,5}}
+for _,n in ipairs({"slow","normal","fast","zigzag","five"})do if not(PART.quick)or PART[n]then local q=sets[n]begin(q[2])local st,T=driveTo(n=="zigzag"and zig or loop,q[1],n=="slow"and 28 or 34)line_(n.." "..q[2].."*",st,T)end end
+begin(2)local busted0=remote("Foot").got and remote("Foot").got.busted or 0
+local st,T=driveTo(loop,100,40,{trace=true,stopAt=13,til=function()return(remote("Foot").got and remote("Foot").got.busted or 0)>busted0 end})line_("stop 2*",st,T)
+do 
+local p=Instance.new("Part")p.Position=Vector3.new(v.x,200,v.z)p.Parent=workspace local y=p.Position.Y task.wait(1)report("physics runs",math.abs(p.Position.Y-y)>1)p:Destroy()
+for q=1,70 do for _,m in ipairs(workspace.MidtownPatrol:GetChildren())do if m:IsA("Model")and m:FindFirstChild("HumanoidRootPart")and m.Humanoid.Health>0 then m:PivotTo(CFrame.new(v.x+math.cos(v.yaw)*7,3.3,v.z+math.sin(v.yaw)*7))break end end frames(2)task.wait(.1)if(remote("Foot").got and remote("Foot").got.busted or 0)>busted0 then T=q*.1+13 break end end
+end
+report("arrested",(remote("Foot").got and remote("Foot").got.busted or 0)>busted0,"after",string.format("%.0f s",T-13),"deployed",chase.stats.deployed)wait_(1.5)
+player:SetAttribute("InApartment",false)player:SetAttribute("InParking",false)player:SetAttribute("NoCar",false)player:SetAttribute("OnFoot",false)G.limbo=false garage=false wait_(.5)
+begin(3)st,T=driveTo(loop,100,30,{trace=true,stopAt=12,til=function()return(chase.stats.deployed or 0)>0 and workspace:FindFirstChild("MidtownPatrol")and#workspace.MidtownPatrol:GetChildren()>2 end})
+local function officers()local n=0 for _,m in ipairs(workspace.MidtownPatrol:GetChildren())do if m:IsA("Model")then n+=1 end end return n end local function out()local n=0 for _,k in ipairs(street.cops)do if k.out then n+=1 end end return n end
+report("crew outside",officers(),"cars standing",out())st,T=driveTo(loop,120,13,{trace=true})report("13 s after driving off: officers left",officers(),"cars standing",out(),"cars",#street.cops)
+begin(2)driveTo(loop,100,14)local range_=chase.range chase.range=function()return 0 end street.blind=true v.speed=0 local t0=os.clock()local from,cleared for q=1,460 do frames(3)task.wait(.1)if q%60==0 then local s_=""for _,k in ipairs(street.cops)do s_..=string.format(" %s d%d v%d w%d%s",k.role,k.far or 0,k.v.speed,k.want,k.out and " OUT"or "")end report("  ",q/10,"seconds",player:GetAttribute("Wanted"),street.searching,s_)end if not from and street.searching then from=os.clock()-t0 end if(player:GetAttribute("Wanted")or 0)==0 then cleared=os.clock()-t0 break end end
+report("lost: search begins after",from and string.format("%.0f s",from),"over after",cleared and string.format("%.0f s",cleared),"progress",string.format("%.2f",street.search),"cars left",#street.cops)player:SetAttribute("Wanted",0)wait_(1)
+chase.range=range_ street.blind=nil
+chase.tick=real
+end)
 guard("timed",function()toGarage()frames(4)command("test")frames(20)command("load")frames(20)command("garage")frames(5)end)
 report(string.format("done %.0fs, last part avg %.1f ms worst %.0f ms",os.clock()-T0,total/math.max(count,1)*1000,worst*1000))
 end
@@ -3402,4 +3354,4 @@ for i,k in ipairs(order) do if i<=45 then print(string.format("ERR x%d [%s] %s",
 local parts=0 for _,d in ipairs(workspace:GetDescendants()) do if d:IsA("BasePart") then parts+=1 end end
 print("workspace parts",parts,string.format("total %.0fs",os.clock()-T0))
 return _G.DUMP or "ok"
--- 1798683014
+-- 1798683091
