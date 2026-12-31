@@ -306,7 +306,53 @@ def mag(): # the crane that carries cars: a bridge on four legs, the trolley and
     for z in(-4.6,4.6): bar((-L/2-3,H+1.4,z),(L/2+3,H+1.4,z),1.4,Y,2.8)
     for i in range(17): x=-L/2+i*L/16; bar((x,H+2.4,-4.6),(min(x+L/16,L/2),H+2.4,4.6),.4,G_)
     B.box(-L/2-3,L/2+3,-5.3,5.3,H,H+2.8); r.bulb((-20,H-1,0),'fff0d0',46,1.4,night=True); end(r,[((-70,24,70),(0,18,0),56),((60,60,60),(0,20,0),56),((0,6,60),(0,26,0),70),((-48,8,30),(20,20,0),66)],B,6.,1); return r
-ALL=dict(tudor=tudor,manor=manor,manor2=manor2,stone=stone,stone2=stone2,carriage=carriage,crane=crane,ship=ship,fam_a=fam_a,fam_b=fam_b,fam_c=fam_c,garden=garden,deli=deli,auto=auto,stack_a=stack_a,stack_b=stack_b,can=can,can_open=can_open,pile_a=pile_a,pile_b=pile_b,cubes=cubes,press=press,mag=mag); FAR=list(ALL)
+# ------------------------------------------------------------------ R157: the inner streets of QUEENS
+def terr_(name,cols,corn,doors,awns,seed): # five attached houses of brick under one cornice line, bays, stoops, awnings; the ends are bare walls
+    r=Room(PRE+name,eye=(0,30,100)); B=Far(); n,w,h=5,21.,23.; W=n*w; X0,X1,Z0,Z1=-W/2,W/2,-22,16; q=np.random.default_rng(seed); S=sides(X0,X1,Z0,Z1); foot(r,X0,X1,Z0,Z1,1.5,'9b958a',CON); r.solid(O.at(0,h/2,(Z0+Z1)/2),W,h,Z1-Z0); r.solid(O.at(0,h/2,Z1+1.1),W-6,h,2.2)
+    for k in(1,3): r.flat(S[k][0].at(0,h/2,0),Z1-Z0,h,'poly',cols[0 if k==3 else (n-1)%len(cols)],tex=BRK,dens=.6); r.block(S[k][0].at(0,h+.3,-.4),Z1-Z0,1.8,.9,'poly','8a8276',skip='b',dens=.3)
+    r.flat(UP(O.at(0,h-.1,(Z0+Z1)/2)),W,Z1-Z0,'poly','5b5a57',tex=AS,dens=.14); B.box(X0,X1,Z0,Z1,0,h+1.2)
+    for i in range(n):
+        xc=X0+w*(i+.5); c=cols[i%len(cols)]; F=O.at(xc,0,Z1); K=O.at(xc,0,Z0,RY(pi)); r.flat(F.at(0,h/2,0),w,h,'poly',c,tex=BRK,dens=.6); r.flat(K.at(0,h/2,0),w,h,'poly','8d7a68',tex=BRK,dens=.4)
+        G=O.at(xc-4.6,0,Z1+2.4) # the bay, two storeys
+        r.flat(G.at(0,h/2,0),9.6,h,'poly',c,tex=BRK,dens=.6); [r.flat(Frame(G([e*4.8,h/2,-1.2]),RY(e*pi/2)),2.4,h,'poly',c,tex=BRK,dens=.5) for e in(-1,1)]; r.block(G.at(0,.7,.1),10.,1.4,.5,'poly','9b958a',tex=CON,skip='kb',dens=.4); r.block(G.at(0,12.4,.12),9.8,.7,.4,'poly','d9d0bd',skip='k',dens=.4)
+        for y in(7.4,17.6): [win(r,G.at(x,y,.04),3.5,6.,seed*31+i*7+int(y)+int(x),fr='f1ede4',lin_='d8d0c0') for x in(-2.3,2.3)]
+        win(r,F.at(5.6,17.6,.04),3.5,6.,seed*17+i,fr='f1ede4',lin_='d8d0c0',ac=q.random()<.4); door(r,F.at(5.6,2.4,0),3.8,7.6,doors[i%len(doors)],'ece8de',lights=False); r.block(F.at(5.6,1.2,2.4),6.6,2.4,4.8,'poly','a49b8c',tex=CON,skip='kb',dens=.5); r.solid(F.at(5.6,1.2,2.4),7,2.4,4.8); steps_(r,F.at(5.6,0,4.8),5.6,4,1.2,'a49b8c',.5); r.solids.pop()
+        for e in(-1,1): [r.block(F.at(5.6+e*3.1,3.9,z),.16,3.,.16,'steel','2a2d30',skip='tb',dens=.3) for z in np.arange(.8,9.6,1.7)]; r.block(F.at(5.6+e*3.1,5.3,4.8),.24,.24,9.2,'steel','2a2d30',dens=.3)
+        a=awns[i%len(awns)]
+        if a: x,y,ww=5.6,11.2,6.4; r.add(np.array([[F([x-ww/2,y-1.6,3.6]),F([x+ww/2,y-1.6,3.6])],[F([x-ww/2,y+.4,.2]),F([x+ww/2,y+.4,.2])]]),'poly',a,out=F([0,900,300]),tex=lambda X,Y,c_,p,k,a=a:np.where((((X*c_['W']/1.1)%2)<1)[...,None],hexc(a),hexc('f0ece2')),dens=.8); r.add(np.array([[F([x-ww/2,y-2.3,3.6]),F([x+ww/2,y-2.3,3.6])],[F([x-ww/2,y-1.6,3.6]),F([x+ww/2,y-1.6,3.6])]]),'poly',a,out=F([0,0,900]),dens=.6)
+        r.block(F.at(0,h+.2,1.3),w,1.5,3.4,'poly',corn[i%len(corn)],skip='k',dens=.5); r.block(F.at(0,h-1.,.7),w,.9,1.8,'poly',corn[i%len(corn)],skip='k',dens=.4); [r.block(F.at(-w/2+1.5+j*3.,h-1.1,1.4),.7,1.4,1.5,'poly',corn[i%len(corn)],skip='k',dens=.3) for j in range(7)]; r.block(F.at(-w/2,h+.7,-19),.8,2.2,38,'poly','8a8276',skip='b',dens=.2) if i else None
+        for y in(7.,17.): [win(r,K.at(x,y,.04),3.4,5.6,seed*13+i*3+int(x)+int(y),fr='d9d4c8',lin_='b9b2a4') for x in(-5.4,4.6)]
+        if q.random()<.6: r.block(O.at(xc+q.uniform(-5,5),h+1.4,q.uniform(-14,4)),3.,3.,3.,'poly',['8f3f30','9aa09d'][q.integers(2)],tex=BRK if q.random()<.5 else None,dens=.4)
+    r.bulb(tuple(O.at(-W/4,9,Z1+7)([0,0,0])),'ffd9a0',30,1.,night=True); r.bulb(tuple(O.at(W/4,9,Z1+7)([0,0,0])),'ffd9a0',30,1.,night=True); B.box(X0,X1,Z1,Z1+1.5,0,h,False); end(r,CAM(104,26,40),B,5.5,2); return r
+def terr_a(): return terr_('terr_a',['b08a5e','a87f55'],['e2d9c6','6d7f78','e2d9c6','8a4a38','e2d9c6'],['7a2a24','2a4258','1f3a30','4a3526'],['2f6b4f',None,'8c2f2a'],41)
+def terr_b(): return terr_('terr_b',['8a4436','7b4a3c','93523f'],['4a6158','d9d0bd','7f6a4c','d9d0bd','3f4a52'],['1f3a30','7a2a24','3b3f44'],[None,'2a4a6a','2f6b4f'],57)
+def garages(): # a row of seven one-car garages in the alley behind the houses
+    r=Room(PRE+'garages',eye=(0,20,60)); B=Far(); n,w,h=7,12.,10.; W=n*w; X0,X1,Z0,Z1=-W/2,W/2,-10,10; S=sides(X0,X1,Z0,Z1); walls(r,X0,X1,Z0,Z1,0,h,'94695a',BRK,only=(1,2,3)); r.flat(UP(O.at(0,h,0)),W,20,'poly','5f5d59',tex=AS,dens=.14); B.box(X0,X1,Z0,Z1,0,h+.8); F=S[0][0]; C_=['6f7f86','8a3b2f','d6d0c2','3f5a48','6f7f86','b98a3a','4a5560']; rib=lambda c_:(lambda X,Y,c,p,q:np.ones((q,p,3))*hexc(c_)*(.72+.34*((Y*c['H']*1.1)%1>.3))[...,None])
+    [r.block(G.at(0,h+.3,-.3),ww,1.2,.8,'poly','a8a294',dens=.3) for G,ww in S]; r.block(F.at(0,h-1.1,-.3),W,2.2,.7,'poly','94695a',tex=BRK,skip='t',dens=.5)
+    for i in range(n+1): r.block(F.at(-W/2+i*w,h/2,-.3),1.6 if 0<i<n else 2.,h,.7,'poly','94695a',tex=BRK,skip='tb',dens=.5)
+    for i in range(n):
+        G=F.at(-W/2+(i+.5)*w,0,-.55); r.flat(G.at(0,4.,0),w-1.4,7.9,'steel',C_[i],tex=rib(C_[i]),dens=.8)
+        if i in(1,4,5): tags(r,G.at(0,0,.08),w-2.4,7.,60+i*3,2)
+    tags(r,S[1][0],18,8,91,3); tags(r,S[3][0],18,8,97,3); r.block(F.at(0,h+1.,.3),1.2,.5,1.6,'steel','2a2d30',dens=.4); r.bulb(tuple(F([0,h-.4,3.])),'ffe0b0',34,1.1,night=True); end(r,CAM(84,14,22),B,6.,1); return r
+def yards(): # what lies between the backs of two rows: fences, washing on the line, a shed, a table
+    r=Room(PRE+'yards',eye=(0,20,50)); B=Far(); W=105.; q=np.random.default_rng(12); FC=['8a6a48','7a5f45','96907f']
+    def fence(F,L,c): r.block(F.at(0,2.6,0),L,5.2,.3,'wood',c,tex=lambda X,Y,k,p,q_:np.ones((q_,p,3))*hexc(c)*(.62+.42*((X*k['W']*1.4)%1>.12)*(.9+.1*np.sin(np.floor(X*k['W']*1.4)*7.7)))[...,None],skip='b',dens=.6)
+    fence(O.at(0,0,0),W,FC[0]); r.solid(O.at(0,2.6,0),W,5.2,.8); B.box(-W/2,W/2,-.2,.2,0,5.2)
+    for i in range(6):
+        x=-W/2+i*21.
+        for s in(-1,1): fence(O.at(x,0,s*7.,RY(pi/2)),13.4,FC[(i+(s>0))%3]); B.box(x-.2,x+.2,min(0,s*13.6),max(0,s*13.6),0,5.2)
+    for x,z in((-42,5),(0,-6),(21,6)): # washing
+        [r.block(O.at(x+e*7,4.,z),.22,8,.22,'steel','8a8f92',skip='b',dens=.3) for e in(-1,1)]; r.block(O.at(x,7.6,z),14,.07,.07,'steel','e8e4da',dens=.2); a=-5.6
+        while a<4.6: b=q.uniform(1.8,4.2); H_=q.uniform(2.4,4.6); r.block(O.at(x+a+b/2,7.5-H_/2,z),b,H_,.08,'poly',['f1ede4','a9c1d6','d98a7a','f1ede4','e0c46a','8fb08a'][q.integers(6)],dens=.5); a+=b+.5
+    for x,z,c in((-22,-7,'6f7f6a'),(42,-7,'8a5a48')): r.block(O.at(x,3.4,z),8,6.8,7,'wood',c,tex=boards_(c,.8,False),skip='b',dens=.6); r.block(O.at(x,7.1,z),9,.5,8,'poly','4a4a48',dens=.4); r.block(O.at(x,2.8,z+3.6),3,5.6,.2,'wood','e4dfd2',skip='b',dens=.5); B.box(x-4,x+4,z-3.5,z+3.5,0,7.2); r.solid(O.at(x,3.4,z),8,6.8,7)
+    for x,z in((-21,7),(42,7)): r.block(O.at(x,2.6,z),6,.3,3,'wood','8a6a48',dens=.6); [r.block(O.at(x,1.5,z+e*2.6),6,.25,1.1,'wood','8a6a48',dens=.5) for e in(-1,1)]; [r.block(O.at(x+e*2.2,1.3,z),.3,2.6,4.4,'wood','6a4f36',dens=.4) for e in(-1,1)]
+    r.lathe(UPZ(O.at(2,0,7)),[(5.4,0),(5.6,2.6),(5.2,2.6),(5.1,2.1),(0,2.1)],'poly','4f8fb8',n=20,dens=.5); beds(r,-50,-34,-11.6,5); beds(r,24,38,11.4,8); end(r,[((-60,30,50),(0,2,0),52),((20,6,30),(0,3,0),62),((60,44,-50),(0,2,0),50),((0,60,40),(0,0,0),56)],B,6.,1); return r
+def school(): # P.S. 118: three floors of brick and limestone with a flag over the door
+    r=Room(PRE+'school',eye=(0,40,140)); B=Far(); kw=dict(first=4.,first0=4.6,FH=12.4,bay=11.,ww=7.2,wh=7.6,cor=1.4,parapet=3.); [mass(r,cx,cz,w,d,0,H,'red',sd,belts=((2.2,1.4),(H-3.,1.4)),**kw) for cx,cz,w,d,H,sd in((-44,-6,54,44,41,3),(44,-6,54,44,41,4),(0,-2,34,52,45,5))]; [B.box(cx-w/2,cx+w/2,cz-d/2,cz+d/2,0,H+3) for cx,cz,w,d,H in((-44,-6,54,44,41),(44,-6,54,44,41),(0,-2,34,52,45))]
+    F=O.at(0,0,24); r.block(F.at(0,8.,.8),18,16,1.8,'poly','d8ceb8',tex='ph:Bricks075A:11:0:.4',skip='kb',dens=.5); r.block(F.at(0,16.6,1.2),20,1.4,2.8,'poly','d8ceb8',skip='k',dens=.5); [door(r,F.at(x,2.,1.7),4.2,9.,'2f5a48','efe9da',lights=False) for x in(-4.6,0,4.6)]; r.block(F.at(0,1.,5.),20,2.,8.,'poly','b5ab9a',tex=CON,skip='kb',dens=.5); r.solid(F.at(0,1.,5.),20,2.,8.); steps_(r,F.at(0,0,9.),18,4,1.4,'b5ab9a',.42)
+    r.letters(F.at(0,13.4,1.76),'PUBLIC SCHOOL 118','Oswald:bold',1.7,.12,'poly','2a2d30',dens=1.); r.lathe(UPZ(O.at(-14,0,34)),[(.34,0),(.2,38),(0,38.4)],'steel','c9ccce',n=8,dens=.3); r.block(O.at(-9.4,34.6,34),9,5.,.1,'poly','ffffff',tex=lambda X,Y,c,p,q_:np.where((Y>.46)[...,None]&(X<.42)[...,None],hexc('2a3f73'),np.where(((Y*13)%2<1)[...,None],hexc('b8302e'),hexc('f1ede4'))),dens=.9)
+    beds(r,-68,-24,18.4,3); beds(r,24,68,18.4,4); [r.bulb(tuple(F([e*7,11,4])),'ffd9a0',34,1.2,night=True) for e in(-1,1)]; end(r,CAM(142,46,60),B,5.,2); return r
+ALL=dict(tudor=tudor,manor=manor,manor2=manor2,stone=stone,stone2=stone2,carriage=carriage,crane=crane,ship=ship,fam_a=fam_a,fam_b=fam_b,fam_c=fam_c,garden=garden,deli=deli,auto=auto,stack_a=stack_a,stack_b=stack_b,can=can,can_open=can_open,pile_a=pile_a,pile_b=pile_b,cubes=cubes,press=press,mag=mag,terr_a=terr_a,terr_b=terr_b,garages=garages,yards=yards,school=school); FAR=list(ALL)
 def together(names,out):
     M,P=[],{}
     for i,n in enumerate(names):

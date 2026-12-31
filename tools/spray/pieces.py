@@ -17,7 +17,7 @@ def letters(word, fnt, seed, top=.16, bottom=.86, lean=9, arc=26):
     tot = sum(i.shape[1]-105 if i is not None else size*.3 for i in im); k = min(1.25, (w*.90)/tot); x = (w-tot*k)/2; out = []; n = len(word)
     for j, i in enumerate(im):
         if i is None: x += size*.3*k; continue
-        sc = k*q.uniform(.96, 1.1); iw, ih = int(i.shape[1]*sc), int(i.shape[0]*min(1.0, sc*1.15) if i.shape[0]*sc < h*(bottom-top) else h*(bottom-top)*q.uniform(.96, 1.06)); i2 = cv2.resize(i, (iw, ih), interpolation=cv2.INTER_AREA); cx = x+(i.shape[1]-105)*k/2; t = (j+.5)/n*2-1; cy = h*(top+bottom)/2+arc*S*(t*t-.4)+q.uniform(-10, 10)*S
+        sc = k*q.uniform(.96, 1.1); iw, ih = int(i.shape[1]*sc), int(min(h*(bottom-top)*q.uniform(.92, 1.04), i.shape[0]*sc*1.7)); i2 = cv2.resize(i, (iw, ih), interpolation=cv2.INTER_AREA); cx = x+(i.shape[1]-105)*k/2; t = (j+.5)/n*2-1; cy = h*(top+bottom)/2+arc*S*(t*t-.4)+q.uniform(-10, 10)*S
         m = np.zeros((h, w), np.uint8); x0, y0 = int(cx-iw/2), int(cy-ih/2); a0, a1, b0, b1 = max(0, x0), min(w, x0+iw), max(0, y0), min(h, y0+ih); m[b0:b1, a0:a1] = i2[b0-y0:b1-y0, a0-x0:a1-x0]; out.append(m); x += (i.shape[1]-105)*k
     return out
 dil = lambda m, r: cv2.dilate(m, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2*r+1, 2*r+1)))
@@ -53,18 +53,10 @@ def stars(over, q, n=5):
         cx, cy, r = q.uniform(.06, .94)*w, q.choice([q.uniform(.05, .16), q.uniform(.86, .95)])*h, q.uniform(12, 24)*S; a = np.arange(10)*math.pi/5-math.pi/2; P = np.stack([cx+np.cos(a)*r*np.where(np.arange(10) % 2, .42, 1), cy+np.sin(a)*r*np.where(np.arange(10) % 2, .42, 1)], 1).astype(np.int32); z = np.zeros((h, w), np.uint8); cv2.fillPoly(z, [P], 255, cv2.LINE_AA); over(dil(z, 4*S), (.03, .03, .035)); over(z, (1, 1, .97))
 def arrow(over, q): # an arrow that flies out of the last letter
     z = np.zeros((h, w), np.uint8); P = np.array([(.80, .90), (.93, .80), (.915, .76), (.985, .74), (.975, .90), (.955, .865), (.83, .955)])*np.array([w, h]); cv2.fillPoly(z, [P.astype(np.int32)], 255, cv2.LINE_AA); over(dil(z, 5*S), (.03, .03, .035)); over(z, (1, 1, .97))
-def can(seed): # a spray can with a face
-    z = lambda: np.zeros((h, w), np.uint8); body = z(); c = np.array([w/2, h*.56]); cv2.rectangle(body, (int(c[0]-92*S), int(c[1]-120*S)), (int(c[0]+92*S), int(c[1]+186*S)), 255, -1); body = cv2.GaussianBlur(body, (0, 0), 9*S); body = ((body > 127)*255).astype(np.uint8); neck = z(); cv2.ellipse(neck, (int(c[0]), int(c[1]-118*S)), (92*S, 40*S), 0, 180, 360, 255, -1, cv2.LINE_AA); cap = z(); cv2.rectangle(cap, (int(c[0]-34*S), int(c[1]-208*S)), (int(c[0]+34*S), int(c[1]-150*S)), 255, -1)
-    arms = z()
-    for s in (-1, 1): p = np.array([(92, 20), (170, 60), (214, -10), (250, -96)], float)*S*np.array([s, 1])+c; cv2.polylines(arms, [p.astype(np.int32)], False, 255, 34*S, cv2.LINE_AA); cv2.circle(arms, tuple(p[-1].astype(int).tolist()), 40*S, 255, -1, cv2.LINE_AA)
-    def face(over, q):
-        for s in (-1, 1): e = z(); cv2.ellipse(e, (int(c[0]+s*38*S), int(c[1]-16*S)), (30*S, 42*S), 0, 0, 360, 255, -1, cv2.LINE_AA); over(dil(e, 4*S), (.03, .03, .035)); over(e, (1, 1, 1)); e = z(); cv2.circle(e, (int(c[0]+s*30*S), int(c[1]-2*S)), 14*S, 255, -1, cv2.LINE_AA); over(e, (.03, .03, .035)); e = z(); cv2.line(e, (int(c[0]+s*10*S), int(c[1]-58*S)), (int(c[0]+s*74*S), int(c[1]-84*S)), 255, 13*S, cv2.LINE_AA); over(e, (.03, .03, .035))
-        e = z(); cv2.ellipse(e, (int(c[0]), int(c[1]+62*S)), (54*S, 34*S), 0, 0, 180, 255, -1, cv2.LINE_AA); over(dil(e, 4*S), (.03, .03, .035)); over(e, (1, 1, 1)); [over(cv2.line(z(), (int(c[0]+x*S), int(c[1]+62*S)), (int(c[0]+x*S), int(c[1]+96*S)), 255, 4*S, cv2.LINE_AA), (.03, .03, .035)) for x in (-28, 0, 28)]; stars(over, q, 6)
-    return [arms, cap, neck, body], face
 piece('p1', letters('NYD', 'bungee', 3, .10, .88, 7, 10), 11, arrow)
-piece('p2', letters('REDWATER', 'black', 5, .20, .86, 8, 34), 12, stars)
-piece('p3', letters('NO RULES', 'bungee', 8, .20, .84, 7, 30), 13, lambda o, q: (stars(o, q, 3), arrow(o, q)))
-piece('p4', letters('KINGS', 'black', 9, .22, .90, 8, 22), 14, lambda o, q: crown(o, q, .5, .115, 1.05))
-piece('p5', letters('QUEENS', 'bungee', 21, .24, .88, 8, 26), 15, lambda o, q: crown(o, q, .5, .12, .95))
+piece('p2', letters('REDWATER', 'bungee', 5, .22, .84, 7, 26), 12, stars)
+piece('p3', letters('NO RULES', 'bungee', 8, .20, .84, 7, 26), 13, lambda o, q: (stars(o, q, 3), arrow(o, q)))
+piece('p4', letters('KINGS', 'bungee', 9, .24, .90, 9, 22), 14, lambda o, q: crown(o, q, .5, .125, 1.05))
+piece('p5', letters('QUEENS', 'bungee', 21, .24, .88, 8, 26), 15, lambda o, q: crown(o, q, .5, .125, .95))
 piece('p6', letters('LOUD', 'black', 31, .10, .90, 9, 16), 16, lambda o, q: (stars(o, q, 4), arrow(o, q)))
-m, f = can(1); piece('p7', m, 17, f, 5)
+piece('p7', letters('NEW YORK', 'bungee', 44, .18, .84, 7, 24), 17, stars)
