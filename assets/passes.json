@@ -1,5 +1,5 @@
 {
- "create": false,
+ "create": true,
  "passes": [
   {
    "id": "bolide",
@@ -49,6 +49,13 @@
    "price": 100,
    "description": "Два телохранителя приезжают по вызову, ходят рядом и отвечают на огонь. Навсегда.",
    "image": "assets/passes/guard.png"
+  },
+  {
+   "id": "titan",
+   "name": "Большие колёса TITAN",
+   "price": 200,
+   "description": "Пикап на огромных колёсах: заезжает на машины и плющит их под собой. Остаётся навсегда, цвет выбираете сами.",
+   "image": "assets/passes/titan.png"
   }
  ]
 }
