@@ -45,6 +45,29 @@ function Market.boards(hall,json,byId,money)
         if q then q.ObjectText=m and (m.series or m.name).."  •  "..money(r.p) or "Рынок машин с рук" end
     end
 end
+-- ---------- R151: orders. Somebody looks for a car of such a price, done up in such a way, and pays for all of it and more. An order is a
+-- number (its seed): both sides read the same words, needs and money out of it
+Market.ORDERS,Market.REST=3,900
+Market.CLASS={{11000,30000,900},{24000,55000,1800},{45000,95000,3500}} -- price of the car from, to; what is paid on top
+Market.WISH={
+    {"ДЛЯ НОЧНЫХ УЛИЦ","Чтобы светилась и было видно за квартал.",{"neon","glass","rims"}},{"ДЛЯ ТРЕКА","Тормоза и мотор не хуже, чем у соседа по боксу.",{"brake","tyre","engine"}},
+    {"ДЛЯ ТЕЛОХРАНИТЕЛЯ","Клиент известный, вопросов лишних не задаём.",{"armour","run","glass"}},{"ДЛЯ КЛИПА","Снимаем в пятницу, машина в кадре главная.",{"finish","rims","low"}},
+    {"НА СВАДЬБУ","Брат женится, приехать надо красиво.",{"finish","chrome","light"}},{"ДЛЯ ДОЧКИ","Права получила вчера. Безопасно и нарядно.",{"brake","finish","cal"}},
+    {"НА ВЫСТАВКУ","Ставлю на стенд под лампы, смотрят на детали.",{"cal","rims","trim"}},{"ДЛЯ ГОНОК ДО УТРА","Громкая, низкая и быстрая.",{"exhaust","low","engine"}},
+    {"ДЛЯ КЛУБА","Паркую у входа, пусть все оборачиваются.",{"neon","chrome","finish"}},{"В ПОДАРОК ПАРТНЁРУ","Он ценит салон больше мотора.",{"upholstery","glass","light"}}}
+Market.WHO={"Рита","Сэл","Агнес","Уолтер","Нора","Гарри","Ида","Тони","Мэй","Диего","Ольга","Фрэнк","Кора","Луис"}
+function Market.order(seed,Motors,Works)
+    for try=0,9 do
+        local r=Random.new(seed+try*7919) local class=Market.CLASS[r:NextInteger(1,#Market.CLASS)] local w=Market.WISH[r:NextInteger(1,#Market.WISH)] local who=Market.WHO[r:NextInteger(1,#Market.WHO)] local need=table.clone(w[3]) if class==Market.CLASS[1] then table.remove(need,r:NextInteger(1,#need)) end
+        local n=0 for _,m in ipairs(Motors) do local p=m.price or 0 if p>=class[1] and p<=class[2] and not m.robux and not m.auctionOnly and not m.hidden and not m.street then local all=true for _,s in ipairs(need) do all=all and Works.fits(m,s) end if all then n+=1 end end end
+        if n>=3 then return {seed=seed,who=who,title=w[1],text=w[2],need=need,lo=class[1],hi=class[2],tip=class[3]} end
+    end
+end
+function Market.fill(o,m,mods,Works) -- does this car do; what is missing; what is paid for it
+    local p=m.price or 0 if p<o.lo or p>o.hi or m.robux or m.auctionOnly or m.street or m.hidden then return false,nil,0 end
+    local miss,more={},0 for _,s in ipairs(o.need) do local opt=type(mods)=="table" and mods[s] or 1 if type(opt)~="number" or opt<2 then miss[#miss+1]=s else local ok,v=pcall(Works.price,m,s,opt) more+=ok and type(v)=="number" and v or 0 end end
+    return #miss==0,miss,Market.round(Market.worth(m,mods,Works)+more*.9+o.tip)
+end
 -- a shelf with the few calls of a sorted map, inside of this server: tests, and the days when the real one does not answer
 function Market.shelf()
     local S={d={}}
@@ -128,12 +151,17 @@ function Market.server(c)
     local function find(k) for _,l in ipairs({S.list,S.npc}) do for i,r in ipairs(l) do if r.k==k then return r,l,i end end end end
     local function drop(k) local _,l,i=find(k) if l then table.remove(l,i) end end
     local function face(p,ok,why,extra) local t=S.view(p) t.ok,t.why=ok,why for k,v in pairs(extra or {}) do t[k]=v end return t end
+    function S.orders(p) -- R151: three at a time; a filled one comes back as another one after a quarter of an hour
+        local l=life(p) if not l then return {} end l.orders=type(l.orders)=="table" and l.orders or {}
+        for i=1,Market.ORDERS do local o=l.orders[i] if type(o)~="table" or type(o.s)~="number" then l.orders[i]={s=rnd:NextInteger(1,1e8),t=0} end end
+        return l.orders
+    end
     -- what one player sees on the site
     function S.view(p)
         local mine={} for _,q in ipairs(lines(p)) do mine[#mine+1]={k=q.k,i=q.i,p=q.p,t=q.t,m=q.m,c=q.c} end
         local all={} for _,r in ipairs(S.list) do if #all<70 then all[#all+1]={k=r.k,i=r.i,p=r.p,n=r.n,t=r.t,c=r.c,m=r.m,me=r.u==p.UserId or nil} end end
         for _,r in ipairs(S.npc) do all[#all+1]={k=r.k,i=r.i,p=r.p,n=r.n,t=r.t,c=r.c,m=r.m,city=true} end
-        return {all=all,mine=mine,max=Market.MAX,now=now(),down=S.failed}
+        return {all=all,mine=mine,max=Market.MAX,now=now(),down=S.failed,orders=S.orders(p)}
     end
     local function takeCar(l,pr,id) -- out of the garage, with its upgrades and its colour
         local m=byId[id].m local q=type(l.mods)=="table" and l.mods[id] local on=q and clean(q.on,m) or nil if q and Tags.valid(q.tag) then on=on or {} on.tag=q.tag end -- R147: the plate goes with the car
@@ -171,6 +199,16 @@ function Market.server(c)
         rec.k=key table.insert(S.list,1,rec) yard()
         if c.career then pcall(c.career,p,"market",id) end
         return face(p,true,"Объявление на сайте. Машина стоит на площадке",{done="sell"})
+    end
+    function ops.order(p,seed,id)
+        local l,pr=life(p) local e=type(id)=="string" and sellable(id) if not l or not e or type(seed)~="number" then return face(p,false,"Так не получится") end
+        if not writable(p) then return face(p,false,"Покупки сейчас не сохраняются. Зайдите чуть позже") end if c.guest(p) then return face(p,false,"В гостях продать машину нельзя") end
+        if c.stars(p)>0 then return face(p,false,"Сначала оторвитесь от полиции") end if not owns(pr,id) then return face(p,false,"Этой машины у вас нет") end
+        local rec for _,q in ipairs(S.orders(p)) do if q.s==seed and (q.t or 0)<=now() then rec=q end end local o=rec and Market.order(seed,Motors,c.Works) if not o then return face(p,false,"Этот заказ уже закрыт") end
+        local mods,paint,out=takeCar(l,pr,id) local ok,miss,pay=Market.fill(o,e.m,mods,c.Works) if not ok then return face(p,false,miss and "Не хватает улучшений" or "Нужна машина другой цены") end
+        if p:GetAttribute("NYDOwnDriving")==id then if not (c.step and c.step(p)) then return face(p,false,"Сначала поставьте эту машину в паркинг") end end
+        out() rec.s=rnd:NextInteger(1,1e8) rec.t=now()+Market.REST c.Economy.add(p,pay,"order") settle(p) if c.career then pcall(c.career,p,"market",id) end
+        return face(p,true,o.who.." в восторге: +$"..pay,{done="order"})
     end
     -- one buyer only: the claim is a single atomic update
     local function claim(key,price,who,name)
@@ -338,6 +376,35 @@ function Market.client(c)
         end)
         return f
     end
+    -- ---------- R151: what people look for
+    local SLOT={} for _,s in ipairs(c.Works.SLOTS) do SLOT[s.id]=s.name end local made={}
+    function K.wishes() local d,t=K.data or {},{} for i,q in ipairs(d.orders or {}) do local o=made[q.s] if o==nil then o=Market.order(q.s,Motors,c.Works) or false made[q.s]=o end if o then t[#t+1]={o=o,wait=max(0,(q.t or 0)-(d.now or 0))} end end return t end
+    function K.cars_(o) -- one's own cars that could do, the best first
+        local t={} for _,i in ipairs(c.garage()) do local m=Motors[i] local mods=c.mods(m.id) local ok,miss,pay=Market.fill(o,m,mods,c.Works) if ok or miss then t[#t+1]={k=m.id,i=m.id,c=c.look(m.id),m=mods,ok=ok,miss=miss or {},pay=pay,own=true} end end
+        table.sort(t,function(a,b) if #a.miss~=#b.miss then return #a.miss<#b.miss end if a.pay~=b.pay then return a.pay>b.pay end return a.k<b.k end) return t
+    end
+    function K.orders(page,W,H,top,tall,k)
+        local list=K.wishes() local sel for _,w in ipairs(list) do if w.o.seed==K.wish then sel=w end end sel=sel or list[1] K.wish=sel and sel.o.seed
+        local lx,ly,lw,rh=10,top+8,tall and W-20 or min(300,W*.36),tall and 50 or 62
+        for n,w in ipairs(list) do local on=w==sel local b=box(page,"Wish_"..n,lx,ly+(n-1)*(rh+6),lw,rh,on and T.on or T.panel,"TextButton",9) local e=Instance.new("UIStroke") e.Color=rgb(on and T.yellow or T.line) e.Thickness=on and 2 or 1 e.Parent=b
+            write(b,"Name",w.o.title,12,tall and 6 or 10,lw-24,20,T.ink,14,bold) write(b,"Who",w.wait>0 and "Новый заказ через "..math.ceil(w.wait/60).." мин" or w.o.who.."  •  от "..cash(w.o.lo).." до "..cash(w.o.hi),12,tall and 26 or 32,lw-24,16,w.wait>0 and T.red or T.sub,11,plain)
+            b.Activated:Connect(function() if K.busy then return end K.wish=w.o.seed K.sure=nil K.notice="" K.draw() end) end
+        if not sel then write(page,"Empty",K.busy and "Загружаем заказы…" or "Заказов пока нет",lx,ly,W-20,30,T.sub,14,plain,Enum.TextXAlignment.Center) orbit=nil return end
+        local cx,cy=tall and 10 or lx+lw+10,tall and ly+#list*(rh+6)+4 or ly local cw,ch=tall and W-20 or W-lw-30,tall and H-(ly+#list*(rh+6)+4)-10 or H-top-16
+        local card=box(page,"Card",cx,cy,cw,ch,T.panel,nil,12) local st=Instance.new("UIStroke") st.Color=rgb(T.line) st.Parent=card local o=sel.o
+        local cars=K.cars_(o) local car for _,r in ipairs(cars) do if r.k==K.pick.order then car=r end end car=car or cars[1] K.pick.order=car and car.k
+        write(card,"Title",o.who..": «"..o.text.."»",12,8,cw-24,20,T.ink,tall and 11 or 13,bold) write(card,"Range","Машина от "..cash(o.lo).." до "..cash(o.hi).." и улучшения:",12,28,cw-24,16,T.sub,12)
+        local x,y=12,48 for _,s in ipairs(o.need) do local has=car~=nil for _,q in ipairs(car and car.miss or {}) do if q==s then has=false end end local words=(has and "✓  " or "")..(SLOT[s] or s) local w=Text:GetTextSize(words,11,bold,Vector2.new(400,20)).X+18 if x+w>cw-8 and x>12 then x=12 y+=26 end
+            local chip=box(card,"Need_"..s,x,y,w,22,has and 0xDDF1E2 or 0xF3E3DF,nil,11) write(chip,"Text",words,0,0,w,22,has and T.green or T.red,11,bold,Enum.TextXAlignment.Center) x+=w+6 end
+        y+=30 local by=ch-54 local ph=max(50,by-y-44)
+        if car then
+            show(card,8,y,cw-16,ph,car) local m=Motors[index[car.i]] local want=table.clone(car.m or {}) for _,s in ipairs(car.miss) do want[s]=2 end local _,_,ready=Market.fill(o,m,want,c.Works) write(card,"Car",name(m).." "..(m.series or ""),#cars>1 and 50 or 12,y+ph+4,cw-(#cars>1 and 100 or 24),18,T.ink,14,heavy,Enum.TextXAlignment.Center)
+            if #cars>1 then local at=1 for i,r in ipairs(cars) do if r==car then at=i end end for i,q in ipairs({{"Prev","◀",-1,10},{"Next","▶",1,cw-46}}) do button(card,q[1],q[2],q[4],y+ph+2,36,32,T.page,T.ink,14,function() if K.busy then return end K.pick.order=cars[(at-1+q[3])%#cars+1].k K.sure=nil K.notice="" K.draw() end) end end
+            write(card,"Notice",K.busy and "Секунду…" or K.notice~="" and K.notice or (car.ok and "Дядюшка Мо дал бы "..cash(Market.round(Market.worth(m,car.m,c.Works)*.45)) or "Со всем этим заплатят от "..cash(ready)),#cars>1 and 50 or 12,y+ph+21,cw-(#cars>1 and 100 or 24),16,K.notice~="" and not K.busy and (K.good and T.green or T.red) or T.sub,11,bold,Enum.TextXAlignment.Center)
+        else orbit=nil write(card,"None",K.notice~="" and K.notice or "В вашем гараже нет машины такой цены",12,y+ph/2-10,cw-24,20,K.notice~="" and K.good and T.green or T.sub,13,bold,Enum.TextXAlignment.Center) end
+        local go=car and car.ok and sel.wait<=0 local words=sel.wait>0 and "ЗАКАЗ ВЫПОЛНЕН" or not car and "КУПИТЕ МАШИНУ И СДЕЛАЙТЕ ЕЁ КРАСИВОЙ" or not car.ok and "СНАЧАЛА ДОБАВЬТЕ УЛУЧШЕНИЯ" or (K.sure==car.k and "ДА, ОТДАТЬ ЗА " or "ОТДАТЬ ЗА ")..cash(car.pay)
+        local b=button(card,"Action",words,10,by,cw-20,44,go and T.red or T.line,go and 0xFFFFFF or T.sub,tall and 13 or 14,function() if not go or K.busy then return end if K.sure~=car.k then K.sure=car.k K.draw() return end call("order",o.seed,car.k) end) b.AutoButtonColor=go==true
+    end
     -- ---------- the page
     function K.draw()
         if not K.on then return end
@@ -351,14 +418,15 @@ function Market.client(c)
         local page=box(view,"Page",(vp.X-W*k)/2,inset+((vp.Y-inset)-H*k)/2,W,H,T.page) local s=Instance.new("UIScale") s.Scale=k s.Parent=page page.ClipsDescendants=true
         -- the browser and the head of the site
         local bar=box(page,"Browser",0,0,W,32,T.bar) for i,h in ipairs({0xFF5F57,0xFEBC2E,0x28C840}) do box(bar,"Dot"..i,10+(i-1)*14,11,10,10,h,nil,5) end
-        local url=box(bar,"Address",60,5,W-60-54,22,0x3A3F47,nil,11) write(url,"Url","uncle-mo.city/"..({buy="cars",sell="sell",mine="my"})[K.tab],12,0,W-140,22,0xDCE1E7,12)
+        local url=box(bar,"Address",60,5,W-60-54,22,0x3A3F47,nil,11) write(url,"Url","uncle-mo.city/"..({buy="cars",sell="sell",mine="my",order="orders"})[K.tab],12,0,W-140,22,0xDCE1E7,12)
         button(bar,"Close","✕",W-46,1,44,30,T.bar,0xFFFFFF,15,function() K.close() end)
         local head=box(page,"Head",0,32,W,tall and 78 or 42,T.red) local logo=write(head,"Logo","UNCLE MO",12,0,150,tall and 38 or 42,0xFFF6DE,tall and 24 or 25) logo.Font=Enum.Font.LuckiestGuy
         write(head,"Cash",cash(player:GetAttribute("Cash") or 0),W-122,0,110,tall and 38 or 42,T.yellow,15,heavy,Enum.TextXAlignment.Right)
         local d=K.data or {} local nb,nm=0,#(d.mine or {}) for _ in ipairs(d.all or {}) do nb+=1 end
-        local tabs={{"buy","КУПИТЬ"..(nb>0 and " · "..nb or "")},{"sell","ПРОДАТЬ СВОЮ"},{"mine","МОИ"..(nm>0 and " · "..nm or "")}}
-        local tx,ty,tw=tall and 10 or 168,tall and 39 or 5,tall and (W-32)/3 or min(150,(W-168-134)/3-6)
+        local tabs={{"buy","КУПИТЬ"..(nb>0 and " · "..nb or "")},{"sell",tall and "ПРОДАТЬ" or "ПРОДАТЬ СВОЮ"},{"order","ЗАКАЗЫ"},{"mine","МОИ"..(nm>0 and " · "..nm or "")}}
+        local tx,ty,tw=tall and 10 or 168,tall and 39 or 5,tall and (W-38)/4 or min(150,(W-168-134)/4-6)
         for i,t in ipairs(tabs) do local on=K.tab==t[1] button(head,"Tab_"..t[1],t[2],tx+(i-1)*(tw+6),ty,tw,32,on and T.yellow or 0x9E1F18,on and T.ink or 0xFFE6DF,tall and 11 or 12,function() if K.busy then return end K.tab=t[1] K.sure=nil K.notice="" K.draw() end) end
+        if K.tab=="order" then K.orders(page,W,H,32+(tall and 78 or 42),tall,k) return end
         local top=32+(tall and 78 or 42) local list=rows() local sel for _,r in ipairs(list) do if r.k==K.pick[K.tab] then sel=r end end if not sel then sel=list[1] K.pick[K.tab]=sel and sel.k end
         -- list and card
         local lx,ly,lw,lh,cx,cy,cw,ch if tall then cx,cy,cw,ch=10,top+8,W-20,min(330,H*.46) lx,ly,lw,lh=10,cy+ch+8,W-20,H-(cy+ch+8)-8 else lw=min(430,W*.47) lx,ly,lh=10,top+8,H-top-16 cx,cy,cw,ch=lx+lw+10,ly,W-lw-30,lh end

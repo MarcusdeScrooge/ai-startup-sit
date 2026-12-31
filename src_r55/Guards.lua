@@ -196,7 +196,7 @@ function Guards.tick(g,t)
     local close,foe,at,h,best=false,nil,nil,nil,1e9
     for _,p in ipairs(S.players:GetPlayers()) do
         local pos,hum=Guards.place(p)
-        if pos then
+        if pos and not p:GetAttribute("Down") then
             local d=(pos-g.at).Magnitude
             if d<g.near then close=true end
             local hostile=(g.foes[p] or 0)>t

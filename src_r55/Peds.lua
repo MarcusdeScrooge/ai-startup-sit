@@ -970,6 +970,18 @@ function Peds.crowd(G,R,parent)
             track.chat=sign track.center=t.Position
         end
     end
+    -- R151: REDWATER: both pavements of every street of the quarter, and some who stand and talk (the crossings are left out below)
+    local Red=require(script.Parent:WaitForChild("Redwater")) local solid={}
+    Red.deck(function(kind,cf,size)
+        if (kind=="House" or kind=="Post" or kind=="Rail") and cf.Y-size.Y/2<5 then
+            local l,r=cf.LookVector,cf.RightVector solid[#solid+1]={cf.X,cf.Z,math.abs(r.X)*size.X+math.abs(l.X)*size.Z,math.abs(r.Z)*size.X+math.abs(l.Z)*size.Z,0}
+        end
+    end)
+    for _,q in pairs(Red.ROWS) do for x=-4300,-2990,131 do for _,side in ipairs({-1,1}) do path(C(X+x,.36,q[1]+side*(q[2]+5))*A(0,math.pi/2,0),124) end end end
+    for _,q in ipairs(Red.COLS) do for z=1180,1800,124 do for _,side in ipairs({-1,1}) do path(C(X+q[1]+side*(q[2]+5),.36,z),118) end end end
+    for _,q in ipairs({{-3262,1823},{-3354,1823},{-3560,1452},{-3700,1128},{-3860,1497},{-4180,1823}}) do for _,sign in ipairs({-1,1}) do
+        local t=C(X+q[1],.36,q[2])*A(0,q[1]*.7,0) local track=path(t*C(0,0,sign*2.3)*A(0,sign==1 and 0 or math.pi,0),0) track.chat=sign track.center=t.Position
+    end end
     -- lawns behind the buildings (R49): a stroll along each gravel walk
     for i,g in ipairs(R.greens or {}) do
         if R.greenUse(i)=="park" then
@@ -982,7 +994,7 @@ function Peds.crowd(G,R,parent)
     -- 5 studs behind it and trimmed to the longest stretch free of roads and of buildings (R.walls). Nobody crosses a road.
     do
         local bins={}
-        for _,b in ipairs(R.walls or {}) do
+        for i=1,#(R.walls or {})+#solid do local b=i>#solid and R.walls[i-#solid] or solid[i]
             if b[5]<8 then
                 for i=math.floor((b[1]-b[3]/2)/160),math.floor((b[1]+b[3]/2)/160) do
                     for j=math.floor((b[2]-b[4]/2)/160),math.floor((b[2]+b[4]/2)/160) do

@@ -17,7 +17,9 @@ function R.damagePlayer(player,h,damage,from) -- from: where the blow came from,
     player:SetAttribute("HurtFrom",from) player:SetAttribute("HurtN",(player:GetAttribute("HurtN") or 0)%1e6+1)
     local armor=player:GetAttribute("Armor") or 0
     local absorbed=math.min(armor,damage)
+    if player:GetAttribute("Down") then return end -- R151: whoever sits hurt on the ground is not hit any more
     if absorbed>0 then player:SetAttribute("Armor",armor-absorbed) end
+    if damage>absorbed and h.Health-(damage-absorbed)<=0 and R.fallen and R.fallen(player,h) then return end -- R151: module Party: a chance to be helped up
     if damage>absorbed then h:TakeDamage(damage-absorbed) end
 end
 local function cell(x,z) return math.floor(x/160)*1000+math.floor(z/160) end

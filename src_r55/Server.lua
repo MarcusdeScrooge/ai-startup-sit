@@ -838,7 +838,7 @@ local function bust(p,kind,who,takes)
     if Atelier.swat and Atelier.jail and not officer then local ok,sec,why,by=pcall(Atelier.swat.term,p,kind) if ok and sec then Atelier.jail.sentence(p,sec,why,by) end end
     if fine>0 then Economy.spend(p,fine,kind) end
     setStars(p,0)
-    if Atelier.hustle then Atelier.hustle.drop(p) end if Atelier.burglar then Atelier.burglar.drop(p,"bust") end
+    if Atelier.party then Atelier.party.lose(p) end if Atelier.hustle then Atelier.hustle.drop(p) end if Atelier.burglar then Atelier.burglar.drop(p,"bust") end
     if Atelier.career and kind~="blown" then Atelier.career.event(p,"bust") end
     p:SetAttribute("OnFoot",false)
     p:SetAttribute("CarHealth",100)
@@ -1351,7 +1351,7 @@ function Wanted.pull(p,side)
     footRemote:FireClient(p,"note","ВАС ВЫТАЩИЛИ ИЗ МАШИНЫ  •  БЕГИТЕ ИЛИ СДАВАЙТЕСЬ") return true
 end
 footRemote.OnServerEvent:Connect(function(p,op,arg,car0,how)
-    local root,h=rootOf(p)
+    local root,h=rootOf(p) if p:GetAttribute("Down") then return end -- R151
     if op=="exit" then Atelier.letOut(p,arg)
     elseif op=="landed" then
         if p:GetAttribute("OnFoot") and root and root.Anchored then root.Anchored=false root.AssemblyLinearVelocity=Vector3.zero end
@@ -1711,6 +1711,13 @@ do
             mates=function(p,q) return Atelier.gang~=nil and Atelier.gang.mates(p,q) end,note=function(p,text) footRemote:FireClient(p,"note",text) end,event=function(p,kind) if Atelier.career then pcall(Atelier.career.event,p,kind) end end})
     end)
     if not ok then warn("[NYD] fight: "..tostring(err)) end
+    ok,err=pcall(function() -- R151: help on the ground, the golden case, a race out of nothing
+        Atelier.party=require(store:WaitForChild("Party")).server({R=R,store=store,players=function() return Players:GetPlayers() end,place=Atelier.guards.place,rootOf=rootOf,stars=stars,Economy=Economy,wanted=function(p,n) Wanted.add(p,n,"case") end,
+            officer=function(p) return Atelier.swat~=nil and Atelier.swat.on[p]~=nil end,mates=function(p,q) return Atelier.gang~=nil and Atelier.gang.mates(p,q) end,near=function(at) return Atelier.swat and Atelier.swat.near(at) end,
+            last=function(p) local k=Atelier.gang and Atelier.gang.last[p] return k and os.clock()-k.t<12 and k.p.Parent and k or nil end,keep=function(p) local k=Atelier.gang and Atelier.gang.last[p] if k then k.t=os.clock() end local s=Atelier.swat and Atelier.swat.took[p] if s then s.t=os.clock() end end,
+            note=function(p,text) footRemote:FireClient(p,"note",text) end,event=function(p,kind) if Atelier.career then pcall(Atelier.career.event,p,kind) end end,quiet=function() return Atelier.fight~=nil and Atelier.fight.drop~=nil or workspace:GetAttribute("NYDGold")~=nil end})
+    end)
+    if not ok then warn("[NYD] party: "..tostring(err)) end
     -- R105: the golden convoy
     ok,err=pcall(function()
         local teller=require(script.Parent:WaitForChild("Teller"))
@@ -1790,6 +1797,7 @@ armsRemote.OnServerEvent:Connect(function(p,op,origin,direction,ads,requestTool,
         end
         return
     end
+    if p:GetAttribute("Down") then return end -- R151: hurt, on the ground
     if op=="boom" then Atelier.report(p,origin,direction) return end
     if op=="carhit" then Atelier.carHit(p,origin,direction,ads,requestTool) return end
     if op=="copcar" then -- a police car went up (they live on the devices): dear, but not more often than one can shoot

@@ -582,7 +582,7 @@ function Cops.start(store)
             local facing=dist>.1 and a.r.CFrame.LookVector:Dot((target-a.r.Position).Unit)>.42
             if _G.NYDCopTrace then _G.NYDCopTrace(a,visible,calm,canFire,firing,facing,dist,hands,t-(a.reload or 0),a.aimAt and t-a.aimAt,t-a.fire,s,ray) end -- for the engine tests
             -- a colleague in the line of fire: he steps aside first, the burst is not spent on it
-            if firing and facing and a.aimAt and t>=a.aimAt and t>=a.fire then
+            if firing and facing and a.aimAt and t>=a.aimAt and t>=a.fire and not p:GetAttribute("Down") then
                 local at=from+delta.Unit*1.9-V(0,.3,0) local r=workspace:Raycast(at,target-at,filter) local m=r and not r.Instance:IsDescendantOf(char) and r.Instance:FindFirstAncestorOfClass("Model")
                 if m and m:FindFirstChildOfClass("Humanoid") then if t>=(a.shy or 0) then a.shy=t+1.2 a.postTill=0 end continue end
             end

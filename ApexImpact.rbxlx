@@ -443,7 +443,7 @@ function Life.client(c)
         for _,p in ipairs(G.folk()) do seen[#seen+1]={key="p"..p.uid,icon="friend",color=p.color,name=p.name..(p.stars>0 and "  "..string.rep("★",p.stars) or ""),x=p.x,z=p.z} end
         if player:GetAttribute("OnFoot") and not player:GetAttribute("NoCar") then local v=c.state() if v and v.x then seen[#seen+1]={key="car",icon="mycar",color=0xFFFFFF,x=v.x,z=v.z} end end
         local cash_=G.convoy and G.convoy.pin if cash_ and cash_.p.Y> -100 then seen[#seen+1]={key="cash",icon="cash",color=0x9BE36C,x=cash_.p.X,z=cash_.p.Z} end
-        if G.gangs then G.gangs.pins(seen) end if G.swat then G.swat.pins(seen) end if G.jail then G.jail.pins(seen) end if G.gold then G.gold.pins(seen) end if G.coral then G.coral.pins(seen) end if G.fight then G.fight.pins(seen) end if G.plates then G.plates.pins(seen) end if G.hills then G.hills.pins(seen) end if G.burglar then G.burglar.pins(seen) end
+        if G.gangs then G.gangs.pins(seen) end if G.swat then G.swat.pins(seen) end if G.jail then G.jail.pins(seen) end if G.gold then G.gold.pins(seen) end if G.coral then G.coral.pins(seen) end if G.fight then G.fight.pins(seen) end if G.party then G.party.pins(seen) end if G.plates then G.plates.pins(seen) end if G.hills then G.hills.pins(seen) end if G.burglar then G.burglar.pins(seen) end
         for i,k in ipairs(street.cops or {}) do if not k.dead and k.v then seen[#seen+1]={key="cop"..i,icon="police",color=0x6FA8FF,x=k.v.x,z=k.v.z} end end
         return seen
     end
@@ -6291,6 +6291,7 @@ function A.robTick()
     if G.swat and G.swat.busy() and not (G.start and G.start.on()) then local at=street.on and pos or c.car() if at and (mine==nil or G.swat.fear) then local a1,a2,far_,at_,part,col=G.swat.goal(at) if a1 then mine=true line(a1,a2,far_,at_,part,col) end end end -- R104
     if G.gold and mine==nil and (workspace:GetAttribute("NYDGold") or workspace:GetAttribute("NYDGoldAt")) then local at=street.on and pos or c.car() if at then local a1,a2,far_,at_,part,col=G.gold.goal(at) if a1 then mine=true line(a1,a2,far_,at_,part,col) end end end -- R105
     if mine==nil and G.fight and G.fight.drop() then local at=street.on and pos or c.car() if at then local a1,a2,far_,at_,part,col=G.fight.goal(at) if a1 then mine=true line(a1,a2,far_,at_,part,col) end end end -- R146: the crate on a parachute
+    if mine==nil and G.party and G.party.busy() then local at=street.on and pos or c.car() if at then local a1,a2,far_,at_,part,col=G.party.goal(at) if a1 then mine=true line(a1,a2,far_,at_,part,col) end end end -- R151
     if mine==nil and G.gangs and pos and street.on then local a1,a2,far_,at_,part,col=G.gangs.goal(pos) if a1 then mine=true line(a1,a2,far_,at_,part,col) end end -- R90: the district one stands in
     if G.firstNight and G.firstNight.stage and pos then local a1,a2,far_,at_,part,col=G.firstNight.goal(pos) if a1 then mine=true line(a1,a2,far_,at_,part,col) end end -- R139
     if mine==nil and not here and G.ten and G.ten.on() and not (G.life and (G.life.race or G.life.job)) then local at=street.on and pos or c.car() if at then local a1,a2,far_,at_,part,col=G.ten.goal(at) if a1 then mine=true line(a1,a2,far_,at_,part,col) end end end -- R138
@@ -6398,7 +6399,7 @@ function A.tick(dt,outside)
     fxTick(dt) A.layout()
     for _,f in pairs(A.air) do f.step(dt) end
     A.laser(outside and A.held() or nil)
-    if now>(A.slowAt or 0) then A.slowAt=now+.1 if street.on or job.sum or G.start and G.start.on() or G.swat and G.swat.busy() or G.ten and G.ten.on() or G.fight and G.fight.drop() or workspace:GetAttribute("NYDGold") or workspace:GetAttribute("NYDGoldAt") then A.robTick() elseif goal.Visible then line(nil) end if street.on then A.manyAt=(A.manyAt or 0)+1 if A.manyAt%2==0 then lookUp() end if not A.jumpDone and A.mode=="touch" then pcall(jumpSkin) if A.manyAt%20==0 then A.jumpDone=true end end end end
+    if now>(A.slowAt or 0) then A.slowAt=now+.1 if street.on or job.sum or G.start and G.start.on() or G.swat and G.swat.busy() or G.ten and G.ten.on() or G.fight and G.fight.drop() or G.party and G.party.busy() or workspace:GetAttribute("NYDGold") or workspace:GetAttribute("NYDGoldAt") then A.robTick() elseif goal.Visible then line(nil) end if street.on then A.manyAt=(A.manyAt or 0)+1 if A.manyAt%2==0 then lookUp() end if not A.jumpDone and A.mode=="touch" then pcall(jumpSkin) if A.manyAt%20==0 then A.jumpDone=true end end end end
     starsTick(now)
     local ch,hrp,hum=character()
     local held=outside and A.held() or nil
@@ -7161,7 +7162,7 @@ local function vec(t) return V(t[1],t[2],t[3]) end
 -- nil where a car has no cabin
 function Cabin.new(G,rig,spec,color)
     local d=Data[spec.cabin or spec.id]
-    if not d or not d.kit then d=spec.asset and Data.cars[spec.asset] end -- R82: every car from the street has its own, no more borrowed ones
+    if not d or not d.kit then d=spec.asset and Data.cars[spec.asset] or spec.cabin and Data.cars[spec.cabin] end -- R82: every car from the street has its own, no more borrowed ones
     if not d or not d.kit then return nil end
     local self={G=G,rig=rig,spec=spec,d=d,color=color,mods=G.mods,inside=false,age=0,clock=0,slow=9,night=0,yaw=0,sway=0,nod=0,hidden={}}
     self.eyeAt=vec(d.eye) self.hub=vec(d.hub) self.axis=vec(d.axis).Unit
@@ -19491,7 +19492,7 @@ function Guards.tick(g,t)
     local close,foe,at,h,best=false,nil,nil,nil,1e9
     for _,p in ipairs(S.players:GetPlayers()) do
         local pos,hum=Guards.place(p)
-        if pos then
+        if pos and not p:GetAttribute("Down") then
             local d=(pos-g.at).Magnitude
             if d<g.near then close=true end
             local hostile=(g.foes[p] or 0)>t
@@ -23948,6 +23949,29 @@ function Market.boards(hall,json,byId,money)
         if q then q.ObjectText=m and (m.series or m.name).."  •  "..money(r.p) or "Рынок машин с рук" end
     end
 end
+-- ---------- R151: orders. Somebody looks for a car of such a price, done up in such a way, and pays for all of it and more. An order is a
+-- number (its seed): both sides read the same words, needs and money out of it
+Market.ORDERS,Market.REST=3,900
+Market.CLASS={{11000,30000,900},{24000,55000,1800},{45000,95000,3500}} -- price of the car from, to; what is paid on top
+Market.WISH={
+    {"ДЛЯ НОЧНЫХ УЛИЦ","Чтобы светилась и было видно за квартал.",{"neon","glass","rims"}},{"ДЛЯ ТРЕКА","Тормоза и мотор не хуже, чем у соседа по боксу.",{"brake","tyre","engine"}},
+    {"ДЛЯ ТЕЛОХРАНИТЕЛЯ","Клиент известный, вопросов лишних не задаём.",{"armour","run","glass"}},{"ДЛЯ КЛИПА","Снимаем в пятницу, машина в кадре главная.",{"finish","rims","low"}},
+    {"НА СВАДЬБУ","Брат женится, приехать надо красиво.",{"finish","chrome","light"}},{"ДЛЯ ДОЧКИ","Права получила вчера. Безопасно и нарядно.",{"brake","finish","cal"}},
+    {"НА ВЫСТАВКУ","Ставлю на стенд под лампы, смотрят на детали.",{"cal","rims","trim"}},{"ДЛЯ ГОНОК ДО УТРА","Громкая, низкая и быстрая.",{"exhaust","low","engine"}},
+    {"ДЛЯ КЛУБА","Паркую у входа, пусть все оборачиваются.",{"neon","chrome","finish"}},{"В ПОДАРОК ПАРТНЁРУ","Он ценит салон больше мотора.",{"upholstery","glass","light"}}}
+Market.WHO={"Рита","Сэл","Агнес","Уолтер","Нора","Гарри","Ида","Тони","Мэй","Диего","Ольга","Фрэнк","Кора","Луис"}
+function Market.order(seed,Motors,Works)
+    for try=0,9 do
+        local r=Random.new(seed+try*7919) local class=Market.CLASS[r:NextInteger(1,#Market.CLASS)] local w=Market.WISH[r:NextInteger(1,#Market.WISH)] local who=Market.WHO[r:NextInteger(1,#Market.WHO)] local need=table.clone(w[3]) if class==Market.CLASS[1] then table.remove(need,r:NextInteger(1,#need)) end
+        local n=0 for _,m in ipairs(Motors) do local p=m.price or 0 if p>=class[1] and p<=class[2] and not m.robux and not m.auctionOnly and not m.hidden and not m.street then local all=true for _,s in ipairs(need) do all=all and Works.fits(m,s) end if all then n+=1 end end end
+        if n>=3 then return {seed=seed,who=who,title=w[1],text=w[2],need=need,lo=class[1],hi=class[2],tip=class[3]} end
+    end
+end
+function Market.fill(o,m,mods,Works) -- does this car do; what is missing; what is paid for it
+    local p=m.price or 0 if p<o.lo or p>o.hi or m.robux or m.auctionOnly or m.street or m.hidden then return false,nil,0 end
+    local miss,more={},0 for _,s in ipairs(o.need) do local opt=type(mods)=="table" and mods[s] or 1 if type(opt)~="number" or opt<2 then miss[#miss+1]=s else local ok,v=pcall(Works.price,m,s,opt) more+=ok and type(v)=="number" and v or 0 end end
+    return #miss==0,miss,Market.round(Market.worth(m,mods,Works)+more*.9+o.tip)
+end
 -- a shelf with the few calls of a sorted map, inside of this server: tests, and the days when the real one does not answer
 function Market.shelf()
     local S={d={}}
@@ -24031,12 +24055,17 @@ function Market.server(c)
     local function find(k) for _,l in ipairs({S.list,S.npc}) do for i,r in ipairs(l) do if r.k==k then return r,l,i end end end end
     local function drop(k) local _,l,i=find(k) if l then table.remove(l,i) end end
     local function face(p,ok,why,extra) local t=S.view(p) t.ok,t.why=ok,why for k,v in pairs(extra or {}) do t[k]=v end return t end
+    function S.orders(p) -- R151: three at a time; a filled one comes back as another one after a quarter of an hour
+        local l=life(p) if not l then return {} end l.orders=type(l.orders)=="table" and l.orders or {}
+        for i=1,Market.ORDERS do local o=l.orders[i] if type(o)~="table" or type(o.s)~="number" then l.orders[i]={s=rnd:NextInteger(1,1e8),t=0} end end
+        return l.orders
+    end
     -- what one player sees on the site
     function S.view(p)
         local mine={} for _,q in ipairs(lines(p)) do mine[#mine+1]={k=q.k,i=q.i,p=q.p,t=q.t,m=q.m,c=q.c} end
         local all={} for _,r in ipairs(S.list) do if #all<70 then all[#all+1]={k=r.k,i=r.i,p=r.p,n=r.n,t=r.t,c=r.c,m=r.m,me=r.u==p.UserId or nil} end end
         for _,r in ipairs(S.npc) do all[#all+1]={k=r.k,i=r.i,p=r.p,n=r.n,t=r.t,c=r.c,m=r.m,city=true} end
-        return {all=all,mine=mine,max=Market.MAX,now=now(),down=S.failed}
+        return {all=all,mine=mine,max=Market.MAX,now=now(),down=S.failed,orders=S.orders(p)}
     end
     local function takeCar(l,pr,id) -- out of the garage, with its upgrades and its colour
         local m=byId[id].m local q=type(l.mods)=="table" and l.mods[id] local on=q and clean(q.on,m) or nil if q and Tags.valid(q.tag) then on=on or {} on.tag=q.tag end -- R147: the plate goes with the car
@@ -24074,6 +24103,16 @@ function Market.server(c)
         rec.k=key table.insert(S.list,1,rec) yard()
         if c.career then pcall(c.career,p,"market",id) end
         return face(p,true,"Объявление на сайте. Машина стоит на площадке",{done="sell"})
+    end
+    function ops.order(p,seed,id)
+        local l,pr=life(p) local e=type(id)=="string" and sellable(id) if not l or not e or type(seed)~="number" then return face(p,false,"Так не получится") end
+        if not writable(p) then return face(p,false,"Покупки сейчас не сохраняются. Зайдите чуть позже") end if c.guest(p) then return face(p,false,"В гостях продать машину нельзя") end
+        if c.stars(p)>0 then return face(p,false,"Сначала оторвитесь от полиции") end if not owns(pr,id) then return face(p,false,"Этой машины у вас нет") end
+        local rec for _,q in ipairs(S.orders(p)) do if q.s==seed and (q.t or 0)<=now() then rec=q end end local o=rec and Market.order(seed,Motors,c.Works) if not o then return face(p,false,"Этот заказ уже закрыт") end
+        local mods,paint,out=takeCar(l,pr,id) local ok,miss,pay=Market.fill(o,e.m,mods,c.Works) if not ok then return face(p,false,miss and "Не хватает улучшений" or "Нужна машина другой цены") end
+        if p:GetAttribute("NYDOwnDriving")==id then if not (c.step and c.step(p)) then return face(p,false,"Сначала поставьте эту машину в паркинг") end end
+        out() rec.s=rnd:NextInteger(1,1e8) rec.t=now()+Market.REST c.Economy.add(p,pay,"order") settle(p) if c.career then pcall(c.career,p,"market",id) end
+        return face(p,true,o.who.." в восторге: +$"..pay,{done="order"})
     end
     -- one buyer only: the claim is a single atomic update
     local function claim(key,price,who,name)
@@ -24241,6 +24280,35 @@ function Market.client(c)
         end)
         return f
     end
+    -- ---------- R151: what people look for
+    local SLOT={} for _,s in ipairs(c.Works.SLOTS) do SLOT[s.id]=s.name end local made={}
+    function K.wishes() local d,t=K.data or {},{} for i,q in ipairs(d.orders or {}) do local o=made[q.s] if o==nil then o=Market.order(q.s,Motors,c.Works) or false made[q.s]=o end if o then t[#t+1]={o=o,wait=max(0,(q.t or 0)-(d.now or 0))} end end return t end
+    function K.cars_(o) -- one's own cars that could do, the best first
+        local t={} for _,i in ipairs(c.garage()) do local m=Motors[i] local mods=c.mods(m.id) local ok,miss,pay=Market.fill(o,m,mods,c.Works) if ok or miss then t[#t+1]={k=m.id,i=m.id,c=c.look(m.id),m=mods,ok=ok,miss=miss or {},pay=pay,own=true} end end
+        table.sort(t,function(a,b) if #a.miss~=#b.miss then return #a.miss<#b.miss end if a.pay~=b.pay then return a.pay>b.pay end return a.k<b.k end) return t
+    end
+    function K.orders(page,W,H,top,tall,k)
+        local list=K.wishes() local sel for _,w in ipairs(list) do if w.o.seed==K.wish then sel=w end end sel=sel or list[1] K.wish=sel and sel.o.seed
+        local lx,ly,lw,rh=10,top+8,tall and W-20 or min(300,W*.36),tall and 50 or 62
+        for n,w in ipairs(list) do local on=w==sel local b=box(page,"Wish_"..n,lx,ly+(n-1)*(rh+6),lw,rh,on and T.on or T.panel,"TextButton",9) local e=Instance.new("UIStroke") e.Color=rgb(on and T.yellow or T.line) e.Thickness=on and 2 or 1 e.Parent=b
+            write(b,"Name",w.o.title,12,tall and 6 or 10,lw-24,20,T.ink,14,bold) write(b,"Who",w.wait>0 and "Новый заказ через "..math.ceil(w.wait/60).." мин" or w.o.who.."  •  от "..cash(w.o.lo).." до "..cash(w.o.hi),12,tall and 26 or 32,lw-24,16,w.wait>0 and T.red or T.sub,11,plain)
+            b.Activated:Connect(function() if K.busy then return end K.wish=w.o.seed K.sure=nil K.notice="" K.draw() end) end
+        if not sel then write(page,"Empty",K.busy and "Загружаем заказы…" or "Заказов пока нет",lx,ly,W-20,30,T.sub,14,plain,Enum.TextXAlignment.Center) orbit=nil return end
+        local cx,cy=tall and 10 or lx+lw+10,tall and ly+#list*(rh+6)+4 or ly local cw,ch=tall and W-20 or W-lw-30,tall and H-(ly+#list*(rh+6)+4)-10 or H-top-16
+        local card=box(page,"Card",cx,cy,cw,ch,T.panel,nil,12) local st=Instance.new("UIStroke") st.Color=rgb(T.line) st.Parent=card local o=sel.o
+        local cars=K.cars_(o) local car for _,r in ipairs(cars) do if r.k==K.pick.order then car=r end end car=car or cars[1] K.pick.order=car and car.k
+        write(card,"Title",o.who..": «"..o.text.."»",12,8,cw-24,20,T.ink,tall and 11 or 13,bold) write(card,"Range","Машина от "..cash(o.lo).." до "..cash(o.hi).." и улучшения:",12,28,cw-24,16,T.sub,12)
+        local x,y=12,48 for _,s in ipairs(o.need) do local has=car~=nil for _,q in ipairs(car and car.miss or {}) do if q==s then has=false end end local words=(has and "✓  " or "")..(SLOT[s] or s) local w=Text:GetTextSize(words,11,bold,Vector2.new(400,20)).X+18 if x+w>cw-8 and x>12 then x=12 y+=26 end
+            local chip=box(card,"Need_"..s,x,y,w,22,has and 0xDDF1E2 or 0xF3E3DF,nil,11) write(chip,"Text",words,0,0,w,22,has and T.green or T.red,11,bold,Enum.TextXAlignment.Center) x+=w+6 end
+        y+=30 local by=ch-54 local ph=max(50,by-y-44)
+        if car then
+            show(card,8,y,cw-16,ph,car) local m=Motors[index[car.i]] local want=table.clone(car.m or {}) for _,s in ipairs(car.miss) do want[s]=2 end local _,_,ready=Market.fill(o,m,want,c.Works) write(card,"Car",name(m).." "..(m.series or ""),#cars>1 and 50 or 12,y+ph+4,cw-(#cars>1 and 100 or 24),18,T.ink,14,heavy,Enum.TextXAlignment.Center)
+            if #cars>1 then local at=1 for i,r in ipairs(cars) do if r==car then at=i end end for i,q in ipairs({{"Prev","◀",-1,10},{"Next","▶",1,cw-46}}) do button(card,q[1],q[2],q[4],y+ph+2,36,32,T.page,T.ink,14,function() if K.busy then return end K.pick.order=cars[(at-1+q[3])%#cars+1].k K.sure=nil K.notice="" K.draw() end) end end
+            write(card,"Notice",K.busy and "Секунду…" or K.notice~="" and K.notice or (car.ok and "Дядюшка Мо дал бы "..cash(Market.round(Market.worth(m,car.m,c.Works)*.45)) or "Со всем этим заплатят от "..cash(ready)),#cars>1 and 50 or 12,y+ph+21,cw-(#cars>1 and 100 or 24),16,K.notice~="" and not K.busy and (K.good and T.green or T.red) or T.sub,11,bold,Enum.TextXAlignment.Center)
+        else orbit=nil write(card,"None",K.notice~="" and K.notice or "В вашем гараже нет машины такой цены",12,y+ph/2-10,cw-24,20,K.notice~="" and K.good and T.green or T.sub,13,bold,Enum.TextXAlignment.Center) end
+        local go=car and car.ok and sel.wait<=0 local words=sel.wait>0 and "ЗАКАЗ ВЫПОЛНЕН" or not car and "КУПИТЕ МАШИНУ И СДЕЛАЙТЕ ЕЁ КРАСИВОЙ" or not car.ok and "СНАЧАЛА ДОБАВЬТЕ УЛУЧШЕНИЯ" or (K.sure==car.k and "ДА, ОТДАТЬ ЗА " or "ОТДАТЬ ЗА ")..cash(car.pay)
+        local b=button(card,"Action",words,10,by,cw-20,44,go and T.red or T.line,go and 0xFFFFFF or T.sub,tall and 13 or 14,function() if not go or K.busy then return end if K.sure~=car.k then K.sure=car.k K.draw() return end call("order",o.seed,car.k) end) b.AutoButtonColor=go==true
+    end
     -- ---------- the page
     function K.draw()
         if not K.on then return end
@@ -24254,14 +24322,15 @@ function Market.client(c)
         local page=box(view,"Page",(vp.X-W*k)/2,inset+((vp.Y-inset)-H*k)/2,W,H,T.page) local s=Instance.new("UIScale") s.Scale=k s.Parent=page page.ClipsDescendants=true
         -- the browser and the head of the site
         local bar=box(page,"Browser",0,0,W,32,T.bar) for i,h in ipairs({0xFF5F57,0xFEBC2E,0x28C840}) do box(bar,"Dot"..i,10+(i-1)*14,11,10,10,h,nil,5) end
-        local url=box(bar,"Address",60,5,W-60-54,22,0x3A3F47,nil,11) write(url,"Url","uncle-mo.city/"..({buy="cars",sell="sell",mine="my"})[K.tab],12,0,W-140,22,0xDCE1E7,12)
+        local url=box(bar,"Address",60,5,W-60-54,22,0x3A3F47,nil,11) write(url,"Url","uncle-mo.city/"..({buy="cars",sell="sell",mine="my",order="orders"})[K.tab],12,0,W-140,22,0xDCE1E7,12)
         button(bar,"Close","✕",W-46,1,44,30,T.bar,0xFFFFFF,15,function() K.close() end)
         local head=box(page,"Head",0,32,W,tall and 78 or 42,T.red) local logo=write(head,"Logo","UNCLE MO",12,0,150,tall and 38 or 42,0xFFF6DE,tall and 24 or 25) logo.Font=Enum.Font.LuckiestGuy
         write(head,"Cash",cash(player:GetAttribute("Cash") or 0),W-122,0,110,tall and 38 or 42,T.yellow,15,heavy,Enum.TextXAlignment.Right)
         local d=K.data or {} local nb,nm=0,#(d.mine or {}) for _ in ipairs(d.all or {}) do nb+=1 end
-        local tabs={{"buy","КУПИТЬ"..(nb>0 and " · "..nb or "")},{"sell","ПРОДАТЬ СВОЮ"},{"mine","МОИ"..(nm>0 and " · "..nm or "")}}
-        local tx,ty,tw=tall and 10 or 168,tall and 39 or 5,tall and (W-32)/3 or min(150,(W-168-134)/3-6)
+        local tabs={{"buy","КУПИТЬ"..(nb>0 and " · "..nb or "")},{"sell",tall and "ПРОДАТЬ" or "ПРОДАТЬ СВОЮ"},{"order","ЗАКАЗЫ"},{"mine","МОИ"..(nm>0 and " · "..nm or "")}}
+        local tx,ty,tw=tall and 10 or 168,tall and 39 or 5,tall and (W-38)/4 or min(150,(W-168-134)/4-6)
         for i,t in ipairs(tabs) do local on=K.tab==t[1] button(head,"Tab_"..t[1],t[2],tx+(i-1)*(tw+6),ty,tw,32,on and T.yellow or 0x9E1F18,on and T.ink or 0xFFE6DF,tall and 11 or 12,function() if K.busy then return end K.tab=t[1] K.sure=nil K.notice="" K.draw() end) end
+        if K.tab=="order" then K.orders(page,W,H,32+(tall and 78 or 42),tall,k) return end
         local top=32+(tall and 78 or 42) local list=rows() local sel for _,r in ipairs(list) do if r.k==K.pick[K.tab] then sel=r end end if not sel then sel=list[1] K.pick[K.tab]=sel and sel.k end
         -- list and card
         local lx,ly,lw,lh,cx,cy,cw,ch if tall then cx,cy,cw,ch=10,top+8,W-20,min(330,H*.46) lx,ly,lw,lh=10,cy+ch+8,W-20,H-(cy+ch+8)-8 else lw=min(430,W*.47) lx,ly,lh=10,top+8,H-top-16 cx,cy,cw,ch=lx+lw+10,ly,W-lw-30,lh end
@@ -32339,6 +32408,349 @@ return View
 ]]></ProtectedString>
         </Properties>
       </Item>
+      <Item class="ModuleScript" referent="NYD_Party">
+        <Properties>
+          <string name="Name">Party</string>
+          <ProtectedString name="Source"><![CDATA[-- R151. Things to do with whoever is in the city, friends or strangers, and alone as well.
+-- 1. Whoever is beaten on foot while somebody else is near does not go at once: he sits on the ground for some seconds, nobody can hurt him
+--    any more, and anybody but the one who beat him may help him up. With nobody near all is as before.
+-- 2. The golden case. Every ten minutes it stands somewhere in the city. Whoever carries it is paid by the second and is on everybody's map;
+--    whoever stays beside him for three seconds has it. Those of one gang do not take it from each other, those near the bearer get half.
+--    Alone in the city it is the police that hunt the bearer.
+-- 3. A race out of nothing. Two or more cars stand side by side: one asks, the others press, three, two, one. The finish is a mile away,
+--    everybody chooses his own way. No stakes: the city pays.
+-- The server decides everything here: who sits, who holds, who was first, who is paid.
+local Party={}
+local V,C,A=Vector3.new,CFrame.new,CFrame.Angles
+local floor,ceil,min,max,clamp,abs=math.floor,math.ceil,math.min,math.max,math.clamp,math.abs
+Party.LIE,Party.NEAR,Party.HOLD,Party.UP,Party.AGAIN=14,130,2.2,45,10 -- seconds on the ground, how near a helper must be, seconds to lift, life afterwards, seconds until it can happen again
+Party.THANKS,Party.PAIR=250,600 -- for whoever helped, once in ten minutes for the same two
+Party.CASE={first=260,pause={540,800},stay=300,time=180,rate=45,each=5,win=3000,part=.5,grab=3,safe=4,car=28,foot=9,mixed=14,near=100,move=26}
+Party.RACE={near=60,slow=22,ask=9,count=4,time=200,far={1100,2300},win=1200,more=300,rest=400,mark=42,again=600,early=34}
+local function rgb(h) return Color3.fromRGB(floor(h/65536)%256,floor(h/256)%256,h%256) end
+local function cash(n) return "$"..tostring(floor(n)):reverse():gsub("(%d%d%d)","%1,"):reverse():gsub("^,","") end
+local function clock_(n) n=max(0,floor(n)) return string.format("%d:%02d",floor(n/60),n%60) end
+Party.cash=cash
+local GOLD,RED,GREEN,BLUE=0xFFC24A,0xFF6A4C,0x9BE36C,0x6FC3FF
+-- the case, its middle at the origin
+function Party.case(parent)
+    local m=Instance.new("Model") m.Name="NYDCase"
+    local function part(x,y,z,sx,sy,sz,color,mat,ref) local p=Instance.new("Part") p.Anchored=true p.CanCollide=false p.CanQuery=false p.CanTouch=false p.Size=V(sx,sy,sz) p.CFrame=C(x,y,z) p.Color=rgb(color) p.Material=mat or Enum.Material.Metal p.Reflectance=ref or 0 p.TopSurface=Enum.SurfaceType.Smooth p.BottomSurface=Enum.SurfaceType.Smooth p.CastShadow=false p.Parent=m return p end
+    m.PrimaryPart=part(0,0,0,2.5,1.62,.62,0xD9A63A,nil,.16)
+    part(0,0,0,2.56,1.68,.07,0x6E4E16) part(0,.2,0,2.53,.06,.66,0xF3CF72,nil,.2) part(0,-.42,0,2.53,.06,.66,0xF3CF72,nil,.2)
+    for _,x in ipairs({-1,1}) do for _,y in ipairs({-1,1}) do part(x*1.17,y*.73,0,.24,.24,.68,0x8A6420,nil,.1) end part(x*.62,.74,.02,.3,.2,.7,0xE9EDF0,nil,.25) part(x*.42,.98,0,.12,.34,.16,0x4A3410) end
+    part(0,1.12,0,.96,.14,.2,0x4A3410,Enum.Material.Leather)
+    m.Parent=parent return m
+end
+-- ================================================================================================ the server
+-- c: R,store,players(),place(p),rootOf(p) -> root,humanoid;stars(p),wanted(p,n),officer(p),Economy,mates(p,q),last(p) -> {p=,t=},keep(p) (who beat
+-- him stays known),note(p,text),event(p,kind),near(at) -> cf beside a road,quiet() -> true while something else is going on,now(),clock(),rnd,manual
+function Party.server(c)
+    local S={down={},again={},pairs={},grab={},paid={}} local rnd=c.rnd or Random.new() local now=c.now or os.clock local clock=c.clock or function() return workspace:GetServerTimeNow() end
+    local K,Q=Party.CASE,Party.RACE local Http=game:GetService("HttpService")
+    local net=Instance.new("RemoteEvent") net.Name="PartyNet" net.Parent=c.store
+    local function tell(p,...) net:FireClient(p,...) end
+    local function all(...) for _,p in ipairs(c.players()) do tell(p,...) end end S.tell=tell
+    local function away(p) return p:GetAttribute("InApartment") or p:GetAttribute("InParking") or p:GetAttribute("InStore") or p:GetAttribute("Studio") or p:GetAttribute("Jail") or p:GetAttribute("InScene") or p:GetAttribute("GuestVisit") or p:GetAttribute("Room") end
+    local function once(a,b,rest) local k=min(a.UserId,b.UserId)..":"..max(a.UserId,b.UserId)..":"..rest if (S.pairs[k] or -1e9)>now()-Party.PAIR then return false end S.pairs[k]=now() return true end
+    -- ---------- 1. on the ground
+    function S.helper(p,foe) -- is anybody near who could help
+        local at=c.place(p) if not at then return end
+        for _,q in ipairs(c.players()) do if q~=p and q~=foe and not S.down[q] and not away(q) then local a=c.place(q) if a and (a-at).Magnitude<Party.NEAR then return q end end end
+    end
+    function S.fall(p,h) -- the last blow: true if he sits down instead of going
+        if S.down[p] then return true end
+        local ch=h.Parent local r=ch and ch:FindFirstChild("HumanoidRootPart") local t=now()
+        if not r or p:GetAttribute("OnFoot")~=true or away(p) or p:GetAttribute("Ride") or p:GetAttribute("El") or r.Anchored or (S.again[p] or -1e9)>t then return false end
+        local k=c.last(p) local foe=k and k.p if not S.helper(p,foe) then return false end
+        local ray=RaycastParams.new() ray.FilterType=Enum.RaycastFilterType.Exclude ray.FilterDescendantsInstances={ch} local hit=workspace:Raycast(r.Position,V(0,-9,0),ray) if not hit then return false end
+        S.down[p]={ch=ch,h=h,r=r,t=t,till=t+Party.LIE,foe=foe}
+        h.Health=1 h:UnequipTools() local _,yaw=r.CFrame:ToOrientation() r.AssemblyLinearVelocity=Vector3.zero r.Anchored=true r.CFrame=C(r.Position.X,hit.Position.Y+1.5,r.Position.Z)*A(0,yaw,0) h.Sit=true
+        local q=Instance.new("ProximityPrompt") q.Name="Lift" q.ActionText="Поднять" q.ObjectText=p.DisplayName q.HoldDuration=Party.HOLD q.MaxActivationDistance=9 q.RequiresLineOfSight=false q.Style=Enum.ProximityPromptStyle.Custom q.KeyboardKeyCode=Enum.KeyCode.E q.GamepadKeyCode=Enum.KeyCode.ButtonY q.Parent=r
+        q.Triggered:Connect(function(o) S.lift(p,o) end) S.down[p].prompt=q
+        p:SetAttribute("Down",clock()+Party.LIE)
+        if foe and foe.Parent then tell(foe,"beat",p.DisplayName,Party.LIE) end
+        for _,o in ipairs(c.players()) do local a=o~=p and o~=foe and c.place(o) if a and (a-r.Position).Magnitude<420 then tell(o,"hurt",p.DisplayName,c.mates(p,o)==true) end end
+        S.lose(p,foe) return true
+    end
+    local function rise(p,o) S.down[p]=nil p:SetAttribute("Down",nil) if o.prompt then o.prompt:Destroy() end end
+    function S.lift(p,q) -- q helps p
+        local o=S.down[p] if not o or q==p or S.down[q] or q==o.foe or not q:GetAttribute("OnFoot") then if o and q==o.foe then c.note(q,"ВЫ САМИ ЕГО ВЫВЕЛИ ИЗ СТРОЯ") end return end
+        local r=c.rootOf(q) if not r or (r.Position-o.r.Position).Magnitude>13 or o.h.Health<=0 then return end
+        rise(p,o) S.again[p]=now()+Party.AGAIN local f=Instance.new("ForceField") f.Visible=false f.Parent=o.ch task.delay(2.6,function() f:Destroy() end)
+        o.h.Sit=false o.r.CFrame=o.r.CFrame+V(0,1.7,0) o.r.Anchored=false o.h.Health=max(Party.UP,o.h.Health) p:SetAttribute("Armor",max(p:GetAttribute("Armor") or 0,10))
+        local pay=once(p,q,"lift") if pay then c.Economy.add(q,Party.THANKS,"help") if c.event then c.event(q,"help") end end
+        tell(q,"lifted",p.DisplayName,pay and Party.THANKS or nil) tell(p,"up",q.DisplayName) return true
+    end
+    function S.finish(p) -- nobody came
+        local o=S.down[p] if not o then return end rise(p,o) S.again[p]=now()+2 if o.ch~=p.Character or o.h.Health<=0 then return end
+        if o.foe and c.keep then c.keep(p) end o.r.Anchored=false o.h.Health=0 return true
+    end
+    -- ---------- 2. the case
+    S.next=now()+K.first S.count=0
+    function S.show()
+        local k=S.case workspace:SetAttribute("NYDCase",k and Http:JSONEncode({x=k.at and floor(k.at.X*10)/10,y=k.at and floor(k.at.Y*10)/10,z=k.at and floor(k.at.Z*10)/10,u=k.p and k.p.UserId or nil,n=k.p and k.p.DisplayName or nil,e=k.p and clock()+(K.time-k.held) or clock()+(k.leave-now()),s=k.p and clock()+max(0,k.safe-now()) or nil}) or nil)
+    end
+    local function floor_(at) local ray=RaycastParams.new() ray.FilterType=Enum.RaycastFilterType.Exclude local out={} for _,p in ipairs(c.players()) do if p.Character then out[#out+1]=p.Character end end ray.FilterDescendantsInstances=out local hit=workspace:Raycast(at+V(0,3,0),V(0,-40,0),ray) return hit and hit.Position.Y or at.Y-2 end
+    function S.call(at)
+        if S.case then return end
+        if not at then
+            local list={} for _,p in ipairs(c.players()) do local a=c.place(p) if a and not away(p) and a.Y<120 then list[#list+1]=a end end
+            if #list==0 then return end local cf=c.near(list[rnd:NextInteger(1,#list)]) if not cf then return end at=cf.Position-V(0,3.3,0)
+        end
+        S.case={at=at,held=0,leave=now()+K.stay,safe=0,free=0} S.count+=1 S.show() all("case") return S.case
+    end
+    function S.close(why) local k=S.case if not k then return end S.case=nil table.clear(S.grab) for _,p in ipairs(c.players()) do p:SetAttribute("Grab",nil) p:SetAttribute("Grabbed",nil) end S.show() S.next=now()+rnd:NextInteger(K.pause[1],K.pause[2]) if why then all("caseend",why) end end
+    local function rivals(p) local n=0 for _,q in ipairs(c.players()) do if q~=p and not c.mates(p,q) and not away(q) then n+=1 end end return n end
+    function S.take(p,from)
+        local k=S.case if not k or k.p==p then return end local t=now()
+        k.p=p k.at=c.place(p) k.was=k.at k.safe=t+K.safe k.beat=t+K.each k.mark=k.at k.sum=0 k.alone=rivals(p)==0 k.mine=0 table.clear(S.grab) for _,q in ipairs(c.players()) do q:SetAttribute("Grab",nil) q:SetAttribute("Grabbed",nil) end
+        if not c.officer(p) then local want=k.alone and 2 or 1 if c.stars(p)<want then c.wanted(p,want-c.stars(p)) end end
+        S.show() tell(p,"casemine",K.rate,k.alone) for _,q in ipairs(c.players()) do if q~=p then tell(q,"casehas",p.DisplayName,from and from.DisplayName or nil,q==from,c.mates(p,q)==true) end end return true
+    end
+    function S.lose(p,by) -- it falls where he is
+        local k=S.case if not k or k.p~=p then return end local at=k.was or k.at or c.place(p) k.p=nil k.at=at and V(at.X,floor_(at),at.Z) or k.at k.free=now()+2 k.leave=now()+K.stay*.5 p:SetAttribute("Grabbed",nil) table.clear(S.grab) for _,q in ipairs(c.players()) do q:SetAttribute("Grab",nil) end S.show() all("casefell",p.DisplayName) return true
+    end
+    local function reach(p,q) local a,b=p:GetAttribute("OnFoot")==true,q:GetAttribute("OnFoot")==true return a and b and K.foot or not a and not b and K.car or K.mixed end
+    function S.hunt(dt)
+        local k=S.case if not k then return end local t=now()
+        if not k.p then
+            if t>=k.leave then return S.close("late") end if t<k.free then return end
+            local best,who for _,p in ipairs(c.players()) do local a=not away(p) and not S.down[p] and c.place(p) if a then local on=p:GetAttribute("OnFoot")==true local d=V(a.X-k.at.X,0,a.Z-k.at.Z).Magnitude if d<(on and 5.5 or 13) and abs(a.Y-k.at.Y)<9 then
+                k.stood=k.stood or {} local s=k.stood[p] local still=on or s and (s-a).Magnitude<4 k.stood[p]=a if still and (not best or d<best) then best,who=d,p end end end end
+            if who then S.take(who) end return
+        end
+        local p=k.p if not p.Parent then k.at=k.was k.p=p S.lose(p) return end
+        local a=c.place(p) local _,h=c.rootOf(p) if not a or away(p) or S.down[p] or h and h.Health<=0 or k.was and (a-k.was).Magnitude>260 then S.lose(p) return end
+        k.was=a k.held+=dt k.mine+=dt
+        if k.held>=K.time then
+            c.Economy.add(p,K.win,"case") if c.event then c.event(p,"crate") end tell(p,"casewon",K.win,k.sum) for _,q in ipairs(c.players()) do if q~=p then tell(q,"casekept",p.DisplayName) end end S.close() return
+        end
+        if t>=k.beat then
+            k.beat=t+K.each local moved=(a-k.mark).Magnitude>=K.move k.mark=a
+            if moved then local sum=K.rate*K.each k.sum+=sum c.Economy.add(p,sum,"case") tell(p,"casepay",sum,k.sum)
+                for _,q in ipairs(c.players()) do local b=q~=p and c.mates(p,q) and not away(q) and c.place(q) if b and (b-a).Magnitude<K.near then c.Economy.add(q,floor(sum*K.part),"case") tell(q,"casepart",floor(sum*K.part)) end end
+            else tell(p,"casestill") end
+            if k.alone and not c.officer(p) then local want=k.mine>120 and 4 or k.mine>60 and 3 or 2 if c.stars(p)<want then c.wanted(p,want-c.stars(p)) end end
+        end
+        local top=0
+        for _,q in ipairs(c.players()) do if q~=p then
+            local b=t>=k.safe and not c.mates(p,q) and not away(q) and not S.down[q] and c.place(q) local g=S.grab[q] or 0
+            if b and (b-a).Magnitude<reach(p,q) then g+=dt else g=max(0,g-dt*1.5) end S.grab[q]=g>0 and g or nil q:SetAttribute("Grab",g>0 and min(1,g/K.grab) or nil) top=max(top,g)
+            if g>=K.grab then S.take(q,p) return end
+        end end
+        p:SetAttribute("Grabbed",top>0 and min(1,top/K.grab) or nil)
+    end
+    -- ---------- 3. a race out of nothing
+    S.races={} local seq=0
+    function S.free(p) return p.Parent and p:GetAttribute("OnFoot")~=true and p:GetAttribute("NoCar")~=true and not away(p) and not p:GetAttribute("Ride") and not S.of(p) end
+    function S.of(p) for _,r in ipairs(S.races) do if r.who[p] then return r end end end
+    function S.offer(p)
+        if not S.free(p) then return end local at=c.place(p) if not at then return end
+        for _,r in ipairs(S.races) do if r.ask and (r.at-at).Magnitude<Q.near*1.4 then return S.join(p,r) end end
+        local n=0 for _,q in ipairs(c.players()) do local a=q~=p and S.free(q) and c.place(q) if a and (a-at).Magnitude<Q.near then n+=1 end end if n==0 then c.note(p,"РЯДОМ НЕТ ДРУГОГО ВОДИТЕЛЯ") return end
+        local goal,yaw,wide=S.goal(at) if not goal then return end seq+=1 local r={id=seq,at=at,goal=goal,yaw=yaw,wide=wide,who={},n=0,ask=now()+Q.ask,came=0} S.races[#S.races+1]=r S.join(p,r)
+        for _,q in ipairs(c.players()) do local a=q~=p and S.free(q) and c.place(q) if a and (a-at).Magnitude<Q.near then tell(q,"raceask",p.DisplayName,r.id,Q.ask) r.asked=(r.asked or 0)+1 end end return r
+    end
+    function S.join(p,r) if not r or not r.ask or r.who[p] or not S.free(p) then return end local a=c.place(p) if not a or (a-r.at).Magnitude>Q.near*1.6 then return end r.who[p]={at=a} r.n+=1 for q in pairs(r.who) do tell(q,"racein",r.n,p.DisplayName) end if r.asked and r.n>r.asked then r.ask=min(r.ask,now()+.4) end return r end
+    function S.goal(at) -- a street one can drive to, a mile away
+        local list={} for _,e in ipairs(c.R.edges) do if not e.airport and not e.suburb and not e.hill and not e.jail and e.len>90 and (e.a.y or 0)<3 then local x,z=e.a.x+e.dx*e.len*.5,e.a.z+e.dz*e.len*.5 local d=((x-at.X)^2+(z-at.Z)^2)^.5 if d>Q.far[1] and d<Q.far[2] then list[#list+1]={x=x,z=z,e=e} end end end
+        if #list==0 then return end local g=list[rnd:NextInteger(1,#list)] return V(g.x,g.e.a.y or 0,g.z),math.atan2(g.e.dx,g.e.dz),g.e.curb or 18
+    end
+    local function drop(r) for i,q in ipairs(S.races) do if q==r then table.remove(S.races,i) break end end for p in pairs(r.who) do if p.Parent then p:SetAttribute("Race",nil) end end end
+    function S.run(t)
+        for _,r in ipairs(table.clone(S.races)) do
+            for p in pairs(r.who) do if not p.Parent then r.who[p]=nil r.n-=1 end end
+            if r.ask then
+                if t>=r.ask then r.ask=nil if r.n<2 then for p in pairs(r.who) do tell(p,"raceoff","НИКТО НЕ СОГЛАСИЛСЯ") end drop(r) continue end
+                    r.go=t+Q.count for p,o in pairs(r.who) do o.at=c.place(p) or o.at p:SetAttribute("Race",Http:JSONEncode({i=r.id,x=floor(r.goal.X),y=floor(r.goal.Y*10)/10,z=floor(r.goal.Z),w=r.yaw,c=r.wide,t=clock()+Q.count,n=r.n})) end end
+            elseif t<r.go then for p,o in pairs(r.who) do local a=c.place(p) if a and (a-o.at).Magnitude>Q.early then for q in pairs(r.who) do tell(q,"raceoff","ФАЛЬСТАРТ: "..p.DisplayName) end drop(r) break end end
+            else
+                for p,o in pairs(r.who) do local a=c.place(p)
+                    if p:GetAttribute("OnFoot")==true or away(p) then r.who[p]=nil r.n-=1 p:SetAttribute("Race",nil) tell(p,"raceoff","ВЫ СОШЛИ С ЗАЕЗДА")
+                    elseif not o.done and a and V(a.X-r.goal.X,0,a.Z-r.goal.Z).Magnitude<Q.mark then
+                        r.came+=1 o.done=r.came local sum=0 local foe for q in pairs(r.who) do if q~=p then foe=foe or q end end
+                        if r.came==1 then r.winner=p r.fresh=foe and once(p,foe,"race") r.close=t+30 sum=r.fresh and Q.win+Q.more*max(0,r.n-2) or 0 elseif r.fresh then sum=Q.rest end
+                        if sum>0 then c.Economy.add(p,sum,"race") end if r.came==1 and c.event then c.event(p,"racewin") end tell(p,"racedone",r.came,sum,floor((t-r.go)*10)/10) for q in pairs(r.who) do if q~=p then tell(q,"racecame",p.DisplayName,r.came) end end p:SetAttribute("Race",nil)
+                    end end
+                local left=0 for _,o in pairs(r.who) do if not o.done then left+=1 end end
+                if left==0 or r.close and t>=r.close or t>=r.go+Q.time or r.n<2 and not r.winner then for p,o in pairs(r.who) do if not o.done then tell(p,"raceoff",r.winner and "ЗАЕЗД ОКОНЧЕН" or r.n<2 and "СОПЕРНИК СОШЁЛ" or "ВРЕМЯ ВЫШЛО") end end drop(r) end
+            end
+        end
+    end
+    -- ----------
+    function S.tick(dt)
+        local t=now()
+        for p,o in pairs(S.down) do if not p.Parent then S.down[p]=nil elseif o.ch~=p.Character or o.h.Health<=0 or not p:GetAttribute("OnFoot") then rise(p,o) if o.r.Parent then o.r.Anchored=false end elseif t>=o.till then S.finish(p) end end
+        S.run(t)
+        if S.case then S.hunt(dt) elseif t>=S.next then if c.quiet and c.quiet() or not S.call() then S.next=t+40 end end
+    end
+    function S.gone(p) S.lose(p) S.down[p]=nil S.again[p]=nil S.grab[p]=nil end
+    local said=setmetatable({},{__mode="k"})
+    net.OnServerEvent:Connect(function(p,op,id)
+        local t=now() if t-(said[p] or -9)<.3 then return end said[p]=t
+        if op=="yield" then local o=S.down[p] if o and t-o.t>1.2 then S.finish(p) end
+        elseif op=="race" then S.offer(p) elseif op=="join" then for _,r in ipairs(S.races) do if r.id==id then S.join(p,r) break end end end
+    end)
+    c.R.fallen=S.fall S.R=c.R
+    if not c.manual then task.spawn(function() local at=os.clock() while true do task.wait(.25) local t=os.clock() local ok,err=pcall(S.tick,min(1,t-at)) at=t if not ok and not S.bad then S.bad=true warn("[NYD] party: "..tostring(err)) end end end) end
+    return S
+end
+-- ================================================================================================ the device
+-- c: G,R,player,street,flow,store,parent,say(a,b,sec,color),row(text),chime(),character(),car() -> v,rig;cam(),hidden(),input
+function Party.client(c)
+    local G,player,street,flow=c.G,c.player,c.street,c.flow local Http=game:GetService("HttpService") local K={sum=0} local players=game:GetService("Players") local function who(uid) for _,p in ipairs(players:GetPlayers()) do if p.UserId==uid then return p end end end
+    local now_=c.clock or function() return workspace:GetServerTimeNow() end
+    local net task.spawn(function() net=c.store:WaitForChild("PartyNet",90) if net then net.OnClientEvent:Connect(function(op,...) if K.on[op] then K.on[op](...) end end) end end)
+    function K.send(...) if c.sent then c.sent(...) end if net then net:FireServer(...) end end
+    local gui=Instance.new("ScreenGui") gui.Name="NYDParty" gui.ResetOnSpawn=false gui.IgnoreGuiInset=true gui.DisplayOrder=8 gui.Parent=player:WaitForChild("PlayerGui")
+    local function round(o,r) local u=Instance.new("UICorner") u.CornerRadius=UDim.new(0,r) u.Parent=o end
+    local function text(p,name,x,y,w,h,s,size,col,black) local t=Instance.new("TextLabel") t.Name=name t.BackgroundTransparency=1 t.Position=UDim2.new(0,x,0,y) t.Size=UDim2.new(1,w,0,h) t.Font=black and Enum.Font.GothamBlack or Enum.Font.GothamBold t.Text=s t.TextSize=size t.TextColor3=rgb(col) t.TextTruncate=Enum.TextTruncate.AtEnd t.Parent=p return t end
+    -- ---------- hurt: how long there is, and the way out
+    local card,left,fill
+    local function hurtCard(on)
+        if not on then if card then card:Destroy() card=nil end return end if card then return end
+        card=Instance.new("Frame") card.Name="Hurt" card.AnchorPoint=Vector2.new(.5,0) card.Position=UDim2.fromScale(.5,.3) card.Size=UDim2.fromOffset(300,112) card.BackgroundColor3=rgb(0x14181E) card.BackgroundTransparency=.1 card.BorderSizePixel=0 card.Parent=gui round(card,16)
+        local e=Instance.new("UIStroke") e.Color=rgb(RED) e.Thickness=2 e.Parent=card
+        left=text(card,"Left",0,9,0,22,"",17,0xFFFFFF,true) text(card,"Why",8,32,-16,16,"РЯДОМ ЕСТЬ ИГРОК: ОН МОЖЕТ ВАС ПОДНЯТЬ",11,0xC9D2DA)
+        fill=Instance.new("Frame") fill.Name="Fill" fill.Position=UDim2.fromOffset(16,54) fill.Size=UDim2.fromOffset(268,6) fill.BackgroundColor3=rgb(RED) fill.BorderSizePixel=0 fill.Parent=card
+        local b=Instance.new("TextButton") b.Name="Yield" b.Position=UDim2.fromOffset(16,68) b.Size=UDim2.fromOffset(268,36) b.BackgroundColor3=rgb(0x2A313A) b.BorderSizePixel=0 b.Font=Enum.Font.GothamBlack b.TextSize=13 b.TextColor3=rgb(0xFFFFFF) b.Text="НЕ ЖДАТЬ" b.Modal=true b.Parent=card round(b,10) b.Activated:Connect(function() K.send("yield") end) K.yield=b
+    end
+    local marks={} -- over the heads of those who wait for help
+    local function mark(p,on)
+        local g=marks[p] if not on then if g then g:Destroy() marks[p]=nil end return end
+        local r=p.Character and p.Character:FindFirstChild("HumanoidRootPart") if not r then return end
+        if not g then
+            g=Instance.new("BillboardGui") g.Name="Help" g.Size=UDim2.fromOffset(150,38) g.StudsOffsetWorldSpace=V(0,4.4,0) g.LightInfluence=0 g.AlwaysOnTop=true g.MaxDistance=420 g.Parent=gui marks[p]=g
+            local f=Instance.new("Frame") f.Size=UDim2.fromScale(1,1) f.BackgroundColor3=rgb(0xC2362A) f.BackgroundTransparency=.12 f.BorderSizePixel=0 f.Parent=g round(f,10) text(f,"A",6,3,-12,17,"НУЖНА ПОМОЩЬ",13,0xFFFFFF,true) text(f,"B",6,19,-12,15,"",12,0xFFE3DE)
+        end
+        if g.Adornee~=r then g.Adornee=r end g:FindFirstChild("B",true).Text=p.DisplayName.."  •  "..max(0,ceil((p:GetAttribute("Down") or 0)-now_())).." С"
+    end
+    -- ---------- the case
+    local case,model,light,tag
+    local function read()
+        local s=workspace:GetAttribute("NYDCase") local ok,t=pcall(function() return s and Http:JSONDecode(s) end) t=ok and type(t)=="table" and t or nil
+        if t and (not case or t.u~=case.u) then K.sum=0 K.still=nil end case=t if not t and model then model:Destroy() model=nil light=nil tag=nil end
+    end
+    workspace:GetAttributeChangedSignal("NYDCase"):Connect(read) read()
+    function K.case() return case end
+    function K.mine() return case~=nil and case.u==player.UserId end
+    local tops=setmetatable({},{__mode="k"})
+    local function roof(obj) local h=tops[obj] if not h then local ok,cf,size=pcall(function() return obj:GetBoundingBox() end) local p=obj.PrimaryPart h=ok and p and clamp(cf.Y+size.Y/2-p.Position.Y,1.5,9) or 4 tops[obj]=h end return h end
+    function K.where() -- the frame of the case and whether it is on the move
+        if not case then return end if not case.u then return C(case.x,case.y+1.05,case.z)*A(0,os.clock()*.8,0),false end
+        local p=who(case.u) if not p then return end
+        if p:GetAttribute("OnFoot")==true then local r=p.Character and p.Character:FindFirstChild("HumanoidRootPart") return r and r.CFrame*C(0,.35,.86) or nil,true end
+        local obj if p==player then local _,rig=c.car() obj=rig and rig.body else local a=flow.remote and flow.remote[p.UserId] obj=a and a.obj end
+        local q=obj and obj.Parent and obj.PrimaryPart return q and q.CFrame*C(0,roof(obj)+.32,.2)*A(math.pi/2,0,0) or nil,true
+    end
+    function K.pins(out)
+        if case then local cf=K.where() local at=cf and cf.Position or case.x and V(case.x,case.y,case.z) if at then out[#out+1]={key="case",icon="bag",color=GOLD,name=K.mine() and "ЧЕМОДАН У ВАС" or case.u and "ЧЕМОДАН: "..tostring(case.n) or "ЗОЛОТОЙ ЧЕМОДАН",x=at.X,z=at.Z} end end
+        local r=K.race() if r then out[#out+1]={key="finish",icon="race",color=0xFFFFFF,name="ФИНИШ",x=r.x,z=r.z} end
+        for _,p in ipairs(players:GetPlayers()) do if p~=player and p:GetAttribute("Down") then local r_=p.Character and p.Character:FindFirstChild("HumanoidRootPart") if r_ then out[#out+1]={key="hurt"..p.UserId,icon="pharmacy",color=RED,name="ПОМОЩЬ: "..p.DisplayName,x=r_.Position.X,z=r_.Position.Z} end end end
+    end
+    -- ---------- the race
+    local raw,race
+    function K.race() local s=player:GetAttribute("Race") if s~=raw then raw=s local ok,t=pcall(function() return s and Http:JSONDecode(s) end) race=ok and type(t)=="table" and t or nil K.said=nil end return race end
+    local gate
+    local function arch(r)
+        if gate and (not r or gate:GetAttribute("Id")~=r.i) then gate:Destroy() gate=nil end if not r or gate then return end
+        gate=Instance.new("Model") gate.Name="NYDFinish" gate:SetAttribute("Id",r.i) local at=C(r.x,r.y or 0,r.z)*A(0,r.w or 0,0) local half=(r.c or 18)+1.5
+        local function part(x,y,z,sx,sy,sz,col,mat) local p=Instance.new("Part") p.Anchored=true p.CanCollide=false p.CanQuery=false p.CanTouch=false p.Size=V(sx,sy,sz) p.CFrame=at*C(x,y,z) p.Color=rgb(col) p.Material=mat or Enum.Material.SmoothPlastic p.Parent=gate return p end
+        for _,s in ipairs({-1,1}) do part(s*half,8.4,0,1,16.8,1,0x20252B,Enum.Material.Metal) part(s*half,.3,0,2.6,.6,2.6,0x20252B,Enum.Material.Metal) end
+        local sail=part(0,14.4,0,half*2-1,4.4,.3,0xF4F4F0,Enum.Material.Fabric) local n=ceil(half*2/2.2) for i=0,n-1 do for j=0,1 do if (i+j)%2==0 then for _,y in ipairs({12.75,15.95}) do part(-half+.5+(i+.5)*(half*2-1)/n,y+(j-.5)*.62,0,(half*2-1)/n,.62,.36,0x15181C) end end end end
+        for _,f in ipairs({Enum.NormalId.Front,Enum.NormalId.Back}) do local g=Instance.new("SurfaceGui") g.Face=f g.LightInfluence=.4 g.PixelsPerStud=20 g.SizingMode=Enum.SurfaceGuiSizingMode.PixelsPerStud g.Parent=sail local t=Instance.new("TextLabel") t.BackgroundTransparency=1 t.AnchorPoint=Vector2.new(.5,.5) t.Position=UDim2.fromScale(.5,.5) t.Size=UDim2.fromScale(1,.5) t.Font=Enum.Font.GothamBlack t.Text="ФИНИШ" t.TextScaled=true t.TextColor3=rgb(0x15181C) t.Parent=g end
+        local l=Instance.new("PointLight") l.Range=40 l.Brightness=1.4 l.Color=rgb(0xFFF2D8) l.Parent=sail gate.Parent=c.parent
+    end K.arch=arch
+    local big=Instance.new("TextLabel") big.Name="Count" big.AnchorPoint=Vector2.new(.5,.5) big.Position=UDim2.fromScale(.5,.47) big.Size=UDim2.fromOffset(340,110) big.BackgroundTransparency=1 big.Font=Enum.Font.GothamBlack big.TextSize=88 big.TextColor3=rgb(GOLD) big.TextStrokeTransparency=.35 big.Visible=false big.Parent=gui
+    local function count(r)
+        local s=r and r.t-now_() local words=s and (s>0 and s<=3 and tostring(ceil(s)) or s<=0 and s>-1.1 and "ВПЕРЁД!") or nil if not words then if big.Visible then big.Visible=false end return end
+        if big.Text~=words or not big.Visible then big.Text=words big.Visible=true c.chime() end local u=s>0 and s%1 or 1+s big.TextColor3=rgb(s>0 and GOLD or GREEN) big.TextSize=(s>0 and 88 or 60)*(.82+.18*clamp(u,0,1))
+    end
+    -- one button for both: to ask and to say yes
+    local pill,ask
+    local function button(words,sub,go)
+        if not words then if pill then pill.Visible=false end return end
+        if not pill then
+            pill=Instance.new("TextButton") pill.Name="Race" pill.AnchorPoint=Vector2.new(.5,0) pill.Position=UDim2.fromScale(.5,.45) pill.Size=UDim2.fromOffset(250,44) pill.BackgroundColor3=rgb(0x14181E) pill.BackgroundTransparency=.08 pill.BorderSizePixel=0 pill.Text="" pill.AutoButtonColor=true pill.Parent=gui round(pill,14)
+            local e=Instance.new("UIStroke") e.Name="Edge" e.Color=rgb(GOLD) e.Thickness=2 e.ApplyStrokeMode=Enum.ApplyStrokeMode.Border e.Parent=pill text(pill,"A",8,5,-16,19,"",14,0xFFFFFF,true) text(pill,"B",8,23,-16,15,"",11,GOLD)
+            pill.Activated:Connect(function() if K.go then K.go() end end)
+        end
+        pill.A.Text,pill.B.Text,pill.Visible=words,sub,true K.go=go
+    end
+    if c.input then c.input.InputBegan:Connect(function(io,used) if not used and io.KeyCode==Enum.KeyCode.K and pill and pill.Visible and K.go then K.go() end end) end
+    local since,rest=nil,-9
+    local function beside() -- another driver standing at one's side
+        local v=c.car() if not v or street.on or c.hidden() or G.limbo or abs(v.speed or 0)>Party.RACE.slow or player:GetAttribute("OnFoot") then return end
+        for uid,a in pairs(flow.remote or {}) do if a.x and a.obj and (a.x-v.x)^2+(a.z-v.z)^2<(Party.RACE.near-12)^2 and (a.vx or 0)^2+(a.vz or 0)^2<Party.RACE.slow^2 then local p=who(uid) if p and not p:GetAttribute("OnFoot") and not p:GetAttribute("Race") then return p end end end
+    end K.beside=beside
+    local function offer(t)
+        if K.race() then button() return end
+        if ask and t<ask.till then button(ask.mine and "ЖДЁМ ОСТАЛЬНЫХ: "..ask.n or "ЗАЕЗД С "..ask.name.."?",ask.mine and "СТАРТ ЧЕРЕЗ "..ceil(ask.till-t).." С" or "НАЖМИТЕ, ЧТОБЫ ЕХАТЬ  •  "..ceil(ask.till-t).." С",not ask.mine and function() K.send("join",ask.id) ask.mine=true end or nil) return end ask=nil
+        if t<rest then return end rest=t+.4 local p=not K.mine() and beside() or nil if not p then since=nil button() return end since=since or t
+        if t-since<1.1 or t-since>16 then button() return end
+        button("ЗАЕЗД С "..p.DisplayName,"ДО ФИНИША НА ДРУГОМ КОНЦЕ ГОРОДА",function() since=os.clock()-15 K.send("race") end)
+    end
+    -- ---------- what the server says
+    local on={} K.on=on
+    function on.beat(name,sec) c.say("ВЫВЕДЕН ИЗ СТРОЯ: "..name,"ЕГО МОГУТ ПОДНЯТЬ: "..sec.." С",3,GREEN) end
+    function on.hurt(name,mate) if mate then c.say("ВАШ ДРУГ РАНЕН: "..name,"ПОДОЙДИТЕ И УДЕРЖИВАЙТЕ «ПОДНЯТЬ»",4,RED) c.chime() else c.row(name.." ранен: его можно поднять") end end
+    function on.lifted(name,sum) c.say("ВЫ ПОМОГЛИ: "..name,sum and "+"..cash(sum) or "СПАСИБО",2.6,GREEN) c.chime() end
+    function on.up(name) c.say("ВАС ПОДНЯЛ "..name,"СКАЖИТЕ СПАСИБО",2.8,GREEN) c.chime() end
+    function on.case() c.say("ЗОЛОТОЙ ЧЕМОДАН НА УЛИЦЕ","КТО ДЕРЖИТ, ТОМУ ПЛАТЯТ "..cash(Party.CASE.rate).." В СЕКУНДУ  •  ОН НА КАРТЕ",5,GOLD) c.chime() end
+    function on.casemine(rate,alone) K.sum=0 c.say("ЧЕМОДАН У ВАС: +"..cash(rate).." В СЕКУНДУ",alone and "УХОДИТЕ ОТ ПОЛИЦИИ И НЕ СТОЙТЕ НА МЕСТЕ" or "НЕ ДАВАЙТЕ НИКОМУ ДЕРЖАТЬСЯ РЯДОМ",4.4,GOLD) c.chime() end
+    function on.casehas(name,from,me,mate) if me then c.say("ЧЕМОДАН ОТНЯЛ "..name,"ДОГОНИТЕ И ДЕРЖИТЕСЬ РЯДОМ 3 СЕКУНДЫ",3.6,RED) elseif mate then c.say("ЧЕМОДАН У ВАШЕГО: "..name,"ЕДЬТЕ РЯДОМ: ВАМ ТОЖЕ ПЛАТЯТ",3.6,GOLD) else c.row(from and name.." отнял чемодан у "..from or name.." взял золотой чемодан") end end
+    function on.casefell(name) c.row("Чемодан упал: "..name.." его потерял") end
+    function on.casepay(sum,total) K.sum=total K.still=nil end
+    function on.casestill() K.still=true end
+    function on.casepart(sum) c.row("Охрана чемодана: +"..cash(sum)) end
+    function on.casewon(sum,total) c.say("ВЫ УДЕРЖАЛИ ЧЕМОДАН: +"..cash(sum),"ЗА ВСЁ ВРЕМЯ: "..cash((total or 0)+sum),5,GREEN) c.chime() end
+    function on.casekept(name) c.row(name.." удержал золотой чемодан") end
+    function on.caseend() c.row("Золотой чемодан увезли: его никто не взял") end
+    function on.raceask(name,id,sec) ask={name=name,id=id,till=os.clock()+sec,n=1} c.chime() end
+    function on.racein(n,name) if not ask or not ask.mine then ask={mine=true,n=n,till=ask and ask.till or os.clock()+Party.RACE.ask,name=name} else ask.n=n end end
+    function on.raceoff(why) ask=nil c.say(why,"",2.6,RED) end
+    function on.racedone(place,sum,sec) ask=nil c.say(place==1 and "ПЕРВЫЙ НА ФИНИШЕ" or "ФИНИШ: "..place.." МЕСТО",(sum>0 and "+"..cash(sum).."  •  " or "")..clock_(sec),4.4,place==1 and GOLD or 0xF4F7FA) c.chime() end
+    function on.racecame(name,place) c.row(name.." на финише: "..place.." место") end
+    -- ---------- the line at the top of the screen
+    function K.busy() return case~=nil or player:GetAttribute("Race")~=nil end
+    function K.goal(pos)
+        local r=K.race() if r then local t=now_() local at=V(r.x,(r.y or 0)+6,r.z) local far=(V(pos.X-r.x,0,pos.Z-r.z)).Magnitude
+            if t<r.t then return "ГОТОВЬТЕСЬ",tostring(ceil(r.t-t)),"",at,nil,GOLD end return "ФИНИШ","ДОРОГУ ВЫБИРАЕТЕ САМИ",tostring(floor(far*.28+.5)).." м",at,nil,0xFFFFFF end
+        if not case then return end
+        if K.mine() then
+            local g=player:GetAttribute("Grabbed") if g then return "ОТНИМАЮТ ЧЕМОДАН","ОТОРВИТЕСЬ",tostring(floor(g*100)).."%",nil,g,RED end
+            return "ЧЕМОДАН У ВАС: +"..cash(K.sum),K.still and "СТОЯ НЕ ПЛАТЯТ: ДВИГАЙТЕСЬ" or "УДЕРЖИТЕ ЕГО ДО КОНЦА",clock_(case.e-now_()),nil,clamp(1-(case.e-now_())/Party.CASE.time,0,1),K.still and RED or GOLD end
+        local cf=K.where() if not cf then return end local far=(cf.Position-pos).Magnitude local g=player:GetAttribute("Grab")
+        if g then return "ДЕРЖИТЕСЬ РЯДОМ","ЧЕМОДАН ПОЧТИ ВАШ",tostring(floor(g*100)).."%",cf.Position,g,GOLD end if far>(case.u and 1100 or 900) then return end
+        local p=case.u and who(case.u) local mate=p and player:GetAttribute("Gang")~=nil and p:GetAttribute("Gang")==player:GetAttribute("Gang")
+        return case.u and "ЧЕМОДАН: "..tostring(case.n) or "ЗОЛОТОЙ ЧЕМОДАН",mate and "ЭТО СВОЙ: ЕДЬТЕ РЯДОМ" or case.u and "ДОГОНИТЕ И ДЕРЖИТЕСЬ РЯДОМ 3 С" or "ПЕРВЫЙ ЗАБИРАЕТ: "..cash(Party.CASE.rate).." В СЕКУНДУ",tostring(floor(far*.28+.5)).." м",cf.Position,nil,GOLD
+    end
+    -- ---------- every frame, and ten times a second
+    local slow=0
+    function K.tick(dt)
+        local t=os.clock()
+        if case then
+            local cf=K.where() if cf then
+                if not model or not model.Parent then model=Party.case(c.parent) light=Instance.new("PointLight") light.Color=rgb(GOLD) light.Range=14 light.Brightness=1.5 light.Parent=model.PrimaryPart
+                    tag=Instance.new("BillboardGui") tag.Name="Case" tag.Size=UDim2.fromOffset(34,34) tag.StudsOffsetWorldSpace=V(0,3.4,0) tag.AlwaysOnTop=true tag.LightInfluence=0 tag.MaxDistance=900 tag.Adornee=model.PrimaryPart tag.Parent=model local s=Instance.new("TextLabel") s.BackgroundTransparency=1 s.Size=UDim2.fromScale(1,1) s.Font=Enum.Font.GothamBlack s.Text="★" s.TextScaled=true s.TextColor3=rgb(GOLD) s.TextStrokeTransparency=.3 s.Parent=tag end
+                model:PivotTo(cf) local own=K.mine() if tag.Enabled==own then tag.Enabled=not own end
+            elseif model then model:Destroy() model=nil end
+        end
+        local r=K.race() if r and now_()>=r.t and K.said~=r.i then K.said=r.i ask=nil end count(r)
+        if t<slow then return end slow=t+.1
+        local me=player:GetAttribute("Down") local _,root,hum=c.character()
+        if me then hurtCard(true) local s=max(0,me-now_()) left.Text="ВЫ РАНЕНЫ  •  "..ceil(s).." С" fill.Size=UDim2.fromOffset(268*clamp(s/Party.LIE,0,1),6) K.sat=true if hum then if not hum.Sit then hum.Sit=true end if hum.Parent and hum.Parent:FindFirstChildOfClass("Tool") then hum:UnequipTools() end hum:SetStateEnabled(Enum.HumanoidStateType.Jumping,false) local q=root and root:FindFirstChild("Lift") if q and q.Enabled then q.Enabled=false end end
+        elseif K.sat then K.sat=nil hurtCard(false) if hum then hum:SetStateEnabled(Enum.HumanoidStateType.Jumping,true) hum.Sit=false end end
+        for _,p in ipairs(players:GetPlayers()) do if p~=player then mark(p,p:GetAttribute("Down")~=nil) end end for p in pairs(marks) do if not p.Parent then mark(p,false) end end
+        arch(r) offer(t) if r then ask=nil end
+    end
+    return K
+end
+return Party
+]]></ProtectedString>
+        </Properties>
+      </Item>
       <Item class="ModuleScript" referent="RBX12">
         <Properties>
           <string name="Name">Motors</string>
@@ -32673,7 +33085,9 @@ function R.damagePlayer(player,h,damage,from) -- from: where the blow came from,
     player:SetAttribute("HurtFrom",from) player:SetAttribute("HurtN",(player:GetAttribute("HurtN") or 0)%1e6+1)
     local armor=player:GetAttribute("Armor") or 0
     local absorbed=math.min(armor,damage)
+    if player:GetAttribute("Down") then return end -- R151: whoever sits hurt on the ground is not hit any more
     if absorbed>0 then player:SetAttribute("Armor",armor-absorbed) end
+    if damage>absorbed and h.Health-(damage-absorbed)<=0 and R.fallen and R.fallen(player,h) then return end -- R151: module Party: a chance to be helped up
     if damage>absorbed then h:TakeDamage(damage-absorbed) end
 end
 local function cell(x,z) return math.floor(x/160)*1000+math.floor(z/160) end
@@ -40677,6 +41091,18 @@ function Peds.crowd(G,R,parent)
             track.chat=sign track.center=t.Position
         end
     end
+    -- R151: REDWATER: both pavements of every street of the quarter, and some who stand and talk (the crossings are left out below)
+    local Red=require(script.Parent:WaitForChild("Redwater")) local solid={}
+    Red.deck(function(kind,cf,size)
+        if (kind=="House" or kind=="Post" or kind=="Rail") and cf.Y-size.Y/2&lt;5 then
+            local l,r=cf.LookVector,cf.RightVector solid[#solid+1]={cf.X,cf.Z,math.abs(r.X)*size.X+math.abs(l.X)*size.Z,math.abs(r.Z)*size.X+math.abs(l.Z)*size.Z,0}
+        end
+    end)
+    for _,q in pairs(Red.ROWS) do for x=-4300,-2990,131 do for _,side in ipairs({-1,1}) do path(C(X+x,.36,q[1]+side*(q[2]+5))*A(0,math.pi/2,0),124) end end end
+    for _,q in ipairs(Red.COLS) do for z=1180,1800,124 do for _,side in ipairs({-1,1}) do path(C(X+q[1]+side*(q[2]+5),.36,z),118) end end end
+    for _,q in ipairs({{-3262,1823},{-3354,1823},{-3560,1452},{-3700,1128},{-3860,1497},{-4180,1823}}) do for _,sign in ipairs({-1,1}) do
+        local t=C(X+q[1],.36,q[2])*A(0,q[1]*.7,0) local track=path(t*C(0,0,sign*2.3)*A(0,sign==1 and 0 or math.pi,0),0) track.chat=sign track.center=t.Position
+    end end
     -- lawns behind the buildings (R49): a stroll along each gravel walk
     for i,g in ipairs(R.greens or {}) do
         if R.greenUse(i)=="park" then
@@ -40689,7 +41115,7 @@ function Peds.crowd(G,R,parent)
     -- 5 studs behind it and trimmed to the longest stretch free of roads and of buildings (R.walls). Nobody crosses a road.
     do
         local bins={}
-        for _,b in ipairs(R.walls or {}) do
+        for i=1,#(R.walls or {})+#solid do local b=i&gt;#solid and R.walls[i-#solid] or solid[i]
             if b[5]&lt;8 then
                 for i=math.floor((b[1]-b[3]/2)/160),math.floor((b[1]+b[3]/2)/160) do
                     for j=math.floor((b[2]-b[4]/2)/160),math.floor((b[2]+b[4]/2)/160) do
@@ -49600,7 +50026,7 @@ function Cops.start(store)
             local facing=dist&gt;.1 and a.r.CFrame.LookVector:Dot((target-a.r.Position).Unit)&gt;.42
             if _G.NYDCopTrace then _G.NYDCopTrace(a,visible,calm,canFire,firing,facing,dist,hands,t-(a.reload or 0),a.aimAt and t-a.aimAt,t-a.fire,s,ray) end -- for the engine tests
             -- a colleague in the line of fire: he steps aside first, the burst is not spent on it
-            if firing and facing and a.aimAt and t&gt;=a.aimAt and t&gt;=a.fire then
+            if firing and facing and a.aimAt and t&gt;=a.aimAt and t&gt;=a.fire and not p:GetAttribute("Down") then
                 local at=from+delta.Unit*1.9-V(0,.3,0) local r=workspace:Raycast(at,target-at,filter) local m=r and not r.Instance:IsDescendantOf(char) and r.Instance:FindFirstAncestorOfClass("Model")
                 if m and m:FindFirstChildOfClass("Humanoid") then if t&gt;=(a.shy or 0) then a.shy=t+1.2 a.postTill=0 end continue end
             end
@@ -51101,7 +51527,7 @@ local function bust(p,kind,who,takes)
     if Atelier.swat and Atelier.jail and not officer then local ok,sec,why,by=pcall(Atelier.swat.term,p,kind) if ok and sec then Atelier.jail.sentence(p,sec,why,by) end end
     if fine>0 then Economy.spend(p,fine,kind) end
     setStars(p,0)
-    if Atelier.hustle then Atelier.hustle.drop(p) end if Atelier.burglar then Atelier.burglar.drop(p,"bust") end
+    if Atelier.party then Atelier.party.lose(p) end if Atelier.hustle then Atelier.hustle.drop(p) end if Atelier.burglar then Atelier.burglar.drop(p,"bust") end
     if Atelier.career and kind~="blown" then Atelier.career.event(p,"bust") end
     p:SetAttribute("OnFoot",false)
     p:SetAttribute("CarHealth",100)
@@ -51614,7 +52040,7 @@ function Wanted.pull(p,side)
     footRemote:FireClient(p,"note","ВАС ВЫТАЩИЛИ ИЗ МАШИНЫ  •  БЕГИТЕ ИЛИ СДАВАЙТЕСЬ") return true
 end
 footRemote.OnServerEvent:Connect(function(p,op,arg,car0,how)
-    local root,h=rootOf(p)
+    local root,h=rootOf(p) if p:GetAttribute("Down") then return end -- R151
     if op=="exit" then Atelier.letOut(p,arg)
     elseif op=="landed" then
         if p:GetAttribute("OnFoot") and root and root.Anchored then root.Anchored=false root.AssemblyLinearVelocity=Vector3.zero end
@@ -51974,6 +52400,13 @@ do
             mates=function(p,q) return Atelier.gang~=nil and Atelier.gang.mates(p,q) end,note=function(p,text) footRemote:FireClient(p,"note",text) end,event=function(p,kind) if Atelier.career then pcall(Atelier.career.event,p,kind) end end})
     end)
     if not ok then warn("[NYD] fight: "..tostring(err)) end
+    ok,err=pcall(function() -- R151: help on the ground, the golden case, a race out of nothing
+        Atelier.party=require(store:WaitForChild("Party")).server({R=R,store=store,players=function() return Players:GetPlayers() end,place=Atelier.guards.place,rootOf=rootOf,stars=stars,Economy=Economy,wanted=function(p,n) Wanted.add(p,n,"case") end,
+            officer=function(p) return Atelier.swat~=nil and Atelier.swat.on[p]~=nil end,mates=function(p,q) return Atelier.gang~=nil and Atelier.gang.mates(p,q) end,near=function(at) return Atelier.swat and Atelier.swat.near(at) end,
+            last=function(p) local k=Atelier.gang and Atelier.gang.last[p] return k and os.clock()-k.t<12 and k.p.Parent and k or nil end,keep=function(p) local k=Atelier.gang and Atelier.gang.last[p] if k then k.t=os.clock() end local s=Atelier.swat and Atelier.swat.took[p] if s then s.t=os.clock() end end,
+            note=function(p,text) footRemote:FireClient(p,"note",text) end,event=function(p,kind) if Atelier.career then pcall(Atelier.career.event,p,kind) end end,quiet=function() return Atelier.fight~=nil and Atelier.fight.drop~=nil or workspace:GetAttribute("NYDGold")~=nil end})
+    end)
+    if not ok then warn("[NYD] party: "..tostring(err)) end
     -- R105: the golden convoy
     ok,err=pcall(function()
         local teller=require(script.Parent:WaitForChild("Teller"))
@@ -52053,6 +52486,7 @@ armsRemote.OnServerEvent:Connect(function(p,op,origin,direction,ads,requestTool,
         end
         return
     end
+    if p:GetAttribute("Down") then return end -- R151: hurt, on the ground
     if op=="boom" then Atelier.report(p,origin,direction) return end
     if op=="carhit" then Atelier.carHit(p,origin,direction,ads,requestTool) return end
     if op=="copcar" then -- a police car went up (they live on the devices): dear, but not more often than one can shoot
@@ -53859,7 +54293,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-18) versionTag.TextSize=9 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R150" versionTag.Parent=hud
+versionTag.Text="NYD R151" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -55073,7 +55507,9 @@ do local say=function(a,b,s,k) if street.on then arms.say(a,b,s,k) else ui:messa
     ok,res=pcall(function() return module("Tags").client({G=G,R=R,player=player,street=street,Motors=Motors,store=root,parent=scene,garage=function() return G.estate and G.estate.garage() or {} end,car=function() return v,rig,spec end,freeze=function(on) G.freeze(on) end,say=say,chime=function() mix:chime() end,
         cam=function() return camera end,hidden=function() return garage or visiting or G.limbo or false end,stamp=function(at) arms.oneShot(109316755832781,at,1.1,.55,90) end}) end) if ok then G.plates=res else warn("[NYD] plates: "..tostring(res)) end
     ok,res=pcall(function() return module("Loan").client({G=G,player=player,Players=game:GetService("Players"),Motors=Motors,store=root,say=say}) end) if ok then G.loans=res else warn("[NYD] keys: "..tostring(res)) end
-    run:BindToRenderStep("NYDAboard",Enum.RenderPriority.Camera.Value+3,function(dt) if G.plates then G.safe("plates",G.plates.tick,math.min(dt,.1)) end if G.aboard then G.safe("aboard",G.aboard.tick,math.min(dt,.1)) end if G.fight then G.safe("fight",G.fight.tick,math.min(dt,.1)) end end)
+    ok,res=pcall(function() return module("Party").client({G=G,R=R,player=player,street=street,flow=flow,store=root,parent=scene,say=say,row=function(t) if G.gangs then G.gangs.row(t) end end,chime=function() mix:chime() end,character=character,car=function() return v,rig end,cam=function() return camera end,
+        hidden=function() return garage or visiting or false end,input=input}) end) if ok then G.party=res else warn("[NYD] party: "..tostring(res)) end
+    run:BindToRenderStep("NYDAboard",Enum.RenderPriority.Camera.Value+3,function(dt) if G.plates then G.safe("plates",G.plates.tick,math.min(dt,.1)) end if G.aboard then G.safe("aboard",G.aboard.tick,math.min(dt,.1)) end if G.fight then G.safe("fight",G.fight.tick,math.min(dt,.1)) end if G.party then G.safe("party",G.party.tick,math.min(dt,.1)) end end)
 end
 do local ok,res=pcall(function() return module("CoralView").client({G=G,R=R,player=player,street=street,Park=module("LunaPark"),Rooms=module("Rooms"),Peds=module("Peds"),store=root,copter=function() return G.copter end,breathe=function() task.wait() end,ask=G.ask2,say=function(a,b,s,k) if street.on then arms.say(a,b,s,k) else ui:message(b and a.."  •  "..b or a,s or 3,now) end end,
     row=function(t) if G.gangs then G.gangs.row(t) end end,chime=function() mix:chime() end,go=function(q) if G.life then pcall(G.life.go,q,q~=nil) end end,car=function() return not garage and not visiting and not G.limbo and v or nil end}) end) if ok then G.coral=res else warn("[NYD] coral: "..tostring(res)) end end -- R106
@@ -55374,6 +55810,9 @@ print("[NYD] Ready",#R.edges,"road segments",#Motors,"cars")
       </Item>
     </Item>
   </Item>
+
+
+
 
 
 

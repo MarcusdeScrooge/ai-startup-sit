@@ -1228,7 +1228,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-18) versionTag.TextSize=9 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R150" versionTag.Parent=hud
+versionTag.Text="NYD R151" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -2442,7 +2442,9 @@ do local say=function(a,b,s,k) if street.on then arms.say(a,b,s,k) else ui:messa
     ok,res=pcall(function() return module("Tags").client({G=G,R=R,player=player,street=street,Motors=Motors,store=root,parent=scene,garage=function() return G.estate and G.estate.garage() or {} end,car=function() return v,rig,spec end,freeze=function(on) G.freeze(on) end,say=say,chime=function() mix:chime() end,
         cam=function() return camera end,hidden=function() return garage or visiting or G.limbo or false end,stamp=function(at) arms.oneShot(109316755832781,at,1.1,.55,90) end}) end) if ok then G.plates=res else warn("[NYD] plates: "..tostring(res)) end
     ok,res=pcall(function() return module("Loan").client({G=G,player=player,Players=game:GetService("Players"),Motors=Motors,store=root,say=say}) end) if ok then G.loans=res else warn("[NYD] keys: "..tostring(res)) end
-    run:BindToRenderStep("NYDAboard",Enum.RenderPriority.Camera.Value+3,function(dt) if G.plates then G.safe("plates",G.plates.tick,math.min(dt,.1)) end if G.aboard then G.safe("aboard",G.aboard.tick,math.min(dt,.1)) end if G.fight then G.safe("fight",G.fight.tick,math.min(dt,.1)) end end)
+    ok,res=pcall(function() return module("Party").client({G=G,R=R,player=player,street=street,flow=flow,store=root,parent=scene,say=say,row=function(t) if G.gangs then G.gangs.row(t) end end,chime=function() mix:chime() end,character=character,car=function() return v,rig end,cam=function() return camera end,
+        hidden=function() return garage or visiting or false end,input=input}) end) if ok then G.party=res else warn("[NYD] party: "..tostring(res)) end
+    run:BindToRenderStep("NYDAboard",Enum.RenderPriority.Camera.Value+3,function(dt) if G.plates then G.safe("plates",G.plates.tick,math.min(dt,.1)) end if G.aboard then G.safe("aboard",G.aboard.tick,math.min(dt,.1)) end if G.fight then G.safe("fight",G.fight.tick,math.min(dt,.1)) end if G.party then G.safe("party",G.party.tick,math.min(dt,.1)) end end)
 end
 do local ok,res=pcall(function() return module("CoralView").client({G=G,R=R,player=player,street=street,Park=module("LunaPark"),Rooms=module("Rooms"),Peds=module("Peds"),store=root,copter=function() return G.copter end,breathe=function() task.wait() end,ask=G.ask2,say=function(a,b,s,k) if street.on then arms.say(a,b,s,k) else ui:message(b and a.."  •  "..b or a,s or 3,now) end end,
     row=function(t) if G.gangs then G.gangs.row(t) end end,chime=function() mix:chime() end,go=function(q) if G.life then pcall(G.life.go,q,q~=nil) end end,car=function() return not garage and not visiting and not G.limbo and v or nil end}) end) if ok then G.coral=res else warn("[NYD] coral: "..tostring(res)) end end -- R106
