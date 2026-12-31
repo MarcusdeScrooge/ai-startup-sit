@@ -224,6 +224,23 @@ do
         table.insert(M,like(q[2],e))
     end
 end
+-- R150: five cars for the halls and a big truck for Robux. Append only. air: hydraulics from the factory; crush: street cars go flat under it (Traffic)
+do
+    local list={
+        {"pico",1,"WINSLOW","PICO 67","1.3 I4   /   FWD   /   4 MT   /   620 КГ",13,12500,4,620,172,41,1.1,.96,6800,1.3,{44,80,122,172},.929,2.304,3.939,.4,4.0,1.0,8,0x2E6B3A,{steal=false}},
+        {"wagon71",3,"VOLKEN","WAGON 71","1.7 B4   /   RWD   /   4 MT   /   КОМПАНИЯ ИЗ ЧЕТЫРЁХ",9,17500,4,1350,152,31,.92,1.06,4800,.86,{36,68,108,152},1.223,2.407,4.413,.6,5.5,-6.2,5,0xC8542A,{steal=false}},
+        {"spirit",2,"KAZEDA","SPIRIT 7","1.3 РОТОР БИТУРБО   /   RWD   /   5 MT",3,82000,1,1260,284,55,1.12,1.2,8600,1.14,{62,104,154,210,284},1.163,2.601,4.35,.4,3.6,.6,5,0xD8A512},
+        {"impera",3,"CHEVERO","IMPERA 64","5.4 V8   /   RWD   /   2 AT   /   ГИДРАВЛИКА, ПРЫГАЕТ",14,94000,1,1680,206,42,.9,1.2,4800,.72,{92,206},1.15,2.815,5.479,.5,4.1,.4,5,0xD4B05A,{air=true}},
+        {"falke",4,"MERZEN","FALKE GT","4.0 V8 БИТУРБО   /   RWD   /   7 DCT",11,430000,2,1570,322,68,1.2,1.06,7000,.9,{66,112,162,214,268,322},1.205,3.006,4.742,.35,3.6,1.7,5,0xD8D4CC},
+        {"titan",3,"GARAGE 9","TITAN","8.8 V8 КОМПРЕССОР   /   4X4   /   3 AT   /   ДАВИТ МАШИНЫ",1,1200000,3,4900,196,62,1.02,1.0,6200,.58,{58,118,196},2.791,3.675,5.478,5.2,8.3,-.7,8,0xD79A1C,{robux="titan",auctionOnly=true,hidden=false,steal=false,crush=true,cabin="titan",id="r150_titan"}},
+    }
+    for _,q in ipairs(list) do
+        local e={name=string.upper(q[1]),title=q[3],series=q[4],kind=q[5],color=q[6],asset=q[1],id=q[1],price=q[7],class=q[8],mass=q[9],top=q[10],accel=q[11],grip=q[12],slide=q[13],red=q[14],tone=q[15],gears=q[16],
+            rad=q[17],track=q[18],axle=q[19],rim=1,belly=q[20],eye=q[21],seat=q[22],spokes=q[23],accent=q[24]}
+        for k,v in pairs(q[25] or {}) do e[k]=v end
+        table.insert(M,like(q[2],e))
+    end
+end
 -- R63: source-only imports must never be sold or presented using the procedural fallback.
 -- Same readiness rule on the server and client; does not change hidden/owned or persisted car IDs.
 -- Modern Content properties are readable at runtime; legacy Map strings are Plugin Security.

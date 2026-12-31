@@ -25,9 +25,10 @@ local STREET={[0]="corolla_t3","gourami_t3","taxi_t3","gclass_t3","sprinter_t3",
     [15]="taxi90_t3",[16]="alamo_t3",[17]="carter_t3",[18]="illinois_t3",[19]="murphy_t3",[20]="kiri_t3",[21]="sialia_t3",[22]="trinity_t3",[23]="negot_t3",[24]="chapman_t3",[25]="ace_t3",
     [26]="ambul_t3",[27]="travel_t3",[28]="lct_t3",
     -- R88: the old cars of the yard UNCLE MO
+    [37]="pico_t3",[38]="wagon71_t3",[39]="spirit_t3", -- R150
     [29]="puck_t3",[30]="kasten_t3",[31]="stamm_t3",[32]="lord_t3",[33]="treff_t3",[34]="funfer_t3",[35]="sek_t3",[36]="evo30_t3"}
 -- order in which the street is filled: cabs often (it is New York), then as many different bodies as possible
-local STYLES={0,30,2,33,12,28,31,15,4,34,10,16,29,2,22,11,27,3,32,14,15,21,1,35,20,26,17,2,6,25,23,36,19,2,18,30,13,15,24,31}
+local STYLES={0,30,2,33,38,28,31,15,4,34,37,16,29,2,22,11,27,3,32,14,15,21,39,35,20,26,17,2,6,25,23,36,19,2,18,30,13,15,24,31,12,10,1}
 local LIGHT={0,2,12,17,15,22,20,10,25} -- weak phones: fewer different bodies, less memory
 local LIVERY={[26]=0xF4F4F0,[28]=0xEDEDE8}
 local LONG={[26]=1.6,[27]=1.4,[28]=2.6}
@@ -826,7 +827,7 @@ a.driverState="alive"a.spilled=nil a.driverEpoch=(a.driverEpoch or 0)+1 a.driver
 if G.driverPool then G.driverPool:release(a)end
 a.driverFrame=nil
 if unavailable(a)then a.desired=a.lane a.goal=0 end
-        local damaged=a.guns~=nil or a.obj and dents[a.obj]~=nil
+        local damaged=a.guns~=nil or a.obj and dents[a.obj]~=nil a.flat=nil
         a.hits=nil a.struck=nil a.spin=nil a.lastVel=nil a.wreckUntil=nil
         a.wreck=nil a.spinYaw=nil a.free=nil a.slideOff=nil a.lean=nil a.guns=nil a.brakeLit=nil a.placed=nil a.roll=nil a.bank=nil
         a.cutF=nil a.cutR=nil a.dims=nil
@@ -1727,6 +1728,43 @@ if b.kind~=0 and a.e and b.e==a.e and b.sign~=a.sign and not b.curve and not a.f
     function bodyOf(p)
         return p.body or {x=p.x,y=p.y or .08,z=p.z,yaw=p.yaw,velocity=0,kind=0,lane=0,cool=0,wreck=true,obj=p.car,id=0,extra=0,dims=measure(p.car),mass=weigh(p.car) or 1500,parked=p}
     end
+    -- R150: the big truck (v.crush) goes over a street car: the driver runs out, the car is pressed flat and is no obstacle any more.
+    -- Anything else (a bus, a lorry, a slow touch, police) meets it as before.
+    function flow:mount(v,a,dx,dz,D)
+        if a.flat then return false,0 end
+        if a.kind==9 or a.roll or not a.obj or (a.extra or 0)>1 then return D.contact(v,a,dx,dz) end
+        local nx,nz=D.meet(v,a,dx,dz) if not nx then return false,0 end
+        local ux,uz=D.velocity(v) if ux*nx+uz*nz<8 then return D.contact(v,a,dx,dz) end
+        self:bail(a)
+        local go=Vector3.new(ux,0,uz) if not (G.trafficFlat and G.trafficFlat(a.obj,.26,go*.25)) then return D.contact(v,a,dx,dz) end
+        local rec=dents[a.obj] or {dmg={0,0,0,0,0,0},rest={}} rec.dented=true dents[a.obj]=rec
+        local B=D.body(a) a.flat=.26 a.wreck=true a.wreckUntil=self.time+30 a.cool=self.time+1.48 a.hits=(a.hits or 0)+1
+        a.out={vx=B.vx*.12+ux*.10,vz=B.vz*.12+uz*.10,w=0,x=0,z=0}
+        D.setVelocity(v,ux*.95,uz*.95)
+        self.flats=self.flats or {} table.insert(self.flats,a) if #self.flats>12 then table.remove(self.flats,1) end
+        if G.tally then G.tally("cars") end if G.onFlat then G.onFlat(a) end if self.onKnock then self.onKnock(Vector3.new(a.x,(a.y or 0)+2.2,a.z),.7) end
+        return false,go.Magnitude
+    end
+    -- how high its two axles stand on what lies under them: v.over={front,rear}
+    function flow:climb(v,dt)
+        local o=v.over or {0,0} v.over=o local want={0,0}
+        local s,c=math.sin(v.yaw),math.cos(v.yaw) local ax,tr=v.axle or 5.48,3.6
+        for i=#(self.flats or {}),1,-1 do local a=self.flats[i]
+            if not a.flat or not a.obj then table.remove(self.flats,i)
+            elseif (a.x-v.x)^2+(a.z-v.z)^2<26^2 then
+                local d=a.dims or {width=7,front=-8,rear=8} local hw,hl=d.width*.5+1.3,(d.rear-d.front)*.5+1.7 local as,ac=math.sin(a.yaw),math.cos(a.yaw)
+                for k=1,2 do for q=-1,1,2 do
+                    local ahead=k==1 and ax or -ax local x,z=v.x+s*ahead+c*tr*q-a.x,v.z-c*ahead+s*tr*q-a.z
+                    local along,across=math.abs(x*as-z*ac),math.abs(x*ac+z*as)
+                    if along<hl and across<hw then
+                        local h=2.2*math.clamp((hl-along)/2.8,0,1)*math.clamp((hw-across)/1.3,0,1) want[k]=math.max(want[k],h)
+                        if h>1.1 and a.flat<.5 then a.flat=.7 G.trafficFlat(a.obj,.7) v.dy=(v.dy or 0)-1.6 if G.onFlat then G.onFlat(a,true) end end
+                    end
+                end end
+            end
+        end
+        for k=1,2 do o[k]+=(want[k]-o[k])*(1-math.exp(-dt*(want[k]>o[k] and 15 or 9))) if math.abs(o[k])<.004 then o[k]=0 end end
+    end
     -- R81: a parked car is a car and not a wall: it is shoved away by its weight, dented, and stays where it was pushed to
     function flow:nudge(v,D,dx,dz)
         local met=false
@@ -1737,7 +1775,7 @@ if b.kind~=0 and a.e and b.e==a.e and b.sign~=a.sign and not b.curve and not a.f
             if p.car and (x-v.x)^2+(z-v.z)^2<(24+math.abs(dx)+math.abs(dz))^2 then
                 k=k or bodyOf(p)
                 k.out=nil
-                local struck,closing=D.contact(v,k,dx,dz)
+                local struck,closing if v.crush then struck,closing=self:mount(v,k,dx,dz,D) else struck,closing=D.contact(v,k,dx,dz) end
                 if closing>0 then met=true end
                 if k.out then
                     p.body=k
@@ -2096,6 +2134,7 @@ pilotX,pilotZ=v.x,v.z
         v.shoves=not self.footMode and not self.realCar -- the driven car moves parked cars itself (Region leaves their boxes out)
         if not garage and not self.test and v.shoves and self.time>(self.protect or 0) and (v.x-px)^2+(v.z-pz)^2<64^2 then
             if self:nudge(v,D,px-v.x,pz-v.z) then contact=true end
+            if v.crush then self:climb(v,dt) end
         end
         -- after a jump of the camera (teleport, leaving the garage) the street fills at once
         if (v.x-px)^2+(v.z-pz)^2>160^2 or garage or self.closed or not self.enabled or self.time<4 then
@@ -2220,7 +2259,7 @@ if look==false then on=true elseif look and not unavailable(a)then move(self,a,v
                     local hit,closing=false,0
                     if dist<reach*reach and dx*dx+dz*dz<64^2 then
                         a.out=nil
-                        hit,closing=D.contact(v,a,dx,dz)
+                        if v.crush then hit,closing=self:mount(v,a,dx,dz,D) else hit,closing=D.contact(v,a,dx,dz) end
                         if a.out then local up=a.out.lift loosen(self,a,a.out) if up and a.kind~=9 then a.wreck=true a.wreckUntil=self.time+20 a.cool=self.time+1.48 end end
                     end
                     if closing>0 then contact=true end

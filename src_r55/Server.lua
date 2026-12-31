@@ -113,6 +113,13 @@ local CAR_ASSETS={ -- loaded in this order: player cars first, then the light tr
     {"bars_v3",112014709868842},{"bars_t3",85743556240881},
     {"kyber_v3",114754070177888},{"kyber_t3",74183886314708},
     {"carib_v3",72165763254332},{"carib_t3",128268532491180},
+    -- R150: whole and light bodies
+    {"spirit_v3",73649358876993},{"spirit_t3",99821871943809},
+    {"impera_v3",100693056407161},{"impera_t3",115504272735891},
+    {"wagon71_v3",104025153860212},{"wagon71_t3",125171366955288},
+    {"pico_v3",90708601603999},{"pico_t3",130514407735341},
+    {"falke_v3",81154922094320},{"falke_t3",87863262006906},
+    {"titan_v3",132240614646224},{"titan_t3",80386696130697},
     -- baton and chain saw (tools/gunprep.py); the weapons of R59 are in Guns.ASSETS
     {"gun_baton",88602805043043},{"gun_chainsaw",82978143598373}}
 -- R55: interiors for the cockpit camera (tools_cabin/cabgen.py), one model per car; 0 = not uploaded yet
@@ -127,6 +134,7 @@ local CABIN_ASSETS={
     {"cab_asti",82696892522078},{"cab_tozzo",101665744889293},{"cab_kirir",129236999347188},{"cab_rod",129437962338681},{"cab_canyon",112899511802737},{"cab_bastion",100310749874872},{"cab_puck",94946794031702},{"cab_kasten",112042969162574},{"cab_stamm",112736892149945},{"cab_lord",96901247509524},{"cab_treff",117954197443720},{"cab_funfer",123170913039840},{"cab_sek",90330539896830},{"cab_evo30",133353168102389},
     {"cab_bolide",87163132401822},
     {"cab_agerra",136622841972391},{"cab_skyr",84204265517756},{"cab_flugel",118458312282103},{"cab_haul85",92099041213071},{"cab_bars",102219065268248},{"cab_kyber",75023811379189},{"cab_carib",85791889741027},
+    {"cab_spirit",139408413302781},{"cab_impera",92125032205973},{"cab_wagon71",136352493295208},{"cab_pico",71227455333061},{"cab_falke",96241525713624},{"cab_titan",127639260627432},
     {"cab_zhiga",125367391851866},
 }
 for i,a in ipairs(require(store:WaitForChild("Rooms")).ASSETS) do table.insert(CABIN_ASSETS,i,a) end -- R86: rooms with painted light

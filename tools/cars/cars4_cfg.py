@@ -166,3 +166,10 @@ CARS['skyr']['exhaust_src']=None
 cars3_cfg.CARS['caribtop']=dict(cars3_cfg.CARS['carib']); CARS['caribtop']=dict(CARS['carib'],src=OLD%'caribtop',tris=20000)
 cars3_cfg.CARS['agerralod']=dict(cars3_cfg.CARS['agerra']); CARS['agerralod']=dict(CARS['agerra'],src=OLD%'agerralod')
 CARS['haul85']['lift']=1.0; CARS['bars']['lift']=.7; CARS['kyber']['lift']=.3
+# R150: six cars more. length in studs = 3.57 per metre
+for n,L,w,dr,tr in (('spirit',15.3,2.6,2,32000),('impera',19.0,2.75,2,34000),('wagon71',16.2,4.0,4,26000),('pico',11.9,2.75,2,26000),('falke',16.3,2.6,2,42000),('titan',18.6,7.0,2,34000)):
+    cars3_cfg.CARS[n]=dict(length=L,classify=_keep,auto_trim=False,waist=w); CARS[n]=dict(src=OLD%n,tris=tr,wheel=1900,doors=dr,tips='hidden',lod=dict(tris=11000,wheel=640))
+CARS['impera'].update(lod=dict(tris=6500,wheel=560,scale=3.4),make=dict(rin=.665,n=30,w0=.030,w1=.022,dish=.05,concave=.16,hub=.20,col='d4b05a',dark='6b5626',cal=None),wall=(.70,.86,'ece8dc'))
+CARS['titan'].update(lift=3.4,lugs=17,make=dict(rin=.47,n=8,w0=.42,w1=.50,dish=.10,concave=.32,hub=.42,col='c4c8cd',dark='3c3f44',cal=None))
+CARS['wagon71'].update(door=dict(z0=-6.5,z1=-2.78,ybot=2.7),noproc=True,emblem=dict(mark='volken',front=(0,3.05,.95),caps=.30)); CARS['titan'].update(noproc=True,info=dict(width=10.3),door=dict(z0=-3.05,z1=.45,ybot=4.95,xin=2.1)); CARS['falke'].update(weight=lambda B:np.where(B.CAT=='P',4.,np.where(B.CAT=='K',.5,1.)),emblem=dict(mark='merzen',front=(0,1.62,.92),rear=(0,2.95,.34),caps=.32))
+CARS['pico'].update(noproc=True,make=dict(STEEL,rin=.66))

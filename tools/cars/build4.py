@@ -246,7 +246,10 @@ def build(name,lod=False):
             if len(t)==0: continue
             v,f=cmesh.weld(t,1e-6); ok=(f[:,0]!=f[:,1])&(f[:,1]!=f[:,2])&(f[:,0]!=f[:,2]); out['W%s%s_%s'%(k,cat_,h)]=(v,f[ok].astype(int),None,(.5,.5,.5)); (plain.add('W%s%s_%s'%(k,cat_,h)) if X.get('make') else None); wt+=ok.sum()
         if rin:
-            pr=tyre_profile(rin,ro,float(np.percentile(xo,99.6)),float(np.percentile(xo,.4))); v,f=tyre(pr,cc[0],cc[1],cc[2],side,52 if not lod else 28); out['W%sT_15171a'%k]=(v,f,None,(.08,.08,.09)); plain.add('W%sT_15171a'%k); wt+=len(f)
+            pr=tyre_profile(rin,ro*(.935 if X.get('lugs') else 1.),float(np.percentile(xo,99.6)),float(np.percentile(xo,.4))); v,f=tyre(pr,cc[0],cc[1],cc[2],side,52 if not lod else 28)
+            if X.get('lugs'): import lugs; lv,lf=lugs.make(X['lugs'] if not lod else X['lugs']*2//3,ro,float(np.percentile(xo,99.6)),float(np.percentile(xo,.4)),side); f=np.r_[f,lf+len(v)]; v=np.r_[v,lv+cc] # R150: the blocks of a big tyre
+            if X.get('wall'): import lugs; wv,wf=lugs.wall(X['wall'][0]*ro,X['wall'][1]*ro,float(np.percentile(xo,99.6)),side,44 if not lod else 26); out['W%sM_%s'%(k,X['wall'][2])]=(wv+cc,wf,None,(.9,.88,.84)); plain.add('W%sM_%s'%(k,X['wall'][2])); wt+=len(wf) # R150: a white wall
+            out['W%sT_15171a'%k]=(v,f,None,(.08,.08,.09)); plain.add('W%sT_15171a'%k); wt+=len(f)
             if X.get('drum',True): # dark well behind the spokes
                 xi=float(np.percentile(xo,.4)); a=np.linspace(0,2*np.pi,33)[:-1]; rd=rin*.97; ring=np.c_[np.zeros(32),rd*np.sin(a),rd*np.cos(a)]; o=np.array([cc[0]+side*(xi+.04),cc[1],cc[2]]); v=np.r_[ring+o,[o]]; f=np.array([(32,i,(i+1)%32) for i in range(32)]); n=np.cross(v[f[0,1]]-v[f[0,0]],v[f[0,2]]-v[f[0,0]]); f=f if n[0]*side>0 else f[:,::-1]; v2=np.r_[v,v]; f=np.r_[f,f[:,::-1]+len(v)]; out['W%sK_0c0d0f'%k]=(v2,f,None,(.05,.05,.05)); plain.add('W%sK_0c0d0f'%k); wt+=len(f)
     info.update(cor={k:[round(float(x),4) for x in c['c']]+[round(float(c['r']),4)] for k,c in cor.items()})

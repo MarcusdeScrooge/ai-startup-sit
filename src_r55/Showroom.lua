@@ -7,11 +7,11 @@ local pi,sin,cos,abs,min,max,clamp,floor=math.pi,math.sin,math.cos,math.abs,math
 Show.STEP,Show.TURN,Show.DEPTH=16.6,.4,17 -- studs between two cars, how far each is turned, how deep in the hall the row stands
 Show.LANE=2.5 -- in front of the noses: the way of the sellers
 Show.HOMES={V(-36,.55,-11.5),V(36,.55,-11.5),V(-10,.55,-28)}
-Show.MOST=10 -- R101: so many cars stand in one hall; from the ninth on they stand closer
+Show.MOST=12 -- R101, R150: so many cars stand in one hall; from the ninth on they stand closer
 function Show.step(n) return n>8 and 8*Show.STEP/n or Show.STEP end
 function Show.place(k,n,step) return C((k-(n+1)/2)*(step or Show.step(n)),0,Show.DEPTH)*A(0,Show.TURN,0) end
 -- where a seller stands beside thing k: at its front corner, on the side away from the panel
-function Show.spot(at,half) return (at*C(-(half.X+1.9),0,-(half.Z-1.5))).Position end
+function Show.spot(at,half,step) if step and step<12 then return (at*C(-(half.X+1.4),0,-(half.Z+.3))).Position end return (at*C(-(half.X+1.9),0,-(half.Z-1.5))).Position end -- R150: in a close row he stays at the nose
 -- the way over the floor, in the hall's own measure: back to the lane, along it, up to the goal
 function Show.way(a,b,lane)
     local t={} if (a-b).Magnitude<.2 then return t end
@@ -37,9 +37,9 @@ function Show.client(c)
     -- ================================================================ the halls
     for _,d in ipairs(R.dealers) do
         local stock=c.Estate.stock(c.Motors,d.class) local n=min(#stock,Show.MOST)
-        local h={id=d.id,name=d.name,base=c.Estate.frame(R,d),W=d.open and c.Yard.W or 71,D=46,lane=Show.LANE,homes=d.open and c.Yard.HOMES or Show.HOMES,near=150,items={}}
+        local h={id=d.id,name=d.name,base=c.Estate.frame(R,d),W=d.open and c.Yard.W or 71,D=46,lane=Show.LANE,homes=d.open and c.Yard.HOMES or Show.HOMES,near=150,items={}} h.step=d.open and c.Yard.step(n) or Show.step(n)
         for k=1,n do local i=stock[k] local m=c.Motors[i]
-            h.items[k]={i=i,at=C(0,(d.open and c.Yard.FLOOR or .55)+.1,0)*Show.place(k,n,d.open and c.Yard.STEP),half=V(3.7,2.3,8.7),maker=m.title or "",name=m.series or m.name,kind=(m.kind:gsub("%s*/%s*","  •  ")),price=m.price,
+            h.items[k]={i=i,at=C(0,(d.open and c.Yard.FLOOR or .55)+.1,0)*Show.place(k,n,d.open and c.Yard.step(n)),half=V(3.7,2.3,8.7),maker=m.title or "",name=m.series or m.name,kind=(m.kind:gsub("%s*/%s*","  •  ")),price=m.price,
                 bars={{"СКОРОСТЬ",m.top.." км/ч",m.top/380},{"РАЗГОН",string.format("%.1f",clamp((m.accel or 40)/7.6,1,10)).." / 10",(m.accel or 40)/76},{"СЦЕПЛЕНИЕ",string.format("%.1f",clamp((m.grip or 1)*8,1,10)).." / 10",clamp((m.grip or 1)*.8,.1,1)}}}
         end
         function h.mine(k) return c.Motors[h.items[k].i].owned==true end
@@ -131,8 +131,8 @@ function Show.client(c)
         for _,s in ipairs(h.crew) do if s.serve then now_=s end end
         if best and os.clock()-h.eyeAt>.55 and (not now_ or now_.serve~=best) then
             local s=now_
-            if not s then local sd for _,q in ipairs(h.crew) do local d=(q.at-Show.spot(h.items[best].at,h.items[best].half)).Magnitude if not sd or d<sd then s,sd=q,d end end end
-            if s then s.serve=best s.told=nil toward(s,Show.spot(h.items[best].at,h.items[best].half)*V(1,0,1)+V(0,s.home.Y,0)) end
+            if not s then local sd for _,q in ipairs(h.crew) do local d=(q.at-Show.spot(h.items[best].at,h.items[best].half,h.step)).Magnitude if not sd or d<sd then s,sd=q,d end end end
+            if s then s.serve=best s.told=nil toward(s,Show.spot(h.items[best].at,h.items[best].half,h.step)*V(1,0,1)+V(0,s.home.Y,0)) end
         elseif now_ and not K.on and (not inside or not best and os.clock()-(h.eyeAt or 0)>9) then now_.serve=nil now_.told=nil toward(now_,now_.home) end
         for _,s in ipairs(h.crew) do
             walk(s,dt)
@@ -222,7 +222,7 @@ function Show.client(c)
     local function ghost(on) local ch=player.Character for _,d in ipairs(ch and ch:GetDescendants() or {}) do if d:IsA("BasePart") or d:IsA("Decal") then d.LocalTransparencyModifier=on and 1 or 0 end end end
     local function place(o) -- the seller goes to the car that is being shown
         local s=o.seller if not s then return end local q=o.hall.items[o.k]
-        s.serve=o.k s.told=true toward(s,Show.spot(q.at,q.half)*V(1,0,1)+V(0,s.home.Y,0)) s.pose="show" s.poseTill=os.clock()+3.2 s.bubble.Enabled=false s.quiet=nil
+        s.serve=o.k s.told=true toward(s,Show.spot(q.at,q.half,o.hall.step)*V(1,0,1)+V(0,s.home.Y,0)) s.pose="show" s.poseTill=os.clock()+3.2 s.bubble.Enabled=false s.quiet=nil
     end
     local function greet(o) local q=o.hall.items[o.k] o.words=o.hall.mine(o.k) and (o.hall.mineText or Show.WORDS.mine) or q.line or string.format(Show.WORDS.look[(o.k-1)%#Show.WORDS.look+1],q.name) end
     function K.open(h,k,s)

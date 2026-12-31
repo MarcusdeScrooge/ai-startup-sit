@@ -3,13 +3,14 @@
 local Perks={}
 local V,C,A=Vector3.new,CFrame.new,CFrame.Angles
 local floor,min,max,clamp=math.floor,math.min,math.max,math.clamp
-Perks.PASS={bolide=2133843877,scooter=2134264676,duplex=2134101573,fortress=2133692194,ramp=2134310396,minigun=2134045506,guard=2133959923} -- R96: created 28.12.2026 by .github/passes.py (branch nyd/assets)
+Perks.PASS={bolide=2133843877,scooter=2134264676,duplex=2134101573,fortress=2133692194,ramp=2134310396,titan=2135764799,minigun=2134045506,guard=2133959923} -- R96: created 28.12.2026 by .github/passes.py (branch nyd/assets)
 Perks.ITEMS={
     {id="bolide",price=200,car="r91_bolide",title="ZEPHYR X1",kind="ГИПЕРКАР",text="Самая быстрая машина города: 468 км/ч и полный привод. Цвет выбираете сами",color=0xC9A24A},
     {id="scooter",price=200,title="SKYBEE",kind="ЛЕТАЮЩИЙ МОПЕД С РАКЕТАМИ",text="Самонаводящиеся ракеты и турбо. Прилетает по звонку, садится на любую крышу",color=0xF5B800},
     {id="duplex",price=200,flat="duplex",title="ZENITH",kind="ДВУХЭТАЖНЫЕ АПАРТАМЕНТЫ",text="Зал высотой в два этажа, камин до потолка, спальня с ванной над городом, площадка для вертолёта",color=0x7FD0B0,image=101467157605354},
     {id="fortress",price=150,car="r91_fortress",title="FORTRESS",kind="БРОНИРОВАННЫЙ ВНЕДОРОЖНИК",text="Весит почти пять тонн. Две трети любого удара и выстрела остаются в броне",color=0x8E938A},
     {id="ramp",price=150,car="r91_ramp",title="KICKER",kind="МАШИНА-ТРАМПЛИН",text="Встречные машины и полиция взлетают по ней в воздух",color=0xE8493F},
+    {id="titan",price=200,car="r150_titan",title="TITAN",kind="БОЛЬШИЕ КОЛЁСА",text="Заезжает на машины и плющит их под собой. Колёса почти в рост человека",color=0xD79A1C},
     {id="minigun",price=150,gun="minigun",title="МИНИГАН",kind="ОРУЖИЕ",text="Шесть стволов, 1200 выстрелов в минуту. Не изымают после гибели",color=0x7C93B8},
     {id="guard",price=100,title="ЧАСТНАЯ ОХРАНА",kind="ДВА ТЕЛОХРАНИТЕЛЯ",text="Приезжают по вызову, ходят рядом и отвечают на огонь",color=0x43C071},
 }

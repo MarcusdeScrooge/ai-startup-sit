@@ -128,8 +128,8 @@ for _,car in ipairs(cars) do if not car.hidden then
     end
     local v=D.start(R.routes[1].start)
     for _=1,530 do assert(D.step(R,car,v,1,0,false,1/120)) end
-    assert(v.speed>95 and D.contact(v,{x=v.x+1,z=v.z-10,yaw=math.pi,y=v.y,velocity=65}))
-    assert(v.front>0 and v.impact>.5)
+    assert(v.speed>(car.accel<34 and 80 or 95) and D.contact(v,{x=v.x+1,z=v.z-10,yaw=math.pi,y=v.y,velocity=65}),car.name.." "..v.speed)
+    assert(v.front>0 and v.impact>.5,car.name.." impact")
     for _=1,750 do assert(D.step(R,car,v,-1,0,false,1/120)) end
     assert(v.limp<=1 and (v.failed and v.speed==0 or v.speed<0),"One blow takes at most one wheel") -- R81
     v=D.start(R.routes[1].start)

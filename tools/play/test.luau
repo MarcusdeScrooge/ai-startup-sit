@@ -7683,8 +7683,8 @@ do
       local h=K.hall(d.id) local fr=h.base local ch=onFoot((fr*CFrame.new(0,4,-30)).Position) live_(2.5) assert(h.crew and #h.crew==3,"no sellers "..d.id)
       local rp=OverlapParams.new() rp.FilterDescendantsInstances={ch,K.hall(d.id).crew[1].part.Parent} rp.FilterType=Enum.RaycastFilterType.Exclude
       -- the row: same turn, room between, nobody of the sellers walks through a thing
-      local bad={} for k,q in ipairs(h.items) do if k>1 then assert(math.abs((q.at.Position-h.items[k-1].at.Position).X-(d.open and module("Yard").STEP or Sh.step(#h.items)))<.01) end
-        for i,home in ipairs(h.homes) do local at=home for _,w in ipairs(Sh.way(home,Sh.spot(q.at,q.half)*V(1,0,1)+V(0,home.Y,0),h.lane)) do local n=math.max(1,math.floor((w-at).Magnitude/1.5)) for j=1,n do local p=at:Lerp(w,j/n)
+      local bad={} for k,q in ipairs(h.items) do if k>1 then assert(math.abs((q.at.Position-h.items[k-1].at.Position).X-(d.open and module("Yard").step(#h.items) or Sh.step(#h.items)))<.01,"step "..d.id.." "..k.." "..tostring((q.at.Position-h.items[k-1].at.Position).X).." of "..#h.items) end
+        for i,home in ipairs(h.homes) do local at=home for _,w in ipairs(Sh.way(home,Sh.spot(q.at,q.half,h.step)*V(1,0,1)+V(0,home.Y,0),h.lane)) do local n=math.max(1,math.floor((w-at).Magnitude/1.5)) for j=1,n do local p=at:Lerp(w,j/n)
           for _,o in ipairs(workspace:GetPartBoundsInBox(fr*CFrame.new(p+V(0,3,0)),V(1.6,3.6,1.6),rp)) do if (o.CanCollide or o.Transparency<.5) and o.Size.Y>.4 then bad[o.Name.."@"..k.."/"..i.." "..tostring(fr:PointToObjectSpace(o.Position)).." "..tostring(o.Size)]=true end end end at=w end end end
       local list={} for n in pairs(bad) do list[#list+1]=n end report("SHOWROOM",d.id,"cars",#h.items,"in the way of sellers",#list,table.concat(list," | "):sub(1,500))
       t0=os.clock() while os.clock()-t0<30 do live_(.5) local n=0 for k,s in pairs(G.estate.shown) do if k:sub(1,#d.id)==d.id then n+=1 end end if n>=#h.items then break end end
@@ -7750,6 +7750,36 @@ do
     -- a stolen one is the same car
     for _,id in ipairs(ids) do local o=Instance.new("Model") o:SetAttribute("Kit",id.."_t3") local i=G.kindOf(o,1) assert(Motors[i].id==id,"stolen "..id.." is "..tostring(Motors[i].id)) o:Destroy() end
     player:SetAttribute("OnFoot",false) frames(4) report("CARS88 PASS")
+  end)
+  guard("cars150",function() -- R150: six cars more: halls, bodies, cabins, tuning; the big truck presses street cars flat and climbs over them; hydraulics that dance together are paid
+    local V=Vector3.new local E_,Sh,W,P_=module("Estate"),module("Showroom"),module("Works"),module("Perks") local want={pico="yard",wagon71="yard",spirit="auto",impera="auto",falke="apex"} local at={} local byClass={} 
+    for i,m in ipairs(Motors) do if want[m.id] or m.id=="r150_titan" then at[m.asset]=i end end
+    for _,d in ipairs(R.dealers) do local stock=E_.stock(Motors,d.class) report("CARS150 hall",d.id,#stock) assert(#stock<=Sh.MOST,"a car has no place in "..d.id) for _,i in ipairs(stock) do local id=Motors[i].id if want[id] then byClass[id]=d.id want[id]=true end assert(id~="r150_titan","the truck is sold for dollars") end end
+    for id,q in pairs(want) do assert(q==true,"not for sale: "..id) end assert(P_.byId.titan and P_.byId.titan.car=="r150_titan")
+    local t0=os.clock() local function ready() for id in pairs(at) do if not (G.kit3(id.."_v3") and G.kit3(id.."_t3")) then return false end end return true end while not ready() and os.clock()-t0<90 do wait_(.5) end
+    local shelf=REAL:GetService("ReplicatedStorage"):WaitForChild("NYDAssets") t0=os.clock() for id in pairs(at) do repeat wait_(.3) until shelf:FindFirstChild("cab_"..id) or os.clock()-t0>90 assert(shelf:FindFirstChild("cab_"..id),"no cabin file "..id) end
+    for id,i in pairs(at) do local m=Motors[i] m.hidden=false
+      local a,b=G.kit3(id.."_v3"),G.kit3(id.."_t3") assert(a and b,"no body "..id) local o=G.trafficModel3(id.."_t3",0x1265E0) assert(o,"no street car "..id) local n,glass=0,0 for _,p in ipairs(o:GetDescendants()) do if p:IsA("BasePart") then n+=1 if p:GetAttribute("Glass") then glass+=1 end end end
+      local ext=G.V3[id.."_v3"].dims report("CARS150 measures",id,string.format("rad %.3f axle %.3f track %.3f",ext.rad,ext.axle,ext.track)) assert(math.abs(ext.rad-m.rad)<.02 and math.abs(ext.axle-m.axle)<.02 and math.abs(ext.track-m.track)<.05,"measures of "..id.." "..tostring(ext.track)) o:Destroy()
+      index=i cameraMode=1 spawn() place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi}) v.speed=0 flow.protect=flow.time+60 frames(6) assert(rig.kit and rig.kit.v3,"no kit under the player "..id)
+      local lo=1e9 for _,w in ipairs(rig.wheels) do for _,p in ipairs(w.model:GetDescendants()) do if p:IsA("BasePart") and p.Transparency<1 then lo=math.min(lo,(p.CFrame*CFrame.new()).Position.Y-math.max(p.Size.Y,p.Size.Z)/2) end end end
+      report("CARS150",m.title,m.series,"$"..m.price,"street parts",n,"glass",glass,string.format("tyres at %.2f, %.1f x %.1f x %.1f",lo,ext.width,ext.height,ext.rear-ext.front)) assert(glass>=1) assert(math.abs(lo)<.35,"wheels not on the road "..id)
+      for _,slot in ipairs({"rims","upholstery","engine","glass","armour"}) do assert(W.fits(m,slot),id.." has no "..slot) end
+      for _,cm in ipairs({3,1}) do cameraMode=cm setMode() frames(4) if cm==3 then assert(rig.cabin and rig.cabin.inside,"no cabin "..id) end end
+      if id=="impera" then assert(W.has(m,nil),"no hydraulics") end
+    end
+    -- the truck and a street car in front of it
+    index=at.titan spawn() place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi}) v.speed=0 flow.protect=0 frames(20)
+    local pick,best for _,a in ipairs(flow.cars) do if a.obj and a.kind~=9 and (a.extra or 0)<=1 and not a.roll and G.trafficSkins[a.obj] then pick=pick or a end end t0=os.clock() while not pick and os.clock()-t0<30 do frames(10) for _,a in ipairs(flow.cars) do if a.obj and a.kind~=9 and (a.extra or 0)<=1 and not a.roll and G.trafficSkins[a.obj] then pick=a break end end end assert(pick,"no street car near")
+    pick.velocity=0 pick.goal=0 pick.wreck=true pick.wreckUntil=flow.time+60 local s,c=math.sin(pick.yaw),math.cos(pick.yaw)
+    place({x=pick.x-s*30,y=pick.y,z=pick.z+c*30,yaw=pick.yaw}) v.yaw=pick.yaw v.speed=52 flow.protect=0 frames(1) assert(v.crush,"the truck does not know what it can do") v.speed=52 local up,back,flat=0,0,0 local dmg0=v.impact or 0
+    for _=1,110 do v.speed=math.max(v.speed,40) frames(1) if v.over then up=math.max(up,v.over[1]) back=math.max(back,v.over[2]) end flat=math.max(flat,pick.flat or 0) end
+    local rec=pick.obj and G.trafficSkins[pick.obj] report("CARS150 crush","flat",flat,string.format("front axle up %.2f rear %.2f",up,back),"doors off",rec and rec.lost and rec.lost.L,"damage",dmg0,v.impact) assert(flat>=.5,"the car is not flat") assert(up>1.2 and back>1.2,"the truck does not climb")
+    if pick.obj then local hi=0 for _,p in ipairs(pick.obj:GetDescendants()) do if p:IsA("BasePart") and p.Transparency<.9 then hi=math.max(hi,p.Position.Y) end end report("CARS150 height of the wreck",hi) local top=0 for _,b in ipairs(rec.bones or {}) do local y=(b.bone.TransformedWorldCFrame or b.bone.WorldCFrame).Position.Y if y>top then top=y end end report("CARS150 top joint",top) end
+    frames(60) assert((v.over and v.over[1]+v.over[2] or 0)<.3,"it stays in the air")
+    -- the hydraulics: alone and with another
+    if H.redwater and H.redwater.party then local S=H.redwater local pr=H.profile[me] local cash=pr.cash S.beat=nil me:SetAttribute("OnFoot",false) index=at.impera spawn() place({x=R.origin-3428,y=0,z=1475,yaw=0}) frames(6) live_(.6) me:SetAttribute("OnFoot",false) me:SetAttribute("Hop",1) report("CARS150 before the party",me:GetAttribute("OnFoot"),me:GetAttribute("CarPos"),me:GetAttribute("Hop"),R.origin) pr.life.red=pr.life.red or {} pr.life.red.hop=0 cash=pr.cash S.beat=nil S.party(workspace:GetServerTimeNow()) report("CARS150 party",pr.cash-cash) assert(pr.cash-cash>=40,"the party is not paid") me:SetAttribute("Hop",0) end
+    player:SetAttribute("OnFoot",false) frames(4) report("CARS150 PASS")
   end)
   guard("cars101",function() -- R101: seven cars of seven kinds: in the halls, whole and light bodies, third axle, open top, factory armour, tuning
     local V=Vector3.new local E_,Sh,W=module("Estate"),module("Showroom"),module("Works") local want={haul85="auto",carib="auto",skyr="auto",agerra="apex",flugel="apex",bars="house",kyber="house"} local at={} local value=module("Life").value

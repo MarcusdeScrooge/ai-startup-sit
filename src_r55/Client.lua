@@ -1228,7 +1228,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-18) versionTag.TextSize=9 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R149" versionTag.Parent=hud
+versionTag.Text="NYD R150" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -1249,6 +1249,13 @@ local function character()
 end
 -- R55: everything about weapons on foot (controls, aim, recoil, camera, pose, effects, HUD, robbery line) is module Arms.
 local Guns=module("Guns")
+do -- R150: a car goes flat under the big truck
+    local n,last=0,-99
+    G.onFlat=function(a,deep)
+        local at=V(a.x,(a.y or 0)+1.6,a.z) mix.crash(deep and "h" or "m",deep and 1 or .8,(deep and .74 or .92)+math.random()*.1,at) if deep then mix.crash("g",.8,.95,at) v.shake=max(v.shake or 0,.5) return end
+        if now-last>9 then n=0 end last=now n+=1 ui:message(n==1 and "В ЛЕПЁШКУ!" or "В ЛЕПЁШКУ   •   "..n.." ПОДРЯД",1.6,now)
+    end
+end
 G.panelSound=function(at,kind) mix.crash(kind=="tear" and "m" or "d",kind=="tear" and .75 or .55,(kind=="tear" and .92 or .98)+math.random()*.12,at) end -- R103; R137: from the crash bank, the slowed down bullet hit rang like a bell
 module("Boom").client({G=G,camera=function() return camera end,sound=function(...) if street.oneShot then street.oneShot(...) end end,ignore=function() return {player.Character or vehicles,vehicles,scene} end}) -- R59: every explosion of the game
 local arms=module("Arms").client({ownFrame=function() local b=street.on and rig and rig.body and rig.body.PrimaryPart return b and b.CFrame end,Guns=Guns,G=G,R=R,ui=ui,player=player,input=input,run=run,street=street,flow=flow,Peds=Peds,ny=ny,scene=scene,root=root,remote=armsRemote,
@@ -2151,7 +2158,7 @@ local function render(delta)
     local gas,turn,lock=inputs()
     if rig.cabin and rig.cabin.inside then G.wetcab=1 G.roofed=adaptation>.36 G.safe("wet",rig.cabin.wet,rig.cabin,v) else G.wetcab=0 end
     if G.hold then gas,turn,lock=0,0,true end if G.swat and G.swat.stalled() then gas=min(gas,0) end -- R104: a pulse of the squad has stopped the engine
-    v.run=spec.run v.mass=spec.mass or 1550 v.ramp=spec.ramp==true
+    v.run=spec.run v.mass=spec.mass or 1550 v.ramp=spec.ramp==true v.crush=spec.crush==true v.axle=spec.axle if not v.crush then v.over=nil end
     v.dims=rig.skin and rig.skin.meta and rig.skin.meta.dims or nil
     if cameraMode==4 and not v.crashComplete and math.abs(gas)>.06 then cameraMode=ownView() setMode() end
     if cameraMode==4 then gas,turn,lock=0,0,true end
@@ -2215,6 +2222,7 @@ local function render(delta)
         table.clear(t.knocks)
         if t.down and not t.told then t.told=true ui:message("ПЕРЕВЕРНУЛИСЬ   •   ГАЗ ИЛИ РУЛЬ: ВСТАТЬ НА КОЛЁСА",2.8,now) end
     end
+    if v.over and not v.tumble and v.over[1]+v.over[2]>.01 then cf=cf*C(0,(v.over[1]+v.over[2])*.5,0)*A(math.atan((v.over[1]-v.over[2])/(2*(v.axle or 5.5))),0,0) end -- R150: the big truck stands on what it has run over
     if v.hop and not v.tumble then cf=D.hopped(v,cf) end -- R81: after a blow on the nose the tail jumps up and falls back
     if garage and G.studio then cf=studioFrame end
     if G.works then
@@ -2235,7 +2243,7 @@ local function render(delta)
     local body=rig.bodyCF
     if not garage or not body or rig.stand~=v then
         body=rig:pose(cf,v.pitch,v.roll,v.steer,v.spin,v.bob)
-        if v.tumble or v.hop then rig.shadow:PivotTo(roadFrame) end
+        if v.tumble or v.hop or v.over and v.over[1]+v.over[2]>.01 then rig.shadow:PivotTo(roadFrame) end
         rig.stand,rig.bodyCF=v,body
     end
     local inStudio=garage and G.studio

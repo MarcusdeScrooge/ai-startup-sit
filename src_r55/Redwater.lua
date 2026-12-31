@@ -141,6 +141,21 @@ function Red.server(c)
             elseif q.out and st and st~=q[3] then S.leave(p,st) elseif st and st~=q[3] then q[3]=st q.out=nil end
         end
     end
+    -- R150: hydraulics that dance side by side anywhere in the quarter are paid: every ten seconds $40 for each car that hops here
+    function S.party(t)
+        if t-(S.beat or -99)<10 then return end S.beat=t
+        local L={} for _,p in ipairs(c.players()) do
+            if (p:GetAttribute("Hop") or 0)>0 and p:GetAttribute("OnFoot")~=true then local r=c.rootOf(p) local at=c.carAt and c.carAt[p] or r and r.Position if at and at.X-X>-4430 and at.X-X<-2900 and at.Z>870 and at.Z<1990 then L[#L+1]={p=p,at=at} end end
+        end
+        for _,q in ipairs(L) do
+            local n=0 for _,o in ipairs(L) do if (o.at-q.at).Magnitude<70 then n+=1 end end
+            local pr=c.profile and c.profile[q.p] local st if pr then pr.life=type(pr.life)=="table" and pr.life or {} pr.life.red=type(pr.life.red)=="table" and pr.life.red or {} st=pr.life.red end
+            local day=floor(t/86400) if st and st.hopDay~=day then st.hopDay=day st.hop=0 end
+            local sum=min(n,8)*40 if st then sum=min(sum,2400-(st.hop or 0)) end
+            if sum>0 then if st then st.hop=(st.hop or 0)+sum end c.earn(q.p,sum,"luna") c.touch(q.p) end
+            net:FireClient(q.p,"party",n,max(0,sum))
+        end
+    end
     for _,s in ipairs(Red.STATIONS) do for i=1,2 do spot(C(s.x,Red.EL.y+5.6,Red.EL.z+(i==1 and -13.6 or 13.6)),"ElBoard"..i,"Сесть в поезд",s.name.."  •  бесплатно",14).Triggered:Connect(function(p) S.board(p,i) end) end end
     -- ---------- the ball: thirty seconds at the basket, the device plays, the server counts what is possible
     spot(C(Red.COURT.x,3.4,Red.COURT.z+24),"BallStart","Бросать в кольцо","БАСКЕТБОЛ  •  30 секунд",11).Triggered:Connect(function(p)
@@ -164,7 +179,7 @@ function Red.server(c)
     end
     net.OnServerEvent:Connect(function(p,op,a,b) if op=="throw" then S.throw(p,a,b) elseif op=="done" then S.finish(p) elseif op=="out" then local q=S.seat[p] if q then local _,_,st=Red.train(q[1],clock()) if st then S.leave(p,st) else q.out=true c.note(p,"ВЫЙДЕТЕ НА СЛЕДУЮЩЕЙ") end end end end)
     function S.gone(p) S.seat[p]=nil S.ball[p]=nil end
-    if not c.still then task.spawn(function() while true do task.wait(.25) local ok,err=pcall(S.tick) if not ok then warn("[NYD] redwater: "..tostring(err)) task.wait(5) end end end) end
+    if not c.still then task.spawn(function() while true do task.wait(.25) local ok,err=pcall(S.tick) if ok then ok,err=pcall(S.party,clock()) end if not ok then warn("[NYD] redwater: "..tostring(err)) task.wait(5) end end end) end
     return S
 end
 return Red

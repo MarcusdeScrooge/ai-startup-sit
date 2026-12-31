@@ -137,6 +137,51 @@ CAR.update(
  bars=dict(src=C101 % 'tiger', rules=[(r'material_0$|Cube\.004_15\|Material\.008|Cylinder\.002_9', None), (r'teker_6', 'K', '15161a'), (r'Cube\.00[35]_1[67]\|teker', 'T'), (r'Cube\.00[35]_1[67]\|material$', 'U', '15161a'), (r'Cube\.00[35]_1[67]', 'M', '3a3d3a'), (r'Cube_0\|\.001|Cube\.002_10\|\.001', 'G'), (r'Glow_Glass', 'J'), (r'yzky', 'R'), (r'Material\.007', 'A'), (r'Material\.002', 'LX', LMP), (r'Material\.003', 'X', 'd9dbde'), (r'Material\.00[1456]$', 'P'), (r'Cube\.001_7\|Material$', 'P'), (r'demir', 'K', '22241f'), (r'', 'K', '1a1c1a')]),
  kyber=dict(src=C101 % 'cy66', sheet=[('G', [(-.77, 1.835, .41), (.77, 1.835, .41), (.81, 1.715, -.85), (-.81, 1.715, -.85)])], rules=[(r'^Text|material_13|lambert1', None), (r'Cylinder_8', 'U', '15161a'), (r'rims_shd', rim66, '3a3c40'), (r'tires_shd', mid66), (r'SIEGES', 'I', '6a1d16'), (r'steer_3', 'I', '1c1d20'), (r'VITRES', 'G'), (r'material_6', 'R'), (r'\|material$', 'L', LMP), (r'light_f', 'A'), (r'Carbone', 'K', '1b1d20'), (r'Material\.003', 'K', BLK), (r'Material\.001', 'P'), (r'Material\.004', 'K', '17181b')]),
 )
+# ---- R150: six cars more (makers in CREDITS)
+C150 = '/home/claude/work/cars150/cand/r150_%s.glb'
+def both(fn): fn.both = True; return fn # looks at the places and at the colours of the picture
+def lots(v, f): l, T = prep6.comps(v, f); lo, hi = prep6.boxes(l, T); return lo[l], hi[l], v[f].mean(1)
+@geo
+def glass7(v, f): return np.where(v[f].mean(1)[:, 1] > -.66, 'G', 'K')
+@geo
+def bits7(v, f): lo, hi, c = lots(v, f); x = np.abs(c[:, 0]-1.62); return np.where((c[:, 2] > 1.95) & (x > .2), 'L', np.where((x > .48) & (c[:, 1] > -.72), 'C', 'Z'))
+@geo
+def pipe7(v, f): c = v[f].mean(1); return np.where((c[:, 2] < -.15) & (c[:, 1] < -.85), 'C', 'Z')
+@geo
+def lamp7(v, f): lo, hi, c = lots(v, f); m = (lo+hi)/2; return np.where((np.abs(m[:, 0]-1.62) < .35) & (m[:, 2] < -.4), 'Z', np.where(m[:, 2] < -.35, 'R', 'A'))
+@both
+def bus1(v, f, c): # one sheet with two sides: what looks in is the cabin
+    T = v[f]; m = T.mean(1); n = np.cross(T[:, 1]-T[:, 0], T[:, 2]-T[:, 0]); r = m-np.c_[np.zeros(len(m)), np.full(len(m), 8.), np.clip(m[:, 2], -185, 185)]; inn = (n*r).sum(1) < 0; dark = c.max(1) < .47; slot = (m[:, 2] > 219) & (np.abs(m[:, 0]) < 53) & (m[:, 1] > 1) & (m[:, 1] < 21) & (c[:, 2] < c[:, 0]*1.35)
+    return np.where(inn, 'I', np.where(slot, 'K', np.where(m[:, 1] > 21.6, np.where(dark, 'K', 'X'), np.where(m[:, 1] < -70, 'U', 'P'))))
+@both
+def bus2(v, f, c):
+    lo, hi, m = lots(v, f); d = hi-lo; return np.where((lo[:, 1] > 30) & (d.max(1) > 85), 'G', np.where((lo[:, 1] < -70) & (d[:, 0] > 170), 'X', np.where(((np.abs(lo[:, 1]+42.1) < .5) & (d[:, 0] > 30)) | (d[:, 0] < 4.5) & (m[:, 2] < -220), 'Z', np.where((hi[:, 1] < -60) | (d.max(1) < 19) & (np.abs(m[:, 0]) > 84), 'C', 'K'))))
+@geo
+def bus3(v, f): lo, hi, m = lots(v, f); return np.where(hi[:, 1] < -43.5, np.where(m[:, 2] > 0, 'A', 'R'), np.where(m[:, 2] > 0, 'L', np.where(lo[:, 1] < -40, 'R', 'A')))
+def disc(k, both_=False): # rubber outside of k of the radius
+    def go(v, f): c = v[f].mean(1); cy, cz = (v[f][..., 1].min()+v[f][..., 1].max())/2, (v[f][..., 2].min()+v[f][..., 2].max())/2; r = np.hypot(c[:, 1]-cy, c[:, 2]-cz); return np.where(r > k*(v[f][..., 1].max()-cy), 'T', 'M')
+    go.geo = True; return go
+@both
+def mini1(v, f, c):
+    m = v[f].mean(1); y = m[:, 1]; r, g, b = c.T; inner = (np.abs(m[:, 0]) < .54) & (y > .22) & (y < np.where(m[:, 2] < -.68, .70, .835)) & (m[:, 2] > np.where(np.abs(m[:, 0]) < .46, -1.1, -.80)) & (m[:, 2] < 1.02); return np.where(inner, 'Z', np.where((r > 1.5*g) | (c.max(1) < .35) & (y > .45) & (y < .905) & (np.abs(m[:, 2]) < 1.36) | (y > .78) & (y < .93) & (m[:, 2] < -.66) & (m[:, 2] > -1.36) & (np.abs(m[:, 0]) < .60), 'P', np.where(c.max(1) < .35, 'K', np.where((r > .62) & (np.abs(r-b) < .12) & (y > 1.13), 'X', np.where(b > r+.05, 'C', np.where(y > 1.13, 'X', np.where(np.abs(m[:, 2]) > 1.2, 'C', 'I')))))))
+@both
+def mini2(v, f, c):
+    lo, hi, m = lots(v, f); d = hi-lo; r, g, b = c.T; plate = (d[:, 0] > .5) & (d[:, 1] > .1) & (d[:, 2] < .04) & (np.abs(m[:, 2]) > 1.45); sign = (np.abs(lo[:, 0]+hi[:, 0]) < .01) & (d[:, 0] < .25) & (m[:, 1] > .6) & (np.abs(m[:, 2]) > 1.38)
+    return np.where(plate | sign, 'Z', np.where(r > 1.6*g, 'P', np.where(c.max(1) < .36, 'K', np.where(b > r+.03, 'C', 'X'))))
+@both
+def mini3(v, f, c):
+    m = v[f].mean(1); r, g, b = c.T; return np.where(m[:, 1] > .76, 'G', np.where(r > 2.2*g, np.where((g < .12) | (m[:, 2] > 0) & (r < .45), 'R', 'A'), 'J'))
+@both
+def mini4(v, f, c): return np.where(c.max(1) < .4, 'T', 'M')
+@geo
+def chrome64(v, f): lo, hi, m = lots(v, f); return np.where((np.abs(m[:, 0]) > 33) & ((hi-lo).max(1) < 9.5) & ((m[:, 2] > 40) | (m[:, 2] < -20)) & (m[:, 1] > 9), 'Z', 'C') # the maker's words on the flanks
+CAR.update(
+ spirit=dict(src=C150 % 'rx7', rules=[(r'Material\.(002|017)$', None), (r'Material\.007$', 'P'), (r'Material\.014$', 'M', 'b4b8bd'), (r'Material\.015$', 'M', '2b2d31'), (r'Material\.006$', 'K', '15161a'), (r'Material\.011$', 'T'), (r'Material\.003$', glass7), (r'Material\.009$', bits7), (r'Material\.001$', pipe7), (r'Material\.019$', lamp7), (r'Material\.(005|)$|Material$', 'U', '0c0d0f'), (r'Material\.016$', 'R'), (r'Material\.018$', 'AX', 'd9dbde'), (r'Material\.008$', 'J')]),
+ impera=dict(src=C150 % 'imp64', flip=True, sheet=[('G', [(q*31.0, 28.6, -28.2), (q*31.0, 28.5, 15.7), (q*28.8, 40.7, 15.7), (q*29.0, 40.5, -14.7)]) for q in (-1, 1)], rules=[(r'\|(emblem|badge|leather|plastic2|headliner|gauge_\w+|mottled|solid|bump_leather2|Metal_Rough|metal|rubber)$', None), (r'Circles_Solid_Black', 'M', 'e4e0d6'), (r'Color_008', 'T'), (r'Metal_Corr|Color_A01|Color_003|\|material$', 'M', 'd4b05a'), (r'\|body$', 'P'), (r'chrome', chrome64, CHR), (r'\|window$', 'G'), (r'undercarriage|\|black$|\|frame$', 'U', '0c0d0f'), (r'\|misc$', 'C', '9ea3a9'), (r'rubber_trim|matte_colors', 'K', '17181b'), (r'detail_glass_red|tail_light', 'R'), (r'detail_glass_clear', 'J'), (r'head_light|headlight_paint', 'L', LMP), (r'reflector', 'LR'), (r'', 'K', BLK)]),
+ wagon71=dict(src=C150 % 'bus71', rules=[(r'Ground', None), (r'\|Tire', disc(.665), 'e6e2d8'), (r'Set1', bus1, None), (r'Set2', bus2, None), (r'Emission', bus3)]),
+ pico=dict(src=C150 % 'mini67', flip=True, cut=[('G', (-.2, .2, .7, .9, -.68, -.60))], rules=[(r'^INT', None), (r'^Glass02', 'G'), (r'^Glass03', mini3), (r'^LP', mini2), (r'^Object_6', mini4, 'd9dbde'), (r'^Body', mini1)]),
+)
+HX150 = dict(wagon71=dict(X='e9e2d2', K='1b1c1f', C=CHR, I='3a332c', U='15161a', M='e6e2d8'), pico=dict(X='ece9e0', K='15161a', C=CHR, I='3a2a26', M='d9dbde'))
 # the open car needs a roof while its cabin is measured (street.py, lod.py); the body that goes into the game has none
 _Z = [(.93, 1.535, .60), (.55, 1.575, .65), (.05, 1.575, .67), (-.42, 1.535, .65)]
 def _canopy():
@@ -200,13 +245,14 @@ def run(name):
                 v, n, f = T.reshape(-1, 3), NN.reshape(-1, 3), np.arange(len(T)*3).reshape(-1, 3); cat = pick
         allz = np.concatenate([(q['v']@np.array(c.get('turnall') or np.eye(3)).T)[:, 2] for q in P if not c.get('keep') or c['keep'](q)]); zm = (allz.min()+allz.max())/2; fz = v[f].mean(1)[:, 2] > zm
         if c.get('bands') and cat in [b[2] for b in c['bands']]: w = cat(v, f) if getattr(cat, 'geo', None) else cat(v[f].mean(1))
+        elif getattr(cat, 'both', None): w = cat(v, f, texcol(J, B, p))
         elif getattr(cat, 'geo', None): w = cat(v, f)
         elif callable(cat): w = np.empty(len(f), '<U1'); cc = texcol(J, B, p); w[fz] = cat(cc[fz], True); w[~fz] = cat(cc[~fz], False)
         elif len(cat) == 2: w = np.where(fz, cat[0], cat[1])
         else: w = np.full(len(f), cat)
         for k in np.unique(w):
             if k == 'Z': continue
-            hx = col or dict(C=CHR, K=BLK, A=AMB, R=RED, L=LMP, J='dfe6ee', G='1a2026', P='8a8d92', T='15161a', M='b4b8bd').get(k, '55585e'); ff = f[w == k]
+            hx = (HX150.get(name, {}).get(k) if callable(cat) else None) or col or dict(C=CHR, K=BLK, A=AMB, R=RED, L=LMP, J='dfe6ee', G='1a2026', P='8a8d92', T='15161a', M='b4b8bd').get(k, '55585e'); ff = f[w == k]
             for a, b_ in c.get('cut', ()):
                 if a == k and len(ff): l, T = prep6.comps(v, ff); lo, hi = prep6.boxes(l, T); b_ = np.array(b_); kill = (lo >= b_[::2]).all(1) & (hi <= b_[1::2]).all(1); print('  cut', key[:40], int(kill[l].sum())) if kill.any() else None; ff = ff[~kill[l]]
             if len(ff): out.append((k, np.array(lin(hx)), v, ff, n, key)); cnt[k] = cnt.get(k, 0)+len(ff)

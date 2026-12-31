@@ -148,12 +148,15 @@ Works.WHEELS={
  puck={rim={["c9ccd0"]=true}},kasten={rim={["9a9ea4"]=true}},stamm={rim={["a4a8ad"]=true}},lord={rim={["b4b9bf"]=true}},
  -- R101
  agerra={rim={["2a2c30"]=true},cal={["9c1512"]=true}},skyr={rim={["a9adb2"]=true}},flugel={rim={["b4b8bd"]=true}},haul85={rim={["b4b8bd"]=true}},bars={rim={["3a3d3a"]=true}},kyber={rim={["3a3c40"]=true}},carib={rim={["c9ccd1"]=true}},
+ -- R150
+ spirit={rim={["b4b8bd"]=true,["2b2d31"]=true}},impera={rim={["d4b05a"]=true}},wagon71={rim={["e6e2d8"]=true}},pico={rim={["c9ccd0"]=true}},falke={rim={["b4b8bd"]=true},cal={["9c1512"]=true}},titan={rim={["c4c8cd"]=true}},
  treff={rim={["b0b4b9"]=true},cal={["2a2c30"]=true}},funfer={rim={["a7abb1"]=true}},sek={rim={["c9ccd1"]=true}},evo30={rim={["a9adb3"]=true}},
 }
 -- Measured from the existing detailed cabin catalog: never sell a tint for a missing mesh.
 local LEGACY_UPHOLSTERY={regent=true,sovereign=true,spectra=true,vantor=true,gelande=true,torvane=true,zuffen=true,kaveria=true,miravo=true,rampart=true,ironvale=true,valor=true,kanzo=true,braunhof=true,aervelto=true,serafina=true,maywald=true,hai=true,sonder=true,kaban=true,suprema=true,
     puck=true,kasten=true,stamm=true,lord=true,treff=true,funfer=true,sek=true,evo30=true,
-    agerra=true,skyr=true,flugel=true,haul85=true,bars=true,kyber=true,carib=true}
+    agerra=true,skyr=true,flugel=true,haul85=true,bars=true,kyber=true,carib=true,
+    spirit=true,impera=true,wagon71=true,pico=true,falke=true,titan=true,r150_titan=true}
 local LEGACY_TRIM={regent=true,sovereign=true,spectra=true,gelande=true,torvane=true,miravo=true,ironvale=true,braunhof=true,serafina=true,maywald=true,hai=true,sonder=true,kaban=true,suprema=true,stamm=true,lord=true,funfer=true,sek=true}
 local ROLE_FOR_SLOT={hood="hood",boot="boot",trim="aerotrim",rims="rim",cal="caliper",upholstery="upholstery",cabintrim="cabintrim"}
 -- Exact existing imported metal groups (source GLB/atlas reviewed); never recolour the fixed brake backings.

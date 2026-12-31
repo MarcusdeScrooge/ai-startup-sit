@@ -106,7 +106,7 @@ function Motion.new(c)
         if not far then fov=Motion.wide(fov,aspect,G.motion==2 and 112 or 106) end
         local width=({.31,.262,.226})[G.distance]
         local range=far and 33.2-2*k.drop*m.vel or 7.72+7.34/(2*aspect*math.tan(math.rad(fov*.5))*width)
-        range=max(13.6,range+k.push*m.push)+7*m.roll M.range=range
+        range=max(13.6,range+k.push*m.push)+7*m.roll+max(0,(M.dims and M.dims.height or 5)-8)*2.2 M.range=range -- R150: further back from the big truck
         local roof=M.dims and M.dims.height or 5 -- R121 (igor): the eye stays above the roof of this car, or the road behind it is hidden; vans, jeeps and trucks are up to 8 studs high
         local height=(far and 12.7+max(0,roof-6) or max(5.05-.95*k.drop*m.vel,roof+1.1-.2*m.vel))+2.4*m.roll
         local frame=C(base+m.off)*A(0,-m.look,0)*A(m.pitch,0,0)

@@ -6,6 +6,7 @@ local V,C,A=Vector3.new,CFrame.new,CFrame.Angles
 local M=Enum.Material
 local pi,sin,cos,abs,floor=math.pi,math.sin,math.cos,math.abs,math.floor
 Yard.STEP,Yard.FLOOR=14.2,.15
+function Yard.step(n) return n>8 and 8*Yard.STEP/n or Yard.STEP end -- R150: ten cars in the same yard
 Yard.HOMES={V(-40,.15,-11.5),V(40,.15,-11.5),V(-10,.15,-30)}
 Yard.W,Yard.D=61,46
 Yard.DANCER=C(-52,.15,-88)
@@ -51,13 +52,13 @@ function Yard.build(R,Motors,d,Estate,Show,tools,Market)
     T.sign(part(at(0,14.2,2),70,1.7,.1,RED,nil,{ghost=true,soft=true}),Enum.NormalId.Front,"КРЕПКИЕ  •  НЕДОРОГИЕ  •  НА ХОДУ",0xFFF4D8,Enum.Font.GothamBlack,1.4)
     for i=0,40 do local x=-60+i*3 if abs(x)>37 then T.ball(at(x,14.2,1.9),.5,0xFFE2A0,M.Neon,flat) end end
     for k=1,n do
-        local s=Motors[Estate.stock(Motors,d.class)[k]] local spot=Show.place(k,n,Yard.STEP) local c=at(0,Yard.FLOOR,0)*spot
+        local s=Motors[Estate.stock(Motors,d.class)[k]] local spot=Show.place(k,n,Yard.step(n)) local c=at(0,Yard.FLOOR,0)*spot
         for _,q in ipairs({-1,1}) do part(c*C(q*4.6,.05,0),.3,.03,19,0xF1EEE4,nil,flat) end part(c*C(0,.05,9.6),9.5,.03,.3,0xF1EEE4,nil,flat)
         local lamp=part(at(spot.X,12.1,15),1.1,.35,11,0x2B2E33,M.Metal,flat) glow(at(spot.X,11.88,15),.7,.08,10.4,0xFFF1D6) if k%2==0 then T.point(lamp,0xFFEFD2,30,1.15) end
         local p=part(c*C(0,.1,0),.4,.1,.4,0,nil,{alpha=1,ghost=true,soft=true}) p:SetAttribute("Car",Estate.stock(Motors,d.class)[k])
         part(c*C(0,2.4,0),7,4.6,16.6,0,nil,{alpha=1,soft=true}).CanQuery=false
         -- a painted board on two legs with the price
-        local b=at((k-(n+1)/2)*Yard.STEP+5.1,Yard.FLOOR,Show.DEPTH-9)
+        local b=at((k-(n+1)/2)*Yard.step(n)+5.1,Yard.FLOOR,Show.DEPTH-9)
         for _,q in ipairs({-1,1}) do part(b*C(q*1.3,1.1,.25)*A(.12,0,0),.2,2.2,.2,0x8A6242,M.Wood,{ghost=true}) end
         local w=part(b*C(0,2.2,0)*A(-.2,0,0),3.9,2.2,.18,YELLOW,M.SmoothPlastic,{ghost=true}) T.sign(w,Enum.NormalId.Front,(s.title or s.name).."\n"..(s.series or s.name).."\n"..Estate.money(s.price),INK,Enum.Font.GothamBlack,1.05)
     end

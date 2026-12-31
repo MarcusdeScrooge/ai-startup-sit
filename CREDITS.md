@@ -271,3 +271,11 @@ R101, семь машин в продаже (модели с Sketchfab, CC BY 4.
 - Шум прибоя CORAL BAY (R106): синтезирован для игры (tools/rooms), чужих записей нет.
 
 R140, сцены: голоса созданы по словесному описанию моделью Qwen3-TTS (Qwen Team, Apache 2.0), проверены faster-whisper; записи мест: BigSoundBank.com, Joseph Sardin, CC0 1.0 (№ 0595, 0608, 0680, 2573, 3099); самолёт, ветер, зал, сирена и музыкальные подложки синтезированы (`tools/sound/voices.py`).
+
+R150, шесть машин (модели с Sketchfab, CC BY 4.0; знаки, надписи и номера убраны, марки вымышленные, окраска по классам деталей, свои салоны, колёса и облегчённые тела):
+- SPIRIT 7: «Mazda RX-7 FD», Lexyc16, https://sketchfab.com/3d-models/d35ff630df614771b82e7b2f59035b1e
+- IMPERA 64: «1964 Impala», Number1FanGuy98, https://sketchfab.com/3d-models/ec7c99d7be3c42beb75e22746ac46175 (колёса свои)
+- WAGON 71: «VW Bus 1971», Batuhan13, https://sketchfab.com/3d-models/4e19f98e9e804a309ddd81e8b235ab88
+- PICO 67: «Mini Cooper Mk1», ivan-wsk, https://sketchfab.com/3d-models/0b032262d5a34360ae55390eb23b36f7 (колёса свои)
+- FALKE GT: «Mercedes Benz AMG GT», carvalhoyan, https://sketchfab.com/3d-models/661dcab94455463784651a3ebc63cfb9
+- TITAN: кузов «Lightbody Lifted '85», DanielZhabotinsky (см. R101), рама, мосты и амортизаторы «drunk Monster Truck», aleksandr.yatsenco, https://sketchfab.com/3d-models/82b67c22d68343d399439342ab935e0a; шины с грунтозацепами и диски свои

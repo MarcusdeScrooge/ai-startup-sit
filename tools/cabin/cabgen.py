@@ -406,7 +406,7 @@ class Cabin:
             import bodies,rt
             T=[]; sh,O=c.sh,c.O; whole=rt.Scene(np.concatenate([p['v'][p['f']] for p in bodies.load(c.car) if p['kind'] not in 'WH' and p['cat'] in 'PGKXC']))
             for p in bodies.load(c.car):
-                if p['kind'] in 'WH' or p['cat'] not in 'PGKXCLJRVA': continue
+                if p['kind'] in 'WH' or p['cat'] not in 'PGKXCLJRVA' or c.car=='wagon71' and p['cat'] in 'KC': continue
                 t=p['v'][p['f']]
                 if p['cat'] in 'KXC': # not the old seats and the old dash
                     q=t.mean(1); x,y,z=np.abs(q[:,0]),q[:,1],q[:,2]; zz=np.clip(z,sh.wins[0]['z0'],max(w['z1'] for w in sh.wins)); by=sh.belt(zz); wide=np.where(y>by,sh.side(zz,np.maximum(y,by)),sh.side(zz,by))
@@ -428,8 +428,8 @@ class Cabin:
                 x=np.abs(q[m,0]); q[m,0]=sg*np.where(w>x-.9,np.minimum(x,w-.07),x)
         m=q[:,2]<c.zf+.1
         if m.any():
-            z=np.full(m.sum(),-99.); st=c.zf+(1.4 if c.car=='lct' else .1) # the truck's nose stands right before the dash
-            for dy in (0,.4,.9,1.5)+((-.3,-.7,-1.2,1.9) if c.car=='lct' else ()): o=np.c_[q[m,0]*.96,np.minimum(q[m,1]+dy,max(c.yd-.2,0)),np.full(m.sum(),st)]; i,t,_=S.trace(o,np.tile([0,0,-1.],(m.sum(),1))); z=np.maximum(z,np.where(i>=0,st-t,-99))
+            z=np.full(m.sum(),-99.); st=c.zf+(1.4 if c.car in ('lct','wagon71') else .1) # the truck's nose stands right before the dash
+            for dy in (0,.4,.9,1.5)+((-.3,-.7,-1.2,1.9) if c.car in ('lct','wagon71') else ()): o=np.c_[q[m,0]*.96,np.minimum(q[m,1]+dy,max(c.yd-.2,0)),np.full(m.sum(),st)]; i,t,_=S.trace(o,np.tile([0,0,-1.],(m.sum(),1))); z=np.maximum(z,np.where(i>=0,st-t,-99))
             q[m,2]=np.maximum(q[m,2],np.minimum(z+ahead,c.zf+.05))
         return q.reshape(P.shape)
     def arches(c):
@@ -442,7 +442,7 @@ class Cabin:
         n0=len(c.K.P); c.floorwork_()
         import bodies
         if c.car in bodies.STREET:
-            for p in c.K.P[n0:n0+(5 if c.car=='lct' else 4)]: p['P']=c.tuck(p['P']); p.pop('gt',None)
+            for p in c.K.P[n0:n0+(5 if c.car in ('lct','wagon71') else 4)]: p['P']=c.tuck(p['P']); p.pop('gt',None)
     def floorwork_(c):
         K,S=c.K,c.S; K.page=1; f=c.floor; z0=c.zf-1.75; zz=[z0,c.ez,c.zr]; W=lambda z:c.W(z)-.05; ar=c.arches()
         if ar:   # side walls of the footwell round the wheel arches, up to the underside of the dash

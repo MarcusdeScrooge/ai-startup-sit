@@ -907,7 +907,7 @@ local function buildHall(R,Motors,d,auction)
     local stock=Estate.stock(Motors,d.class)
     local auctionCar
     if auction and d.id=="apex" then for i,m in ipairs(Motors) do if m.auctionOnly then auctionCar=i break end end end
-    local paid=({apex={"bolide"},house={"fortress","ramp"}})[d.id] or {} -- R91: cars of the special collection outside, module Perks
+    local paid=({apex={"bolide"},house={"fortress","ramp"},auto={"titan"}})[d.id] or {} -- R91: cars of the special collection outside, module Perks
     for i,x in ipairs({-42,42}) do
         local special=auctionCar and i==2
         local mark=special and 0xD6B05E or S.mark

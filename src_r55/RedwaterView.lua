@@ -227,7 +227,7 @@ function View.client(c)
     end
     net.OnClientEvent:Connect(function(op,a,b,d,e,f,g)
         if op=="ball" then game_={t0=os.clock(),till=os.clock()+(a or 30),n=0,sum=0} c.say("30 СЕКУНД","ОСТАНОВИТЕ ПОЛОСУ В ЗЕЛЁНОМ",2.4,0x57C78A)
-        elseif op=="fly" then K.fly(a,b,d,e,f,g) elseif op=="score" then c.say("ОЧКИ  "..tostring(a),(f and "ВАШ РЕКОРД" or "РЕКОРД  "..tostring(g)).."   •   +$"..tostring(e),4,0xF2B84B) c.chime() end
+        elseif op=="fly" then K.fly(a,b,d,e,f,g) elseif op=="party" then c.say(a>1 and "ЛОУРАЙДЕР-ПАРТИ  •  МАШИН: "..a or "ЛОУРАЙДЕР-ПАРТИ",b>0 and "+$"..b..(a>1 and "   •   каждые 10 секунд" or "   •   рядом с друзьями платят больше") or "На сегодня касса пуста, танцуем для души",3,0xB86BFF) if b>0 then c.chime() end elseif op=="score" then c.say("ОЧКИ  "..tostring(a),(f and "ВАШ РЕКОРД" or "РЕКОРД  "..tostring(g)).."   •   +$"..tostring(e),4,0xF2B84B) c.chime() end
     end) K.game=function() return game_ end
     -- ===== every frame
     local frame=0 local L=Red.LAND

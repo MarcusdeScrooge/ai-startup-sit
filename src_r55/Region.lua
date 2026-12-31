@@ -585,7 +585,7 @@ function R.world()
     function W.resolve(v,D,h,x0,z0,s)
         local sn,cs=sin(v.yaw),cos(v.yaw)
         local push,wx,wz,at,hit=0,0,0,0,nil
-        local RAD=3.55-(v.slim or 0) -- R149: a car that is wedged between two walls and gives gas for a second makes itself a little narrower and scrapes out
+        local RAD=(v.crush and 4.9 or 3.55)-(v.slim or 0) -- R149: a car that is wedged between two walls and gives gas for a second makes itself a little narrower and scrapes out
         for set=1,2 do for o in pairs((set==1 and bins or outlines)[bin(v.x,v.z)] or empty) do
             if not o.kind and not o.off and not (o.parked and v.shoves) and o.top>v.y+.94 and o.base<v.y+3.65 and not (o.cell and o.cell.m) then
                 local x,z=localXY(o,v.x,v.z)

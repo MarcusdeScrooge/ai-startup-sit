@@ -171,6 +171,12 @@ def build(car,size=512,verbose=True):
         if (inside&(cx>0)).any(): M['R']=take(inside&(cx>0))
         rest=cz>=d['z1']-.05
         if rest.any(): q=take(rest); a=M['I']; o=len(a[0]); M['I']=[np.r_[a[0],q[0]],np.r_[a[1],q[1]+o],np.r_[a[2],q[2]],np.r_[a[3],q[3]]]
+    if car in bodies.R150: # R150: nothing of the cabin may look out through a blunt nose or the end of the bonnet
+        S=rt.Scene(np.concatenate([p['v'][p['f']] for p in bodies.load(car) if p['kind'] not in 'WH' and p['cat'] in 'PGX'])); v=M['I'][0]; m=np.where(v[:,2]<c.zf+.7)[0]; q=v[m].copy(); n0=len(m)
+        for dx in (0,.05,-.05):
+            o=np.c_[q[:,0]*(1+dx),q[:,1],np.full(n0,-20.)]; i,t,_=S.trace(o,np.tile([0,0,1.],(n0,1))); f_=np.where(i>=0,t-20.,-99.); q[:,2]=np.maximum(q[:,2],np.minimum(f_+.12,c.zf+.6))
+            o=np.c_[q[:,0]*(1+dx),np.full(n0,20.),q[:,2]]; i,t,_=S.trace(o,np.tile([0,-1.,0],(n0,1))); u_=np.where(i>=0,20.-t,99.); q[:,1]=np.where(u_>c.floor+.6,np.minimum(q[:,1],u_-.09),q[:,1])
+        print('   pulled in',int((np.abs(q-v[m]).max(1)>.01).sum())); v=v.copy(); v[m]=q; M['I'][0]=v
     im=(np.clip(img,0,1)*255+.5).astype(np.uint8); info.update(eye=[round(float(x),3) for x in c.E],hub=[round(float(x),4) for x in c.hub],axis=[round(float(x),4) for x in c.n],r=round(float(c.rimr),3),tris={w:int(len(m[1])) for w,m in M.items()},px=round(lo,1),missed=round(miss/max(tot,1),4))
     np.savez_compressed(OUT+car+'.npz',img=im,info=json.dumps(info),**{w+'_'+k:a for w,m in M.items() for k,a in zip(('v','f','n','uv'),m)})
     if verbose: print(car,info['tris'],'sum',sum(info['tris'].values()),'px/stud',info['px'],'missed %.3f'%info['missed'],'back %.1f bench %s wall %s'%(info['back']-c.ez,info['bench'] and round(info['bench']-c.ez,2),info.get('wall') and round(info['wall']-c.ez,2)),'%.0f s'%(time.time()-t0))

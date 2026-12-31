@@ -75,7 +75,7 @@ function Dents.install(G)
     -- The field on the lattice of the body: for every joint how far it moves (d) and how much it turns (w).
     -- deep: the lining, engine and floor behind the paint go back a little further and as one piece, or their few big faces would
     -- come through the folded paint.
-    function G.crushField(meta,dents,roof,deep)
+    function G.crushField(meta,dents,roof,deep,flat)
         local gx,gy,gz=meta.grid.x,meta.grid.y,meta.grid.z
         local W,H,F,B=meta.dims.width/2,meta.dims.height,meta.dims.front,meta.dims.rear
         local nx,ny,nz=#gx,#gy,#gz
@@ -162,6 +162,10 @@ function Dents.install(G)
                     local m=sqrt(dx*dx+dy*dy+dz*dz)
                     local limit=((abs(z)<2.6 and y<H*.7) and cell or 3.3)+more
                     if m>limit then local c=limit/m dx*=c dy*=c dz*=c end
+                    if flat and flat>0 then -- R150: pressed flat by the big truck
+                        local top=y+dy if top>1 then dy-=(top-1)*flat*(1+.22*j1)+more*min(1,top-1)*.6 end
+                        dx+=s*flat*.55*smooth((abs(x)/W-.4)/.5)*clamp(1-abs(y-.45*H)/(.6*H),0,1)
+                    end
                     if y+dy<.10 then dy=.10-y end
                     n+=1 Dx[n],Dy[n],Dz[n]=dx,dy,dz
                 end
@@ -517,7 +521,7 @@ function Dents.install(G)
             elseif rec.panels then fresh.power=hit.power or 40 G.panelsHit(rec.panels,fresh,0) end
         elseif d then rec.dents=G.dentsOf(meta,d) if rec.panels then G.panelsFrom(rec.panels,d) end end
         local roof=rec.roof or 0
-        local F,I=G.crushField(meta,rec.dents,roof),G.crushField(meta,rec.dents,roof,true)
+        local F,I=G.crushField(meta,rec.dents,roof,nil,rec.flat),G.crushField(meta,rec.dents,roof,true,rec.flat)
         local frame=obj:GetPivot()
         rec.field=F
         G.bendBones(rec.bones,frame,F) G.bendBones(rec.inner,frame,I)
@@ -557,6 +561,16 @@ function Dents.install(G)
         if rec.on~=nil then G.trafficLamps(obj,rec.on,rec.brake) end
         return true
     end
+    -- R150: the big truck stands on it: f 0..1, how flat. Doors come off, the glass is gone
+    function G.trafficFlat(obj,f,vel)
+        local rec=G.trafficSkins[obj] if not rec then return false end
+        rec.flat=max(rec.flat or 0,f) rec.lost=rec.lost or {}
+        local pivot=obj:GetPivot() vel=vel or V()
+        for _,side in ipairs({"L","R"}) do if not rec.lost[side] and #rec.doors[side]>0 then doorFlies(rec.doors[side],pivot,rec.meta,side,vel,obj) rec.lost[side]=true end end
+        for _,set in ipairs(rec.sets) do if set.kind=="pane" then G.turnTo(set,"gone",obj) end end
+        if #rec.dents==0 then G.addDent(rec.dents,G.streetDent(rec.meta,{power=34,x=.1,f=1,kind="traffic"})) end
+        return G.trafficCrush(obj)
+    end
     function G.trafficRoof(obj,amount) local rec=G.trafficSkins[obj] if rec then rec.roof=min(.3,(rec.roof or 0)+amount) end end
     -- a bullet has taken the pane out; false where the body has no such pieces (then it is made invisible the old way)
     function G.paneAway(obj,part)
@@ -576,7 +590,7 @@ function Dents.install(G)
             G.wheelPush(obj,nil)
         end
         if G.panelsReset then G.panelsReset(rec.panels,obj,frame) end
-        rec.dents={} rec.roof=nil rec.bent=nil rec.fit=nil rec.angle=nil rec.lost=nil rec.sprung=nil rec.field=nil rec.askew=nil
+        rec.dents={} rec.roof=nil rec.flat=nil rec.bent=nil rec.fit=nil rec.angle=nil rec.lost=nil rec.sprung=nil rec.field=nil rec.askew=nil
         for _,side in ipairs({"L","R"}) do for _,k in ipairs(rec.doors[side]) do if k.part.Parent==obj then k.part.CFrame=frame*k.cf end end end
         for _,set in ipairs(rec.sets) do
             set.dead=nil
