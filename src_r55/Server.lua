@@ -782,7 +782,7 @@ local collisionAt,earnWindow={},{}
 local function stars(p) return math.clamp(p:GetAttribute("Wanted") or 0,0,5) end
 -- R55: after a new star witnesses report for some seconds where the suspect is; the search starts only after that
 local SEARCH_GRACE=22 -- R133: 12; the first car needs longer to arrive
-local function searchTime(n,p) return (14+7*n)*(p and p:GetAttribute("Masked") and .66 or 1)*(p and Atelier.ten and Atelier.ten.boost(p,"search") or 1) end -- masked faces are looked for less long
+local function searchTime(n,p) return (14+7*n)*(p and p:GetAttribute("Masked") and .66 or 1)*(p and Atelier.ten and Atelier.ten.boost(p,"search") or 1)*(p and Atelier.noTag and Atelier.noTag(p) and 1.2 or 1) end -- masked faces are looked for less long
 local function setStars(p,n)
     n=math.clamp(math.floor(n),0,5)
     local old=stars(p)
@@ -1441,7 +1441,7 @@ function Atelier.driven(p) local id=Atelier.hustle and Atelier.hustle.model(p) o
 function Atelier.cannonCar(i) local m=type(i)=="number" and require(store.Motors)[i] return m and m.cannon==true or false end
 Force.share=function(p)
     local m=Atelier.driven(p) local k=m and m.armour or 1
-    if m and m.id and not m.armour then local l=profile[p] and profile[p].life local q=type(l)=="table" and type(l.mods)=="table" and l.mods[m.id] local on=type(q)=="table" and type(q.on)=="table" and q.on.armour -- R98: plates from the workshop
+    if m and m.id and not m.armour then local l=profile[p] and profile[p].life local q=type(l)=="table" and type(l.mods)=="table" and l.mods[m.id] if Atelier.loans then q=Atelier.loans.mods(p,m.id) or q end local on=type(q)=="table" and type(q.on)=="table" and q.on.armour -- R98: plates from the workshop
         if type(on)=="number" and Atelier.plates.PLATES[m.id] then k=Atelier.plates.shield({armour=on}) end end
     return k
 end
@@ -1962,6 +1962,18 @@ do
         touch=function(p) local pr=profile[p] if pr then pr.rev=(pr.rev or 0)+1 dirty[p]=true end end,earn=function(p,sum,why) return Economy.add(p,sum,why) end,spend=function(p,sum) return Economy.spend(p,sum,"hills") end,note=function(p,text) footRemote:FireClient(p,"note",text) end,
         event=function(p,kind) if Atelier.count then Atelier.count(p,kind) end if Atelier.career then pcall(Atelier.career.event,p,kind) end end}) end)
     if not ok then warn("[NYD] hills: "..tostring(err)) end
+    -- R147: the plate office
+    ok,err=pcall(function() local TagsM=require(store:WaitForChild("Tags")) local E=Atelier.estate
+        Atelier.tags=TagsM.server({R=R,store=store,players=function() return Players:GetPlayers() end,life=E.life,byId=E.byId,owns=E.owns,share=E.share,Economy=Economy,carAt=carAt,rootOf=rootOf,stars=stars,
+            writable=function(p) local pr=profile[p] return pr~=nil and not pr.readOnly and not pr.auctionTxn end,touch=function(p) local pr=profile[p] if pr then pr.rev=(pr.rev or 0)+1 dirty[p]=true end end,
+            filter=function(text,uid) return game:GetService("TextService"):FilterStringAsync(text,uid):GetNonChatStringForBroadcastAsync()==text end,event=function(p,kind) if Atelier.count then Atelier.count(p,kind) end if Atelier.career then pcall(Atelier.career.event,p,kind) end end})
+        function Atelier.noTag(p) local id=p:GetAttribute("OnFoot")~=true and p:GetAttribute("NYDOwnDriving") local m=id and Atelier.byId[id] return m and not m.duty and TagsM.SPOT[m.asset]~=nil and not Atelier.tags.tag(Atelier.loans and select(2,Atelier.loans.mods(p,id)) or p,id) or false end end)
+    if not ok then warn("[NYD] plates: "..tostring(err)) end
+    ok,err=pcall(function() local E=Atelier.estate -- R147: the keys of one's cars for friends
+        Atelier.loans=require(store:WaitForChild("Loan")).server({R=R,store=store,Motors=require(store:WaitForChild("Motors")),players=function() return Players:GetPlayers() end,life=E.life,byId=E.byId,owns=E.owns,stars=stars,rootOf=rootOf,give=function(p,id,pos,yaw) return E.give(p,id,pos,yaw) end,
+            touch=function(p) local pr=profile[p] if pr then pr.rev=(pr.rev or 0)+1 dirty[p]=true end end,mates=function(p,q) local g=p:GetAttribute("Gang") return g~=nil and g==q:GetAttribute("Gang") end,out=function(p) if p:GetAttribute("OnFoot")~=true and not Atelier.letOut(p) then local at=carAt[p] if at then E.leaveAt(p,CFrame.new(at+Vector3.new(0,4,0))) end end end,note=function(p,text) footRemote:FireClient(p,"note",text) end})
+        E.onTake=function(p,id) Atelier.loans.taken(p,id) end Players.PlayerAdded:Connect(Atelier.loans.watch) for _,p in ipairs(Players:GetPlayers()) do Atelier.loans.watch(p) end Players.PlayerRemoving:Connect(Atelier.loans.gone) end)
+    if not ok then warn("[NYD] keys: "..tostring(err)) end
     ok,err=pcall(function() local fences={} for _,s in ipairs(require(store:WaitForChild("Life")).spots(R)) do if s.kind=="fence" then fences[#fences+1]=s.p end end
         Atelier.burglar=require(store:WaitForChild("Burglar")).server({R=R,store=store,players=function() return Players:GetPlayers() end,rootOf=rootOf,profile=profile,carAt=carAt,stars=stars,wanted=function(p,n) Wanted.add(p,n,"burglary") end,officer=function(p) return Atelier.swat~=nil and Atelier.swat.on[p]~=nil end,fences=fences,
         touch=function(p) local pr=profile[p] if pr then pr.rev=(pr.rev or 0)+1 dirty[p]=true end end,earn=function(p,sum,why) return Economy.add(p,sum,why) end,note=function(p,text) footRemote:FireClient(p,"note",text) end,

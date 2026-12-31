@@ -2878,6 +2878,7 @@ m:SetAttribute("NYDDriverWheelMeasured",exact)
     end
     if buildSlice and buildSlice()==false then m:Destroy() return nil end
     G.trafficSkins[m]=rec
+    if driver==false and G.tagCar then G.tagCar(m,name,mods) end -- R147: a car that stands somewhere with its plate, or without one
     return m
 end
 -- R67: MeshPart.RenderFidelity has no write permission for scripts of a live game (an error every frame); level of detail is left to the engine.

@@ -1161,7 +1161,7 @@ function Estate.server(c)
         if p:GetAttribute("OnFoot") then walk(p,cf)
         elseif hold(p,cf) then p:SetAttribute("OnFoot",true) end
     end
-    E.enter=enter E.share=share
+    E.enter=enter E.share=share E.life=life E.byId=byId E.owns=owns
     -- R90: the player stands beside, his car is no longer his (module Market)
     function E.leaveAt(p,cf) local root,h=c.rootOf(p) if not root or not h or h.Health<=0 then return false end away(p) p:SetAttribute("NoCar",true) p:SetAttribute("NYDOwnDriving",nil) if p:GetAttribute("OnFoot") then walk(p,cf) elseif hold(p,cf) then p:SetAttribute("OnFoot",true) else return false end return true end
     function E.fromRoof(p,id) -- the lift of the helideck: home if he lives here, else out into the street
@@ -1397,7 +1397,7 @@ function Estate.server(c)
     local function dispatch(p,i,pos,yaw)
         if not Motors.sourceReady(Motors[i]) then note(p,"МОДЕЛЬ ЕЩЁ НЕ ЗАГРУЗИЛАСЬ  •  ПОПРОБУЙТЕ ПОЗЖЕ") return end
         local l=life(p)
-        if l then l.car=Motors[i].id c.touch(p) share(p) end
+        if l then l.car=Motors[i].id c.touch(p) share(p) end if E.onTake then E.onTake(p,Motors[i].id) end -- R147: whoever had borrowed it gets out
         if c.hustle() then c.hustle().drop(p) end
         away(p) p:SetAttribute("NoCar",false) p:SetAttribute("CarHealth",100)
         p:SetAttribute("NYDOwnDriving",Motors[i].id) -- server-certified car for legal city jobs
@@ -1678,7 +1678,7 @@ function Estate.client(c)
     local Http=game:GetService("HttpService")
     local E={}
     local function read(name) local ok,t=pcall(function() return Http:JSONDecode(player:GetAttribute(name) or "{}") end) return ok and type(t)=="table" and t or {} end
-    function E.look(id) local t=read("Paints")[id] local _,m for _,q in ipairs(Motors) do if q.id==id then m=q break end end return m and m.fixedLivery and m.color or t and t[1] or m and m.color or 1,t and t[2] or 1 end
+    function E.look(id) local lent=G.loanOf and G.loanOf(player,id) if lent and lent.paint then return lent.paint,lent.rims or 1 end local t=read("Paints")[id] local _,m for _,q in ipairs(Motors) do if q.id==id then m=q break end end return m and m.fixedLivery and m.color or t and t[1] or m and m.color or 1,t and t[2] or 1 end
     local gates={}
     for _,f in ipairs(R.flats) do local gate=Estate.gate(f) local p,yaw=Estate.curb(R,gate,f) gates[#gates+1]={f=f,p=p,yaw=yaw} end
     E.gates=gates

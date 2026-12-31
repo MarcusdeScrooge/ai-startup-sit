@@ -340,7 +340,7 @@ function Life.client(c)
         for _,p in ipairs(G.folk()) do seen[#seen+1]={key="p"..p.uid,icon="friend",color=p.color,name=p.name..(p.stars>0 and "  "..string.rep("★",p.stars) or ""),x=p.x,z=p.z} end
         if player:GetAttribute("OnFoot") and not player:GetAttribute("NoCar") then local v=c.state() if v and v.x then seen[#seen+1]={key="car",icon="mycar",color=0xFFFFFF,x=v.x,z=v.z} end end
         local cash_=G.convoy and G.convoy.pin if cash_ and cash_.p.Y> -100 then seen[#seen+1]={key="cash",icon="cash",color=0x9BE36C,x=cash_.p.X,z=cash_.p.Z} end
-        if G.gangs then G.gangs.pins(seen) end if G.swat then G.swat.pins(seen) end if G.jail then G.jail.pins(seen) end if G.gold then G.gold.pins(seen) end if G.coral then G.coral.pins(seen) end if G.fight then G.fight.pins(seen) end if G.hills then G.hills.pins(seen) end if G.burglar then G.burglar.pins(seen) end
+        if G.gangs then G.gangs.pins(seen) end if G.swat then G.swat.pins(seen) end if G.jail then G.jail.pins(seen) end if G.gold then G.gold.pins(seen) end if G.coral then G.coral.pins(seen) end if G.fight then G.fight.pins(seen) end if G.plates then G.plates.pins(seen) end if G.hills then G.hills.pins(seen) end if G.burglar then G.burglar.pins(seen) end
         for i,k in ipairs(street.cops or {}) do if not k.dead and k.v then seen[#seen+1]={key="cop"..i,icon="police",color=0x6FA8FF,x=k.v.x,z=k.v.z} end end
         return seen
     end

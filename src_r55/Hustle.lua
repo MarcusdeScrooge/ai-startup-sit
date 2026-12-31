@@ -60,7 +60,7 @@ function Hustle.start(c)
         return math.floor(k/50+.5)*50
     end
     local function push(p)
-        local h=hot[p]
+        local h=hot[p] p:SetAttribute("HotTag",h and h.plate or nil) -- R147: the plate on the stolen car itself
         if not h then net:FireClient(p,"hot",nil) return end
         net:FireClient(p,"hot",{i=h.i,plate=h.plate,clean=h.clean,price=price(p),order=table.find(orders,h.i)~=nil})
     end

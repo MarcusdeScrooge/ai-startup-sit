@@ -5,19 +5,20 @@
 -- the offer; if it loses one, the seller gets the car back. A sale is claimed by one atomic update, the money is paid by the seller's own
 -- server when it sees the claim. Nothing is ever paid twice: line and money change in one save.
 local Market={}
+local Tags=require(script.Parent:WaitForChild("Tags"))
 local V,C,A=Vector3.new,CFrame.new,CFrame.Angles
 local floor,min,max,clamp,abs=math.floor,math.min,math.max,math.clamp,math.abs
 Market.MAX=3 Market.DAYS=30 Market.FEE=.05
-Market.LOW,Market.HIGH=.2,.85 -- the least and the most one may ask, as a share of what the car is worth
+Market.LEAST,Market.MOST=1000,100000000 -- R147: any price one likes; before, from a fifth to 85 % of what the car is worth
 Market.STANDS=6
 function Market.round(n) return floor(n/100+.5)*100 end
 -- what a car with its upgrades is worth: the price of the showroom and half of what the upgrades cost
 function Market.worth(m,mods,Works)
-    local sum=m.price or 0
+    local sum=(m.price or 0)+(type(mods)=="table" and Tags.worth(mods.tag) or 0)
     if Works and type(mods)=="table" then for slot,opt in pairs(mods) do local ok,p=pcall(Works.price,m,slot,opt) if ok and type(p)=="number" then sum+=p*.5 end end end
     return sum
 end
-function Market.limits(worth) return max(500,Market.round(worth*Market.LOW)),Market.round(worth*Market.HIGH) end
+function Market.limits() return Market.LEAST,Market.MOST end
 -- how likely somebody of the city buys within a minute at this price; nobody pays more than three fifths
 function Market.chance(price,worth)
     local r=price/max(1,worth)
@@ -70,7 +71,7 @@ function Market.server(c)
     S.sellable=sellable
     local function clean(mods,m) -- only steps that exist and fit
         local out for slot,opt in pairs(type(mods)=="table" and mods or {}) do
-            if type(slot)=="string" and type(opt)=="number" and opt>1 and opt%1==0 and c.Works.fits(m,slot) and c.Works.options(m,slot)[opt] then out=out or {} out[slot]=opt end end
+            if type(slot)=="string" and type(opt)=="number" and opt>1 and opt%1==0 and c.Works.fits(m,slot) and c.Works.options(m,slot)[opt] then out=out or {} out[slot]=opt elseif slot=="tag" and Tags.valid(opt) then out=out or {} out.tag=opt end end
         return out
     end
     local function valid(r) -- what comes from the shared shelf is checked like everything from outside
@@ -131,14 +132,14 @@ function Market.server(c)
         return {all=all,mine=mine,max=Market.MAX,now=now(),down=S.failed}
     end
     local function takeCar(l,pr,id) -- out of the garage, with its upgrades and its colour
-        local m=byId[id].m local q=type(l.mods)=="table" and l.mods[id] local on=q and clean(q.on,m) or nil
+        local m=byId[id].m local q=type(l.mods)=="table" and l.mods[id] local on=q and clean(q.on,m) or nil if q and Tags.valid(q.tag) then on=on or {} on.tag=q.tag end -- R147: the plate goes with the car
         local paint=type(l.paint)=="table" and type(l.paint[id])=="table" and l.paint[id][1] or m.color or 1
         return on,paint,function() pr.owned[id]=nil if type(l.mods)=="table" then l.mods[id]=nil end if type(l.paint)=="table" then l.paint[id]=nil end if l.car==id then l.car="kanzo" end end
     end
     local function giveCar(l,pr,id,mods,paint)
         local m=byId[id].m pr.owned[id]=true
         mods=clean(mods,m) l.mods=type(l.mods)=="table" and l.mods or {} l.mods[id]=nil
-        if mods then local own={} for slot,opt in pairs(mods) do own[slot..":"..opt]=true end l.mods[id]={on=table.clone(mods),own=own} end
+        if mods then local own,on={},{} for slot,opt in pairs(mods) do if slot~="tag" then own[slot..":"..opt]=true on[slot]=opt end end l.mods[id]={on=on,own=own,tag=mods.tag} end
         l.paint=type(l.paint)=="table" and l.paint or {} l.paint[id]={clamp(floor(tonumber(paint) or 1),1,24),1}
     end
     local function settle(p) c.touch(p) if c.share then c.share(p) end c.publish(p) c.save(p) end
@@ -388,8 +389,11 @@ function Market.client(c)
             local lo,hi=Market.limits(w) local price=clamp(K.price[sel.i] or Market.round(w*.45),lo,hi) K.price[sel.i]=price
             if K.notice=="" and not K.busy then note.Text=Market.when(price,w) note.TextColor3=rgb(Market.chance(price,w)>0 and T.green or T.sub) note.Font=bold end
             local y=ph+53 local function set(p) if K.busy then return end K.price[sel.i]=clamp(Market.round(p),lo,hi) K.sure=nil K.notice="" K.draw() end
-            local q=(cw-20-3*6)/3.9 for i,o in ipairs({{"БЫСТРО",.3},{"ЧЕСТНО",.45},{"ДОРОГО",.7}}) do local v=clamp(Market.round(w*o[2]),lo,hi) local on=v==price button(card,"Preset"..i,o[1],10+(i-1)*(q+6),y,q,34,on and T.yellow or T.page,T.ink,11,function() set(v) end) end
-            local rx=10+3*(q+6) local rw=cw-10-rx local half=(rw-6)/2 button(card,"Less","−",rx,y,half,34,T.page,T.ink,20,function() set(price-max(100,w*.05)) end) button(card,"More","+",rx+half+6,y,half,34,T.page,T.ink,18,function() set(price+max(100,w*.05)) end)
+            local q=(cw-20-3*6)/3.9 for i,o in ipairs({{"БЫСТРО",.3},{"ЧЕСТНО",.45},{"ДОРОГО",1}}) do local v=clamp(Market.round(w*o[2]),lo,hi) local on=v==price button(card,"Preset"..i,o[1],10+(i-1)*(q+6),y,q,34,on and T.yellow or T.page,T.ink,11,function() set(v) end) end
+            local rx=10+3*(q+6) local rw=cw-10-rx -- R147: any price: it is typed
+            local f=Instance.new("TextBox") f.Name="Price" f.Position=UDim2.fromOffset(rx,y) f.Size=UDim2.fromOffset(rw,34) f.BackgroundColor3=rgb(0xFFFFFF) f.BorderSizePixel=0 f.Font=bold f.TextSize=14 f.TextColor3=rgb(T.ink) f.TextScaled=true do local q=Instance.new("UITextSizeConstraint") q.MaxTextSize=14 q.MinTextSize=7 q.Parent=f end local own_=true for _,o in ipairs({.3,.45,1}) do if clamp(Market.round(w*o),lo,hi)==price then own_=false end end f.Text=own_ and cash(price) or "" f.PlaceholderText="СВОЯ ЦЕНА" f.PlaceholderColor3=rgb(T.sub) f.ClearTextOnFocus=true f.Parent=card
+            do local u=Instance.new("UICorner") u.CornerRadius=UDim.new(0,8) u.Parent=f local e=Instance.new("UIStroke") e.Color=rgb(T.red) e.Thickness=1.4 e.ApplyStrokeMode=Enum.ApplyStrokeMode.Border e.Parent=f end
+            f.FocusLost:Connect(function() K.typed(f.Text) end) function K.typed(s) local n=tonumber((tostring(s):gsub("%D",""))) if n and n==n then set(n) else K.draw() end end
             local full=#(d.mine or {})>=(d.max or Market.MAX)
             button(card,"Action",full and "БОЛЬШЕ "..Market.MAX.." МАШИН СРАЗУ НЕЛЬЗЯ" or (K.sure==sel.k and "ДА, ВЫСТАВИТЬ ЗА " or "ВЫСТАВИТЬ ЗА ")..cash(price),10,by,cw-20,44,full and T.line or T.red,full and T.sub or 0xFFFFFF,15,function() if full or K.busy then return end if K.sure~=sel.k then K.sure=sel.k K.draw() return end call("sell",sel.i,price) end)
         end

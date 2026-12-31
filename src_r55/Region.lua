@@ -203,7 +203,7 @@ R.dealers={
     -- R88: an open yard with old cheap cars, the nearest one to the first flat (module Yard)
     {id="yard",lot=67,name="UNCLE MO",tag="ДЁШЕВО И НА ХОДУ",desc="Площадка старых машин: от $9,000. Вход пешком",class=4,tier=4,open=true},
 }
-R.bases={[4]="swat"} -- R104: UNIT 9 (module Swat)
+R.bases={[4]="swat",[5]="plates"} -- R104: UNIT 9 (module Swat)
 R.plots={} -- R92: lawns with a house of its own, filled below
 function R.greenUse(i)
     local g=R.greens[i]

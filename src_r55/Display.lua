@@ -514,6 +514,7 @@ function UI.create(G,player,input,R,palette,action)
     local pins={} ui.pins=pins
     for _,q in ipairs(R.extra or {}) do if not Atlas.QUIET[q.kind] then pins[#pins+1]={p=q.p,kind=q.kind,shop=q.shop,name=q.name} end end
     if R.hills then for _,h in ipairs(R.hills.HOUSES) do pins[#pins+1]={p=(CFrame.new(R.origin+h.x,0,h.z)*CFrame.Angles(0,h.yaw,0)*CFrame.new(0,0,18)).Position,kind="burgle",house=h.id} end end -- R115
+    do local g=R.greens[5] pins[#pins+1]={p=Vector3.new(R.origin+g[3]-36,0,(g[2]+g[4])/2),kind="police",name="PLATE OFFICE  •  НОМЕРА"} end -- R147
     radarMap=Radar.new(G,R,map,pins)
     ui.radar=radarMap
     local tapMap=base("TextButton",map,0,30,200,170,dark,1) tapMap.Text="" tapMap.ZIndex=6 tapMap.Selectable=false

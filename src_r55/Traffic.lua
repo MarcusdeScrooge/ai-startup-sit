@@ -2304,7 +2304,7 @@ if G.driverPool and a.driverFrame then G.driverPool:pose(a,a.driverFrame,dt,G.qu
                 local owner=G.works and game:GetService("Players"):GetPlayerByUserId(uid)
                 a.uid=uid
                 if a.obj and owner and self.time>(a.sickAt or 0) then a.sickAt=self.time+.7 G.sickCar(a.obj,owner:GetAttribute("CarHealth") or 100) end -- R98: it smokes and burns like a street car
-                local worn=owner and tostring(owner:GetAttribute("Mods"))..(owner:GetAttribute("Stolen") and "*" or "")
+                local worn=owner and tostring(owner:GetAttribute("Mods"))..(owner:GetAttribute("Stolen") and "*"..tostring(owner:GetAttribute("HotTag")) or "")
                 if a.obj and a.worn~=worn then a.obj:Destroy() a.obj=nil end
                 if not a.obj then
                     a.worn=worn
@@ -2314,6 +2314,7 @@ if G.driverPool and a.driverFrame then G.driverPool:pose(a,a.driverFrame,dt,G.qu
                     a.hurt=a.damage>0 a.worst=0
                     a.obj.Parent=parent
                     a.last=goal
+                    if owner and G.tagCar and M3 and M3.asset and not M3.cannon then G.tagCar(a.obj,M3.asset,G.works and G.works.of(owner,M3.id),owner:GetAttribute("Stolen") and owner:GetAttribute("HotTag") or nil) end -- R147
                     a.guns=nil if owner then wounds(a,owner:GetAttribute("PatrolDamage")) end
                 end
                 if a.hurt and G.trafficCrush then

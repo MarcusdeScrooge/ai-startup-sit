@@ -461,6 +461,7 @@ function Works.server(c)
                     for slot,opt in pairs(q.on) do
                         if type(opt)=="number" and opt>1 and Works.fits(m,slot) and Works.options(m,slot)[opt] then t=t or {} t[slot]=opt end
                     end
+                    if type(q.tag)=="string" and #q.tag<40 then t=t or {} t.tag=q.tag end -- R147: the number plate
                     out[id]=t
                 end
             end
@@ -510,6 +511,7 @@ function Works.client(c)
     -- look of any player's car, decoded once per change
     function K.of(who,id)
         if who and who~=player and who:GetAttribute("Stolen") then return nil end
+        local lent=G.loanOf and G.loanOf(who,id) if lent then return type(lent.mods)=="table" and next(lent.mods) and lent.mods or nil end -- R147: a borrowed car keeps the upgrades of its owner
         local raw=who and who:GetAttribute("Mods")
         if type(raw)~="string" or raw=="" then return nil end
         if memo[who]~=raw then
