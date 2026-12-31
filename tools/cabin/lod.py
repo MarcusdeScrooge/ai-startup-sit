@@ -171,7 +171,7 @@ def build(car,size=512,verbose=True):
         if (inside&(cx>0)).any(): M['R']=take(inside&(cx>0))
         rest=cz>=d['z1']-.05
         if rest.any(): q=take(rest); a=M['I']; o=len(a[0]); M['I']=[np.r_[a[0],q[0]],np.r_[a[1],q[1]+o],np.r_[a[2],q[2]],np.r_[a[3],q[3]]]
-    if car in bodies.R150: # R150: nothing of the cabin may look out through a blunt nose or the end of the bonnet
+    if car in bodies.R150+bodies.R161: # R150: nothing of the cabin may look out through a blunt nose or the end of the bonnet
         S=rt.Scene(np.concatenate([p['v'][p['f']] for p in bodies.load(car) if p['kind'] not in 'WH' and p['cat'] in 'PGX'])); v=M['I'][0]; m=np.where(v[:,2]<c.zf+.7)[0]; q=v[m].copy(); n0=len(m)
         for dx in (0,.05,-.05):
             o=np.c_[q[:,0]*(1+dx),q[:,1],np.full(n0,-20.)]; i,t,_=S.trace(o,np.tile([0,0,1.],(n0,1))); f_=np.where(i>=0,t-20.,-99.); q[:,2]=np.maximum(q[:,2],np.minimum(f_+.12,c.zf+.6))

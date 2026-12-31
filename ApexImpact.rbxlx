@@ -2684,6 +2684,7 @@ local HALLS={
     {floor={0x8D9094,M.Concrete,.04},wall={0x8F4E3A,M.Brick},ceil=0x2C2F33,frame={0x2B2E33,M.Metal},mark=0xFFC02E,light=0xFFF4E2,ground={0x6F7276,M.Concrete},text=0xFFC02E,font=Enum.Font.GothamBlack},
     {floor={0x17191D,M.SmoothPlastic,.2},wall={0x1B1D22,M.Slate},ceil=0x101114,frame={0x0E0F12,M.Metal},mark=0xFF3A2E,light=0xEAF2FF,ground={0x3A3D42,M.Slate},text=0xFFFFFF,font=Enum.Font.Michroma},
     {floor={0xF3EEE5,M.Marble,.14},wall={0xEDE5D6,M.Marble},ceil=0xFBF7EF,frame={GOLD,M.Metal},mark=0xFFCB66,light=0xFFF0D6,ground={0xD8CFBF,M.Limestone},text=0xFFD98A,font=Enum.Font.Bodoni},
+    [5]={floor={0xE6EAEE,M.SmoothPlastic,.2},wall={0x141920,M.Slate},ceil=0x0C1015,frame={0xAEB8C2,M.Metal},mark=0x38C8FF,light=0xEAF4FF,ground={0x5A626B,M.Slate},text=0xDFF4FF,font=Enum.Font.Michroma}, -- R161: MERIDIAN
 }
 local function buildHall(R,Motors,d,auction)
     local S=HALLS[d.tier]
@@ -2693,7 +2694,7 @@ local function buildHall(R,Motors,d,auction)
     local W1,D1,H=Estate.HALL.W,Estate.HALL.D,Estate.HALL.H
     local base=Estate.frame(R,d)
     local function at(x,y,z) return base*C(x,y,z) end
-    local lux,black=d.tier==3,d.tier==2
+    local lux,black=d.tier==3,d.tier==2 or d.tier==5
     -- building: floor a hand above the pavement, solid back and sides, a front of glass with a wide doorway
     part(at(0,.3,0),W1,.5,D1,S.floor[1],S.floor[2],{refl=S.floor[3]})
     part(at(0,H+1,-4),W1+6,2,D1+14,S.ceil,black and M.Metal or M.SmoothPlastic)
@@ -7534,6 +7535,10 @@ return {
  pico={eye={-1.18,4.03,-0.906},hide={},hub={-1.18,2.7096,-2.6558},axis={0,0.4695,0.8829},arms={{side="L",wrist={-1.9718,2.972,-2.3423},elbow={-2,2.4096,-1.1858}},{side="R",wrist={-0.3882,2.972,-2.3423},elbow={-0.36,2.4096,-1.1858}}},faces={panel={p={-1.18,3.0308,-3.092},x={1,0,0},y={0,0.9468,-0.3219},z={0,0.3219,0.9468},w=0.86,h=0.42},screen={p={0.12,3.0154,-3.1007},x={1,0,0.0007},y={0.0001,0.9893,-0.1457},z={-0.0007,0.1457,0.9893},w=0.62,h=0.17},mirrorL={p={-2.4395,2.8406,-1.923},x={0.9896,0,-0.1441},y={-0.0141,0.9952,-0.0967},z={0.1434,0.0978,0.9848},w=0.173,h=0.396},mirrorR={p={2.4346,2.8389,-1.9124},x={0.9691,0,0.2465},y={0.0154,0.9981,-0.0604},z={-0.246,0.0623,0.9673},w=0.173,h=0.396}},ws={p={0,4.0448,-2.2649},x={1,0,0},y={0,0.7913,0.6115},z={0,-0.6115,0.7913},w=3.519,h=1.368},dial="classic",tubes={{-0.22,0,0.17},{0.18,0,0.17}},screen="radio",kit="cab_pico"},
  falke={eye={-1.34,3.753,1.107},hide={},hub={-1.34,2.5129,-0.6433},axis={0,0.3907,0.9205},arms={{side="L",wrist={-2.1807,2.7566,-0.3122},elbow={-2.16,2.1329,0.8267}},{side="R",wrist={-0.4993,2.7566,-0.3122},elbow={-0.52,2.1329,0.8267}}},faces={panel={p={-1.34,2.7541,-1.0795},x={1,0,0},y={0,0.9468,-0.3219},z={0,0.3219,0.9468},w=1.16,h=0.44},screen={p={-0.0007,3.1536,-1.0524},x={0.9929,0,0.1191},y={0.0153,0.9918,-0.1271},z={-0.1182,0.128,0.9847},w=1.1,h=0.36},mirrorL={p={-3.3814,3.418,0.611},x={0.9661,0,-0.2583},y={-0.0094,0.9993,-0.0353},z={0.2581,0.0366,0.9654},w=0.52,h=0.316},mirrorR={p={3.3346,3.4173,0.6276},x={0.9553,0,0.2956},y={0.0068,0.9997,-0.0221},z={-0.2955,0.0231,0.9551},w=0.495,h=0.316}},ws={p={0,3.5483,-0.7355},x={1,0,0},y={0,0.5279,0.8493},z={0,-0.8493,0.5279},w=4.569,h=1.825},dial="sport",tubes={},amb=16756848,screen="panel",kit="cab_falke"},
  titan={eye={-1.24,8.789,-1.005},hide={},hub={-1.24,7.5486,-2.7552},axis={0,0.4695,0.8829},arms={{side="L",wrist={-2.159,7.8351,-2.4545},elbow={-2.06,7.1686,-1.2852}},{side="R",wrist={-0.321,7.8351,-2.4545},elbow={-0.42,7.1686,-1.2852}}},faces={panel={p={-1.24,7.7899,-3.1914},x={1,0,0},y={0,0.9468,-0.3219},z={0,0.3219,0.9468},w=1.4,h=0.4},screen={p={0.12,7.7568,-3.2001},x={1,0,0.0003},y={0.0001,0.9893,-0.1457},z={-0.0003,0.1457,0.9893},w=0.62,h=0.17},mirrorL={p={-3.0094,7.355,-3.219},x={0.9904,0,-0.1381},y={-0.0113,0.9966,-0.081},z={0.1377,0.0818,0.9871},w=0.198,h=0.384},mirrorR={p={3.0051,7.3533,-3.2163},x={0.9739,0,0.2268},y={0.0134,0.9983,-0.0575},z={-0.2264,0.0591,0.9722},w=0.198,h=0.383}},ws={p={0,8.6068,-2.8571},x={1,0,0},y={0,0.6735,0.7392},z={0,-0.7392,0.6735},w=4.551,h=1.811},dial="classic",tubes={},screen="radio",kit="cab_titan"},
+ roadster={eye={-1.42,3.729,-0.148},hide={},hub={-1.42,2.4891,-1.8975},axis={0,0.342,0.9397},arms={{side="L",wrist={-2.2825,2.7143,-1.5538},elbow={-2.24,2.1091,-0.4275}},{side="R",wrist={-0.5575,2.7143,-1.5538},elbow={-0.6,2.1091,-0.4275}}},faces={panel={p={-1.42,2.9803,-2.4137},x={1,0,0},y={0,0.9468,-0.3219},z={0,0.3219,0.9468},w=1.1,h=0.34},screen={p={0.1791,3.1298,-2.3017},x={0.9874,0,0.158},y={0.0201,0.9919,-0.1257},z={-0.1567,0.1273,0.9794},w=1.5,h=0.46},mirrorL={p={-3.3779,3.1649,-2.023},x={0.9852,0,-0.1711},y={-0.0069,0.9992,-0.0398},z={0.171,0.0404,0.9844},w=0.661,h=0.271},mirrorR={p={3.3722,3.1643,-2.0238},x={0.968,0,0.2509},y={0.007,0.9996,-0.027},z={-0.2508,0.0279,0.9676},w=0.664,h=0.271}},ws={p={0,3.484,-2.1836},x={1,0,0},y={0,0.3695,0.9292},z={0,-0.9292,0.3695},w=4.164,h=2.955},dial="ev",tubes={},amb=16730709,screen="wide",kit="cab_roadster"},
+ nevara={eye={-1.42,3.669,-0.599},hide={},hub={-1.42,2.429,-2.3487},axis={0,0.342,0.9397},arms={{side="L",wrist={-2.2825,2.6542,-2.005},elbow={-2.24,2.049,-0.8787}},{side="R",wrist={-0.5575,2.6542,-2.005},elbow={-0.6,2.049,-0.8787}}},faces={panel={p={-1.42,2.9203,-2.8649},x={1,0,0},y={0,0.9468,-0.3219},z={0,0.3219,0.9468},w=1.1,h=0.34},screen={p={0.1791,2.967,-2.7528},x={0.9874,0,0.158},y={0.0201,0.9919,-0.1257},z={-0.1567,0.1273,0.9794},w=1.5,h=0.46},mirrorL={p={-3.4961,2.9457,-1.9382},x={0.9826,0,-0.1859},y={-0.0094,0.9987,-0.0499},z={0.1857,0.0508,0.9813},w=0.494,h=0.677},mirrorR={p={3.5941,2.9562,-1.9898},x={0.9665,0,0.2568},y={0.0084,0.9995,-0.0315},z={-0.2567,0.0326,0.9659},w=0.525,h=0.677}},ws={p={0,3.4628,-2.8121},x={1,0,0},y={0,0.409,0.9125},z={0,-0.9125,0.409},w=4.735,h=3.363},dial="ev",tubes={},amb=5818623,screen="wide",kit="cab_nevara"},
+ rivolto={eye={-1.36,3.715,-0.985},hide={},hub={-1.36,2.4745,-2.735},axis={0,0.2924,0.9563},arms={{side="L",wrist={-2.1518,2.6723,-2.3772},elbow={-2.18,2.0945,-1.265}},{side="R",wrist={-0.5682,2.6723,-2.3772},elbow={-0.54,2.0945,-1.265}}},faces={panel={p={-1.36,2.6958,-3.1712},x={1,0,0},y={0,0.9468,-0.3219},z={0,0.3219,0.9468},w=1.44,h=0.56},screen={p={-0.0007,2.3719,-3.0493},x={0.9929,0,0.1191},y={0.034,0.9584,-0.2834},z={-0.1142,0.2855,0.9516},w=0.74,h=0.7},mirrorL={p={-3.5016,2.425,-3.4646},x={0.9894,0,-0.1455},y={-0.0096,0.9978,-0.065},z={0.1452,0.0657,0.9872},w=0.355,h=0.338},mirrorR={p={3.4977,2.4241,-3.4649},x={0.9738,0,0.2275},y={0.011,0.9988,-0.047},z={-0.2273,0.0482,0.9726},w=0.355,h=0.338}},ws={p={0,3.384,-3.4515},x={1,0,0},y={0,0.374,0.9274},z={0,-0.9274,0.374},w=4.882,h=3.243},dial="hyper",tubes={{-0.5,-0.02,0.2},{0,0.03,0.27},{0.5,-0.02,0.2}},amb=16751184,screen="portrait",kit="cab_rivolto"},
+ uno={eye={-1.42,3.41,-1.774},hide={},hub={-1.42,2.1697,-3.5242},axis={0,0.2924,0.9563},arms={{side="L",wrist={-2.2118,2.3675,-3.1664},elbow={-2.24,1.7897,-2.0542}},{side="R",wrist={-0.6282,2.3675,-3.1664},elbow={-0.6,1.7897,-2.0542}}},faces={panel={p={-1.42,2.391,-3.9604},x={1,0,0},y={0,0.9468,-0.3219},z={0,0.3219,0.9468},w=1.44,h=0.56},screen={p={-0.0007,2.2114,-3.8384},x={0.9929,0,0.1191},y={0.034,0.9584,-0.2834},z={-0.1142,0.2855,0.9516},w=0.74,h=0.7},mirrorL={p={-3.3286,2.7076,-2.9103},x={0.9812,0,-0.1931},y={-0.0106,0.9985,-0.0539},z={0.1928,0.055,0.9797},w=0.966,h=0.677},mirrorR={p={3.4751,2.7066,-2.9023},x={0.9637,0,0.267},y={0.0091,0.9994,-0.0328},z={-0.2668,0.034,0.9632},w=0.669,h=0.677}},ws={p={0,3.193,-3.7932},x={1,0,0},y={0,0.3437,0.9391},z={0,-0.9391,0.3437},w=4.459,h=2.84},dial="hyper",tubes={{-0.5,-0.02,0.2},{0,0.03,0.27},{0.5,-0.02,0.2}},amb=11832575,screen="portrait",kit="cab_uno"},
  -- R82: every car from the street has a cabin of its own (tools/cabin/street.py), by the name of its body
  cars={
   bastion={eye={-1.4,6.88,-2.1},hide={},hub={-1.4,5.9827,-3.1447},axis={0,0.4384,0.8988},arms={{side="L",wrist={-2.3483,6.2641,-2.8369},elbow={-2.22,5.6027,-1.6747}},{side="R",wrist={-0.4517,6.2641,-2.8369},elbow={-0.58,5.6027,-1.6747}}},faces={panel={p={-1.4,6.224,-3.5809},x={1,0,0},y={0,0.9468,-0.3219},z={0,0.3219,0.9468},w=1.14,h=0.42},screen={p={0.0193,6.6035,-3.5538},x={0.9929,0,0.1191},y={0.0153,0.9918,-0.1271},z={-0.1182,0.128,0.9847},w=0.92,h=0.36},mirrorL={p={-3.9869,6.6785,-2.3569},x={0.9696,0,-0.2448},y={-0.0104,0.9991,-0.0412},z={0.2446,0.0425,0.9687},w=0.471,h=0.677},mirrorR={p={3.9849,6.673,-2.3574},x={0.9583,0,0.2857},y={0.0081,0.9996,-0.027},z={-0.2856,0.0282,0.9579},w=0.372,h=0.677}},ws={p={0,6.8588,-3.4362},x={1,0,0},y={0,0.7892,0.6142},z={0,-0.6142,0.7892},w=5.896,h=0.881},dial="classic",tubes={},screen="panel",kit="cab_bastion"},
@@ -7881,7 +7886,7 @@ local DEED={
 local TOUR={ -- three places a day
     {"times","terminal","river"},{"broadway","park","port"},{"rink","empire","hudson"},{"cathedral","spire","bellevue"},{"bryant","p432","murray"},{"south","third","s34"},{"stage","madison","tanks"},
 }
-Career.NEWS=160 -- the last number of the page «НОВОЕ» in the phone (Phone.lua); whoever has not read it is told once
+Career.NEWS=161 -- the last number of the page «НОВОЕ» in the phone (Phone.lua); whoever has not read it is told once
 Career.ALL={cash=2500,xp=250,step=250,week=10000}
 local placeBy={} for i,p in ipairs(Career.places) do placeBy[p[1]]=i end
 Career.placeBy=placeBy
@@ -10955,6 +10960,9 @@ function Phone.client(c)
     local function show(id) return function() K.close() local L=G.life local s=L and L.byId and L.byId[id] local who=id=="plates" and G.plates or id=="list" and G.port or id=="scrap" and G.scrap or id=="spray" and G.spray or id=="museum" and G.museum if who then local out={} who.pins(out) local q=out[1] s=q and {kind="story",icon="◆",name=q.name or "НОМЕРА",p=Vector3.new(q.x,0,q.z)} end if s then L.go(s,true) tell({kind="feed",title=s.name,text="отмечено на карте"}) end end end
     local function people(key) return function() page="people" sub.people=key draw() end end
     local NEWS={
+        {"АВТОСАЛОН MERIDIAN","Новый зал гиперкаров на углу THIRD AVENUE и 34 ST. Внутри шесть машин от $690,000.",0x38C8FF,"НА КАРТУ",show("dealer_meridian")},
+        {"TESSLER ROADSTER","1360 сил на электричестве: до сотни быстрее всех машин города, которые продаются за доллары. $780,000.",0xFF5A5A},
+        {"ЕЩЁ ТРИ НОВИНКИ","LAMBERTI RIVOLTO с V12, MACLAURIN W-ONE с самым цепким шасси и RIMARK NEVARA R: 430 км/ч без капли бензина.",0xFFC24A},
         {"ГОРОД СРОССЯ С ОСТРОВОМ","Голого бетона по краям больше нет. Вокруг города газоны, деревья и живые изгороди, а за ними сразу начинаются жилые улицы.",0x9BE36C},
         {"INWOOD И CRESCENT STREET","Две новые улицы с домами по обе стороны: одна тянется вдоль всего запада города, другая вдоль востока.",0xFFC24A},
         {"ЗИМА ПО ВСЕМУ ОСТРОВУ","Снег теперь лежит везде, а не только в центре. Берег на юге скруглён.",0x9AD0FF},
@@ -13636,13 +13644,16 @@ Works.WHEELS={
  agerra={rim={["2a2c30"]=true},cal={["9c1512"]=true}},skyr={rim={["a9adb2"]=true}},flugel={rim={["b4b8bd"]=true}},haul85={rim={["b4b8bd"]=true}},bars={rim={["3a3d3a"]=true}},kyber={rim={["3a3c40"]=true}},carib={rim={["c9ccd1"]=true}},
  -- R150
  spirit={rim={["b4b8bd"]=true,["2b2d31"]=true}},impera={rim={["d4b05a"]=true}},wagon71={rim={["e6e2d8"]=true}},pico={rim={["c9ccd0"]=true}},falke={rim={["b4b8bd"]=true},cal={["9c1512"]=true}},titan={rim={["c4c8cd"]=true}},
+ -- R161
+ roadster={rim={["2b2d31"]=true}},nevara={rim={["b08a4e"]=true},cal={["d8c21c"]=true}},rivolto={rim={["26282c"]=true},cal={["e8a21c"]=true}},uno={rim={["1c1d20"]=true},cal={["c8661c"]=true}},
  treff={rim={["b0b4b9"]=true},cal={["2a2c30"]=true}},funfer={rim={["a7abb1"]=true}},sek={rim={["c9ccd1"]=true}},evo30={rim={["a9adb3"]=true}},
 }
 -- Measured from the existing detailed cabin catalog: never sell a tint for a missing mesh.
 local LEGACY_UPHOLSTERY={regent=true,sovereign=true,spectra=true,vantor=true,gelande=true,torvane=true,zuffen=true,kaveria=true,miravo=true,rampart=true,ironvale=true,valor=true,kanzo=true,braunhof=true,aervelto=true,serafina=true,maywald=true,hai=true,sonder=true,kaban=true,suprema=true,
     puck=true,kasten=true,stamm=true,lord=true,treff=true,funfer=true,sek=true,evo30=true,
     agerra=true,skyr=true,flugel=true,haul85=true,bars=true,kyber=true,carib=true,
-    spirit=true,impera=true,wagon71=true,pico=true,falke=true,titan=true,r150_titan=true}
+    spirit=true,impera=true,wagon71=true,pico=true,falke=true,titan=true,r150_titan=true,
+    roadster=true,nevara=true,rivolto=true,uno=true}
 local LEGACY_TRIM={regent=true,sovereign=true,spectra=true,gelande=true,torvane=true,miravo=true,ironvale=true,braunhof=true,serafina=true,maywald=true,hai=true,sonder=true,kaban=true,suprema=true,stamm=true,lord=true,funfer=true,sek=true}
 local ROLE_FOR_SLOT={hood="hood",boot="boot",trim="aerotrim",rims="rim",cal="caliper",upholstery="upholstery",cabintrim="cabintrim"}
 -- Exact existing imported metal groups (source GLB/atlas reviewed); never recolour the fixed brake backings.
@@ -13660,7 +13671,7 @@ function Works.fits(m,slot)
     if slot=="cabintrim" then return LEGACY_TRIM[m.id]==true end
     if CARBON[slot] then return CARBON[slot][m.id]==true end
     if s.carbon then return not PLAIN[m.id] end
-    if slot=="exhaust" then return m.id~="aervelto" end
+    if slot=="exhaust" then return not m.electric end
     if slot=="cal" then local w=Works.WHEELS[m.asset] return w~=nil and w.cal~=nil end
     if slot=="rims" then local w=Works.WHEELS[m.asset] return w~=nil and w.rim~=nil end
     if slot=="armour" then return Works.PLATES[m.id]==true end
@@ -26298,6 +26309,14 @@ return {NY=14,NZ=20,NX=4,
  falke_t3="AAAAAAAAAAAAAAAAAAAAAmAAAAvvvuuuuvAAAAAAAiAAAA01221101AAAvjAJtAAAA12344333AAAzqDOrAAA312222334AAA1pNQn2AA322333234AAA1qVIm1NO322333332AAA1rVAOw442222333345A6zpTAAAsxyz0112212342vkDAAAAAAAArtvvwxzzvnWAAAAAAAAAAlmnnmkjeDAAAAAAAAAAAOgiigfcGAAAAAAAAAAAAAYbbbYDAAAAAAAAAAAAAAALQLAAAAAAADCBBBCFMosvz4AFEDDEDHOqtw06AFGHFGGKVtwz3AAeKJKLMNV21AAAA//CCDBBDGNSXeA//DDCCCDHOTYgA/HIEEEEGJPVcAAhOMLKKLNS0AAA",
  titan_v3="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAJAAAAAAAAAAAJAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAYAAAAAAAAAAAAAAAAAAFcAAAccccccccdHBHXVZZZeAeaaaaaaaabHHaZYAASaaaZZZZZZZZZaaaZZAAAAAAGUUUUUVUVWWWXXAAAAAAAIPPPQPONAAAAAAAAAAAAAKLMMALAAAAAAAAAAAAAAAAAAAAAAAAAAAAAARSqFDBFYhm/AAASRSFDFGdinAAAAAAAIFHL/AAAAAAAAAAAAAAAAAAAAV9yLBEEEtuoAAAYWYYBEEEtuAAAAAAA/CFEIAAAAAAAAAAAAAAAAA",
  titan_t3="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAJAAAAAAAAAAAJAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAYAAAAAAAAAAAAAAAAAAEcAAAbcccccccdHBHXVZZZdAeaaaaaaaabHHaZYAASaaaaZZZZZZZZaaaZZAAAAAAGUUUUUVUVWWWXWAAAAAAAIPPPQPPNAAAAAAAAAAAAAKLMMALAAAAAAAAAAAAAAAAAAAAAAAAAAAAAARSqFDBFYhm/AAASSSFDFGdinAAAAAAAIFHL/AAAAAAAAAAAAAAAAAAAAV9yLBEEEtuoAAAYWYYBEEEtuAAAAAAA/CFEHAAAAAAAAAAAAAAAAA",
+ roadster_v3="AAAAAAAAAAAAAAAAAAAAAmNOOPyyyyxxxx0QONiAJnOPPPwvwwwwxw1RPPyLMqPPPPwvvvvvwv1AQQ0MQmQQP2wwwwwwvu1SRR1TAjQQQ1wwwwwwvv0SRRzSAa3QQywwwwwwwwySSSxRAAwQ4vwwwwwwxxySSSrPAAAwytqrstutuwy1S1lNAAAAAAk9iillllvxzvpAAAAAAAA9fffdfbdZUQPAAAAAAAAAebbabWUTMAAAAAAAAAAAAbXVXVRAAAAAAAAAAAAAAAVUSAAAAAAAAECCBEIMSgkouyAEDCCEHLRhlqv0AGGFFIIMZhnpuAAKKKKKMOSmAAAAAJDCCBCCCCHRbmAJDCBCDDDEIScmAJEEEEEFFFVjnAAJIHHIIJKNAAAA",
+ roadster_t3="AAAAAAAAAAAAAAAAAAAAAmNOOPyyyyxxxx0QONgAJnOPPPwvwwwwxw1APPyLMqPPPPwvvvvvwv1ARQ0MQmQQP2wwwwwwvu1SRR1TAjQQQ1wwwwwwvv0SRRzSAa3QQywwwwwwwwySSSxRAAwQ4vwwwwwwxxySSSrPAAAwytqrstutuwy1S1lNAAAAAAk9iillllvxzvpAAAAAAAA9fffdfbdZUQPAAAAAAAAAebbabWUTMAAAAAAAAAAAAbXVXVRAAAAAAAAAAAAAAAVUSAAAAAAAAECCBEIMSgkouyAEDCCEHLRhlqv0AGGFFIIMZhnpuAAKKKKKMOSmAAAAAJDCCBCCCCHRblAJDCBCDDDEIScmAJEEEEEFFFVjnAAJIHHIIJKNAAAA",
+ nevara_v3="AAAAAAAAAAAAAAAAAAAAAy3AAA22121110zVVVAAIx3AAA554443211VVV2Aax1AAA882165422AVV2mGw1AAA813320533AAV2pFt3AAA823332z55AAV2iAj3vAA812322x56AAA2XAAz5AA7y0110254AAA0TAAA2532035541102A1wNAAAAAAO0iixxutuyzwtAAAAAAAA7feefjdaXTAAAAAAAAAAAQbaacWRBAAnAAAAAAAAAAXYXWHAAAAAAAAAAAAAAAAGLAAAAAAAAAFDCCDGKQfkosyAFDDDDGKRglpu2AiEEFFHKRlqvxAARIIIJKNRonAAAALHDCCDHCHNUckALECCDDHDGHHgoAbHEDCEHHLXIpAAbHGFEEFIK/AAA",
+ nevara_t3="AAAAAAAAAAAAAAAAAAAAAy3AAA22121110zVVVAAIx3AAA554443211VVV2Aax1AAA882165422AVV2mGw1AAA813320533AAV2pFt3AAA823332z55AAV2iAj3vAA812322x56AAA2XAAz5AA7y0110254AAA0TAAA2532035541102A1wNAAAAAAO0iixxutuyzwtAAAAAAAA7feefjdaXTAAAAAAAAAAAQbaacWRBAAnAAAAAAAAAAXYXWHAAAAAAAAAAAAAAAAGLAAAAAAAAAFDCCDGKQfkosyAFDDDDGKRglpu2AiEEFFHKRlqvxAARIIIJKNRonAAAALHDCCDHCHNUckALECCDDHDGHHgoAbHEDCEHHLXIpAAbHGFEEFIK/AAA",
+ rivolto_v3="AAAAAAAAAAAAAAAAAAAAWy5AAAAAAAAAAAAAAAAALg6ZZZ776544332YYYAAAc6AAA844222656YYY0AAv6ZAA85530wn35YYY3AAx5ZZA76641yt06YYY4JAX4ZZZ57753zp36YYY4AAAs7AA66764z346YYY3CAAA1873123426567Y72KAAAAAyq8rwyzx556750LAAAAAAklnnnrts1442sAAAAAAAOfhihhfoqqlAAAAAAAAAAQabbaZecAAAAAAAAAAAAAAVVTGAAAAAAAAADDGDHLQbeinwAAHDEEIMRbeinuAEJIIIJNSafjpAAHMMIINPSZ/AAAAAYJFEEEBIFWhyAAYJIEFDCFHOcnA/MIGFGFFFIVeAA/LJIGIGGIJAAA",
+ rivolto_t3="AAAAAAAAAAAAAAAAAAAAW05AAAAAAAAAAAAAAAAALc6ZZZ776544332YYYAAAc6AAA844222656YYY0AAv6ZAA85530wn35YYY3AAx5ZZA76641yt06YYY4JAX4ZZA57753zp36YYY4AAAs7ZA66764z346YYY3CAAA1873123426567YA2KAAAAAyq8rwyzx556750CAAAAAAklnnnrts1442sAAAAAAANfhihhfoqqlAAAAAAAAAAQabbaZecAAAAAAAAAAAAAAVVTGAAAAAAAAADDGDHLQbeinwAAHDEEIMRbeinuAEJIIIJNSafjpAAHMMIIOPSZ/AAAAAYJFEEEBIFWhyAAYJIEFDCFHOcnA/MIGFGF/FIVeAA/LJIGIGGIJAAA",
+ uno_v3="AAAAAAAAAAAAAAAAAAAAAZAAAAAAAAAAAAAAAAAAAPvAAAythdefoh0AAAZAAQvAAAwtfeooogzAAApHATwAAAwkgffqrmzAAAmHEbwAAAvihggguvgAAAtQAYvAAAwihhghwyzAAAsMAAq1AAtijhgAkz0AAArQAAAy20tkmnpokz01A1qAAAAAwt3fffglnyzz1zAAAAAAAA5ZaZYWXforsqjOAAAAAAAUVVTQMLFAAAAAAAAAAAAARQOKFAAAAAAAAAAAAAAAALBAAAAAAAAAAADJCCLNQWdinsAFAGEDHLRbfkotAGA/4HIMRakAAAAAOONNOPSWAAAAAA/FECHEEJCZglA/AFECEEEJCalxA/AHFEFFFKFAAAAAb//JKKKMAAAA",
+ uno_t3="AAAAAAAAAAAAAAAAAAAAAZAAAAAAAAAAAAAAAAAAAPvAAAythdefoh0AAAZAAQvAAAwtfeooogzAAApHATwAAAwkgffqrmzAAAmHEbwAAAvihggguvgAAAtQAYvAAAwihhghwyzAAAsMAAq1AAtijhgAkz0AAArQAAAy20tkmnpokz01A1qAAAAAwt3fffglnyzz1zAAAAAAAA5ZaZYWXforsqjOAAAAAAAUVVTQMLFAAAAAAAAAAAAARQOKFAAAAAAAAAAAAAAAALBAAAAAAAAAAADJCCLNQWdinsAFAGEDHLRbfkotAGA/3HIMRakAAAAAOONNOPSWAAAAAA/FECHEEJCZglA/AFECEEEJCalxA/AHFEFFFKFAAAAAb//JKKKMAAAA",
 }
 ]]></ProtectedString>
         </Properties>
@@ -26698,6 +26717,14 @@ police_t3={grid={x={-3.680,0.000,3.680},y={0.000,2.813,5.626},z={-8.890,-5.840,-
  falke_t3={grid={x={-3.791,-0.022,3.746},y={0.000,2.319,4.638},z={-7.965,-5.229,-2.493,0.243,2.979,5.715,8.451}},doors={L={x=-3.418,z=-3.175,z1=1.715,y0=0.663,y1=4.269},R={x=3.391,z=-3.175,z1=1.715,y0=0.663,y1=4.269}},exhaust={{-1.263,1.009,8.1},{1.263,1.009,8.1}},dims={front=-7.9,rear=8.4,width=7.46,height=4.59,axle=4.742,rad=1.205,track=3.006},lamps={h={2.65,2.16,-6.99},t={2.26,2.62,8.06}},steer={c={-1.34,2.5129,-0.6433},n={0,0.3907,0.9205},r=0.65}},
  titan_v3={grid={x={-3.451,-1.723,0.005,1.733,3.462},y={0.000,3.522,7.043,10.565},z={-8.833,-7.133,-5.433,-3.733,-2.033,-0.333,1.367,3.067,4.767,6.467,8.167,9.867}},doors={L={x=-3.241,z=-3.05,z1=0.45,y0=4.95,y1=9.774},R={x=3.249,z=-3.05,z1=0.45,y0=4.95,y1=9.774}},exhaust={},dims={front=-8.78,rear=9.82,width=10.3,height=10.51,axle=5.478,rad=2.791,track=3.675},lamps={h={2.27,6.51,-8.03},t={2.87,6.89,9.32}},steer={c={-1.24,7.5486,-2.7552},n={0,0.4695,0.8829},r=0.73}},
  titan_t3={grid={x={-3.452,0.006,3.463},y={0.000,5.293,10.586},z={-8.823,-5.708,-2.594,0.521,3.636,6.750,9.865}},doors={L={x=-3.234,z=-3.05,z1=0.45,y0=4.95,y1=9.774},R={x=3.241,z=-3.05,z1=0.45,y0=4.95,y1=9.774}},exhaust={},dims={front=-8.78,rear=9.82,width=10.3,height=10.51,axle=5.478,rad=2.791,track=3.675},lamps={h={2.27,6.51,-8.03},t={2.86,6.92,9.32}},steer={c={-1.24,7.5486,-2.7552},n={0,0.4695,0.8829},r=0.73}},
+ roadster_v3={grid={x={-3.934,-1.968,-0.003,1.963,3.928},y={0.000,1.507,3.014,4.521},z={-8.479,-6.979,-5.479,-3.979,-2.479,-0.979,0.521,2.021,3.521,5.021,6.521,8.021}},doors={L={x=-3.442,z=-3.631,z1=1.289,y0=0.677,y1=4.157},R={x=3.442,z=-3.631,z1=1.289,y0=0.677,y1=4.157}},exhaust={},dims={front=-8.43,rear=7.97,width=7.76,height=4.47,axle=5.231,rad=1.231,track=3.087},lamps={h={2.56,1.86,-7.48},t={2.46,2.92,7.43}},steer={c={-1.42,2.4891,-1.8975},n={0,0.342,0.9397},r=0.64}},
+ roadster_t3={grid={x={-3.934,-0.003,3.928},y={0.000,2.260,4.521},z={-8.479,-5.728,-2.978,-0.228,2.523,5.273,8.023}},doors={L={x=-3.442,z=-3.631,z1=1.289,y0=0.677,y1=4.157},R={x=3.442,z=-3.631,z1=1.289,y0=0.677,y1=4.157}},exhaust={},dims={front=-8.43,rear=7.97,width=7.76,height=4.47,axle=5.231,rad=1.231,track=3.087},lamps={h={2.53,1.87,-7.48},t={2.45,2.91,7.48}},steer={c={-1.42,2.4891,-1.8975},n={0,0.342,0.9397},r=0.64}},
+ nevara_v3={grid={x={-3.923,-1.920,0.083,2.086,4.089},y={0.000,1.505,3.010,4.516},z={-9.009,-7.464,-5.918,-4.373,-2.827,-1.282,0.264,1.809,3.354,4.900,6.445,7.991}},doors={L={x=-3.851,z=-3.333,z1=1.737,y0=0.713,y1=4.157},R={x=3.818,z=-3.333,z1=1.737,y0=0.713,y1=4.157}},exhaust={},dims={front=-8.96,rear=7.94,width=7.91,height=4.47,axle=5.019,rad=1.297,track=3.232},lamps={h={2.82,2.28,-7.83},t={2.38,2.57,7.58}},steer={c={-1.42,2.429,-2.3487},n={0,0.342,0.9397},r=0.64}},
+ nevara_t3={grid={x={-3.923,0.083,4.089},y={0.000,2.258,4.516},z={-9.009,-6.176,-3.343,-0.509,2.324,5.157,7.991}},doors={L={x=-3.851,z=-3.333,z1=1.737,y0=0.713,y1=4.157},R={x=3.818,z=-3.333,z1=1.737,y0=0.713,y1=4.157}},exhaust={},dims={front=-8.96,rear=7.94,width=7.91,height=4.47,axle=5.019,rad=1.297,track=3.232},lamps={h={2.82,2.28,-7.83},t={2.42,2.59,7.58}},steer={c={-1.42,2.429,-2.3487},n={0,0.342,0.9397},r=0.64}},
+ rivolto_v3={grid={x={-4.039,-2.020,0.000,2.020,4.039},y={0.000,1.456,2.911,4.367},z={-9.205,-7.623,-6.041,-4.459,-2.877,-1.296,0.286,1.868,3.450,5.032,6.613,8.195}},doors={L={x=-3.911,z=-3.392,z1=1.798,y0=0.711,y1=4.018},R={x=3.911,z=-3.392,z1=1.798,y0=0.711,y1=4.018}},exhaust={{-1.341,1.26,7.85},{1.341,1.26,7.85}},dims={front=-9.15,rear=8.15,width=7.98,height=4.32,axle=5.073,rad=1.293,track=3.193},lamps={h={3.15,1.81,-8.00},t={2.59,2.41,7.39}},steer={c={-1.36,2.4745,-2.735},n={0,0.2924,0.9563},r=0.6}},
+ rivolto_t3={grid={x={-4.042,0.000,4.042},y={0.000,2.183,4.367},z={-9.205,-6.304,-3.404,-0.504,2.396,5.297,8.197}},doors={L={x=-3.901,z=-3.392,z1=1.798,y0=0.711,y1=4.018},R={x=3.901,z=-3.392,z1=1.798,y0=0.711,y1=4.018}},exhaust={{-1.341,1.227,7.85},{1.341,1.227,7.85}},dims={front=-9.15,rear=8.15,width=7.98,height=4.32,axle=5.073,rad=1.293,track=3.193},lamps={h={3.10,1.86,-8.00},t={2.46,1.86,7.80}},steer={c={-1.36,2.4745,-2.735},n={0,0.2924,0.9563},r=0.6}},
+ uno_v3={grid={x={-4.139,-2.075,-0.010,2.055,4.119},y={0.000,1.406,2.811,4.217},z={-8.778,-7.269,-5.759,-4.250,-2.741,-1.232,0.277,1.786,3.295,4.804,6.313,7.822}},doors={L={x=-4.089,z=-3.303,z1=1.647,y0=0.688,y1=3.878},R={x=4.069,z=-3.303,z1=1.647,y0=0.688,y1=3.878}},exhaust={{-1.245,0.751,7.247},{1.245,0.751,7.247}},dims={front=-8.73,rear=7.77,width=8.16,height=4.17,axle=4.929,rad=1.251,track=2.965},lamps={h={2.59,1.99,-7.86},t={2.96,2.63,7.24}},steer={c={-1.42,2.1697,-3.5242},n={0,0.2924,0.9563},r=0.6}},
+ uno_t3={grid={x={-4.141,-0.010,4.121},y={0.000,2.109,4.217},z={-8.778,-6.011,-3.244,-0.478,2.289,5.056,7.822}},doors={L={x=-4.091,z=-3.303,z1=1.647,y0=0.688,y1=3.878},R={x=4.071,z=-3.303,z1=1.647,y0=0.688,y1=3.878}},exhaust={{-1.245,0.749,7.251},{1.245,0.749,7.251}},dims={front=-8.73,rear=7.77,width=8.16,height=4.17,axle=4.929,rad=1.251,track=2.965},lamps={h={2.61,2.00,-7.86},t={2.95,2.63,7.24}},steer={c={-1.42,2.1697,-3.5242},n={0,0.2924,0.9563},r=0.6}},
 }
 ]]></ProtectedString>
         </Properties>
@@ -29622,7 +29649,7 @@ return Season
 local Garage={MOST=16}
 local V,C=Vector3.new,CFrame.new
 local floor,min,max,clamp,abs,ceil=math.floor,math.min,math.max,math.clamp,math.abs,math.ceil
-local CLASS={{"all","ВСЕ"},{2,"СУПЕРКАРЫ"},{1,"ГОРОД"},{3,"ЛЮКС"},{4,"СТАРЫЕ"},{"own","ОСОБЫЕ"}}
+local CLASS={{"all","ВСЕ"},{5,"ГИПЕР"},{2,"СУПЕРКАРЫ"},{1,"ГОРОД"},{3,"ЛЮКС"},{4,"СТАРЫЕ"},{"own","ОСОБЫЕ"}}
 -- who stands where. saved: {["1"]=id}, n: places, list: indices of own cars, the dearest first. Every car has at most one place
 function Garage.arrange(saved,n,list,Motors)
     local at,q,used={},{},{} for _,i in ipairs(list) do at[Motors[i].id]=i end
@@ -31397,6 +31424,10 @@ Tags.SEARCH=1.2 -- without plates the police look so much longer
 Tags.KEEP=.4 -- what of its price a plate adds to the worth of the car
 Tags.SPOT={
  falke={r={2.22,8.40,-2,1.90,0.44},f={1.18,-7.88,-4,1.90,0.44}},
+ nevara={r={1.78,7.74,-12,1.90,0.44},f={1.26,-8.79,11,1.90,0.44}},
+ rivolto={r={2.02,7.81,-9,1.90,0.44},f={0.94,-8.86,14,1.90,0.44}},
+ roadster={r={2.28,7.85,-5,1.90,0.44},f={1.14,-8.36,13,1.90,0.44}},
+ uno={r={1.50,7.60,5,1.90,0.44},f={0.86,-8.36,-2,1.90,0.44}},
  impera={r={2.58,10.40,4,1.90,0.44},f={1.50,-8.50,0,1.90,0.44}},
  pico={r={2.18,5.80,-2,1.90,0.44},f={1.02,-5.93,0,1.90,0.44}},
  spirit={r={2.54,7.54,-1,1.90,0.44},f={1.22,-7.36,0,1.90,0.44}},
@@ -31862,6 +31893,10 @@ Bodykit.SPOT={
  e46={s={{1,1,2.85,1.76,-.86,-.009,.004,4.17,1.85},{1,0,2.854,1.84,2.42,-.017,-.021,1.66,2.01},{2,1,2.412,3.11,-.45,-.479,.019,3.32,.4},{3,0,2.293,3.38,2.99,-.533,-.024,2.74,.93}},t={2.721,0,-4.82,.174,.002,3.61,2.83},f={.87,7.25,2.05,7.25,6.22}},
  evo30={s={{1,1,2.894,1.89,-.85,.043,-.006,4.26,2.08},{1,0,2.936,1.91,2.46,.04,.123,1.64,2.12},{2,1,2.709,3.41,-.44,-.293,0,3.41,.52},{3,0,2.356,3.79,3.7,-.327,.007,3.1,1.26}},t={3.133,0,-4.78,.116,.005,3.64,2.86},r={5.497,0,4,-1.36,0,3.26,1.12},f={.98,7.13,2.31,7.13,6.28}},
  falke={s={{1,1,3.431,1.96,-.72,-.012,.015,4.47,2.12},{1,0,3.453,1.98,2.57,.018,.02,1.4,2.16},{3,0,2.774,3.57,3.43,-.641,-.078,3.1,.63}},t={3.028,0,-4.2,.073,-.001,4.33,4.44},r={5.077,0,4.04,-2.535,.002,2.59,.96},f={.92,7.91,2.16,7.91,7.46}},
+ nevara={s={{1,1,3.811,1.92,-.79,-.091,.008,4.65,1.94},{1,0,3.734,1.92,2.67,.037,-.012,1.54,1.94},{2,1,3.103,3.29,-.38,-.809,.056,3.8,.35}},t={2.806,0,-6.28,.211,0,4.59,2.97},f={.89,8.96,2.1,8.96,7.91}},
+ rivolto={s={{1,1,3.909,1.89,-.79,.068,-.08,4.77,1.87},{1,0,3.775,1.89,2.73,.019,.051,1.54,1.87},{2,1,3.118,3.26,-.38,-1.014,.076,3.92,.43}},t={2.608,0,-6.7,.307,.002,4.63,2.63},f={.86,9.11,2.03,9.11,7.98}},
+ roadster={s={{1,1,3.277,1.86,-1.16,.01,.003,4.5,1.89},{1,0,3.538,2.04,2.59,.021,.035,2.28,2.25},{2,1,2.759,3.2,-.76,-.486,-.01,3.65,.33},{3,0,2.481,3.47,2.36,-.827,-.049,.82,.85}},t={2.746,0,-5.59,.145,0,4.5,3.2},r={4.402,0,3.9,-4.986,.002,2.79,.6},f={.89,8.41,2.1,8.41,7.76},w={3.08,7.6}},
+ uno={s={{1,1,3.264,1.82,-.82,.169,-.008,4.53,1.79},{2,1,2.814,3.11,-.41,-.752,-.053,3.68,.35}},t={2.412,0,-6.63,.369,0,4.73,2.13},f={.83,8.73,1.96,8.73,8.16}},
  flugel={s={{1,1,3.024,1.88,-.31,-.033,-.011,4.41,1.94},{2,1,2.186,3.23,.1,-.393,.013,3.56,.32},{3,0,2.037,3.4,3.82,-.287,-.11,3.1,.65}},t={3.058,0,-3.35,.086,.001,3.69,4.48},r={4.999,0,3.62,-1.723,.005,2.86,.76},f={.89,7.08,2.1,7.08,6.36},w={2.67,7.91}},
  funfer={s={{1,1,3.157,2.02,-1.42,.038,.011,3.74,2.27},{1,0,3.168,2.06,2.21,.055,-.001,2.79,2.35},{2,1,2.911,3.57,-1.02,-.29,.011,2.9,.41},{3,0,2.566,4.05,2.4,-.403,.012,3.1,1.35}},t={3.182,0,-5.1,.142,.003,3.91,3.3},r={5.744,0,4.32,-2.141,.009,3.56,.96},f={1.03,7.89,2.41,7.89,6.75},w={3.64,8.61}},
  gclass={s={{1,1,3.378,2.67,-.94,.035,.001,3.68,3.24},{1,0,3.382,2.67,2.19,.03,0,1.85,3.24},{2,1,2.952,4.83,-.53,-.132,.004,2.83,.63},{3,0,2.868,5.25,2.92,-.134,.03,3.1,1.45}},t={4.284,0,-4.91,.086,.001,4.4,3.81},r={7.104,0,5.74,-.186,0,3.06,.92},f={1.36,7.9,3.19,7.9,7.59},w={6.76,6.97}},
@@ -34644,6 +34679,22 @@ do
         table.insert(M,like(q[2],e))
     end
 end
+-- R161: four for the hall MERIDIAN (class 5); the dearest of the older ones moved there. electric: no gears, no exhaust
+do
+    local list={
+        {"rivolto",4,"LAMBERTI","RIVOLTO 1015","6.5 V12 ГИБРИД   /   AWD   /   8 DCT   /   1015 Л.С.",4,690000,5,1770,350,81,1.25,.94,9500,1.08,{64,106,152,200,248,296,328,350},1.293,3.193,5.073,.3,3.25,-.99,5,0xE8781C},
+        {"roadster",4,"TESSLER","ROADSTER","1360 Л.С. ЭЛЕКТРО   /   AWD   /   0-100 ЗА 1,9 С",5,780000,5,1980,402,90,1.24,.93,11000,1.2,{168,402},1.231,3.087,5.231,.35,3.3,-.15,10,0xC8202A,{electric=true}},
+        {"uno",4,"MACLAURIN","W-ONE","4.0 V8 ГИБРИД   /   RWD   /   8 DCT   /   1275 Л.С.",14,1250000,5,1400,360,86,1.36,.95,9200,1.02,{66,110,158,206,254,300,334,360},1.251,2.965,4.929,.3,3.0,-1.77,5,0x7A4AC8},
+        {"nevara",4,"RIMARK","NEVARA R","2107 Л.С. ЭЛЕКТРО   /   4 МОТОРА   /   AWD",6,1650000,5,2150,430,91,1.31,.92,12000,1.1,{180,430},1.297,3.232,5.019,.35,3.25,-.6,10,0xB08A4E,{electric=true}},
+    }
+    for _,q in ipairs(list) do
+        local e={name=string.upper(q[1]),title=q[3],series=q[4],kind=q[5],color=q[6],asset=q[1],id=q[1],price=q[7],class=q[8],mass=q[9],top=q[10],accel=q[11],grip=q[12],slide=q[13],red=q[14],tone=q[15],gears=q[16],
+            rad=q[17],track=q[18],axle=q[19],rim=1,belly=q[20],eye=q[21],seat=q[22],spokes=q[23],accent=q[24]}
+        for k,v in pairs(q[25] or {}) do e[k]=v end
+        table.insert(M,like(q[2],e))
+    end
+    for _,m in ipairs(M) do if m.id=="agerra" or m.id=="r64_vxr" then m.class=5 elseif m.id=="kyber" then m.electric=true end end
+end
 -- R63: source-only imports must never be sold or presented using the procedural fallback.
 -- Same readiness rule on the server and client; does not change hidden/owned or persisted car IDs.
 -- Modern Content properties are readable at runtime; legacy Map strings are Plugin Security.
@@ -34932,6 +34983,8 @@ R.dealers={
     {id="house",lot=20,name="ALDERMONT HOUSE",tag="ЛЮКС И БОЛЬШИЕ ВНЕДОРОЖНИКИ",desc="Автосалон: люкс и большие внедорожники. Вход пешком",class=3,tier=3},
     -- R88: an open yard with old cheap cars, the nearest one to the first flat (module Yard)
     {id="yard",lot=67,name="UNCLE MO",tag="ДЁШЕВО И НА ХОДУ",desc="Площадка старых машин: от $9,000. Вход пешком",class=4,tier=4,open=true},
+    -- R161: the hall of the fastest and dearest, THIRD AVENUE at the corner of 34 ST
+    {id="meridian",lot=16,name="MERIDIAN",tag="ГИПЕРКАРЫ И ЭЛЕКТРО",desc="Автосалон гиперкаров: от $690,000. Вход пешком",class=5,tier=5},
 }
 R.bases={[4]="swat",[5]="plates"} -- R104: UNIT 9 (module Swat)
 R.plots={} -- R92: lawns with a house of its own, filled below
@@ -47456,7 +47509,7 @@ local STYLES={0,30,2,33,38,28,31,15,4,34,37,16,29,2,22,11,27,3,32,14,15,21,39,35
 local LIGHT={0,2,12,17,15,22,20,10,25} -- weak phones: fewer different bodies, less memory
 local LIVERY={[26]=0xF4F4F0,[28]=0xEDEDE8}
 local LONG={[26]=1.6,[27]=1.4,[28]=2.6}
-local FANCY={"civic_v3","e46_v3","challenger_v3","porsche911_v3","wraith_v3","gclass_v3","coupe_v3","iron_v3","saba_v3","phoenix_v3","asti_v3","tozzo_v3","kirir_v3","rod_v3","canyon_v3","zhiga_v3","sonder_v3","kaban_v3","maywald_v3","hai_v3","suprema_v3"}
+local FANCY={"civic_v3","e46_v3","challenger_v3","porsche911_v3","wraith_v3","gclass_v3","coupe_v3","iron_v3","saba_v3","phoenix_v3","asti_v3","tozzo_v3","kirir_v3","rod_v3","canyon_v3","zhiga_v3","sonder_v3","kaban_v3","maywald_v3","hai_v3","suprema_v3","roadster_t3"}
 local function model(G,id,paint)
     local taxi=paint==0xFFB520
     if G.trafficModel3 and id~=8 and id~=9 and G.streetLevel()>=2 then
@@ -49891,6 +49944,7 @@ VOICE.puck={"i4",.93,.85,1,0,-1,"hard",.2} VOICE.kasten={"i4",.8,.78,2,1,-4,"har
 VOICE.treff={"i6",.98,.92,1,1,0,"hard",.25} VOICE.funfer={"i6",.93,.94,2,1,0,"hard",.3} VOICE.sek={"us8",.92,.88,3,0,-4,"deep",.15} VOICE.evo30={"i4",1.02,1,0,2,2,"hard",.6}
 -- R101
 VOICE.spirit={"i6",1.12,1.02,0,2,3,"hard",1.1,turbo=1} VOICE.impera={"us8",.80,.9,5,-1,-4,"deep",.22} VOICE.wagon71={"i4",.70,.82,2,1,-2,"hard",.10} VOICE.pico={"i4",1.02,.8,0,2,1,"hard",.22} VOICE.falke={"race8",.84,1.08,3,1,0,"deep",.9,turbo=.5} VOICE.titan={"us8",.74,1.2,6,-1,-5,"deep",.8} -- R150
+VOICE.roadster={"ev",1.12,.55,0,0,1,"hard",0} VOICE.nevara={"ev",.90,.62,2,0,0,"hard",0} VOICE.rivolto={"v12",1.08,1.12,1,1,3,"hard",1} VOICE.uno={"race8",1.05,1.08,1,1,2,"deep",.9,turbo=.9} -- R161
 VOICE.haul85={"i4",.78,.86,3,1,-3,"hard",.12} VOICE.carib={"us8",.84,.86,4,-1,-4,"deep",.18} VOICE.skyr={"i6",1.02,1.04,1,1,1,"hard",.95,turbo=1} VOICE.flugel={"i6",.86,.92,2,2,-1,"hard",.35}
 VOICE.bars={"de8",.76,1,4,-1,-6,"deep",.08,turbo=.6} VOICE.kyber={"ev",.82,.55,2,0,0,"hard",0} VOICE.agerra={"race8",.96,1.12,2,1,2,"deep",1,turbo=.7}
 VOICE.street_swat={"de8",.72,1,4,-1,-6,"deep",.1,turbo=.6} VOICE.street_bastion=VOICE.street_swat VOICE.street_btr={"de8",.6,1.1,5,-1,-8,"deep",.05,turbo=.8} -- R89
@@ -50744,7 +50798,7 @@ function UI.create(G,player,input,R,palette,action)
             "Модели взяты из открытых источников по лицензиям Creative Commons Attribution 4.0 (CC BY 4.0) и CC0 и переделаны для игры: упрощены, разрезаны на детали, знаки марок сняты, добавлены свои названия и номера. Авторы моделей не связаны с игрой и не одобряли её.",
             "",
             "МАШИНЫ",
-            "tiedtke  •  movartD  •  BlackSnow02  •  chiwei2333  •  ehabjundi5  •  armoredwave  •  haoliu95  •  Max-7215  •  evan.hiltz  •  Fishboe  •  mmcworks  •  TimBorozdin  •  DanielZhabotinsky  •  tiunov.se  •  kaleemullah550  •  fiendishfarlander76  •  kurojishi  •  ollitei  •  SeedOfLilith  •  maxhordin  •  yudhamfr  •  kirikom9000  •  ZapupaNekra  •  lbrtwlk  •  jkazulyblanco  •  vicent091036  •  zhe_kan  •  SDC PERFORMANCE  •  pranav27  •  MAX HORDIN  •  jkazulyblanco  •  vicent091036  •  teofels  •  robinmikart  •  San.Dro  •  ngon_3d  •  myedsu  •  turbopurr  •  Ivan_Mudriakov  •  tamminen  •  SLBofficial  •  mitya-petrov  •  efforya  •  aeroux  •  kuwalol93  •  MirzaArrafiERV_45  •  Lopo3D  •  GRIP420  •  irs1182  •  Crimexix  •  Lexyc16  •  haraldina  •  Lambo_SC04  •  RongstadJ  •  Number1FanGuy98  •  Batuhan13  •  ivan-wsk  •  carvalhoyan  •  aleksandr.yatsenco",
+            "tiedtke  •  movartD  •  BlackSnow02  •  chiwei2333  •  ehabjundi5  •  armoredwave  •  haoliu95  •  Max-7215  •  evan.hiltz  •  Fishboe  •  mmcworks  •  TimBorozdin  •  DanielZhabotinsky  •  tiunov.se  •  kaleemullah550  •  fiendishfarlander76  •  kurojishi  •  ollitei  •  SeedOfLilith  •  maxhordin  •  yudhamfr  •  kirikom9000  •  ZapupaNekra  •  lbrtwlk  •  jkazulyblanco  •  vicent091036  •  zhe_kan  •  SDC PERFORMANCE  •  pranav27  •  MAX HORDIN  •  jkazulyblanco  •  vicent091036  •  teofels  •  robinmikart  •  San.Dro  •  ngon_3d  •  myedsu  •  turbopurr  •  Ivan_Mudriakov  •  tamminen  •  SLBofficial  •  mitya-petrov  •  efforya  •  aeroux  •  kuwalol93  •  MirzaArrafiERV_45  •  Lopo3D  •  GRIP420  •  irs1182  •  Crimexix  •  Lexyc16  •  haraldina  •  Lambo_SC04  •  demuriagt  •  3dblender_1  •  ALIEEEN  •  huzaifainnovator  •  RongstadJ  •  Number1FanGuy98  •  Batuhan13  •  ivan-wsk  •  carvalhoyan  •  aleksandr.yatsenco",
             "",
             "МЕБЕЛЬ И ИНТЕРЬЕРЫ",
             "fertator99  •  artem.velet  •  dylanheyes  •  5th-Dimension  •  undereality  •  klava88  •  snowvy  •  farhad.Guli  •  3dhdscan  •  Nathanson  •  AllQuad  •  CGlads  •  sundowndesign  •  boglarka4  •  choppar  •  AndreiVNK  •  artsandmaterials  •  eireni",
@@ -52486,6 +52540,11 @@ local CAR_ASSETS={ -- loaded in this order: player cars first, then the light tr
     {"pico_v3",90708601603999},{"pico_t3",130514407735341},
     {"falke_v3",81154922094320},{"falke_t3",87863262006906},
     {"titan_v3",132240614646224},{"titan_t3",80386696130697},
+    -- R161: whole and light bodies
+    {"roadster_v3",136105979187281},{"roadster_t3",106212122178185},
+    {"nevara_v3",119975444122195},{"nevara_t3",82929085843887},
+    {"rivolto_v3",126683472960493},{"rivolto_t3",133652058212789},
+    {"uno_v3",110197722617065},{"uno_t3",80070864684347},
     -- baton and chain saw (tools/gunprep.py); the weapons of R59 are in Guns.ASSETS
     {"gun_baton",88602805043043},{"gun_chainsaw",82978143598373}}
 -- R55: interiors for the cockpit camera (tools_cabin/cabgen.py), one model per car; 0 = not uploaded yet
@@ -52501,6 +52560,7 @@ local CABIN_ASSETS={
     {"cab_bolide",87163132401822},
     {"cab_agerra",136622841972391},{"cab_skyr",84204265517756},{"cab_flugel",118458312282103},{"cab_haul85",92099041213071},{"cab_bars",102219065268248},{"cab_kyber",75023811379189},{"cab_carib",85791889741027},
     {"cab_spirit",139408413302781},{"cab_impera",92125032205973},{"cab_wagon71",136352493295208},{"cab_pico",71227455333061},{"cab_falke",96241525713624},{"cab_titan",127639260627432},
+    {"cab_roadster",70450813436196},{"cab_nevara",72910272367838},{"cab_rivolto",81733772417746},{"cab_uno",126885097339411},
     {"cab_zhiga",125367391851866},
 }
 for i,a in ipairs(require(store:WaitForChild("Rooms")).ASSETS) do table.insert(CABIN_ASSETS,i,a) end -- R86: rooms with painted light
@@ -55994,7 +56054,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-18) versionTag.TextSize=9 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R160" versionTag.Parent=hud
+versionTag.Text="NYD R161" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -57528,6 +57588,9 @@ print("[NYD] Ready",#R.edges,"road segments",#Motors,"cars")
       </Item>
     </Item>
   </Item>
+
+
+
 
 
 

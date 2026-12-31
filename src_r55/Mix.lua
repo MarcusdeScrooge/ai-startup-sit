@@ -43,6 +43,7 @@ VOICE.puck={"i4",.93,.85,1,0,-1,"hard",.2} VOICE.kasten={"i4",.8,.78,2,1,-4,"har
 VOICE.treff={"i6",.98,.92,1,1,0,"hard",.25} VOICE.funfer={"i6",.93,.94,2,1,0,"hard",.3} VOICE.sek={"us8",.92,.88,3,0,-4,"deep",.15} VOICE.evo30={"i4",1.02,1,0,2,2,"hard",.6}
 -- R101
 VOICE.spirit={"i6",1.12,1.02,0,2,3,"hard",1.1,turbo=1} VOICE.impera={"us8",.80,.9,5,-1,-4,"deep",.22} VOICE.wagon71={"i4",.70,.82,2,1,-2,"hard",.10} VOICE.pico={"i4",1.02,.8,0,2,1,"hard",.22} VOICE.falke={"race8",.84,1.08,3,1,0,"deep",.9,turbo=.5} VOICE.titan={"us8",.74,1.2,6,-1,-5,"deep",.8} -- R150
+VOICE.roadster={"ev",1.12,.55,0,0,1,"hard",0} VOICE.nevara={"ev",.90,.62,2,0,0,"hard",0} VOICE.rivolto={"v12",1.08,1.12,1,1,3,"hard",1} VOICE.uno={"race8",1.05,1.08,1,1,2,"deep",.9,turbo=.9} -- R161
 VOICE.haul85={"i4",.78,.86,3,1,-3,"hard",.12} VOICE.carib={"us8",.84,.86,4,-1,-4,"deep",.18} VOICE.skyr={"i6",1.02,1.04,1,1,1,"hard",.95,turbo=1} VOICE.flugel={"i6",.86,.92,2,2,-1,"hard",.35}
 VOICE.bars={"de8",.76,1,4,-1,-6,"deep",.08,turbo=.6} VOICE.kyber={"ev",.82,.55,2,0,0,"hard",0} VOICE.agerra={"race8",.96,1.12,2,1,2,"deep",1,turbo=.7}
 VOICE.street_swat={"de8",.72,1,4,-1,-6,"deep",.1,turbo=.6} VOICE.street_bastion=VOICE.street_swat VOICE.street_btr={"de8",.6,1.1,5,-1,-8,"deep",.05,turbo=.8} -- R89

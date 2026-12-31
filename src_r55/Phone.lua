@@ -258,6 +258,9 @@ function Phone.client(c)
     local function show(id) return function() K.close() local L=G.life local s=L and L.byId and L.byId[id] local who=id=="plates" and G.plates or id=="list" and G.port or id=="scrap" and G.scrap or id=="spray" and G.spray or id=="museum" and G.museum if who then local out={} who.pins(out) local q=out[1] s=q and {kind="story",icon="◆",name=q.name or "НОМЕРА",p=Vector3.new(q.x,0,q.z)} end if s then L.go(s,true) tell({kind="feed",title=s.name,text="отмечено на карте"}) end end end
     local function people(key) return function() page="people" sub.people=key draw() end end
     local NEWS={
+        {"АВТОСАЛОН MERIDIAN","Новый зал гиперкаров на углу THIRD AVENUE и 34 ST. Внутри шесть машин от $690,000.",0x38C8FF,"НА КАРТУ",show("dealer_meridian")},
+        {"TESSLER ROADSTER","1360 сил на электричестве: до сотни быстрее всех машин города, которые продаются за доллары. $780,000.",0xFF5A5A},
+        {"ЕЩЁ ТРИ НОВИНКИ","LAMBERTI RIVOLTO с V12, MACLAURIN W-ONE с самым цепким шасси и RIMARK NEVARA R: 430 км/ч без капли бензина.",0xFFC24A},
         {"ГОРОД СРОССЯ С ОСТРОВОМ","Голого бетона по краям больше нет. Вокруг города газоны, деревья и живые изгороди, а за ними сразу начинаются жилые улицы.",0x9BE36C},
         {"INWOOD И CRESCENT STREET","Две новые улицы с домами по обе стороны: одна тянется вдоль всего запада города, другая вдоль востока.",0xFFC24A},
         {"ЗИМА ПО ВСЕМУ ОСТРОВУ","Снег теперь лежит везде, а не только в центре. Берег на юге скруглён.",0x9AD0FF},

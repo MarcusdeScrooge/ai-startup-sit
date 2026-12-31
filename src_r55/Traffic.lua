@@ -32,7 +32,7 @@ local STYLES={0,30,2,33,38,28,31,15,4,34,37,16,29,2,22,11,27,3,32,14,15,21,39,35
 local LIGHT={0,2,12,17,15,22,20,10,25} -- weak phones: fewer different bodies, less memory
 local LIVERY={[26]=0xF4F4F0,[28]=0xEDEDE8}
 local LONG={[26]=1.6,[27]=1.4,[28]=2.6}
-local FANCY={"civic_v3","e46_v3","challenger_v3","porsche911_v3","wraith_v3","gclass_v3","coupe_v3","iron_v3","saba_v3","phoenix_v3","asti_v3","tozzo_v3","kirir_v3","rod_v3","canyon_v3","zhiga_v3","sonder_v3","kaban_v3","maywald_v3","hai_v3","suprema_v3"}
+local FANCY={"civic_v3","e46_v3","challenger_v3","porsche911_v3","wraith_v3","gclass_v3","coupe_v3","iron_v3","saba_v3","phoenix_v3","asti_v3","tozzo_v3","kirir_v3","rod_v3","canyon_v3","zhiga_v3","sonder_v3","kaban_v3","maywald_v3","hai_v3","suprema_v3","roadster_t3"}
 local function model(G,id,paint)
     local taxi=paint==0xFFB520
     if G.trafficModel3 and id~=8 and id~=9 and G.streetLevel()>=2 then

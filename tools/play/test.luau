@@ -7752,6 +7752,29 @@ do
     for _,id in ipairs(ids) do local o=Instance.new("Model") o:SetAttribute("Kit",id.."_t3") local i=G.kindOf(o,1) assert(Motors[i].id==id,"stolen "..id.." is "..tostring(Motors[i].id)) o:Destroy() end
     player:SetAttribute("OnFoot",false) frames(4) report("CARS88 PASS")
   end)
+  guard("cars161",function() -- R161: MERIDIAN on Third Avenue, four dear cars: bodies, cabins, kits, plates, speed; buying one there
+    local V=Vector3.new local D_=module("Dynamics") local flat_={near=function() return nil end} local E_,Sh,W,B,T_=module("Estate"),module("Showroom"),module("Works"),module("Bodykit"),module("Tags") local want={roadster="meridian",nevara="meridian",rivolto="meridian",uno="meridian",agerra="meridian",r64_vxr="meridian"} local at={}
+    for i,m in ipairs(Motors) do if want[m.id] then at[m.id]=i end end
+    for _,d in ipairs(R.dealers) do local stock=E_.stock(Motors,d.class) report("CARS161 hall",d.id,#stock) assert(#stock<=Sh.MOST and #stock>0,"hall "..d.id) for _,i in ipairs(stock) do local id=Motors[i].id if want[id] then assert(want[id]==d.id,id) want[id]=true end end end
+    for id,q in pairs(want) do assert(q==true,"not for sale: "..id) end local new={"roadster","nevara","rivolto","uno"}
+    local t0=os.clock() local function ready() for _,id in ipairs(new) do if not (G.kit3(id.."_v3") and G.kit3(id.."_t3")) then return false end end return true end while not ready() and os.clock()-t0<90 do wait_(.5) end
+    local shelf=REAL:GetService("ReplicatedStorage"):WaitForChild("NYDAssets") t0=os.clock() for _,id in ipairs(new) do repeat wait_(.3) until shelf:FindFirstChild("cab_"..id) or os.clock()-t0>90 assert(shelf:FindFirstChild("cab_"..id),"no cabin file "..id) end
+    for _,id in ipairs(new) do local i=at[id] local m=Motors[i] m.hidden=false
+      local a,b=G.kit3(id.."_v3"),G.kit3(id.."_t3") assert(a and b,"no body "..id) local o=G.trafficModel3(id.."_t3",0x1265E0) assert(o,"no street car "..id) local n,glass=0,0 for _,p in ipairs(o:GetDescendants()) do if p:IsA("BasePart") then n+=1 if p:GetAttribute("Glass") then glass+=1 end end end o:Destroy()
+      local ext=G.V3[id.."_v3"].dims assert(math.abs(ext.rad-m.rad)<.02 and math.abs(ext.axle-m.axle)<.02 and math.abs(ext.track-m.track)<.05,"measures of "..id)
+      index=i cameraMode=1 spawn() place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi}) v.speed=0 flow.protect=flow.time+60 frames(6) assert(rig.kit and rig.kit.v3,"no kit under the player "..id)
+      local lo=1e9 for _,w in ipairs(rig.wheels) do for _,p in ipairs(w.model:GetDescendants()) do if p:IsA("BasePart") and p.Transparency<1 then lo=math.min(lo,(p.CFrame*CFrame.new()).Position.Y-math.max(p.Size.Y,p.Size.Z)/2) end end end
+      report("CARS161",m.title,m.series,"$"..m.price,"street parts",n,"glass",glass,string.format("tyres at %.2f, %.1f x %.1f x %.1f",lo,ext.width,ext.height,ext.rear-ext.front)) assert(glass>=1) assert(math.abs(lo)<.35,"wheels not on the road "..id)
+      for _,slot in ipairs({"rims","upholstery","engine","glass","armour"}) do assert(W.fits(m,slot),id.." has no "..slot) end assert(W.fits(m,"exhaust")==(not m.electric),"exhaust of "..id) assert(T_.SPOT[id] and T_.SPOT[id].r,"no place for plates "..id)
+      for _,cm in ipairs({3,1}) do cameraMode=cm setMode() frames(4) if cm==3 then assert(rig.cabin and rig.cabin.inside,"no cabin "..id) end end
+      -- how it pulls away
+      do local q=D_.start({x=0,y=0,z=0,yaw=0}) local hundred,top=nil,0 for k=1,120*40 do D_.step(flat_,m,q,1,0,false,1/120) local kmh=math.abs(q.speed) top=math.max(top,kmh) if kmh>=100 and not hundred then hundred=k/120 end end report("CARS161 speed",id,string.format("0-100 in %.1f s, after 40 s %d",hundred or -1,top)) assert(hundred and top>m.top*.9,"slow "..id) end
+    end
+    local d for _,q in ipairs(R.dealers) do if q.id=="meridian" then d=q end end player:SetAttribute("OnFoot",true) onFoot((E_.frame(R,d)*CFrame.new(0,3,-60)).Position) live_(1) t0=os.clock() while not (workspace:FindFirstChild("NYDHall_meridian") and (workspace.NYDHall_meridian:GetAttribute("Parts") or 0)>0) and os.clock()-t0<60 do wait_(.5) end local hall=workspace:FindFirstChild("NYDHall_meridian") assert(hall,"no hall") local base=E_.frame(R,d) local cars=0 for _,p in ipairs(hall:GetDescendants()) do if p:GetAttribute("Car") then cars+=1 end end report("CARS161 hall parts",#hall:GetDescendants(),"cars",cars) assert(cars>=6)
+    -- on foot from the avenue through the door to the row
+    player:SetAttribute("OnFoot",true) local door=(base*CFrame.new(0,3,-60)).Position onFoot(door) frames(40) local hit=workspace:Raycast((base*CFrame.new(0,3,-54)).Position,Vector3.new(1,1,1)*((base*CFrame.new(0,3,-10)).Position-(base*CFrame.new(0,3,-54)).Position)) report("CARS161 door",hit and hit.Instance:GetFullName()) assert(not hit,"the door is shut")
+    player:SetAttribute("OnFoot",false) frames(4) report("CARS161 PASS")
+  end)
   guard("cars150",function() -- R150: six cars more: halls, bodies, cabins, tuning; the big truck presses street cars flat and climbs over them; hydraulics that dance together are paid
     local V=Vector3.new local E_,Sh,W,P_=module("Estate"),module("Showroom"),module("Works"),module("Perks") local want={pico="yard",wagon71="yard",spirit="auto",impera="auto",falke="apex"} local at={} local byClass={} 
     for i,m in ipairs(Motors) do if want[m.id] or m.id=="r150_titan" then at[m.asset]=i end end
@@ -7783,7 +7806,7 @@ do
     player:SetAttribute("OnFoot",false) frames(4) report("CARS150 PASS")
   end)
   guard("cars101",function() -- R101: seven cars of seven kinds: in the halls, whole and light bodies, third axle, open top, factory armour, tuning
-    local V=Vector3.new local E_,Sh,W=module("Estate"),module("Showroom"),module("Works") local want={haul85="auto",carib="auto",skyr="auto",agerra="apex",flugel="apex",bars="house",kyber="house"} local at={} local value=module("Life").value
+    local V=Vector3.new local E_,Sh,W=module("Estate"),module("Showroom"),module("Works") local want={haul85="auto",carib="auto",skyr="auto",agerra="meridian",flugel="apex",bars="house",kyber="house"} local at={} local value=module("Life").value
     for i,m in ipairs(Motors) do if want[m.id] then at[m.id]=i end end
     for _,d in ipairs(R.dealers) do local stock=E_.stock(Motors,d.class) report("CARS101 hall",d.id,#stock,"cars, step",string.format("%.1f",Sh.step(#stock))) assert(#stock<=Sh.MOST,"a car has no place in "..d.id) for _,i in ipairs(stock) do if want[Motors[i].id] then assert(want[Motors[i].id]==d.id,Motors[i].id) want[Motors[i].id]=true end end end
     for id,q in pairs(want) do assert(q==true,"not for sale: "..id) end

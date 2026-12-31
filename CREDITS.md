@@ -279,3 +279,9 @@ R150, шесть машин (модели с Sketchfab, CC BY 4.0; знаки, �
 - PICO 67: «Mini Cooper Mk1», ivan-wsk, https://sketchfab.com/3d-models/0b032262d5a34360ae55390eb23b36f7 (колёса свои)
 - FALKE GT: «Mercedes Benz AMG GT», carvalhoyan, https://sketchfab.com/3d-models/661dcab94455463784651a3ebc63cfb9
 - TITAN: кузов «Lightbody Lifted '85», DanielZhabotinsky (см. R101), рама, мосты и амортизаторы «drunk Monster Truck», aleksandr.yatsenco, https://sketchfab.com/3d-models/82b67c22d68343d399439342ab935e0a; шины с грунтозацепами и диски свои
+
+R161, четыре машины (модели с Sketchfab, CC BY 4.0; знаки, надписи и номера убраны, марки вымышленные, окраска по классам деталей, свои салоны и облегчённые тела):
+- ROADSTER: «Lowpoly Car Tesla Roadster Lookalike», demuriagt, https://sketchfab.com/3d-models/d782bb4c305b40d98d657137f7ce0979 (кузов сглажен; зеркала, задние фонари и диски свои)
+- NEVARA R: «Rimac Nevera», 3dblender_1, https://sketchfab.com/3d-models/a56cbbb94174426c8011031ca6ca24ac
+- RIVOLTO 1015: «Free Lamborghini Revuelto», ALIEEEN, https://sketchfab.com/3d-models/cf52245eb68f48daa909c7ad2a8deaa3
+- W-ONE: «McLAREN W1», huzaifainnovator, https://sketchfab.com/3d-models/f8a80c2844cd4a7eaee16a9da6e52b1e

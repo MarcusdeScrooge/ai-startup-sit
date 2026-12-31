@@ -217,6 +217,8 @@ R.dealers={
     {id="house",lot=20,name="ALDERMONT HOUSE",tag="ЛЮКС И БОЛЬШИЕ ВНЕДОРОЖНИКИ",desc="Автосалон: люкс и большие внедорожники. Вход пешком",class=3,tier=3},
     -- R88: an open yard with old cheap cars, the nearest one to the first flat (module Yard)
     {id="yard",lot=67,name="UNCLE MO",tag="ДЁШЕВО И НА ХОДУ",desc="Площадка старых машин: от $9,000. Вход пешком",class=4,tier=4,open=true},
+    -- R161: the hall of the fastest and dearest, THIRD AVENUE at the corner of 34 ST
+    {id="meridian",lot=16,name="MERIDIAN",tag="ГИПЕРКАРЫ И ЭЛЕКТРО",desc="Автосалон гиперкаров: от $690,000. Вход пешком",class=5,tier=5},
 }
 R.bases={[4]="swat",[5]="plates"} -- R104: UNIT 9 (module Swat)
 R.plots={} -- R92: lawns with a house of its own, filled below

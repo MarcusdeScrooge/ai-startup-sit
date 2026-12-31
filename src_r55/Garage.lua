@@ -4,7 +4,7 @@
 local Garage={MOST=16}
 local V,C=Vector3.new,CFrame.new
 local floor,min,max,clamp,abs,ceil=math.floor,math.min,math.max,math.clamp,math.abs,math.ceil
-local CLASS={{"all","ВСЕ"},{2,"СУПЕРКАРЫ"},{1,"ГОРОД"},{3,"ЛЮКС"},{4,"СТАРЫЕ"},{"own","ОСОБЫЕ"}}
+local CLASS={{"all","ВСЕ"},{5,"ГИПЕР"},{2,"СУПЕРКАРЫ"},{1,"ГОРОД"},{3,"ЛЮКС"},{4,"СТАРЫЕ"},{"own","ОСОБЫЕ"}}
 -- who stands where. saved: {["1"]=id}, n: places, list: indices of own cars, the dearest first. Every car has at most one place
 function Garage.arrange(saved,n,list,Motors)
     local at,q,used={},{},{} for _,i in ipairs(list) do at[Motors[i].id]=i end

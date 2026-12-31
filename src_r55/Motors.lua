@@ -241,6 +241,22 @@ do
         table.insert(M,like(q[2],e))
     end
 end
+-- R161: four for the hall MERIDIAN (class 5); the dearest of the older ones moved there. electric: no gears, no exhaust
+do
+    local list={
+        {"rivolto",4,"LAMBERTI","RIVOLTO 1015","6.5 V12 ГИБРИД   /   AWD   /   8 DCT   /   1015 Л.С.",4,690000,5,1770,350,81,1.25,.94,9500,1.08,{64,106,152,200,248,296,328,350},1.293,3.193,5.073,.3,3.25,-.99,5,0xE8781C},
+        {"roadster",4,"TESSLER","ROADSTER","1360 Л.С. ЭЛЕКТРО   /   AWD   /   0-100 ЗА 1,9 С",5,780000,5,1980,402,90,1.24,.93,11000,1.2,{168,402},1.231,3.087,5.231,.35,3.3,-.15,10,0xC8202A,{electric=true}},
+        {"uno",4,"MACLAURIN","W-ONE","4.0 V8 ГИБРИД   /   RWD   /   8 DCT   /   1275 Л.С.",14,1250000,5,1400,360,86,1.36,.95,9200,1.02,{66,110,158,206,254,300,334,360},1.251,2.965,4.929,.3,3.0,-1.77,5,0x7A4AC8},
+        {"nevara",4,"RIMARK","NEVARA R","2107 Л.С. ЭЛЕКТРО   /   4 МОТОРА   /   AWD",6,1650000,5,2150,430,91,1.31,.92,12000,1.1,{180,430},1.297,3.232,5.019,.35,3.25,-.6,10,0xB08A4E,{electric=true}},
+    }
+    for _,q in ipairs(list) do
+        local e={name=string.upper(q[1]),title=q[3],series=q[4],kind=q[5],color=q[6],asset=q[1],id=q[1],price=q[7],class=q[8],mass=q[9],top=q[10],accel=q[11],grip=q[12],slide=q[13],red=q[14],tone=q[15],gears=q[16],
+            rad=q[17],track=q[18],axle=q[19],rim=1,belly=q[20],eye=q[21],seat=q[22],spokes=q[23],accent=q[24]}
+        for k,v in pairs(q[25] or {}) do e[k]=v end
+        table.insert(M,like(q[2],e))
+    end
+    for _,m in ipairs(M) do if m.id=="agerra" or m.id=="r64_vxr" then m.class=5 elseif m.id=="kyber" then m.electric=true end end
+end
 -- R63: source-only imports must never be sold or presented using the procedural fallback.
 -- Same readiness rule on the server and client; does not change hidden/owned or persisted car IDs.
 -- Modern Content properties are readable at runtime; legacy Map strings are Plugin Security.

@@ -865,6 +865,7 @@ local HALLS={
     {floor={0x8D9094,M.Concrete,.04},wall={0x8F4E3A,M.Brick},ceil=0x2C2F33,frame={0x2B2E33,M.Metal},mark=0xFFC02E,light=0xFFF4E2,ground={0x6F7276,M.Concrete},text=0xFFC02E,font=Enum.Font.GothamBlack},
     {floor={0x17191D,M.SmoothPlastic,.2},wall={0x1B1D22,M.Slate},ceil=0x101114,frame={0x0E0F12,M.Metal},mark=0xFF3A2E,light=0xEAF2FF,ground={0x3A3D42,M.Slate},text=0xFFFFFF,font=Enum.Font.Michroma},
     {floor={0xF3EEE5,M.Marble,.14},wall={0xEDE5D6,M.Marble},ceil=0xFBF7EF,frame={GOLD,M.Metal},mark=0xFFCB66,light=0xFFF0D6,ground={0xD8CFBF,M.Limestone},text=0xFFD98A,font=Enum.Font.Bodoni},
+    [5]={floor={0xE6EAEE,M.SmoothPlastic,.2},wall={0x141920,M.Slate},ceil=0x0C1015,frame={0xAEB8C2,M.Metal},mark=0x38C8FF,light=0xEAF4FF,ground={0x5A626B,M.Slate},text=0xDFF4FF,font=Enum.Font.Michroma}, -- R161: MERIDIAN
 }
 local function buildHall(R,Motors,d,auction)
     local S=HALLS[d.tier]
@@ -874,7 +875,7 @@ local function buildHall(R,Motors,d,auction)
     local W1,D1,H=Estate.HALL.W,Estate.HALL.D,Estate.HALL.H
     local base=Estate.frame(R,d)
     local function at(x,y,z) return base*C(x,y,z) end
-    local lux,black=d.tier==3,d.tier==2
+    local lux,black=d.tier==3,d.tier==2 or d.tier==5
     -- building: floor a hand above the pavement, solid back and sides, a front of glass with a wide doorway
     part(at(0,.3,0),W1,.5,D1,S.floor[1],S.floor[2],{refl=S.floor[3]})
     part(at(0,H+1,-4),W1+6,2,D1+14,S.ceil,black and M.Metal or M.SmoothPlastic)
