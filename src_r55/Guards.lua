@@ -84,7 +84,7 @@ function Guards.remove(g)
 end
 function Guards.alive(g) local n=0 for _,a in ipairs(g.men) do if not a.dead and a.h.Health>0 then n+=1 end end return n end
 function Guards.alarm(g,p,seconds)
-    if not S then return end
+    if not S or g.trust and g.trust(p) then return end -- R162: the garrison of SOLITUDE knows its own people
     local t=os.clock()
     local new=not g.foes[p] or g.foes[p]<t
     g.foes[p]=math.max(g.foes[p] or 0,t+(seconds or 20)) g.last=t

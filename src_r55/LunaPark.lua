@@ -38,6 +38,7 @@ local function raise(name,cf,parent,o)
 end
 local function set(s) local t={} for w in s:gmatch("%S+") do t[w]=true end return t end
 -- ------------------------------------------------------------------------------------------------ plain parts
+local Fort=require(script.Parent:WaitForChild("Fort")) -- R162: no palm grows through its guns
 local function part(parent,cf,size,color,material,o)
     local p=Instance.new(o and o.wedge and "WedgePart" or "Part")
     p.Anchored=true p.CanCollide=false p.CanTouch=false p.CanQuery=false p.CastShadow=o~=nil and o.shadow==true
@@ -139,7 +140,7 @@ function Park.client(c)
         local n=({7,11,16,20})[G.quality or 2] or 11 local o=O*C(Luna.ISLE.x,0,Luna.ISLE.z)
         for i=0,n-1 do
             local a=.62+i/n*4.35 local r=Luna.shore(a)+((i%3==0) and 7 or -7-(i%2)*5) local at=o*A(0,-a,0)*C(r,(i%3==0) and -1.4 or .2,0)
-            if ((at.Position-(O*C(Luna.ISLE.pad[1],0,Luna.ISLE.pad[2])).Position)*V(1,0,1)).Magnitude>39 then raise("r99_palm",at*A(0,i*2.4,0),f,{shadow=true}) end if i%4==3 then pause() end
+            if ((at.Position-(O*C(Luna.ISLE.pad[1],0,Luna.ISLE.pad[2])).Position)*V(1,0,1)).Magnitude>39 and Fort.free((O:PointToObjectSpace(at.Position)).X,at.Position.Z,2.5) then raise("r99_palm",at*A(0,i*2.4,0),f,{shadow=true}) end if i%4==3 then pause() end
         end
         local a=3.3 local q=o*A(0,-a,0)*C(Luna.shore(a),0,0) part(f,q*C(38,-3.4,0),V(64,.6,8),0x9A7B58,M.WoodPlanks) for k=0,5 do for _,s in ipairs({-1,1}) do part(f,q*C(10+k*11.6,-5.6,s*3.9),V(.9,6.6,.9),0x6B4A2C,M.Wood) end end
         for k=0,7 do local a2=.7+k*.62 local p=o*A(0,-a2,0)*C(Luna.shore(a2)-3,0,0) part(f,p*C(0,1.9,0),V(.35,3.8,.35),0x2B2F36,M.Metal) part(f,p*C(0,4,0),V(.7,.7,.7),0xFFC46A,M.Neon,{light=k%2==0 and 24 or nil,power=1}) end

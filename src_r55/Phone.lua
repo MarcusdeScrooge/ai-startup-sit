@@ -258,6 +258,9 @@ function Phone.client(c)
     local function show(id) return function() K.close() local L=G.life local s=L and L.byId and L.byId[id] local who=id=="plates" and G.plates or id=="list" and G.port or id=="scrap" and G.scrap or id=="spray" and G.spray or id=="museum" and G.museum if who then local out={} who.pins(out) local q=out[1] s=q and {kind="story",icon="◆",name=q.name or "НОМЕРА",p=Vector3.new(q.x,0,q.z)} end if s then L.go(s,true) tell({kind="feed",title=s.name,text="отмечено на карте"}) end end end
     local function people(key) return function() page="people" sub.people=key draw() end end
     local NEWS={
+        {"ОСТРОВ-КРЕПОСТЬ","У хозяина SOLITUDE теперь есть своё ПВО. Чужой вертолёт получает предупреждение, а потом ракету. Кто добрался до берега, того охрана вывозит на причал.",0x7CF0A8},
+        {"ПУЛЬТ ОХРАНЫ","Стоит у дорожки к дому. С него ставят турели, гарнизон с вышками, забор с прожекторами и радар. Там же выбирают, кого пускать: только себя, друзей или банду.",0x38C8FF},
+        {"ОБЛАВА НА ОСТРОВЕ","Вторая установка ПВО бьёт и по вертолёту полиции, а турели стреляют по спецназу. Можно держать оборону.",0xFFC24A},
         {"АВТОСАЛОН MERIDIAN","Новый зал гиперкаров на углу THIRD AVENUE и 34 ST. Внутри шесть машин от $690,000.",0x38C8FF,"НА КАРТУ",show("dealer_meridian")},
         {"TESSLER ROADSTER","1360 сил на электричестве: до сотни быстрее всех машин города, которые продаются за доллары. $780,000.",0xFF5A5A},
         {"ЕЩЁ ТРИ НОВИНКИ","LAMBERTI RIVOLTO с V12, MACLAURIN W-ONE с самым цепким шасси и RIMARK NEVARA R: 430 км/ч без капли бензина.",0xFFC24A},
