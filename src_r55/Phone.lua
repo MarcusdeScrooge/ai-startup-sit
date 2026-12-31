@@ -258,6 +258,9 @@ function Phone.client(c)
     local function show(id) return function() K.close() local L=G.life local s=L and L.byId and L.byId[id] local who=id=="plates" and G.plates or id=="list" and G.port or id=="scrap" and G.scrap or id=="spray" and G.spray or id=="museum" and G.museum if who then local out={} who.pins(out) local q=out[1] s=q and {kind="story",icon="◆",name=q.name or "НОМЕРА",p=Vector3.new(q.x,0,q.z)} end if s then L.go(s,true) tell({kind="feed",title=s.name,text="отмечено на карте"}) end end end
     local function people(key) return function() page="people" sub.people=key draw() end end
     local NEWS={
+        {"ГОРОД СРОССЯ С ОСТРОВОМ","Голого бетона по краям больше нет. Вокруг города газоны, деревья и живые изгороди, а за ними сразу начинаются жилые улицы.",0x9BE36C},
+        {"INWOOD И CRESCENT STREET","Две новые улицы с домами по обе стороны: одна тянется вдоль всего запада города, другая вдоль востока.",0xFFC24A},
+        {"ЗИМА ПО ВСЕМУ ОСТРОВУ","Снег теперь лежит везде, а не только в центре. Берег на юге скруглён.",0x9AD0FF},
         {"ВЕРТОЛЁТЫ МОЖНО СБИТЬ","Полицейский вертолёт падает от очередей из автомата, от половины прочности он дымится. Машины других игроков тоже можно сбить пулями или ракетой.",0xFF7A5C},
         {"ОСТРОВ SOLITUDE","Туда больше никто не приходит из ниоткуда. От двух звёзд прилетает вертолёт, и спецназ спускается по тросу.",0x9BE36C},
         {"ОХРАНА СТАЛА ОПАСНОЙ","Вдвое больше здоровья, стреляют быстрее и больнее. Без брони к инкассаторам и в аэропорт лучше не ходить.",0xFFC24A},

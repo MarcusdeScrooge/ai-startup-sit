@@ -80,6 +80,19 @@ cv2.circle(im, ip(170, 4716), int(62*S*K), bgr(0xA79F92), -1, cv2.LINE_AA, SH); 
 cv2.circle(im, ip(-760, 4716), int(69*S*K), bgr(0x8E6450), -1, cv2.LINE_AA, SH); cv2.circle(im, ip(-760, 4716), int(61*S*K), bgr(0x9A9080), -1, cv2.LINE_AA, SH)
 # ---- R158: the plates beside the park, where lone towers stood in the old pictures
 for r_ in ((-2790, -1560, -1700, -52), (1500, -1560, 2790, -52), (1740, -60, 1950, 392), (1990, -60, 2790, 250)): rect(im, *r_, bgr(0x4B5563))
+# ---- R160: the lawns and trees of the city, the belt that runs over into the woods (tools/map/green.luau)
+if os.path.exists('/tmp/green.json'):
+    GR = json.load(open('/tmp/green.json')); occ = json.load(open('/tmp/lawns.json')) if os.path.exists('/tmp/lawns.json') else []
+    for r_ in ((-2936, -1572, -2790, 1000), (-2936, 1964, -2790, 4520), (2790, -1572, 2936, 4520), (-2936, -1572, 2936, -1560)): rect(im, *r_, bgr(0x4B5563))
+    for r_ in ((-2944, -1580, -2872, -740), (-2944, -656, -2850, 580), (-2944, 660, -2846, 860), (2872, -1580, 2944, -1150), (2872, -1080, 2944, -700), (2872, -620, 2944, -110), (2850, -50, 2944, 290)): rect(im, *r_, bgr(GRASS))
+    for l in GR['belt']+GR['lawns']: rect(im, *l['q'], bgr(GRASS if l in GR['belt'] else 0x4F7350))
+    for l in GR['lawns']:
+        q_ = l['q']; cx, cz = (q_[0]+q_[2])/2, (q_[1]+q_[3])/2
+        if l['k'] == 2: line(im, (q_[0], cz), (q_[2], cz), 9, bgr(0x9FA88F)); line(im, (cx, q_[1]), (cx, q_[3]), 9, bgr(0x9FA88F)); cv2.circle(im, ip(cx, cz), int(24*S*K), bgr(0x9FA88F), -1, cv2.LINE_AA, SH); cv2.circle(im, ip(cx, cz), int(9*S*K), bgr(0x4C8FB0), -1, cv2.LINE_AA, SH)
+        if l['k'] == 3: line(im, *(((q_[0], cz), (q_[2], cz)) if q_[2]-q_[0] >= q_[3]-q_[1] else ((cx, q_[1]), (cx, q_[3]))), 9, bgr(0x9FA88F))
+    for l in GR['belt']+GR['lawns']:
+        for t_ in l['t']: r = t_[2]*.42; cv2.circle(im, ip(t_[0]+r*.35, t_[1]+r*.5), int(r*S*K), bgr(0x2F4A38), -1, cv2.LINE_AA, SH)
+        for t_ in l['t']: r = t_[2]*.42; k = rng.uniform(.86, 1.14); cv2.circle(im, ip(t_[0], t_[1]), int(r*S*K), tone(0x46774E, k), -1, cv2.LINE_AA, SH); cv2.circle(im, ip(t_[0]-r*.25, t_[1]-r*.3), int(r*.55*S*K), tone(0x5F9061, k), -1, cv2.LINE_AA, SH)
 # ---- roads
 roads = [(p, w['half']*2, 1) for w in J['paths'] for p in [[q[:2] for q in w['p'][::2]]+[w['p'][-1][:2]]]]+[([s[:2], s[2:]], 35, 0) for s in J['streets']]+[([s[:2], s[2:]], 36, 0) for s in HR[1]]+[(HR[0], 32, 1)]
 for p, w, main in roads: way(im, p, w+10, bgr(EDGE))

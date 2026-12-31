@@ -8,7 +8,7 @@ local Land={}
 local C,V=CFrame.new,Vector3.new
 local M=Enum.Material
 local pi,sin,cos,abs,min,max,floor,ceil,clamp,sqrt=math.pi,math.sin,math.cos,math.abs,math.min,math.max,math.floor,math.ceil,math.clamp,math.sqrt
-Land.ASSET=132984044027841 -- roads and squares of wood (tools/land/mesh.py)
+Land.ASSET=76347553114513 -- roads and squares of wood (tools/land/mesh.py)
 Land.TOP=-.3 -- the level lawn; roads lie at 0
 Land.SEA=-6
 Land.BANK=74 -- how wide a shore is
@@ -17,7 +17,7 @@ Land.OCEAN={-6200,-5504,8200,6016}
 Land.COAST={
     {-2200,-4400},{-1100,-4420},{0,-4410},{1100,-4420},{2100,-4400},{2650,-4270},{3180,-3960},{3700,-3760},{4170,-3330},{4560,-3080},{4900,-2640},{5420,-2380},{5820,-1960},{6090,-1420},{6500,-1040},{6640,-560},{6620,-120},{6860,300},{7080,800},{7190,1400},{7170,2100},{7210,2800},{7160,3500},{6980,3950},{6600,4150},{6000,4180},{5400,4230},{4800,4200},{4300,4170},{3960,4080},{3740,3840},{3600,3400},{3540,2900},{3500,2400},{3450,2050},{3440,1880},
     {3600,1840},{3900,1800},{4200,1770},{4360,1690},{4420,1560},{4900,1550},{5500,1550},{5740,1500},{5830,1360},{5740,1210},{5560,1130},{5440,1040},{4900,1020},{4200,1020},{3600,1020},{3530,980},{3520,800},{3530,600},{3700,570},{4500,575},{5300,575},{5560,560},{5650,500},{5610,410},{5450,372},{4900,350},{4300,362},{3800,340},{3440,352},{3230,318},{3060,296},{2920,280},
-    {2860,400},{2850,1500},{2850,3000},{2840,4300},{2720,4560},{2430,4800},{1960,4990},{1300,5085},{600,5150},{0,5165},{-600,5140},{-1300,5080},{-1950,4990},{-2430,4810},{-2720,4560},{-2840,4300},{-2850,3000},{-2850,2150},{-2920,1950},{-3100,1920},{-3330,1925},{-3425,1990},{-3440,2300},{-3440,2900},{-3470,3090},
+    {2860,400},{2850,1500},{2850,3000},{2850,3960},{2990,4070},{3070,4240},{3020,4470},{2830,4690},{2470,4880},{1960,5010},{1300,5085},{600,5150},{0,5165},{-600,5140},{-1300,5080},{-1950,5010},{-2470,4880},{-2830,4690},{-3010,4490},{-3080,4230},{-3040,3950},{-2960,3740},{-2850,3560},{-2850,3000},{-2850,2150},{-2920,1950},{-3100,1920},{-3330,1925},{-3425,1990},{-3440,2300},{-3440,2900},{-3470,3090},
     {-3560,3200},{-3850,3270},{-4180,3260},{-4460,3230},{-4640,3080},{-4720,2750},{-4740,2200},{-4710,1600},{-4760,1000},{-4720,400},{-4740,-100},{-4650,-560},{-4480,-960},{-4430,-1420},{-4300,-1900},{-4120,-2260},{-4060,-2680},{-3820,-3060},{-3500,-3300},{-3280,-3640},{-2960,-3900},{-2640,-4180}}
 -- whose ground is its own: x0,z0,x1,z1 (all of them on the grid of four studs)
 Land.OWN={{-2936,-1572,2936,4520},{-2320,-4460,2320,-1572},{-3400,988,-2936,1964},{-4520,860,-3400,3120},{-4480,40,-3980,468},{-4400,468,-4372,860},{3480,540,5560,1188},{2936,868,3480,932},{4300,1500,6900,3700},{2936,1132,3336,1468}}
@@ -71,7 +71,8 @@ Land.STREETS={
     {3360,-280,5240,-280,"31 AVENUE",1},{3360,-470,4300,-470,"34 AVENUE",1},{3360,-660,5240,-660,"35 AVENUE",1},{3360,-1115,5240,-1115,"43 AVENUE",1},{3360,-1320,5240,-1320,"45 AVENUE",1},{3360,-1525,5240,-1525,"47 AVENUE",1}, -- R157: the inner streets of QUEENS
     -- R158: the streets beside Central Park (module Uptown), from there on to RIVERDALE and QUEENS
     {-2010,0,-2010,-1180,"COLUMBUS AVENUE",3},{-2420,92,-2420,-1800,"AMSTERDAM AVENUE",4},{-2790,-330,-2790,-1180,"WEST END AVENUE",2},{-1510,-698,-3428,-698,"W 79 STREET",4},{-2010,-330,-2790,-330,"W 72 STREET",1},{-2010,-1180,-2790,-1180,"W 110 STREET",1},
-    {1840,445,1840,-1115,"THIRD AVENUE",5},{2300,-80,2300,-1115,"SECOND AVENUE",3},{2720,-80,2720,-1115,"YORK AVENUE",2},{1310,-660,3360,-660,"E 79 STREET",4},{1840,-370,2720,-370,"E 72 STREET",1},{1840,-1115,3360,-1115,"E 96 STREET",3}}
+    {1840,445,1840,-1115,"THIRD AVENUE",5},{2300,-80,2300,-1115,"SECOND AVENUE",3},{2720,-80,2720,-1115,"YORK AVENUE",2},{1310,-660,3360,-660,"E 79 STREET",4},{1840,-370,2720,-370,"E 72 STREET",1},{1840,-1115,3360,-1115,"E 96 STREET",3},
+    {-3120,-1800,-3120,620,"INWOOD AVENUE",4},{3060,-1800,3060,-80,"CRESCENT STREET",3}} -- R160: where the city runs out into the suburbs (module Edge)
 Land.PATHS={
     {name="BELT PARKWAY",half=17.5,cars=16,knots={{5900,900,0},{6080,903,0},{6300,918,0},{6540,985,0},{6770,1130,0},{6930,1340,0},{7000,1620,0},{7022,2000,0},{7026,2600,0},{7020,3200,0},{6985,3540,0},{6880,3790,0},{6680,3930,0},{6380,3975,0},{5900,3985,0},{5400,3988,0},{4900,3984,0},{4520,3965,0},{4270,3890,0},{4085,3730,0},{3985,3480,0},{3955,3120,0},{3955,2600,0},{3935,2300,0},{3830,2085,0},{3660,1960,0},{3580,1840,.6},{3560,1740,4},{3560,1600,10},{3560,1460,14.6},{3560,1340,16},{3560,1220,14.6},{3560,1100,9.2},{3560,1000,3.4},{3560,950,1.1},{3560,924,.36},{3560,900,0}}},
     {name="RIVER ROAD",half=15,cars=4,knots={{-3760,-1800,0},{-3772,-1960,0},{-3760,-2200,0},{-3690,-2500,0},{-3540,-2780,0},{-3330,-3010,0},{-3130,-3240,0},{-2940,-3470,0},{-2780,-3650,0},{-2620,-3720,0},{-2470,-3660,0},{-2400,-3500,0},{-2392,-3200,0},{-2430,-2850,0},{-2470,-2520,0},{-2425,-2180,0},{-2400,-1960,0},{-2400,-1800,0}}},
@@ -186,8 +187,8 @@ function Land.walks()
 end
 function Land.raise(X)
     local group=Instance.new("Folder") group.Name="NYDLand"
-    local inner=Land.squares()
-    for _,r in ipairs(Land.minus(inner,Land.OWN)) do local p=Instance.new("Part") p.Name="LandLawn" p.Anchored=true p.CanTouch=false p.CastShadow=false p.TopSurface=Enum.SurfaceType.Smooth p.Size=V(r[3]-r[1],8,r[4]-r[2]) p.CFrame=C(X+(r[1]+r[3])/2,Land.TOP-4,(r[2]+r[4])/2) p.Material=M.Grass p.Color=Color3.fromRGB(84,92,62) p.Parent=group end
+    local inner=Land.squares() local snow=require(script.Parent:WaitForChild("Winter")).on(workspace:GetServerTimeNow()) -- R160
+    for _,r in ipairs(Land.minus(inner,Land.OWN)) do local p=Instance.new("Part") p.Name="LandLawn" p.Anchored=true p.CanTouch=false p.CastShadow=false p.TopSurface=Enum.SurfaceType.Smooth p.Size=V(r[3]-r[1],8,r[4]-r[2]) p.CFrame=C(X+(r[1]+r[3])/2,Land.TOP-4,(r[2]+r[4])/2) p.Material=snow and M.Snow or M.Grass p.Color=snow and Color3.fromRGB(214,222,230) or Color3.fromRGB(84,92,62) p.Parent=group end
     Land.deck(function(kind,cf,size) local p=Instance.new("Part") p.Name="Land_"..kind p.Size=size p.CFrame=C(X,0,0)*cf p.Anchored=true p.CanTouch=false p.CastShadow=false p.Transparency=1 p.Parent=group end)
     group.Parent=workspace
     local clock=os.clock() task.spawn(function() Land.pour(X,function() if os.clock()-clock>.006 then task.wait() clock=os.clock() end end) workspace:SetAttribute("NYDLand",true) end)

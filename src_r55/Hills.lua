@@ -125,7 +125,7 @@ function Hills.soil(x,z,h,steep,d) -- what grows there
 end
 function Hills.pour(X,breathe)
     local T=workspace.Terrain local Water,Air=M.Water,M.Air local L=Hills.LAND local SIZE=128 local N=SIZE/4 local LOW=-32
-    T:SetMaterialColor(M.Grass,Color3.fromRGB(82,87,60)) T:SetMaterialColor(M.LeafyGrass,Color3.fromRGB(74,82,55)) T:SetMaterialColor(M.Ground,Color3.fromRGB(106,95,75)) T:SetMaterialColor(M.Rock,Color3.fromRGB(116,111,104)) T:SetMaterialColor(M.Sand,Color3.fromRGB(204,188,154))
+    T:SetMaterialColor(M.Grass,Color3.fromRGB(82,87,60)) T:SetMaterialColor(M.LeafyGrass,Color3.fromRGB(74,82,55)) T:SetMaterialColor(M.Ground,Color3.fromRGB(106,95,75)) if require(script.Parent:WaitForChild("Winter")).on(workspace:GetServerTimeNow()) then T:SetMaterialColor(M.Grass,Color3.fromRGB(206,213,220)) T:SetMaterialColor(M.LeafyGrass,Color3.fromRGB(198,206,213)) T:SetMaterialColor(M.Ground,Color3.fromRGB(176,176,172)) end --[[R160: snow lies on the whole island, not only on the lawns of the city]] T:SetMaterialColor(M.Rock,Color3.fromRGB(116,111,104)) T:SetMaterialColor(M.Sand,Color3.fromRGB(204,188,154))
     -- R154: the sea round the island is poured by module Land
     local lawn=Hills.LAWN local H={}
     for cx=L[1],L[3]-1,SIZE do for cz=L[2],L[4]-1,SIZE do
