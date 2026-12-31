@@ -258,6 +258,9 @@ function Phone.client(c)
     local function show(id) return function() K.close() local L=G.life local s=L and L.byId and L.byId[id] local who=id=="plates" and G.plates or id=="list" and G.port or id=="scrap" and G.scrap or id=="spray" and G.spray or id=="museum" and G.museum if who then local out={} who.pins(out) local q=out[1] s=q and {kind="story",icon="◆",name=q.name or "НОМЕРА",p=Vector3.new(q.x,0,q.z)} end if s then L.go(s,true) tell({kind="feed",title=s.name,text="отмечено на карте"}) end end end
     local function people(key) return function() page="people" sub.people=key draw() end end
     local NEWS={
+        {"ВЕРТОЛЁТЫ МОЖНО СБИТЬ","Полицейский вертолёт падает от очередей из автомата, от половины прочности он дымится. Машины других игроков тоже можно сбить пулями или ракетой.",0xFF7A5C},
+        {"ОСТРОВ SOLITUDE","Туда больше никто не приходит из ниоткуда. От двух звёзд прилетает вертолёт, и спецназ спускается по тросу.",0x9BE36C},
+        {"ОХРАНА СТАЛА ОПАСНОЙ","Вдвое больше здоровья, стреляют быстрее и больнее. Без брони к инкассаторам и в аэропорт лучше не ходить.",0xFFC24A},
         {"МУЗЕЙ И ЛУЧИ","UPTOWN MUSEUM стоит на Пятой авеню напротив парка, вход свободный. В западных залах горят лучи: пройдите между ними, снимите картины или возьмите камень и отвезите коллекционеру в RIVERDALE без хвоста.",0xFFC24A,"НА КАРТУ",show("museum")},
         {"КВАРТАЛЫ У ПАРКА","По обе стороны Центрального парка новые улицы с высотками и особняками. По ним можно доехать прямо до RIVERDALE и QUEENS.",0x9BE36C},
         {"ГРАФФИТИ В REDWATER","Двенадцать больших стен. Встаньте у стены и рисуйте: работу увидят все, а каждая ваша стена платит раз в минуту. Соберите все двенадцать, и вы король района. На станции можно раскрасить и вагон, пока поезд стоит.",0xFF72B4,"НА КАРТУ",show("spray")},

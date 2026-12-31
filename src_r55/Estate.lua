@@ -1937,12 +1937,12 @@ function Estate.client(c)
         end
         local key=r.key retry[key]=nil
         local m=r.model
-        do local rise=m:GetAttribute("Raise") if rise then w.cf=w.cf*CFrame.new(0,rise-(w.raised or 0),0) w.raised=rise end end -- R148: on big wheels
-        m:PivotTo(w.cf)
+        local at=w.cf*CFrame.new(0,m:GetAttribute("Raise") or 0,0) -- R148: on big wheels. R159: the place itself stays what it was: a lifted car was taken for another one, thrown away and built again twice a second
+        m:PivotTo(at)
         drop(key)
-        local s={m=m,i=w.i,cf=w.cf,spin=w.spin,a=0,paint=w.paint,worn=w.worn,mine=w.mine}
+        local s={m=m,i=w.i,at=at,cf=w.cf,spin=w.spin,a=0,paint=w.paint,worn=w.worn,mine=w.mine}
         shown[key]=s m.Parent=workspace
-        do local home,k if key:sub(1,3)=="bay" then home,k=player:GetAttribute("InParking"),key:sub(4) elseif key:sub(1,6)=="villa_" then home,k=key:match("^villa_(%a+)(%d+)$") elseif key:sub(1,5)=="villa" then home,k="beach",key:sub(6) end if home and G.garage and G.garage.rising(home,k) then G.garage.fresh[home..k]=nil s.rise=0 m:PivotTo(w.cf*C(0,-7,0)) E.plate(w.cf) end end -- R116
+        do local home,k if key:sub(1,3)=="bay" then home,k=player:GetAttribute("InParking"),key:sub(4) elseif key:sub(1,6)=="villa_" then home,k=key:match("^villa_(%a+)(%d+)$") elseif key:sub(1,5)=="villa" then home,k="beach",key:sub(6) end if home and G.garage and G.garage.rising(home,k) then G.garage.fresh[home..k]=nil s.rise=0 m:PivotTo(at*C(0,-7,0)) E.plate(w.cf) end end -- R116
         if key:sub(1,3)=="bay" or key:sub(1,5)=="villa" then prompts(s,w.cf,w.i) end
         stats.promoted+=1
         return true
@@ -1991,9 +1991,9 @@ function Estate.client(c)
                     local tier=Estate.tier[f.id] or 1
                     local list=E.garage()
                     local all={}
-                    for k,i in pairs(G.garage and G.garage.arrange(f.id,16,list) or list) do if k<=16 then local cf=Estate.room(f)*Estate.bay(k)*C(0,Estate.PARK[tier].rise+.02,0) all[#all+1]={key="bay"..k,i=i,cf=cf,mine=true,d=(cf.Position-pos).Magnitude} end end
+                    for k,i in pairs(G.garage and G.garage.arrange(f.id,16,list) or list) do if k<=16 then local cf=Estate.room(f)*Estate.bay(k)*C(0,Estate.PARK[tier].rise+.02,0) all[#all+1]={key="bay"..k,i=i,cf=cf,mine=true,d=(cf.Position-pos).Magnitude-(shown["bay"..k] and 60 or 0)} end end -- R159: what stands stays standing: cars no longer change places with every step
                     table.sort(all,function(a,b) return a.d<b.d end)
-                    for k,w in ipairs(all) do if k<=budget then want[w.key]=w end end
+                    for k,w in ipairs(all) do if k<=(G.quality<=1 and 10 or 16) then want[w.key]=w end end
                 end
             end
         elseif room and street.on then
@@ -2008,7 +2008,7 @@ function Estate.client(c)
             for _,h in ipairs(halls) do
                 local d=V(h.at.X-pos.X,0,h.at.Z-pos.Z).Magnitude
                 if d<(G.quality<=2 and 170 or 300) then -- in the hall: the whole row, the nearest first; from the street what the quality allows
-                    local list={} for _,s in ipairs(h.cars) do list[#list+1]={s=s,d=s.auction and 0 or (s.out and d<62) and 1e4 or (s.cf.Position-pos).Magnitude} end table.sort(list,function(a,b) return a.d<b.d end)
+                    local list={} for _,s in ipairs(h.cars) do list[#list+1]={s=s,d=s.auction and 0 or (s.out and d<62) and 1e4 or (s.cf.Position-pos).Magnitude-(shown[s.key] and 25 or 0)} end table.sort(list,function(a,b) return a.d<b.d end)
                     local used=0 for k,q in ipairs(list) do if k<=(d<62 and math.max(budget,G.quality<=1 and 8 or Show.MOST) or budget) then want[q.s.key]={i=q.s.i,cf=q.s.cf} used+=1 end end
                     -- R90: cars of the players on the yard, nearest first, one or two less on weak devices
                     if h.open and G.market then local own={} for _,s in ipairs(G.market.stands()) do own[#own+1]={s=s,d=(s.cf.Position-pos).Magnitude} end table.sort(own,function(a,b) return a.d<b.d end) for k,q in ipairs(own) do if k<=(G.quality<=1 and 3 or 6) then want[q.s.key]={i=q.s.i,cf=q.s.cf,paint=q.s.paint,mods=q.s.mods} end end end
@@ -2184,8 +2184,8 @@ function Estate.client(c)
             end
         end
         for key,s in pairs(shown) do
-            if s.spin and (G.quality>=2) then s.a+=dt*.22 s.m:PivotTo(s.cf*A(0,s.a,0)) end
-            if s.rise then s.rise=math.min(1,s.rise+dt/1.5) local k=1-(1-s.rise)^3 s.m:PivotTo(s.cf*C(0,-7*(1-k),0)) if s.rise>=1 then s.rise=nil end end
+            if s.spin and (G.quality>=2) then s.a+=dt*.22 s.m:PivotTo(s.at*A(0,s.a,0)) end
+            if s.rise then s.rise=math.min(1,s.rise+dt/1.5) local k=1-(1-s.rise)^3 s.m:PivotTo(s.at*C(0,-7*(1-k),0)) if s.rise>=1 then s.rise=nil end end
         end
     end
     net.OnClientEvent:Connect(function(op,a) if op=="salute" then for _,f in ipairs(R.flats) do if f.id==a and G.rise and G.rise.salute then task.spawn(function() for i=1,3 do G.rise.salute({mid=f.mid*C(({-60,40,0})[i],0,-120),y=-40}) task.wait(2.4) end end) end end elseif op=="studio" then c.studio(a) elseif op=="showcase" then showcaseEvent(a) elseif op=="dealer" then if G.showroom then G.showroom.result(a) end else guestEvent(op,a) end end)

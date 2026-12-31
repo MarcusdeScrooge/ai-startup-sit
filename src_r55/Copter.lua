@@ -194,7 +194,7 @@ function Copter.server(c)
         if S.fly[p] or not o or not root or not hum or hum.Health<=0 or p:GetAttribute("OnFoot")~=true then return end
         if (root.Position-V(o.x,o.y+4,o.z)).Magnitude>26 then return end
         pcall(function() hum:UnequipTools() end)
-        S.fly[p]={m=o.m,id=o.id,color=o.color,x=o.x,y=o.y,z=o.z,yaw=o.yaw,t=os.clock(),bad=0}
+        p:SetAttribute("CopterHP",nil) S.fly[p]={m=o.m,id=o.id,color=o.color,x=o.x,y=o.y,z=o.z,yaw=o.yaw,t=os.clock(),bad=0}
         root.Anchored=true root.CFrame=C(o.x,o.y+4,o.z)
         p:SetAttribute("Flying",o.id)
         tell(p,"fly",o.id)
@@ -205,6 +205,7 @@ function Copter.server(c)
         local t=os.clock() local dt=t-f.t
         if dt<.04 then return end
         local b={x=x,y=y,z=z}
+        if f.falling then f.x,f.y,f.z,f.yaw,f.t=x,min(y,f.y+1),z,yaw,t local r=c.rootOf(p) if r then r.CFrame=C(x,f.y+4,z) end for _,q in ipairs(players:GetPlayers()) do if q~=p then wire:FireClient(q,p.UserId,x,f.y,z,yaw,pitch,roll) end end return end
         if y<-8 or y>Copter.CEILING+25 or x<X-5150 or x>X+8000 or z<-5000 or z>6300 or not Copter.legal(f.m,f,b,min(dt,2)) then
             f.bad+=1
             if f.bad>=6 then f.bad=0 f.t=t tell(p,"back",f.x,f.y,f.z,f.yaw) end
@@ -222,7 +223,7 @@ function Copter.server(c)
     function S.land(p,x,y,z,yaw)
         local f=S.fly[p]
         if f and f.m.ski then local q=Copter.stages[1] for _,w in ipairs(Copter.stages) do if (w[1]+X-f.x)^2+(w[3]-f.z)^2<(q[1]+X-f.x)^2+(q[3]-f.z)^2 then q=w end end S.dock(p) release(p,C(X+q[1],q[2],q[3])) return end
-        if not f or not (finite(x,20000) and finite(y,2000) and finite(z,9000) and finite(yaw,1e4)) then return end
+        if not f or f.falling or not (finite(x,20000) and finite(y,2000) and finite(z,9000) and finite(yaw,1e4)) then return end
         if (V(x,y,z)-V(f.x,f.y,f.z)).Magnitude>30 then tell(p,"back",f.x,f.y,f.z,f.yaw) return end
         local h=shelf(p)
         if h then h.on=f.id h.at={x-X,y,z,yaw%(2*pi)} touch(p) end
@@ -273,6 +274,19 @@ function Copter.server(c)
         best=best or root.Position local y=root.Position.Y-3
         h.own[Copter.BIKE.id]=1 h.on=Copter.BIKE.id h.at={best.X-X,y+.05,best.Z,-yaw} show(p) tell(p,"note","SKYBEE ЖДЁТ РЯДОМ С ВАМИ")
         return best
+    end
+    -- R159: a machine in the air can be shot at. Bullets and rockets: from, dir, len, damage, fade(distance), rocket. Answers 1 or 3 and where
+    Copter.HP={copter=850,bike=380}
+    function S.hit(p,from,dir,len,damage,fade,rocket)
+        local best,bd,at_ for q,f in pairs(S.fly) do if q~=p and not f.m.ski and not f.falling then local at=V(f.x,f.y+2.4,f.z) local l=(at-from):Dot(dir) if l>0 and l<len+(rocket and 4 or 0) and (not bd or l<bd) and (from+dir*l-at).Magnitude<(f.m.bike and 4.4 or 8.5)+(rocket and 3 or 0) then best,bd,at_=q,l,from+dir*l end end end
+        if not best then return end if p and c.can then local yes,why=c.can(p,best) if not yes then if why then tell(p,"note",why) end return end end
+        return S.wound(best,rocket and 1e6 or damage*(fade and fade(bd) or 1),p),at_
+    end
+    function S.wound(q,damage,by) -- by: a player, or nil (a gun that belongs to a house)
+        local f=S.fly[q] if not f or f.falling then return end local full=f.m.bike and Copter.HP.bike or Copter.HP.copter f.hp=(f.hp or full)-damage f.by=by or f.by local k=max(0,f.hp/full)
+        if k<=0 then f.falling=os.clock() q:SetAttribute("CopterHP",0) tell(q,"shot") if by then tell(by,"note",(f.m.bike and "SKYBEE" or "ВЕРТОЛЁТ").." ИГРОКА "..(q.DisplayName or q.Name).." СБИТ") if c.felled then pcall(c.felled,by,q) end end
+            task.delay(7,function() if S.fly[q]==f then S.crash(q) end end) return 3 end
+        k=floor(k*20+.5)/20 if q:GetAttribute("CopterHP")~=k then q:SetAttribute("CopterHP",k) end return 1
     end
     function S.crash(p)
         local f=S.fly[p]
@@ -827,6 +841,11 @@ function Copter.client(c)
         watched[p]=true
         p:GetAttributeChangedSignal("Copter"):Connect(function() sync(p) end)
         p:GetAttributeChangedSignal("Flying"):Connect(function() flight(p) end)
+        p:GetAttributeChangedSignal("CopterHP"):Connect(function() -- R159: smoke from a machine that was hit
+            local k=p:GetAttribute("CopterHP") local o=K.shown[p] if not k or not o or not o.u then if o then o.smoking=nil end return end
+            if k<.55 and o.smoking~=(k<=0) and G.boom then o.smoking=k<=0 G.boom.burn(o.u.hull,C(0,1.5,3),k<=0 and 12 or 45) end
+            if p==player and k>0 and k<1 then K.say("ПО ВАМ СТРЕЛЯЮТ  •  ПРОЧНОСТЬ "..floor(k*100+.5).."%",1.6) end
+        end)
         if p==player then p:GetAttributeChangedSignal("Taxi"):Connect(function() local way=p:GetAttribute("Taxi") if way then K.ride(way) end end) end
         p.CharacterAdded:Connect(function(ch) task.wait(.3) if p:GetAttribute("Flying") then hide(ch,true) end end)
         sync(p) flight(p)
@@ -953,7 +972,10 @@ function Copter.client(c)
             local aim,locked=K.aim() local p,seen=workspace.CurrentCamera:WorldToViewportPoint(aim) ring.Visible=seen and p.Z>0 and not s.ground ring.Position=UDim2.fromOffset(p.X,p.Y) ring.Edge.Color=locked and rgb(0xFF5640) or amber
         end
         s.power=o.u.rate
-        if not f.sent then
+        if f.down and not f.sent then -- R159: shot down: it turns round itself and falls
+            s.vy=max(-95,(s.vy or 0)-46*dt) s.vx*=max(0,1-dt*.5) s.vz*=max(0,1-dt*.5) s.yaw+=f.spin*dt s.pitch=.3 s.roll=sin(f.t*7)*.35 local to=V(s.x+s.vx*dt,s.y+s.vy*dt,s.z+s.vz*dt) local n=W.block(V(s.x,s.y,s.z),to,f.m.radius,f.m.tall) local fl=W.floor(to.X,s.y+2,to.Z) s.x,s.y,s.z=to.X,to.Y,to.Z s.ground=false
+            f.kick=.6 if n or to.Y<=fl+.4 or os.clock()-f.down>6.4 then s.y=max(s.y,fl) K.crash() end
+        elseif not f.sent then
             local left=dt
             while left>0 do
                 local h=min(left,1/40) left-=h
@@ -1061,6 +1083,7 @@ function Copter.client(c)
             elseif op=="bought" then if K.view then G.showroom.result("sold") else K.say("ПОЗДРАВЛЯЕМ! "..byId[a].title.." ЖДЁТ НА ПЛОЩАДКЕ ПЕРЕД САЛОНОМ",5) end
             elseif op=="pad" then K.close() K.say(byId[a].title.." СТОИТ НА ПЛОЩАДКЕ ПЕРЕД САЛОНОМ",4)
             elseif op=="back" and K.flying then local s=K.flying.s s.x,s.y,s.z,s.yaw,s.vx,s.vy,s.vz=a,b,d,e,0,0,0
+            elseif op=="shot" and K.flying then K.flying.down=os.clock() K.flying.spin=(math.random()<.5 and -1 or 1)*4.6 K.say("ВАС СБИЛИ!",3) -- R159
             elseif op=="boom" and G.boom then G.boom.fire(a,14,{car=true}) end
         end)
         wire.OnClientEvent:Connect(function(uid,x,y,z,yaw,pitch,roll)

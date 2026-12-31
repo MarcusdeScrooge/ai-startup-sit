@@ -254,6 +254,8 @@ function Cops.start(store)
     until prototype
     Force.gunner(prototype)
     local function spawnAt(p,target,root)
+        if R.sea and R.sea(target.X,target.Z) then -- R159: no road leads to the island: only who has just come down the rope of a helicopter
+            local q=Force.ladder[p] if not q or os.clock()-q.t>3 then return end Force.ladder[p]=nil local at=q.at+V(0,3.4,0) return at end
         local sample=camera[p]
         local aim=sample and os.clock()-sample.at<2 and sample.look or root.CFrame.LookVector
         local base=math.atan2(-aim.Z,-aim.X)
@@ -440,7 +442,7 @@ function Cops.start(store)
                 *CFrame.Angles(p:GetAttribute("PatrolGrade") or 0,0,0)
             if not foot then target=s.park.Position end
         end
-        local count=Cops.count(stars)
+        local count=Cops.count(stars) if R.sea and R.sea(target.X,target.Z) then count=stars>=2 and 4 or 0 end
         -- no weapon in the hand; standing still for a moment (on foot) or a car that does not move
         local hands=char:FindFirstChildOfClass("Tool")==nil
         if foot then

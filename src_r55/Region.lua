@@ -404,6 +404,7 @@ do -- SOLITUDE: base = the middle of the hall, its glass looks north at the ligh
     R.flats[#R.flats+1]={key="isle",id="isle",title="SOLITUDE",price=4500000,house=true,walk=true,isle=true,leaf=0x3A2416,base=base,mid=base,bw=84,bd=48,y=1,wide=82,deep=44,tall=24,room="room_isle2",outer="house_isle2",look="white",
         desc="Частный остров в открытом море. Дом с маяком, бассейн, пляж. Попасть можно только на вертолёте: площадка у терминала на REDWATER",
         door=base*CFrame.new(2.4,-.9,23.6)*CFrame.Angles(0,math.pi,0),gate=at(-3447.4,931.6,3),start={-3428,940,math.pi}} R.flatBy.isle=R.flats[#R.flats]
+    function R.sea(x,z) return (x-R.origin+4060)^2+(z-4270)^2<330^2 end -- R159: the island: no road, no bridge
 end
 -- R106: homes of CORAL BAY (tools/rooms/azur.py, coral.py). PELICAN SUITE: the top floor of the hotel, its glass looks at the sea; face: the front of the house model looks the same way.
 -- VILLA AZUR stands on the beach at the end of the boulevard: base = the middle of the hall, front to the north, glass to the sea

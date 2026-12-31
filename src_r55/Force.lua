@@ -2,7 +2,7 @@
 -- The local traffic simulation only supplies a candidate muzzle for a window shot.
 local Force={}
 local V,C,A=Vector3.new,CFrame.new,CFrame.Angles
-local air={delay=45,arrivalJitter=12,range=510,accuracy=.4,damage=1.5,body=4,duration=1.5,interval=.18,rest=4,jitter=1,replace=120,hits=1}
+local air={hp=1100,delay=45,arrivalJitter=12,range=510,accuracy=.4,damage=1.5,body=4,duration=1.5,interval=.18,rest=4,jitter=1,replace=120,hits=1}
 local tank={range=470,min=30,delay=80,arrivalJitter=15,warning=2.3,rest=9.5,spread=1,speed=45,
     lead=.23,direct=45,radius=14,near=25,edge=10,replace=90,hits=4}
 local tank2=setmetatable({delay=170,arrivalJitter=20,rest=13},{__index=tank})
@@ -60,9 +60,9 @@ Force.looks={
     swat={health=175,vest=0x15171A,cloth=0x1A1D22,legs=0x1A1D22,helmet=0x121417,mask=0x101215,tag="SWAT"},
     army={health=195,vest=0x4A4F36,cloth=0x565C40,legs=0x4B5138,helmet=0x434A31,mask=0x5A5F45,tag="АРМИЯ"},
     dealer={health=100,cloth=0x2B2D33,legs=0x1C1E22,helmet=0x17181B,mask=0x17181B,tag=""},
-    thug={health=105,cloth=0x6B2A26,legs=0x23262C,mask=0x1B1D21,plain=true,tag=""}, -- R90: people of the districts
-    body={health=240,cloth=0x1C1F25,legs=0x15171B,plain=true,suit=true,wear="tux",tag=""}, -- R91: a bodyguard in a dark suit
-    guard={health=130,vest=0x1C2A44,cloth=0x55606B,legs=0x23272D,helmet=nil,tag="ОХРАНА"},
+    thug={health=150,cloth=0x6B2A26,legs=0x23262C,mask=0x1B1D21,plain=true,tag=""}, -- R90: people of the districts
+    body={health=320,cloth=0x1C1F25,legs=0x15171B,plain=true,suit=true,wear="tux",tag=""}, -- R91: a bodyguard in a dark suit
+    guard={health=280,vest=0x1C2A44,cloth=0x55606B,legs=0x23272D,helmet=0x1B2230,tag="ОХРАНА"},
 }
 Force.assets={{"r73_swat",116201699153782},{"r73_cash",88635211915267},{"r68_air",91848249559964},{"r68_tank",107129880071659},{"r68_vest",140471389148059},{"r148b_bodykit",70451129199050}}
 function Force.tier(n) return Force.tiers[n] or Force.tiers[0] end
@@ -281,13 +281,23 @@ function Force.rocket(p,k,a,b)
     end
     if not unit then return end
     unit.hits=(unit.hits or 0)+1
-    if unit.hits>=unit.spec.hits then
-        unit.dead=os.clock() unit.lock=nil
-        s[unit.kind.."Ready"]=unit.dead+unit.spec.replace
-        if isTank(unit.kind) then s.crew=unit.pos end
-        tell(p,"down",unit.kind) if Force.downed then pcall(Force.downed,p,unit.kind) end
-    end
+    if unit.hits>=unit.spec.hits then Force.fell(p,s,unit) end
     return point
+end
+function Force.fell(p,s,unit)
+    unit.dead=os.clock() unit.lock=nil Force.ladder[p]=nil
+    s[unit.kind.."Ready"]=unit.dead+unit.spec.replace
+    if isTank(unit.kind) then s.crew=unit.pos end
+    tell(p,"down",unit.kind) if Force.downed then pcall(Force.downed,p,unit.kind) end
+end
+-- R159: bullets reach the helicopter too. a: the muzzle, dir, len: as far as the bullet flew, damage, fade(distance). Answers 1 (hit) or 3 (shot down), and where
+function Force.shot(p,a,dir,len,damage,fade)
+    local s=states[p] local u=s and s.air if not u or u.dead or not u.pos then return end
+    local c=u.pos+V(0,1.5,0) local l=(c-a):Dot(dir) if l<=0 or l>len then return end local at=a+dir*l if (at-c).Magnitude>9.5 then return end
+    u.hp=(u.hp or air.hp)-damage*(fade and fade(l) or 1)
+    if u.hp<=0 then Force.fell(p,s,u) return 3,at end
+    if u.hp<air.hp*.5 and not u.smoke then u.smoke=true tell(p,"smoke","air") end
+    return 1,at
 end
 local function road(net,r,x)
     local px,pz,dx,dz=net.at(r,x)
@@ -407,6 +417,11 @@ local function moveAir(p,s,u,t,dt,at,h,active)
         local d=at-u.pos
         u.axis=V(d.X,0,d.Z).Magnitude>1 and V(d.Z,0,-d.X).Unit or V(0,0,-1)
     end
+    if u.sea and not u.exit then -- R159: over the island: when it has hung there for a while, men come down the rope
+        local d=V(at.X-u.pos.X,0,at.Z-u.pos.Z).Magnitude u.over=d<150 and (u.over or t) or nil
+        if u.over and t-u.over>6 and t>=(u.ropeAt or 0) then
+            local ray=workspace:Raycast(u.pos,V(0,-420,0)) if ray and ray.Position.Y>-1 and ray.Normal.Y>.8 and ray.Position.Y<at.Y+9 then u.ropeAt=t+13 Force.ladder[p]={at=ray.Position,t=os.clock()} s.ropes=(s.ropes or 0)+1 tell(p,"rope",ray.Position) end end
+    end
     if active and (at-u.pos).Magnitude<air.range and Force.airRound(u,t,math.random) then
         local from=u.pos+CFrame.lookAt(Vector3.zero,u.axis):VectorToWorldSpace(V(4,0,0))
         if clear(p,from,at) then shoot(p,air,from,at,h,air.accuracy) end
@@ -431,6 +446,13 @@ local function unitStep(p,s,u,t,dt,at,h,active)
     end
     return true
 end
+Force.ladder={} -- where the last man came down the rope: {at,t}
+local seaTiers={}
+function Force.seaTier(n) -- R159: on an island nobody comes by car: from two stars on the helicopter, and nothing else
+    local q=seaTiers[n] if q then return q end local base=Force.tiers[n] or Force.tiers[0]
+    q=setmetatable({air=n>=2 and setmetatable({delay=n>=4 and 16 or 26,arrivalJitter=6},{__index=air}) or false,tank=false,tank2=false},{__index=base}) seaTiers[n]=q return q
+end
+function Force.debug(p) return states[p] end -- for the engine tests
 function Force.level(p) -- R104: what the squad has ordered counts like stars
     local n,k=p:GetAttribute("Wanted") or 0,p:GetAttribute("SwatPress") return n>0 and type(k)=="number" and math.max(n,k) or n
 end
@@ -445,7 +467,9 @@ function Force.step(p,t)
     local dt=math.clamp(t-(s.last or t),0,.22)
     s.last=t
     local at,h=target(p,t)
-    local active=at~=nil
+    local active=at~=nil local quiet=false
+    if not at and Force.region and Force.region.sea and not Force.excluded(p) then local r=p.Character and p.Character:FindFirstChild("HumanoidRootPart") if r and Force.region.sea(r.Position.X,r.Position.Z) then at=r.Position s.at=at quiet=true end end -- who stands on the island with empty hands is looked for as well
+    if at and Force.region and Force.region.sea and Force.region.sea(at.X,at.Z) then tier=Force.seaTier(Force.level(p)) if s.air then s.air.sea=true end elseif s.air then s.air.sea=nil end
     if active then
         if not s.sample or t-s.sample>=.25 then
             local delta=(at-(s.at or at))/math.max(.25,t-(s.sample or t))
@@ -459,7 +483,7 @@ function Force.step(p,t)
     for _,kind in ipairs({"air","tank","tank2"}) do
         local spec=tier[kind]
         local u=s[kind]
-        if spec and not u and active then
+        if spec and not u and (active or quiet and kind=="air") then
             local key=kind.."Arrival"
             s[key]=s[key] or t+spec.delay+math.random()*spec.arrivalJitter
             if t>=math.max(s[key],s[kind.."Ready"] or 0) then
@@ -748,6 +772,9 @@ function Force.client(G,street,chase,parent)
                 G.boom.fire(u.frame and u.frame.Position+V(0,4,0) or u.Hull.Position,14,{car=true,whole=true})
                 task.delay(.55,function() if m[data]~=u then return end m.burst=m.burst or {} m.burst[data]=os.clock() G.boom.gone(nil,u.Hull.CFrame) u.model:Destroy() m[data]=nil end)
             end
+        elseif op=="smoke" then local u=m[data] if u and G.boom then G.boom.burn(u.Hull,C(0,2,3),40) end -- R159
+        elseif op=="rope" then local u=m.air if u and u.frame then local r=Instance.new("Part") r.Anchored=true r.CanCollide=false r.CanTouch=false r.CanQuery=false r.CastShadow=false r.Color=rgb(28,28,30) r.Material=Enum.Material.Fabric r.Name="Rope" r.Parent=u.model or parent
+            task.spawn(function() local t0=os.clock() while os.clock()-t0<2.6 and u.frame and r.Parent do local a=u.frame.Position local b=data local k=math.min(1,(os.clock()-t0)/.5) b=a:Lerp(b,k) r.Size=V(.22,.22,(a-b).Magnitude) r.CFrame=CFrame.lookAt((a+b)/2,b+V(.01,0,0)) task.wait() end r:Destroy() end) end
         elseif op=="lock" then cancel(data[2]) m.warn[data[2]]=ring(data[1],parent)
         elseif op=="cancel" then cancel(data) end
     end
@@ -757,7 +784,7 @@ function Force.client(G,street,chase,parent)
         local u=m.air
         if u then
             pose(u,dt,m.time)
-            if not u.down and not u.exit and Force.tier(n).air and m.time>=(m.lookAt or 0) then
+            if not u.down and not u.exit and (Force.tier(n).air or n>0) and m.time>=(m.lookAt or 0) then
                 m.lookAt=m.time+.5 u.clear=street.visibleFrom(u.frame.Position,u.model)
                 if u.clear and m.time>=(m.seenAt or 0) then chase.spot() m.seenAt=m.time+2 end
             end

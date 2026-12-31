@@ -8,6 +8,7 @@ local groups,loot={},{}
 local S -- what the server gave us: R,store,wanted,cops,give,players
 Guards.groups=groups
 Guards.TITLE={pistol="Glock 17",rifle="M4A1",shotgun="Remington 870"}
+Guards.HARD={guard=1.7,body=1.7,swat=1.7,army=1.8,thug=1.2,dealer=1.2} -- R159: how much harder than a policeman with the same weapon they hit
 Guards.KEEP=75 -- a weapon on the ground is there for so long
 local function hx(n) return Color3.fromRGB(math.floor(n/65536)%256,math.floor(n/256)%256,n%256) end
 local function rootOf(p)
@@ -35,7 +36,7 @@ local function man(g,post,i)
     h.BreakJointsOnDeath=false h.DisplayDistanceType=Enum.HumanoidDisplayDistanceType.None
     r.Anchored=false m:PivotTo(post.cf) m.Parent=S.folder
     pcall(function() r:SetNetworkOwner(nil) end)
-    local a={m=m,h=h,r=r,vest=look.vest,gun=post.gun,spare=post.gun~="pistol" and "pistol" or nil,post=post.cf,i=i,slot=i,fire=0,goalAt=0,arm=m:FindFirstChild("RightShoulder",true)}
+    local a={hard=g.hard or Guards.HARD[post.look or g.look or "guard"] or 1.4,m=m,h=h,r=r,vest=look.vest,gun=post.gun,spare=post.gun~="pistol" and "pistol" or nil,post=post.cf,i=i,slot=i,fire=0,goalAt=0,arm=m:FindFirstChild("RightShoulder",true)}
     if a.arm and not a.arm:IsA("Motor6D") then a.arm=nil end
     if a.arm then a.rest=a.arm.C0 end
     Force.equip(a,a.gun,S.store)
@@ -90,7 +91,7 @@ function Guards.alarm(g,p,seconds)
     if new then
         local n=p:GetAttribute("Wanted") or 0
         if n<g.stars then pcall(S.wanted.Invoke,S.wanted,"add",p,g.stars-n,"guards") else pcall(S.wanted.Invoke,S.wanted,"seen",p) end
-        for _,a in ipairs(g.men) do a.react=t+.25+math.random()*.6 a.aimAt=nil end
+        for _,a in ipairs(g.men) do a.react=t+(a.hard>1.5 and .1 or .25)+math.random()*(a.hard>1.5 and .3 or .6) a.aimAt=nil end
         if g.onAlarm then pcall(g.onAlarm,g,p) end
     end
 end
@@ -141,7 +142,7 @@ local function step(g,a,t,foe,at,h)
     local hot=visible and dist<range and t>=(a.flinch or 0)
     arm(visible)
     if not hot then a.aimAt=nil return end
-    if not a.aimAt then a.aimStart=t a.aimAt=t+.55+math.random()*.4 end
+    if not a.aimAt then a.aimStart=t a.aimAt=t+(a.hard>1.5 and .3 or .55)+math.random()*(a.hard>1.5 and .25 or .4) end
     if t<a.aimAt or t<a.fire then return end
     local clock=g.clocks[(a.i-1)%(g.barrels or 1)+1] or {} g.clocks[(a.i-1)%(g.barrels or 1)+1]=clock
     if not Force.round(clock,rule,t,math.random,a) then return end
@@ -155,8 +156,8 @@ local function step(g,a,t,foe,at,h)
         if hit then foe:SetAttribute("LastHit",(at-from).Unit) h:TakeDamage(({rifle=17,pistol=15,shotgun=30})[a.gun] or 15) end
         return
     end
-    local r={gun=a.gun,body=(rule.body or 7)*power,damage=(rule.damage or 2)*power}
-    Force.volley(foe,r,a.m.Sidearm.CFrame*V(0,0,-.8),at,h,Force.accuracy(dist,pace,not h,3,t-(a.aimStart or t),foe:GetAttribute("Crouch")==true,a.gun))
+    power*=g.escort and 1 or a.hard local r={gun=a.gun,body=(rule.body or 7)*power,damage=(rule.damage or 2)*power}
+    Force.volley(foe,r,a.m.Sidearm.CFrame*V(0,0,-.8),at,h,Force.accuracy(dist,pace,not h,a.hard>1.5 and 5 or 3,t-(a.aimStart or t),foe:GetAttribute("Crouch")==true,a.gun))
 end
 -- R91: two men who walk beside a player: on foot they are there, in a car, at home and in the air they are not. They answer whoever
 -- fights him: policemen as long as he is wanted, guards that he has angered, a player who has hit him

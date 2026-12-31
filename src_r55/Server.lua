@@ -1607,6 +1607,10 @@ function Atelier.steer(p,n,pos)
     for _,f in pairs(Atelier.air) do if f.p==p and f.seek and f.seek.n==n then
         local t=os.clock() local most=30+260*math.min(1,t-f.seek.t) if (pos-f.seek.at).Magnitude<=most then f.seek.at=pos f.seek.t=t end return true end end
 end
+function Atelier.flak(p,k,a,b) -- R159: a rocket meets the machine of another player
+    if k~="rocket" or not Atelier.copter or not Atelier.copter.hit then return end local d=b-a if d.Magnitude<.01 then return end
+    local hit,at=Atelier.copter.hit(p,a,d.Unit,d.Magnitude,1,nil,true) return hit and at or nil
+end
 function Atelier.seeker(f)
     local w,params=f.w,f.params local at,v=f.origin,f.v.Unit*w.arc local way,told,last=0,0,os.clock() f.v=v f.now=at
     while way<w.range*1.6 and os.clock()-f.t0<6 and not f.done do
@@ -1619,7 +1623,7 @@ function Atelier.seeker(f)
         local step=v*dt
         if to.Magnitude<step.Magnitude+5 and to.Unit:Dot(v.Unit)>.5 then Atelier.detonate(f,f.seek.at) return end
         local hit=workspace:Raycast(at,step,params)
-        local contact=Force.rocket(f.p,f.k,at,hit and hit.Position or at+step)
+        local contact=Force.rocket(f.p,f.k,at,hit and hit.Position or at+step) or Atelier.flak(f.p,f.k,at,hit and hit.Position or at+step)
         if contact then Atelier.detonate(f,contact) return end
         if hit then at=hit.Position+hit.Normal*.16 break end
         at+=step way+=step.Magnitude f.now=at f.v=v
@@ -1642,7 +1646,7 @@ function Atelier.launch(p,c,k,w,origin,dir,params,seek)
             task.wait(.033) t=os.clock()-f.t0
             local to=Atelier.shoot.arc(origin,f.v,w.drop,t) local d=to-at
             local hit=d.Magnitude>.01 and workspace:Raycast(at,d,params)
-            local contact=Force.rocket(p,k,at,hit and hit.Position or to)
+            local contact=Force.rocket(p,k,at,hit and hit.Position or to) or Atelier.flak(p,k,at,hit and hit.Position or to)
             if contact then Atelier.detonate(f,contact) return end
             way+=d.Magnitude
             if hit then at=hit.Position+hit.Normal*.16 break end
@@ -1892,6 +1896,8 @@ armsRemote.OnServerEvent:Connect(function(p,op,origin,direction,ads,requestTool,
         local result,hitPos=Atelier.shoot.cast(origin,dir,spec.range,spec.speed or 3000,spec.zero or 0,params)
         local part=result and result.Instance
         local struck=false local dealt
+        if not spec.taser then local far=(hitPos-origin).Magnitude local air,where=Force.shot(p,origin,dir,far,spec.damage,function(d) return Atelier.shoot.fade(k,spec.range,d) end) -- R159: helicopters of the police and of other players
+            if not air and Atelier.copter and Atelier.copter.hit then air,where=Atelier.copter.hit(p,origin,dir,far,spec.damage,function(d) return Atelier.shoot.fade(k,spec.range,d) end) end if air then struck=air hitPos=where part=nil end end
         if part and Atelier.gold and part==Atelier.gold.hull then struck=not spec.taser and Atelier.gold.hit(p,spec.damage*.6*Atelier.shoot.fade(k,spec.range,(hitPos-origin).Magnitude)) and 1 or false part=nil end -- R105
         if part then
             local model=part:FindFirstAncestorOfClass("Model")
@@ -2367,7 +2373,7 @@ function _G.NYDArmsBuy(p,id)
 end
 end
 require(store:WaitForChild("Airport")).server(R)
-Atelier.copter=require(store:WaitForChild("Copter")).server({launch=function(...) return Atelier.launch(...) end,steer=function(...) return Atelier.steer(...) end,landed=function(p,x,y,z) if Atelier.trade then Atelier.trade.landed(p,x,y,z) end end,R=R,store=store,profile=profile,dirty=dirty,Economy=Economy,saveWallet=saveWallet,rootOf=rootOf,stars=stars,bust=bust,
+Atelier.copter=require(store:WaitForChild("Copter")).server({can=function(p,q) if Atelier.gang and Atelier.gang.can then return Atelier.gang.can(p,q) end return true end,launch=function(...) return Atelier.launch(...) end,steer=function(...) return Atelier.steer(...) end,landed=function(p,x,y,z) if Atelier.trade then Atelier.trade.landed(p,x,y,z) end end,R=R,store=store,profile=profile,dirty=dirty,Economy=Economy,saveWallet=saveWallet,rootOf=rootOf,stars=stars,bust=bust,
     down=function(p,id) if Atelier.estate then Atelier.estate.fromRoof(p,id) end end})
 -- R100: businesses, air cargo, what happens in the city every half hour (module Trade)
 do local ok,res=pcall(function() local Life=require(store:WaitForChild("Life")) return require(store:WaitForChild("Trade")).server({R=R,store=store,Copter=require(store:WaitForChild("Copter")),players=function() return Players:GetPlayers() end,rootOf=rootOf,carAt=carAt,profile=profile,
