@@ -15,7 +15,7 @@ local Water=require(script.Parent:WaitForChild("Water"))
 Estate.Water=Water
 local function hex(h) return typeof(h)=="Color3" and h or Color3.fromRGB(math.floor(h/65536)%256,math.floor(h/256)%256,h%256) end
 Estate.hex=hex
-Estate.tier={studio=1,loft=2,penthouse=3,hudson=4,park432=4,chrysler=5,empire=5,parktower=6,beach=7,brick=2,kyoto=4,duplex=6,cedar=4,manor=5,salt=1,carousel=4,horizon=6,isle=7,pelican=8,azur=8,ridge=4,ashford=5}
+Estate.tier={studio=1,loft=2,penthouse=3,hudson=4,park432=4,chrysler=5,empire=5,parktower=6,beach=7,brick=2,kyoto=4,duplex=6,cedar=4,manor=5,salt=1,carousel=4,horizon=6,isle=7,pelican=8,azur=8,ridge=4,ashford=5,montauk=5,dunehouse=6}
 Estate.RENT={every=72000,sum=25000} -- R99: the berths of SOLITUDE
 Estate.TRUST={every=72000,sum=42000} -- R110: the family safe of ASHFORD HALL
 Estate.STOW={x=-13800,y=0,z=14000,yaw=0} -- where the car object waits while the player has no car in the street
@@ -1603,6 +1603,11 @@ function Estate.server(c)
                 if left>0 then note(p,string.format("СЕЙФ ПУСТ  •  СЛЕДУЮЩИЙ ДОХОД ЧЕРЕЗ %d Ч %02d МИН",math.floor(left/3600),math.floor(left%3600/60))) return end
                 l.trust=t Economy.add(p,Estate.TRUST.sum,"trust") c.touch(p) note(p,"ДОХОД СЕМЬИ  •  +"..money(Estate.TRUST.sum))
             end) end
+            if rec.room.tower then -- R166: MONTAUK LIGHT: the lift in the tower, the colour of the beam
+                local w=rec.room.tower local function near(p,q) local root=living(p) return root and (root.Position-q.Parent.Position).Magnitude<=13 and (owns(p,f.id) or p:GetAttribute("Viewing")==f.id or guests.isGuest(p)) end
+                w.up.Triggered:Connect(function(p) if near(p,w.up) then walk(p,w.top) end end) w.down.Triggered:Connect(function(p) if near(p,w.down) then walk(p,w.foot) end end)
+                w.colour.Triggered:Connect(function(p) if not near(p,w.colour) then return end if not owns(p,f.id) then note(p,"ЦВЕТ ЛУЧА ВЫБИРАЕТ ХОЗЯИН МАЯКА") return end local now=os.clock() if now-(w.t or -9)<.8 then return end w.t=now local n=#require(script.Parent:WaitForChild("Hamptons")).GLOW workspace:SetAttribute("NYDLight",(tonumber(workspace:GetAttribute("NYDLight")) or 1)%n+1) note(p,"ЛУЧ МАЯКА СМЕНИЛ ЦВЕТ  •  НОЧЬЮ ЕГО ВИДИТ ВЕСЬ ГОРОД") end)
+            end
             if f.isle then -- R99: SOLITUDE: the cars stay on LUNA SHORE, between them and the house flies the air taxi
                 local function fly(p,way,after) local S=c.copter and c.copter() if not S then return end if guests.isGuest(p) or not owns(p,f.id) then note(p,"АЭРОТАКСИ ИЗ ДОМА ТОЛЬКО ДЛЯ ХОЗЯИНА  •  СТОЯНКА У ПЛОЩАДКИ") return end if S.taxi(p,way,true,after) then guests.reset(p) end end
                 rec.room.down.Triggered:Connect(function(p) local root=living(p) if p:GetAttribute("InApartment")==f.id and root and (root.Position-rec.room.down.Parent.Position).Magnitude<=12 then fly(p,"back",function(q) q:SetAttribute("InApartment",f.id) q:SetAttribute("InParking",f.id) walk(q,bayside(f.id)) end) end end)

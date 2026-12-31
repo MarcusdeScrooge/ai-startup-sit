@@ -16,6 +16,10 @@ Walk.SHAPE={
     manor={far={{0,13,-1,53,26.4,35,0xEDEAE2},{0,28.6,-1,55,5,26,0x4A5058},{0,33,-1,55,5,12,0x4A5058},{35.6,6,3.5,19,12,23,0xEDEAE2},{35.6,14.6,3.5,20,4,15,0x4A5058},{0,13.6,20.5,21,1.2,9,0xF7F4EC},{35.6,.4,31,18,.7,32,0x9A6350}},dim={{0,6.4,-1,50.6,12.4,32.6},{0,20,-1,50.6,11.4,32.6},{35.6,5.6,3.5,17.6,11,21.6}}},
     ridge={far={{0,6.6,0,88,13.8,44,0x8E8F8D},{9,20.6,-5,70,12.6,34,0xE4E1DA},{9,20.4,12.2,60,9,.6,0x2A3138},{-26.3,20.4,-3,.6,9,24,0x2A3138},{9,27.3,-3,74,1.2,40,0xF0EEE8},{19,33.6,-7,50,11,30,0xE4E1DA},{12,33.6,8.2,34,8,.6,0x2A3138},{35,24,11,18,33,22,0x8A5A33},{35,25,22.2,13,26,.6,0x2A3138},{19,41.6,-3,56,1.4,44,0xF4F2EC},{-35.5,14.4,-4,16,1.6,28,0x49BFD0}},
         dim={{0,6.4,-.5,86,12.4,42},{9,20.4,-5.2,68.6,12,32.6},{19,33.4,-7.2,48.6,11,28.6},{35,20,16.6,16.4,24,9}}},
+    dunehouse={far={{-30,7,-4,32,14,52,0xF4F2EC},{0,7,12,28,14,20,0x39424A},{30,7,-4,32,14,52,0xF4F2EC},{16,20.6,12,60,13,20,0xB08556},{30,20.6,-14,32,13,32,0xF4F2EC},{16,27.8,12.4,65,1.6,26,0xF6F4EE},{30,27.8,-19.5,37,1.6,38,0xF6F4EE},{0,1.2,-18,16,2.4,28,0x4FC4D4},{0,-.2,-22,93,.5,49,0xC2A47C},{0,-.2,28,93,.5,12,0xCFC9BB}},
+        dim={{-30,6.2,-4,30.4,12,50.4},{0,6.2,12,27,12,18.6},{30,6.2,-4,30.4,12,50.4},{16,20.4,12,58.6,11.8,18.6},{30,20.4,-14,30.4,11.8,30.4}}},
+    montauk={far={{0,12,0,48,24,30,0xF3F1EA},{0,26.4,0,51,5,24,0x7A3A2A},{0,31.4,0,51,5,12,0x7A3A2A},{40,30,-9,20,60,20,0xF1EEE6},{40,41,-9,20.4,14,20.4,0x7A3A2A},{40,66,-9,18.4,10,18.4,0xF1EEE6},{40,71.4,-9,29,1.4,29,0x2A2D30},{40,77,-9,17,10,17,0x39424A},{40,85,-9,18,5,18,0x7A3A2A},{40,89.6,-9,9,5,9,0x7A3A2A},{-53,7,-4,50,14,46,0x7F8A4E},{-82,3.4,-6,14,7,44,0x7F8A4E},{-53,4,-35,48,8,18,0x7F8A4E},{0,11.4,20,31,1.4,10,0x7A3A2A},{-31,-.2,28,94,.5,16,0xB3A58C}},
+        dim={{0,5.8,0,46.4,11.4,28.4},{0,18.4,0,46.4,10.6,28.4},{40,6,-9,19,11.8,19},{40,77.2,-9,16,10,16},{-53.5,6,-1.5,43.6,11.6,41.6}}},
     ashford={far={{0,14.2,-23,77,31,47,0xCDBF9F},{0,35.6,-23,66,10,36,0x4A5058},{0,30.6,-23,80,1.6,50,0xE6DCC6},{0,14,8,26,30,2,0x8E8672},{0,31.4,6,29,3,12,0xE9DFCA},{0,34.6,6,15,3.4,11,0xE1D6BE},{48.4,5.4,-19,19,13,30,0xBFD2D4},{0,-8.6,28,124,15,56.6,0xC3B594},{0,-1,28,122,.5,55,0xD4C29C},{0,-9.6,56.6,17,10.8,.6,0x2A2622},{0,.4,34,16,3,16,0xD9CDB2},{-27,42,-12,4,14,7,0xCDBF9F},{27,42,-12,4,14,7,0xCDBF9F},{-27,42,-36,4,14,7,0xCDBF9F},{27,42,-36,4,14,7,0xCDBF9F}},
         dim={{0,14.4,-23,74.6,28,44.6},{0,-9,8,55,11.6,55}}},
 }
@@ -52,7 +56,8 @@ function Walk.build(K,f)
     local down=T.prompt(lift,f.isle and "Аэротакси к машинам" or f.garage and "Все ваши машины" or "Спуститься в паркинг",f.isle and "Терминал на REDWATER" or f.garage and "Нижний гараж" or "Ваши машины",{key=Enum.KeyCode.E,dist=9}) local leave=T.prompt(lift,"Выйти","",{key=Enum.KeyCode.G,dist=1}) leave.Enabled=false
     local decks=require(script.Parent:WaitForChild("Copter")).decks local roof=decks[f.id] and T.prompt(T.part(lm*C(.6,0,0),1,1,1,0,nil,{alpha=1,ghost=true,soft=true}),"Выйти к вертолёту","Площадка у дома",{key=Enum.KeyCode.R,dist=9,offset=Vector2.new(0,76)}) or nil
     local function eye(key) local cf=Walk.mark(f,key,true) return cf and C(cf.Position)*(base-base.Position) end
-    return {vault=vault,show=show,roof=roof,model=model,door=door,leave=leave,down=down,inside=eye("in"),byLift=eye("bylift") or C(lm.Position)*(base-base.Position)*C(3,0,0),porch=C(dm.Position)*(base-base.Position)*C(0,0,2),furnish=function() end}
+    local tower local cm=Walk.mark(f,"climb",true) if cm then local function p(key,a,b,k) return T.prompt(T.part(Walk.mark(f,key,true),1,1,1,0,nil,{alpha=1,ghost=true,soft=true}),a,b,{key=k,dist=7}) end tower={up=p("climb","Подняться к фонарю","Лифт маяка",Enum.KeyCode.E),down=p("descend","Спуститься","Лифт маяка",Enum.KeyCode.E),colour=p("colour","Сменить цвет луча","Его видит весь город",Enum.KeyCode.G),top=eye("top"),foot=eye("climbed")} end -- R166
+    return {tower=tower,vault=vault,show=show,roof=roof,model=model,door=door,leave=leave,down=down,inside=eye("in"),byLift=eye("bylift") or C(lm.Position)*(base-base.Position)*C(3,0,0),porch=C(dm.Position)*(base-base.Position)*C(0,0,2),furnish=function() end}
 end
 -- ===================================================================== the device
 -- c: G,R,player,street,Park (LunaPark),say,owned(id),net() -> EstateNet,car() -> the car he drives or nil,carKind
@@ -107,6 +112,9 @@ function Walk.client(c)
             if own then q=G.garage and G.garage.arrange(f.id,#bays,list) or {} local at=driven and c.car() -- R116: the place of the car he drives stays free; into whichever place he drives, the car there goes down
                 for k,i in pairs(q) do if c.Motors[i].id==driven or at and (bays[k].p-V(at.x,at.y or 0,at.z)).Magnitude<10.5 then q[k]=nil end end
             else if not demo then demo={} for _,id in ipairs({"spectra","serafina"}) do for i,m in ipairs(c.Motors) do if m.id==id then demo[#demo+1]=i end end end end q[2]=demo[1] q[4]=#bays>3 and demo[2] or nil end
+            for n,s in ipairs(f.spots or {}) do -- R166: a turning plate behind the glass: a car that has no place in the garage, else the last one of it; a visitor sees one of the house
+                local i if own then local used={} for _,x in pairs(q) do used[x]=true end for _,x in ipairs(list) do if not used[x] and c.Motors[x].id~=driven then i=x break end end if not i then for k=#bays,1,-1 do if q[k] then i=q[k] q[k]=nil break end end end else i=demo[1] q[2]=demo[2] q[4]=nil end
+                if i then want["plate_"..f.id..n]={i=i,cf=f.base*C(s.x,s.y,s.z)*A(0,.6+n,0),spin=true,mine=own} end end
             for k,i in pairs(q) do local b=bays[k] if b then want[(own and "villa_" or "guest_")..f.id..k]={i=i,cf=b.cf*C(0,.08,0),mine=own} end end
         end end
     end

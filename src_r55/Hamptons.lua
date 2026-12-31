@@ -13,6 +13,8 @@ local WAY for _,w in ipairs(Land.PATHS) do if w.name=="DUNE ROAD" then WAY=w end
 function P.at(s) local K=WAY.path local q=K[clamp(floor(s/WAY.len*(#K-1)+1.5),1,#K)] return q end
 function P.spot(s,side,d) local q=P.at(s) return q.x-q.fz*side*d,q.z+q.fx*side*d,q end
 P.DRIVES,P.WALKS,P.HEDGES,P.DECKS={},{},{},{} -- frames with sizes: {cf,w,d}
+-- R166: two homes for sale stand on this road (Land.HOMES, module Region, tools/rooms/dunehouse.py, montauk.py)
+P.HOMES=Land.HOMES P.LIGHT,P.DUNE=Land.HOMES.montauk,Land.HOMES.dunehouse
 local GAR={shingle_a={-48,14,30},shingle_b={48,14,30},shingle_c={-48,14,30},dune={32,15,16}} local DOOR={shingle_a={-1,27},shingle_b={1,27},shingle_c={-1,27},dune={4,16},cot_a={0,21},cot_b={0,21}}
 local function lot(s,side,kind,set) -- the front looks at the road
     local x,z,q=P.spot(s,side,set) local h=P.set(kind,x,z,0) h.cf=CFrame.lookAt(V(x,Y,z),V(x+(x-q.x),Y,z+(z-q.z))) h.s,h.side,h.set=s,side,set
@@ -20,15 +22,16 @@ local function lot(s,side,kind,set) -- the front looks at the road
     if d then P.WALKS[#P.WALKS+1]={h.cf*C(d[1],0,(d[2]+edge)/2),5,edge-d[2]} end
     if g then local e,w=edge-7,88 local cuts={{g[1]-9,g[1]+9},{d[1]-4,d[1]+4}} table.sort(cuts,function(a,b) return a[1]<b[1] end) local at=-w for _,c in ipairs(cuts) do if c[1]-at>4 then P.HEDGES[#P.HEDGES+1]={h.cf*C((at+c[1])/2,0,e),c[1]-at} end at=c[2] end P.HEDGES[#P.HEDGES+1]={h.cf*C((at+w)/2,0,e),w-at} end return h
 end
-for _,q in ipairs({{500,"shingle_a"},{720,"shingle_c"},{940,"dune"},{1160,"shingle_b"},{1380,"shingle_a"},{1600,"shingle_c"},{2080,"shingle_b"},{2300,"dune"},{2520,"shingle_a"},{2740,"shingle_c"}}) do lot(q[1],1,q[2],q[2]=="dune" and 104 or 112) end
+for _,q in ipairs({{500,"shingle_a"},{720,"shingle_c"},{1160,"shingle_b"},{1380,"shingle_a"},{1600,"shingle_c"},{2080,"shingle_b"},{2300,"dune"},{2520,"shingle_a"},{2740,"shingle_c"}}) do lot(q[1],1,q[2],q[2]=="dune" and 104 or 112) end
 for _,q in ipairs({{830,"shingle_b"},{1270,"shingle_c"},{1500,"shingle_a"},{1960,"shingle_b"},{2410,"shingle_c"}}) do lot(q[1],-1,q[2],108) end
 for i,s in ipairs({3560,3640,3720,3800,3960,4040,4120,4300,4380,4460,4640,4720,4800}) do lot(s,1,i%2==1 and "cot_a" or "cot_b",58) end for i,s in ipairs({3600,3680,3980,4060,4340,4420,4680,4760}) do lot(s,-1,i%2==0 and "cot_a" or "cot_b",58) end
 P.MILL=lot(4200,-1,"windmill",92) P.WALKS[#P.WALKS+1]={P.MILL.cf*C(0,0,45),6,60}
-do local set=226 while set<520 do local x,z=P.spot(3170,1,set+8) if Land.depth(x,z)<156 then break end set+=8 end P.LIGHT=lot(3170,1,"light",set) end P.DRIVES[#P.DRIVES+1]={P.LIGHT.cf*C(0,0,(P.LIGHT.set+25)/2),14,P.LIGHT.set-55} P.DRIVES[#P.DRIVES+1]={P.LIGHT.cf*C(26,0,34),64,24}
+P.DRIVES[#P.DRIVES+1]={P.LIGHT.cf*C(0,.02,(P.LIGHT.set-HALF+36)/2),14,P.LIGHT.set-HALF-36} P.DRIVES[#P.DRIVES+1]={P.LIGHT.cf*C(-33,.02,46),90,20} -- the way to the lighthouse and its forecourt
+P.DRIVES[#P.DRIVES+1]={P.DUNE.cf*C(-23.75,.02,(P.DUNE.set-HALF+34)/2),17,P.DUNE.set-HALF-34} P.WALKS[#P.WALKS+1]={P.DUNE.cf*C(9.6,.02,(P.DUNE.set-HALF+34)/2),6,P.DUNE.set-HALF-34} do local e=P.DUNE.set-HALF-7 for _,q in ipairs({{-50,-33.4},{-14.6,5.6},{13.6,50}}) do P.HEDGES[#P.HEDGES+1]={P.DUNE.cf*C((q[1]+q[2])/2,.02,e),q[2]-q[1]} end end
 do local s=1840 P.SHACK=lot(s,1,"shack",236) local f=P.SHACK.cf P.PARK={cf=f*C(0,0,174),w=92,d=56} P.DRIVES[#P.DRIVES+1]={f*C(0,0,212),16,24} P.DECKS[#P.DECKS+1]={f*C(0,0,82),9,130} end
 -- does something of ours stand there (for whoever plants trees)
 local boxes={} local function keep(cf,w,d) boxes[#boxes+1]={cf:Inverse(),w/2,d/2,cf.Position.X,cf.Position.Z,(w*w+d*d)/4+80} end
-for _,h in ipairs(P.HOUSES) do local s=P.SIZE[h.kind] keep(h.cf*C(0,0,4),s[1]+26,s[2]+38) end for _,L in ipairs({P.DRIVES,P.WALKS,P.DECKS}) do for _,q in ipairs(L) do keep(q[1],q[2]+10,q[3]+6) end end for _,q in ipairs(P.HEDGES) do keep(q[1],q[2]+4,9) end keep(P.PARK.cf,P.PARK.w+10,P.PARK.d+10)
+for _,h in pairs(P.HOMES) do local b=h.box keep(h.cf*C((b[1]+b[3])/2,0,(b[2]+b[4])/2),b[3]-b[1]+16,b[4]-b[2]+16) end for _,h in ipairs(P.HOUSES) do local s=P.SIZE[h.kind] keep(h.cf*C(0,0,4),s[1]+26,s[2]+38) end for _,L in ipairs({P.DRIVES,P.WALKS,P.DECKS}) do for _,q in ipairs(L) do keep(q[1],q[2]+10,q[3]+6) end end for _,q in ipairs(P.HEDGES) do keep(q[1],q[2]+4,9) end keep(P.PARK.cf,P.PARK.w+10,P.PARK.d+10)
 function P.free(x,z)
     if x<P.LAND[1] or x>P.LAND[3] or z<P.LAND[2] or z>P.LAND[4] then return true end
     for _,b in ipairs(boxes) do local dx,dz=x-b[4],z-b[5] if dx*dx+dz*dz<b[6]+b[2]*b[3] then local l=b[1]*V(x,0,z) if abs(l.X)<b[2] and abs(l.Z)<b[3] then return false end end end
@@ -65,15 +68,17 @@ function P.server(c)
     net.OnServerEvent:Connect(function(p,op) if op=="start" then S.start(p) elseif op=="dig" then S.dig(p) elseif op=="stop" and S.on[p] then S.on[p]=nil tell(p,"stop") end end) return S
 end
 -- ================================================================================================ the device
+-- R166: the owner of MONTAUK LIGHT chooses the colour of its beam for everybody: workspace.NYDLight
+P.GLOW={0xFFF0C4,0xFF5A4A,0x4AE08A,0x5AA8FF,0xC07AFF,0xFFB03A,0xFF7AC8}
 -- c: G,R,Park,Rooms,breathe(),player,store,say(a,b,sec,color),chime(),go(q)
 function P.client(c)
     local M=Enum.Material local G=c.G local X=c.R.origin local O=C(X,0,0) local part=c.Park.part local snow=G.winter
     local K=Quarter.client({G=G,R=c.R,Park=c.Park,Rooms=c.Rooms,breathe=c.breathe,P=P,name="NYDHamptons",beat=5,reach=1.25,look={Drive={0xB3A58C,M.Pebble},Path={0xB9AE98,M.Limestone},Deck={0xA88E68,M.WoodPlanks},Lot={0x55585C,M.Asphalt},Hedge={0x3B5A33,M.Grass,wall=true}}})
     for i=-4,4 do part(K.base,O*P.PARK.cf*C(i*10,.06,14),V(.5,.05,20),0xE8E6DE,M.SmoothPlastic) end for _,s in ipairs({-1,1}) do for k=0,8 do part(K.base,O*P.DECKS[1][1]*C(s*4.3,1.6,-62+k*15.5),V(.4,3.4,.4),0x8C734F,M.Wood) end part(K.base,O*P.DECKS[1][1]*C(s*4.3,3.1,0),V(.3,.3,124),0x8C734F,M.Wood) end
     -- MONTAUK LIGHT at night: two arms of light go round over the sea
-    local L=O*P.LIGHT.cf*C(0,87.6,0) local arms={} for i=1,2 do local p=part(K.top,C(0,-900,0),V(4,4,420),0xFFF0C4,M.Neon) p.Transparency=.93 p.CanCollide=false p.CastShadow=false p.Name="Beam" arms[i]=p end local lamp=part(K.top,L,V(2.6,4,2.6),0xFFF3CF,M.Neon) lamp.CanCollide=false local glow=Instance.new("PointLight") glow.Range=60 glow.Brightness=2.4 glow.Color=Color3.fromRGB(255,226,160) glow.Parent=lamp
+    local L=O*P.LIGHT.cf*C(40,77.4,-9) local arms={} for i=1,2 do local p=part(K.top,C(0,-900,0),V(4,4,420),0xFFF0C4,M.Neon) p.Transparency=.93 p.CanCollide=false p.CastShadow=false p.Name="Beam" arms[i]=p end local lamp=part(K.top,L,V(2.6,4,2.6),0xFFF3CF,M.Neon) lamp.CanCollide=false local glow=Instance.new("PointLight") glow.Range=60 glow.Brightness=2.4 glow.Color=Color3.fromRGB(255,226,160) glow.Parent=lamp
     -- the detector
-    local me=c.player local on={} K.on=on local F={} K.finds=F local net local ring,prompt local function cash(n) return "$"..tostring(floor(n)):reverse():gsub("(%d%d%d)","%1,"):reverse():gsub("^,","") end
+    local me=c.player local on={} K.on=on local F={} K.finds=F local net local ring,prompt local function hue() local h=P.GLOW[(tonumber(workspace:GetAttribute("NYDLight")) or 1)] or P.GLOW[1] local k=Color3.fromRGB(floor(h/65536)%256,floor(h/256)%256,h%256) glow.Color=k lamp.Color=k for _,p in ipairs(arms) do p.Color=k end end K.hue=hue workspace:GetAttributeChangedSignal("NYDLight"):Connect(hue) hue() local function cash(n) return "$"..tostring(floor(n)):reverse():gsub("(%d%d%d)","%1,"):reverse():gsub("^,","") end
     local desk=part(K.top,O*P.SHACK.cf*C(-3,3.6,9.4),V(1,1,1),0,nil,{alpha=1}) desk.CanCollide=false desk.Transparency=1 local ask=Instance.new("ProximityPrompt") ask.Name="Finds" ask.ActionText="МЕТАЛЛОИСКАТЕЛЬ" ask.ObjectText="BEACH FINDS  •  бесплатно, "..P.DIGS.." раскопок" ask.HoldDuration=.3 ask.MaxActivationDistance=11 ask.RequiresLineOfSight=false ask.Style=Enum.ProximityPromptStyle.Custom ask.Parent=desk ask.Triggered:Connect(function() if net then net:FireServer("start") end end)
     local function drop() if ring then ring:Destroy() ring=nil prompt=nil end end
     local function hand() -- the detector in his hand, seen by himself
@@ -98,7 +103,7 @@ function P.client(c)
     local base=K.tick local frame=0
     function K.step(eye)
         base(eye) frame+=1 local t=os.clock() local x,z=eye.X-L.X,eye.Z-L.Z local near=x*x+z*z<3600^2 local hh=G.light and G.light.hour and G.light.hour() or 12 local dark=near and (hh>=18.6 or hh<5.8) if dark~=F.dark then F.dark=dark glow.Enabled=dark==true lamp.Transparency=dark and 0 or .5 if not dark then for _,p in ipairs(arms) do p.CFrame=C(0,-900,0) end end end
-        if dark then for i,p in ipairs(arms) do p.CFrame=C(L.Position)*A(0,t*.5+i*pi,0)*C(0,0,-212) end end
+        if dark then for i,p in ipairs(arms) do p.CFrame=C(L.Position)*A(0,t*.5+i*pi,0)*C(0,0,-218) end end
         if F.on and F.at then local ch=me.Character local r=ch and ch:FindFirstChild("HumanoidRootPart") if r and me:GetAttribute("OnFoot")==true then hand() F.beat(t,r.Position) end end
     end
     return K

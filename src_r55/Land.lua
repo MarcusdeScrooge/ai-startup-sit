@@ -96,6 +96,11 @@ for _,way in ipairs(Land.PATHS) do -- a spline through the knots, a point every 
     way.path,way.len=P,len
     for i=1,#P-1,2 do span(P[i],P[min(#P,i+2)],way.half) end
 end
+-- R166: two homes for sale on DUNE ROAD (modules Region, Hamptons): their floor lies a hand above the lawn, where a car stands, the front looks at the road. s: along the road, set: from its middle
+Land.HOMES={dunehouse={s=940,set=104,box={-48,-51,48,36}},montauk={s=3170,set=226,box={-102,-50,56,40}}}
+do local way for _,w in ipairs(Land.PATHS) do if w.name=="DUNE ROAD" then way=w end end local K=way.path local function spot(s,d) local q=K[max(1,min(#K,floor(s/way.len*(#K-1)+1.5)))] return q.x-q.fz*d,q.z+q.fx*d,q end
+    local L=Land.HOMES.montauk while L.set<520 do local x,z=spot(L.s,L.set+8) if Land.depth(x,z)<156 then break end L.set+=8 end -- as near to the sea as the dunes let it
+    for _,h in pairs(Land.HOMES) do local x,z,q=spot(h.s,h.set) h.cf=CFrame.lookAt(V(x,-.26,z),V(x+(x-q.x),-.26,z+(z-q.z))) end end
 -- the nearest road there: distance from its edge (below 0: on it), height, whether it has a pavement
 function Land.road(x,z)
     local t=lanes[key(floor(x/RB),floor(z/RB))] if not t then return nil end local best,y,walk=1e9,0,false

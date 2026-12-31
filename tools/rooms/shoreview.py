@@ -30,6 +30,12 @@ for h_ in d['houses']:
     p,R=cf(h_['cf'])
     for P,I_,uv,img in m: add(P@R.T+p,I_,uv,off[key]+img if img is not None else -1)
 free=[(np.array(cf(h_['cf'])[0]),75) for h_ in d['houses']]
+# homes for sale (Land.HOMES): name,s,set of the glb pairs house_NAME, room_NAME
+for q_ in a_[8:]:
+    nm,s_,set_=q_.split(','); K_=[p for p in J['paths'] if len(p['p'])>40][-1]['p']; n_=len(K_); L__=sum(math.hypot(K_[i+1][0]-K_[i][0],K_[i+1][1]-K_[i][1]) for i in range(n_-1)); pt=K_[max(0,min(n_-1,int(float(s_)/L__*(n_-1)+.5)))]; x,z=pt[0]-pt[4]*float(set_),pt[1]+pt[3]*float(set_); f_=unit(np.array([x-pt[0],0,z-pt[1]])); rt=np.cross(f_,[0,1,0]); R=np.stack([rt,np.array([0,1.,0]),-f_],1); p_=np.array([x,-.26,z]); print(nm,p_.round(1),'right',rt.round(2)); free.append((p_,95)); [free.append((p_+R@np.array([dx,0,dz]),44)) for dx in (-60,-20,20,50) for dz in (-30,30,70)]
+    for part in ('house_','room_'):
+        m,pic=lib('/home/claude/rooms/out/'+part+nm+'.glb'); o_=len(pages); pages.extend(pic)
+        for P,I_,uv,img in m: add(P@R.T+p_,I_,uv,o_+img if img is not None else -1)
 for _ in range(2600):
     x,z=rng.uniform(box_[0],box_[2]),rng.uniform(box_[1],box_[3]); i,k=int((x+6200)/st),int((z+5504)/st)
     if Dg[k,i]<110 or any((x-p[0])**2+(z-p[2])**2<r*r for p,r in free) or any(min((x-q[0])**2+(z-q[1])**2 for q in p['p'][::3])<44**2 for p in J['paths'] if len(p['p'])>40): continue

@@ -429,6 +429,19 @@ do -- R110: ASHFORD HALL, the old family house on the flat top (tools/rooms/ashf
         gy=-15,levels={-15,-1.2},garage={-28,-19.5,28,56},plate=CFrame.new(0,12.6,.72),start={s.x,s.z+64,math.pi,s.y-15.5},door=base*CFrame.new(0,0,2.4)*TURN_,gate=base*CFrame.new(0,-15,57)*TURN_,
         desc="Вершина холма над SKYLINE DRIVE, дом старой семьи: зал с двойной лестницей, библиотека, столовая на двенадцать мест, музыкальный салон, зимний сад, бильярдная с экраном, фонтан во дворе и под ним гараж на восемь машин с воротами в большой стене. Говорят, один шкаф в библиотеке открывается"} R.flatBy.ashford=R.flats[#R.flats]
 end
+do -- R166: two homes on DUNE ROAD (module Hamptons): DUNE HOUSE with its gallery of cars before the ocean, MONTAUK LIGHT with a room in the lantern and a garage under a dune
+    local TURN_=CFrame.Angles(0,math.pi,0)
+    local function sea(id,h,title,price,o)
+        local base=CFrame.new(R.origin,0,0)*h.cf local out=(base*CFrame.new(o.out[1],0,o.out[2])).Position local l=base:VectorToWorldSpace(Vector3.new(0,0,1))
+        local f={key=id,id=id,title=title,price=price,house=true,walk=true,base=base,mid=base,y=0,bw=o.bw,bd=o.bd,wide=o.wide,deep=o.deep,tall=o.tall,room="room_"..id,outer="house_"..id,look="white",leaf=o.leaf,shutter=o.shutter,garage=o.garage,high=o.high,spots=o.spots,
+            start={out.X-R.origin,out.Z,math.atan2(l.X,-l.Z),0},door=base*CFrame.new(o.door[1],0,o.door[2])*TURN_,gate=base*CFrame.new(o.gate[1],0,o.gate[2])*TURN_,desc=o.desc}
+        R.flats[#R.flats+1]=f R.flatBy[id]=f
+    end
+    sea("montauk",Land.HOMES.montauk,"MONTAUK LIGHT",2350000,{bw=154,bd=60,wide=156,deep=62,tall=88,leaf=0x7A2A24,shutter=0x6F7F45,garage={-76,-23,-31,20},out={-53.5,46},door={0,16.4},gate={-53.5,21},
+        desc="THE HAMPTONS, мыс у океана: дом смотрителя и настоящий маяк. Лифт поднимает в стеклянную комнату с фонарём, хозяин выбирает цвет луча для всего города. Гараж на четыре машины спрятан под травяной дюной"})
+    sea("dunehouse",Land.HOMES.dunehouse,"DUNE HOUSE",3900000,{bw=94,bd=54,wide=94,deep=62,tall=30,leaf=0x6A4A30,garage={-46,-30,-14,22},out={-23.75,48},door={9.6,23.4},gate={-23.75,23},high=11.4,spots={{x=-4,y=.48,z=12}},
+        desc="THE HAMPTONS, первая линия дюн: стеклянная галерея на пять машин с видом на бассейн и океан, ещё одна кружится на подиуме в холле и видна с дороги. Две спальни, терраса с купелью над галереей, настил до самого пляжа"})
+end
 -- R92: AURORA, the restaurant in a tower of the same street as the first homes: a storey open to the city like a flat, but nobody's
 R.aurora={key="lot148",id="aurora",title="AURORA",bw=106,bd=94,y=180,wide=66,tall=15,mid=at(593,1176,0)+Vector3.new(0,180,0),base=at(593,1176,0)*CFrame.new(0,180,-47+21.4),door=at(593,1127.4,0),room="room_aurora"}
 R.flatBy.lot148=R.aurora
