@@ -18,6 +18,10 @@ jobs:
         with: {python-version: '3.12'}
       - run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc && sudo apt-get install -yq sox libsndfile1 >/dev/null
       - run: pip install -q torch torchaudio --index-url https://download.pytorch.org/whl/cpu && pip install -q qwen-tts faster-whisper librosa soundfile
+      - name: the samples of the voices of R140
+        run: |
+          mkdir -p refs && for b in voice voice2; do git fetch -q --depth 1 origin nyd/$b && for f in $(git ls-tree --name-only FETCH_HEAD voice/ | grep -E 'voice/[a-z]+\.wav$'); do git show FETCH_HEAD:$f > refs/$(basename $f); done; done
+          rm -f refs/kosta.wav refs/chief.wav refs/pilot.wav; ls -la refs
       - run: python .github/voice.py design
       - uses: actions/upload-artifact@v4
         with: {name: refs, path: refs}
@@ -49,7 +53,7 @@ jobs:
         with: {path: all}
       - run: |
           mkdir -p all /tmp/keep/voice /tmp/keep/amb && cp assets/voice/lines.json /tmp/keep/ && find all -type f \( -name '*.wav' -o -name '*.json' \) -exec cp {} /tmp/keep/voice/ \;
-          for n in 0680 0608 2722 3099 3098 2573 0595 0155 1080; do curl -sSfL --proto =https --max-time 180 -o /tmp/keep/amb/$n.mp3 "https://bigsoundbank.com/UPLOAD/mp3/$n.mp3?v=d" || true; done
+          for n in 0155; do curl -sSfL --proto =https --max-time 180 -o /tmp/keep/amb/$n.mp3 "https://bigsoundbank.com/UPLOAD/mp3/$n.mp3?v=d" || true; done
           file /tmp/keep/amb/*; find /tmp/keep/amb -size -3k -delete
           git config user.name "nyd-asset-bot"; git config user.email "nyd-asset-bot@users.noreply.github.com"
-          git checkout --orphan nyd/voice && git rm -rq --cached . && rm -rf ./* .github && cp -r /tmp/keep/* . && git add voice amb && git commit -qm "Voices and ambience" && git push -f origin nyd/voice
+          git checkout --orphan nyd/voice3 && git rm -rq --cached . && rm -rf ./* .github && cp -r /tmp/keep/* . && git add voice amb && git commit -qm "Voices and ambience" && git push -f origin nyd/voice3

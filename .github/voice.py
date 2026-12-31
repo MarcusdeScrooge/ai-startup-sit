@@ -28,6 +28,7 @@ def load(name):
 if sys.argv[1]=='design':
     os.makedirs('refs',exist_ok=True); m=load('VoiceDesign'); rep={}
     for who,v in D['voices'].items():
+        if os.path.exists(f'refs/{who}.wav'): continue # R163: the voice is known already
         best=None
         for t in range(3):
             w,sr=m.generate_voice_design(text=v['ref'],language='Russian',instruct=v['instruct'],max_new_tokens=220); w=trim(np.asarray(w[0]),sr); sf.write('/tmp/r.wav',w,sr)
