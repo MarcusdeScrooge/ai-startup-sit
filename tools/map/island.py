@@ -60,12 +60,14 @@ for w in J['paths']: way(mask, [p[:2] for p in w['p'][::3]], w['half']*2+30, 0)
 way(mask, HR[0], 60, 0)
 for s in J['streets']: line(mask, s[:2], s[2:], 74, 0)
 for q_ in Q:
-    for h in q_['houses']: c = h['cf']; cv2.circle(mask, ip(c[0], c[2]), int(70*S*K), 0, -1, cv2.LINE_AA, SH)
+    for h in q_['houses']: c = h['cf']; cv2.circle(mask, ip(c[0], c[2]), int((34 if h['k'][:3] in ('fam', 'pil', 'cub') else 70)*S*K), 0, -1, cv2.LINE_AA, SH)
+    for g_ in q_['ground']:
+        if g_['k'] in ('Apron', 'Dirt', 'Court', 'Drive'): c, s_ = g_['cf'], g_['s']; rect(mask, c[0]-s_[0]/2-6, c[2]-s_[2]/2-6, c[0]+s_[0]/2+6, c[2]+s_[2]/2+6, 0)
 cv2.circle(mask, ip(170, 4716), int(76*S*K), 0, -1, cv2.LINE_AA, SH); cv2.circle(mask, ip(-760, 4716), int(80*S*K), 0, -1, cv2.LINE_AA, SH)
 trees = []
 for _ in range(62000):
-    x, z = rng.uniform(-4750, 7200), rng.uniform(-4420, 5150); u, v = P(x, z)
-    if mask[int(v), int(u)] and (n2[int(v), int(u)] > (.9 if z > 4500 or (z > 800 and x > 2900) else -.55)): trees.append((z, x, rng.uniform(10, 19)))
+    x, z, q_ = rng.uniform(-4750, 7200), rng.uniform(-4420, 5150), rng.uniform(10, 19); u, v = P(x, z)
+    if mask[int(v), int(u)] and (n2[int(v), int(u)] > (.9 if z > 4500 or (z > 800 and x > 2900) else -.55)): trees.append((z, x, q_))
 sh = np.zeros((H, W), np.uint8)
 for z, x, r in trees: cv2.circle(sh, ip(x+r*.35, z+r*.5), int(r*S*K), 255, -1, cv2.LINE_AA, SH)
 sh = cv2.GaussianBlur(sh, (0, 0), 2)
@@ -95,13 +97,20 @@ RO = dict(ranch=0x7A6256, ranch2=0x566470, casa=0x8A4A3E, casa2=0x5A6B5E)
 for l in open('/tmp/hhouses.txt'):
     k, x, z, yaw = l.split()[:4]; x, z = float(x), float(z); s_ = -1 if float(yaw) > 1 else 1; casa = k.startswith('casa'); g_ = -33.6 if casa else 35.4
     rect(im, min(x+s_*(g_-7), x+s_*(g_+7)), min(z, z+s_*50), max(x+s_*(g_-7), x+s_*(g_+7)), max(z, z+s_*50), bgr(0x8C96A0)); house(x, z, 50, 36, 0, 14, 0); roof(x, z, 50, 36, 0, RO[k]); roof(x+s_*g_, z+s_*2, 19, 26, 0, RO[k])
-HT = dict(twin=400, mans=170, slab=300, brick=150, glass=380, deco=260, modern=220, span=22, half=22, gate=26); CO = dict(twin=0xA89A84, mans=0x9A8F7C, slab=0x8FA0B0, brick=0x94725E, glass=0x7F9BB0, deco=0xA99B82, modern=0x9AA7B4, span=0x8D8579, half=0x8D8579, gate=0x8D8579)
-SZ = dict(twin=(154, 104), mans=(142, 100), slab=(122, 94), brick=(104, 90), glass=(96, 96), deco=(132, 102), modern=(116, 84), span=(120, 38), half=(60, 38), gate=(160, 38))
+GC = dict(Apron=0x77808A, Way=0x4E5863, Dirt=0x6B5D4C, Plate=0xB9A24A, Pad=0x868B90, Court=0x5B8A7C, Drive=0x6E7780, Yard=0x7F7A72, Path=0x9A9F98, Hedge=0x31573A, Fence=0x3C464E, Quay=0xC9A95A, El=0x2E4A40)
+for q_ in Q:
+    for g_ in sorted(q_['ground'], key=lambda g_: g_['cf'][1]+g_['s'][1]/2):
+        if g_['k'] in GC and abs(g_['cf'][4]-1) > 1 or g_['k'] in GC: c, s_ = g_['cf'], g_['s']; a = math.atan2(c[5], c[3]); poly(im, quad(c[0], c[2], max(s_[0], 3), max(s_[2], 3), a), bgr(GC[g_['k']]))
+HT = dict(twin=400, mans=170, slab=300, brick=150, glass=380, deco=260, modern=220, span=22, half=22, gate=26, tudor=34, manor=34, manor2=34, stone=30, stone2=30, carriage=22, crane=60, ship=40, stack_a=26, stack_b=18, fam_a=28, fam_b=28, fam_c=28, garden=38, deli=34, auto=18, pile_a=12, pile_b=9, cubes=8, press=12, mag=30); CO = dict(twin=0xA89A84, mans=0x9A8F7C, slab=0x8FA0B0, brick=0x94725E, glass=0x7F9BB0, deco=0xA99B82, modern=0x9AA7B4, span=0x8D8579, half=0x8D8579, gate=0x8D8579, tudor=0x5A5F66, manor=0x575C64, manor2=0x4C535B, stone=0x6B5C54, stone2=0x4E5B63, carriage=0x5D6168, crane=0xD9A23A, ship=0x7A3A30, stack_a=0x2F5A78, stack_b=0x8C4A2C, fam_a=0x5E5A57, fam_b=0x4B5054, fam_c=0x6B5A4E, garden=0x7A6A62, deli=0x8A7A66, auto=0x8C4A3C, pile_a=0x7A5140, pile_b=0x5F6B73, cubes=0x8F8F8A, press=0xC98A2F, mag=0xB8553C)
+SZ = dict(twin=(154, 104), mans=(142, 100), slab=(122, 94), brick=(104, 90), glass=(96, 96), deco=(132, 102), modern=(116, 84), span=(120, 38), half=(60, 38), gate=(160, 38), tudor=(70, 42), manor=(98, 46), manor2=(98, 46), stone=(76, 42), stone2=(76, 42), carriage=(50, 36), crane=(12, 208), ship=(276, 44), stack_a=(43, 25), stack_b=(43, 25), fam_a=(32, 46), fam_b=(32, 46), fam_c=(32, 46), garden=(122, 62), deli=(46, 46), auto=(76, 44), pile_a=(50, 15), pile_b=(33, 15), cubes=(28, 17), press=(44, 18), mag=(100, 11))
 for q_ in Q:
     hs = [(h['k'], h['cf']) for h in q_['houses'] if h['k'] in SZ]
     for k, c in hs: a = math.atan2(c[5], c[3]); w, d_ = SZ[k]; house(c[0], c[2], w, d_, a, min(120, HT[k]*.32), 0)
     for k, c in hs:
         a = math.atan2(c[5], c[3]); w, d_ = SZ[k]; roof(c[0], c[2], w, d_, a, CO[k])
+        if k == 'ship':
+            for i in range(7):
+                for m_ in range(4): u, v_ = -52+i*21.6, (m_-1.5)*8.8; poly(im, quad(c[0]+u*math.cos(a)+v_*math.sin(a), c[2]-u*math.sin(a)+v_*math.cos(a), 19.5, 7.8, a), bgr([0x8C3A2C, 0x2F5A78, 0xC2862E, 0x3F6B4A, 0x8F9498][int(rng.integers(5))]))
         if HT[k] > 100:
             for _ in range(3): u, v_ = rng.uniform(-.3, .3)*w, rng.uniform(-.3, .3)*d_; poly(im, quad(c[0]+u*math.cos(a)+v_*math.sin(a), c[2]-u*math.sin(a)+v_*math.cos(a), 16, 14, a), tone(CO[k], 1.16))
 for x in (-640, 900): line(im, (x, -1700), (x, -1580), 36, bgr(ROAD)); rect(im, x-28, -1634, x+28, -1622, bgr(0x8D8579))

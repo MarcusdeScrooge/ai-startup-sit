@@ -249,7 +249,64 @@ def auto(): # tyres and brakes: one floor, three roller doors, one of them open
     r.block(F.at(29,6,-.1),12,8,.3,'poly','ffffff',tex=image(pic(91,240,160)),dens=.8); r.wins=getattr(r,'wins',[])+[(F.at(29,6,0),11,7)]; r.block(F.at(0,14.6,.3),70,4.2,.6,'poly','8f3a2c',skip='k',dens=.6); r.letters(F.at(-6,13.6,.62),'TIRES  •  BRAKES  •  MUFFLERS','Oswald:bold',2.2,.12,'poly','f6ecd0',dens=.9); r.letters(F.at(29,13.6,.62),'FLAT FIX','Oswald:bold',2.2,.12,'poly','ffd35a',dens=.9)
     r.flat(UP(O.at(-8,.1,-2)),34,42,'poly','55575a',tex=CON,dens=.6); [r.flat(G.at(0,H/2,0),w,H,'poly','9aa09a',tex=CON,dens=.4) for G,w in((Frame((-8,0,-22)),34),(Frame((-25,0,-2),RY(pi/2)),42),(Frame((9,0,-2),RY(-pi/2)),42))]; r.flat(Frame((-8,H-.6,-2),RX(pi/2)),34,42,'poly','7f8280',dens=.2); [r.block(O.at(-8+s*5.4,7,-4),1.4,14,1.4,'steel','c2362a',dens=.5) for s in(-1,1)]; r.block(O.at(-8,8.2,-4),10,.5,12,'steel','2f3337',dens=.5); r.panel(Frame((-8,H-.7,-4),RX(pi/2)),18,1.4,'fff3dc',30); r.bulb((-8,12,4),'fff0d6',32,1.2)
     q=np.random.default_rng(4); [[r.lathe(UPZ(O.at(x,k*1.2,z)),[(1.9,0),(1.9,1.1),(1.05,1.1)],'poly','1b1c1e',n=16,dens=.5) for k in range(int(q.integers(3,7)))] for x,z in((21.5,22.6),(34,22.8),(-36,23))]; [r.solid(O.at(*p),*s) for p,s in(((0,H/2,Z0),(W,H,1.4)),((X0,H/2,-2),(1.4,H,D)),((X1,H/2,-2),(1.4,H,D)),((0,H,-2),(W,1.,D)))]; r.bulb(tuple(F([0,12,6])),'ffd9a0',40,1.2,night=True); end(r,[((-60,22,70),(0,7,0),52),((-6,6,50),(-8,6,0),60),((60,50,60),(0,6,0),50),((26,6,50),(22,8,10),60)],B,7.,2); return r
-ALL=dict(tudor=tudor,manor=manor,manor2=manor2,stone=stone,stone2=stone2,carriage=carriage,crane=crane,ship=ship,fam_a=fam_a,fam_b=fam_b,fam_c=fam_c,garden=garden,deli=deli,auto=auto,stack_a=stack_a,stack_b=stack_b,can=can,can_open=can_open); FAR=list(ALL)
+# ------------------------------------------------------------------ the scrapyard of WILLETS POINT
+NZ_=np.random.default_rng(77).normal(size=(128,128)).astype(F32)
+def vn(u,v): # smooth noise from a table, about -1..1
+    u,v=np.mod(u,128),np.mod(v,128); return cv2.remap(np.pad(NZ_,((0,2),(0,2)),'wrap'),u.astype(F32),v.astype(F32),cv2.INTER_LINEAR)*.8
+def fbm(u,v): return .55*vn(u,v)+.28*vn(u*2.1+7,v*2.1+3)+.17*vn(u*4.3+1,v*4.3+9)
+def rusty(col,k,much=.0): # paint that comes off: at the edges and in a few large patches
+    c0=hexc(col)
+    def t(X,Y,c,a,b):
+        x,y=X*c['W'],Y*c['H']; e=np.minimum(np.minimum(x,c['W']-x),np.minimum(y,c['H']-y)); n=fbm(x*.16+k*3.1,y*.16+k*1.7)+.12*vn(x*1.4,y*1.4+k); m=np.clip((n-.42+much+.42*np.exp(-np.abs(e)/.35))*4.5,0,1)[...,None]
+        r=np.array([.36,.19,.10])*(.72+.5*(fbm(x*.9,y*.9)+.5))[...,None]; paint=c0*(.86+.12*fbm(x*.3+5,y*.3+k))[...,None]; return np.clip(paint*(1-m)+r*m,0,1)
+    return t
+def wreck_(r,F,col,k,sq=1.): # an old body without wheels, more or less flat
+    L,W_=15.5,6.4; t=rusty(col,k); h=2.9*sq; g=.3; dk='101315'
+    r.block(F.at(0,g+h/2,0),L,h,W_,'steel',col,tex=t,dens=.8); r.block(F.at(5.3,g+h+.12,0),4.3,.3,W_-.9,'steel',col,tex=t,skip='b',dens=.7); r.block(F.at(-6.,g+h+.1,0),2.8,.26,W_-.9,'steel',col,tex=t,skip='b',dens=.6)
+    c=2.2*sq; P=lambda x,y,z:F([x,g+h+y,z]); w=W_/2-.3; w2=W_/2-.95; a,b,a2,b2=-4.7,3.2,-3.1,1.1
+    for s in(-1,1): r.add(np.array([[P(a,0,s*w),P(b,0,s*w)],[P(a2,c,s*w2),P(b2,c,s*w2)]]),'steel',dk,out=F([0,2,s*900]),dens=.5)
+    r.add(np.array([[P(b,0,-w),P(b,0,w)],[P(b2,c,-w2),P(b2,c,w2)]]),'steel',dk,out=F([900,300,0]),dens=.5); r.add(np.array([[P(a,0,-w),P(a,0,w)],[P(a2,c,-w2),P(a2,c,w2)]]),'steel',dk,out=F([-900,300,0]),dens=.5); r.block(F.at((a2+b2)/2,g+h+c+.08,0),b2-a2+.5,.24,2*w2+.3,'steel',col,tex=t,dens=.7)
+    for s in(-1,1):
+        for x0,x1 in((a,a2),(b,b2),(-.9,-.9)): p,q=np.array(P(x0,0,s*w)),np.array(P(x1,c,s*w2)); r.tube(np.array([p,q]),.2,'steel',col,n=3)
+    for x in(-5.,4.9): [r.lathe(Frame(F([x,g+h*.34,s*(W_/2+.02)]),F.R@RY(0 if s>0 else pi)),[(1.55*min(1,sq+.15),0),(0,.02)],'steel','0b0d0e',n=9,dens=.4) for s in(-1,1)]
+    for x,cc in((L/2+.03,'b9bcb8'),(-L/2-.03,'7a2a20')): r.block(F.at(x,g+h*.3,0),.4,h*.22,W_*.96,'steel','8d9193',dens=.5); [r.block(F.at(x,g+h*.66,s*2.35),.14,h*.26,1.1,'steel',cc,dens=.6) for s in(-1,1)]; r.block(F.at(x,g+h*.66,0),.1,h*.24,3.2,'steel','1c1f21',dens=.5)
+WC=['8a3b2a','3f5f78','b08a3a','6b7a5a','8f8f8a','5a3a30','c2b9a2','35506a','7a2f36','4a6a62']
+def pile_(name,seed,rows):
+    r=Room(PRE+name,eye=(0,30,60)); B=Far(); q=np.random.default_rng(seed)
+    for (x,z,n) in rows:
+        y=0.
+        for j in range(n): sq=q.uniform(.45,.8) if j<n-1 else q.uniform(.75,1.); wreck_(r,O.at(x+q.uniform(-.7,.7),y,z+q.uniform(-.3,.3),RY(q.uniform(-.09,.09)+(pi if q.random()<.4 else 0))),WC[q.integers(10)],q.integers(1,60),sq); y+=2.9*sq+2.2*sq+.4
+        r.solid(O.at(x,y/2,z),15.8,y,6.8); B.box(x-7.9,x+7.9,z-3.3,z+3.3,0,y)
+    end(r,CAM(46,18,24),B,7.,1); return r
+def pile_a(): return pile_('pile_a',5,((-17,-3.7,4),(0,-3.7,5),(17,-3.7,3),(-17,3.9,3),(0,3.9,2),(17,3.9,4)))
+def pile_b(): return pile_('pile_b',11,((-9,-3.7,3),(9,-3.7,2),(-9,3.9,1),(9,3.9,4)))
+def cube_tex(k): # sheets pressed into one another
+    def t(X,Y,c,a,b):
+        x,y=X*c['W'],Y*c['H']; w=1.1*fbm(x*.35+k*5.,y*.5+k*2.); u=y*1.5+w*2.2+.25*vn(x*1.3+k,y*.4); l=np.floor(u); f=u-l; pal=np.array([hexc(v) for v in(WC[k%10],WC[k%10],'7b8082',WC[(k*3+1)%10],'5a4a40','9a9d9a')]); q=(np.mod(l*7+k*3+np.floor(x*.35+l*1.7),6)).astype(int); im=pal[q]*(.45+.75*np.sin(np.clip(f,0,1)*pi)**.6)[...,None]*(.85+.3*fbm(x*1.1,y*2.+k))[...,None]; return np.clip(im,0,1)
+    return t
+def cubes(): # what is left of cars
+    r=Room(PRE+'cubes',eye=(0,20,40)); B=Far(); q=np.random.default_rng(7); n=0
+    for z in(-5.6,0,5.6):
+        for x in(-11,-5.4,.2,5.8,11.4):
+            for j in range(int(q.integers(1,4)) if z<5 else int(q.integers(0,3))): n+=1; r.box(O.at(x+q.uniform(-.2,.2),2.5+j*5.05,z+q.uniform(-.2,.2),RY(q.uniform(-.06,.06))),5.1,5.,5.1,.3,'steel','8a8d8a',tex=cube_tex(n),dens=.8)
+    r.solid(O.at(0,5,-2.8),28.4,10,11.4); r.solid(O.at(0,2.5,5.6),28.4,5,5.4); B.box(-14,14,-8.4,2.8,0,10); B.box(-14,14,2.8,8.4,0,5); end(r,CAM(32,14,18),B,8.,1); return r
+def press(): # the crusher: a box open to the top and to the front, its plate and its lid move (module Scrap)
+    r=Room(PRE+'press',eye=(0,8,0)); B=Far(); Y='c98a1f'; G_='3f464b'; W,D,H=26.,14.,11.
+    for z in(-D/2,D/2): r.block(O.at(0,H/2,z),W+3,H,1.4,'steel',Y,tex=rusty(Y,3),dens=.7); [r.block(O.at(x,H/2,z*1.12),1.2,H+.6,1.2,'steel',G_,dens=.5) for x in np.linspace(-W/2,W/2,6)]; r.solid(O.at(0,H/2,z),W+3,H,2.4)
+    r.block(O.at(0,.3,0),W+2,.6,D,'steel','2e3336',dens=.5); r.block(O.at(W/2+1,H/2,0),2.,H,D+1.4,'steel',Y,tex=rusty(Y,5),dens=.6); r.solid(O.at(W/2+1,H/2,0),2,H,D+1.4)
+    r.block(O.at(W/2+9,4.4,0),13,8.8,11,'steel','56616a',tex=RIB('56616a'),dens=.6); r.solid(O.at(W/2+9,4.4,0),13,8.8,11); r.block(O.at(W/2+9,9.2,0),13.6,.8,11.6,'steel',G_,dens=.4); [r.lathe(UPZ(O.at(W/2+6+i*2.4,9.5,-3)),[(.7,0),(.7,4.4),(.5,4.4)],'steel','2a2d2f',n=12,dens=.5) for i in range(2)]
+    for z in(-3.4,3.4): r.lathe(Frame((W/2+2.4,6,z),RY(pi/2)),[(1.1,-1),(1.1,2.6)],'steel','b9bec1',n=14,dens=.5)
+    r.block(O.at(0,6.4,D/2+1.9),22,3.6,.4,'poly','2a2f33',dens=.7); r.letters(O.at(0,5.3,D/2+2.12),'WILLETS POINT AUTO','Oswald:bold',2.2,.1,'poly','f2c24a',dens=1.); r.block(O.at(-W/2-1.6,H+1.2,0),1.2,1.2,D+3,'steel',G_,dens=.4); r.bulb((0,H+3,0),'ffd9a0',34,1.2,night=True); B.box(-W/2-1.5,W/2+2,-D/2-1,D/2+1,0,H); B.box(W/2+2.5,W/2+15.5,-5.5,5.5,0,9.6); end(r,[((-30,20,34),(2,4,0),50),((0,26,18),(0,2,0),60),((34,16,34),(8,4,0),50),((0,6,38),(0,5,0),50)],B,9.,1); return r
+def mag(): # the crane that carries cars: a bridge on four legs, the trolley and the magnet move
+    r=Room(PRE+'mag',eye=(0,30,60)); B=Far(); Y='b8452c'; G_='3f464b'; H=38.; L=96.
+    def bar(a,b,w,col=Y,d=None): a,b=np.array(a,float),np.array(b,float); l=np.linalg.norm(b-a); z=(b-a)/l; x=np.cross([0,1.,0],z); x=np.array([1.,0,0]) if np.linalg.norm(x)<.05 else x/np.linalg.norm(x); r.block(Frame((a+b)/2,np.stack([x,np.cross(z,x),z],1)),w,d or w,l,'steel',col,tex=rusty(col,4),dens=.4)
+    for x in(-L/2,L/2):
+        for z in(-11,11): bar((x,0,z),(x,H,z*.45),1.8); r.solid(O.at(x,H/2,z*.8),2.2,H,3.); r.block(O.at(x,.8,z),3.,1.6,3.6,'steel',G_,dens=.4)
+        bar((x,14,-9.4),(x,14,9.4),1.2); B.box(x-1,x+1,-9,9,0,H)
+    for z in(-4.6,4.6): bar((-L/2-3,H+1.4,z),(L/2+3,H+1.4,z),1.4,Y,2.8)
+    for i in range(17): x=-L/2+i*L/16; bar((x,H+2.4,-4.6),(min(x+L/16,L/2),H+2.4,4.6),.4,G_)
+    B.box(-L/2-3,L/2+3,-5.3,5.3,H,H+2.8); r.bulb((-20,H-1,0),'fff0d0',46,1.4,night=True); end(r,[((-70,24,70),(0,18,0),56),((60,60,60),(0,20,0),56),((0,6,60),(0,26,0),70),((-48,8,30),(20,20,0),66)],B,6.,1); return r
+ALL=dict(tudor=tudor,manor=manor,manor2=manor2,stone=stone,stone2=stone2,carriage=carriage,crane=crane,ship=ship,fam_a=fam_a,fam_b=fam_b,fam_c=fam_c,garden=garden,deli=deli,auto=auto,stack_a=stack_a,stack_b=stack_b,can=can,can_open=can_open,pile_a=pile_a,pile_b=pile_b,cubes=cubes,press=press,mag=mag); FAR=list(ALL)
 def together(names,out):
     M,P=[],{}
     for i,n in enumerate(names):

@@ -300,7 +300,7 @@ local DEED={
 local TOUR={ -- three places a day
     {"times","terminal","river"},{"broadway","park","port"},{"rink","empire","hudson"},{"cathedral","spire","bellevue"},{"bryant","p432","murray"},{"south","third","s34"},{"stage","madison","tanks"},
 }
-Career.NEWS=155 -- the last number of the page «НОВОЕ» in the phone (Phone.lua); whoever has not read it is told once
+Career.NEWS=156 -- the last number of the page «НОВОЕ» in the phone (Phone.lua); whoever has not read it is told once
 Career.ALL={cash=2500,xp=250,step=250,week=10000}
 local placeBy={} for i,p in ipairs(Career.places) do placeBy[p[1]]=i end
 Career.placeBy=placeBy

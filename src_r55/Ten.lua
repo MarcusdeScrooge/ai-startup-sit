@@ -49,7 +49,7 @@ Ten.list={ -- from the last to the first
         say={"Одиннадцатый. В гараже твоего друга теперь прачечная.","Дальше этой двери ещё никто не прошёл."},call="Это он. Король. Другого звонка не будет.",
         gain={"crime",1.15,"Корона: все дела приносят ещё на 15 % больше"},last="Окна выходят на парк. Поливай цветы."},
 }
-Ten.CRIME={robbery=true,tide_vault=true,fence=true,gold=true,burglary=true,atm=true,turf=true,list=true}
+Ten.CRIME={robbery=true,tide_vault=true,fence=true,gold=true,burglary=true,atm=true,turf=true,list=true,scrap=true}
 Ten.REACH=24
 Ten.CALL={35,95,240} -- seconds to the call of Vince: after somebody has come in, after a job, after "later"
 function Ten.reach(b) return b.duel.kind=="hit" and 58 or Ten.REACH end

@@ -10,11 +10,13 @@ Life.tracks={
     {name="ИСТ-САЙД",laps=2,nodes={{1840,1100},{1840,1850},{810,1850},{810,1100}},cars={"kirir_v3","phoenix_v3","tozzo_v3"},level=2},
     {name="БОЛЬШОЙ КРУГ",laps=1,nodes={{-2010,4250},{-2010,1100},{1840,1100},{1840,4250}},cars={"saba_v3","coupe_v3","porsche911_v3"},level=3,trim=.925},
     {name="БРОДВЕЙ",laps=1,nodes={{-1380,1100},{-1380,4250},{-640,4250},{-640,1100}},cars={"kirir_v3","iron_v3","coupe_v3"},level=2,trim=.95},
+    {name="БЕЛТ-ПАРКВЕЙ",laps=1,nodes={{5900,900},{6274,914},{6477,961},{6636,1035},{6770,1130},{6873,1244},{6943,1369},{6986,1528},{7015,1790},{7026,2450},{7023,3110},{7002,3451},{6956,3643},{6900,3762},{6828,3845},{6727,3910},{6602,3952},{6317,3978},{5657,3987},{4997,3986},{4558,3970},{4374,3934},{4244,3875},{4140,3795},{4066,3700},{4008,3569},{3970,3386},{3953,2991},{3950,2408},{3926,2267},{3873,2147},{3806,2060},{3653,1953},{3591,1863},{3561,1758},{3560,1098},{3560,900}},cars={"saba_v3","r63_velaro_v3","valor_v3"},level=4,trim=.95}, -- R156: once round the airport and over the bridge
 }
 for _,t in ipairs(Life.tracks) do
     local n,sum=#t.nodes,0
-    for i,a in ipairs(t.nodes) do local b=t.nodes[i%n+1] sum+=math.abs(a[1]-b[1])+math.abs(a[2]-b[2]) end
-    t.length=sum-n*(2-pi/2)*42
+    for i,a in ipairs(t.nodes) do local b=t.nodes[i%n+1] sum+=math.sqrt((a[1]-b[1])^2+(a[2]-b[2])^2) end
+    for i,a in ipairs(t.nodes) do local o,b=t.nodes[(i-2)%n+1],t.nodes[i%n+1] local ux,uz,vx,vz=a[1]-o[1],a[2]-o[2],b[1]-a[1],b[2]-a[2] local c=math.clamp((ux*vx+uz*vz)/math.sqrt((ux*ux+uz*uz)*(vx*vx+vz*vz)),-1,1) sum-=(2-pi/2)*42*(1-c) end -- R156: what a rounded corner saves
+    t.length=sum
 end
 -- The driven line of a track: from the middle of its first side, corners rounded, a point every 12 studs with the speed
 -- a good driver can carry there (corners first, then braking distances worked backwards).
@@ -341,7 +343,7 @@ function Life.client(c)
         for _,p in ipairs(G.folk()) do seen[#seen+1]={key="p"..p.uid,icon="friend",color=p.color,name=p.name..(p.stars>0 and "  "..string.rep("★",p.stars) or ""),x=p.x,z=p.z} end
         if player:GetAttribute("OnFoot") and not player:GetAttribute("NoCar") then local v=c.state() if v and v.x then seen[#seen+1]={key="car",icon="mycar",color=0xFFFFFF,x=v.x,z=v.z} end end
         local cash_=G.convoy and G.convoy.pin if cash_ and cash_.p.Y> -100 then seen[#seen+1]={key="cash",icon="cash",color=0x9BE36C,x=cash_.p.X,z=cash_.p.Z} end
-        if G.port then G.port.pins(seen) end if G.gangs then G.gangs.pins(seen) end if G.swat then G.swat.pins(seen) end if G.jail then G.jail.pins(seen) end if G.gold then G.gold.pins(seen) end if G.coral then G.coral.pins(seen) end if G.fight then G.fight.pins(seen) end if G.party then G.party.pins(seen) end if G.plates then G.plates.pins(seen) end if G.hills then G.hills.pins(seen) end if G.burglar then G.burglar.pins(seen) end
+        if G.port then G.port.pins(seen) end if G.scrap then G.scrap.pins(seen) end if G.gangs then G.gangs.pins(seen) end if G.swat then G.swat.pins(seen) end if G.jail then G.jail.pins(seen) end if G.gold then G.gold.pins(seen) end if G.coral then G.coral.pins(seen) end if G.fight then G.fight.pins(seen) end if G.party then G.party.pins(seen) end if G.plates then G.plates.pins(seen) end if G.hills then G.hills.pins(seen) end if G.burglar then G.burglar.pins(seen) end
         for i,k in ipairs(street.cops or {}) do if not k.dead and k.v then seen[#seen+1]={key="cop"..i,icon="police",color=0x6FA8FF,x=k.v.x,z=k.v.z} end end
         return seen
     end
@@ -506,7 +508,7 @@ function Life.client(c)
         local gates={}
         local total=path.len*t.laps+30
         local n=math.max(6,math.floor(total/235))
-        for i=1,n do local x,z,yaw=Life.at(path,total*i/n) gates[i]={x=x,y=0,z=z,yaw=yaw} end
+        for i=1,n do local x,z,yaw=Life.at(path,total*i/n) local _,up=R.land.road(x-R.origin,z) gates[i]={x=x,y=up or 0,z=z,yaw=yaw} end
         local x,z,yaw=Life.at(path,0)
         local start={x=x-math.cos(yaw)*12,y=0,z=z-math.sin(yaw)*12,yaw=yaw}
         c.begin(start,gates)

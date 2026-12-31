@@ -77,6 +77,7 @@ function Hustle.start(c)
     end
     function Hustle.isHot(p) return hot[p]~=nil end
     function Hustle.model(p) local h=hot[p] return h and Motors[h.i] and Motors[h.i].id end
+    function Hustle.scrap(p) local h=hot[p] if not h then return end local sum=price(p) hot[p]=nil push(p) return sum,h.i end -- R156: under the press of WILLETS POINT
     function Hustle.drop(p) if hot[p] then hot[p]=nil push(p) end end
     local ops={}
     -- R64: optional taxi and parcel jobs share ONE offer, route, cooldown and settlement per player.

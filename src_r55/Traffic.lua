@@ -660,6 +660,7 @@ a.driverState="alive"a.spilled=nil a.driverEpoch=(a.driverEpoch or 0)+1 a.driver
             local x,z,yaw=flow.lineAt(a.path,a.s)
             a.x,a.z,a.yaw=x+math.cos(yaw)*a.lane,z+math.sin(yaw)*a.lane,yaw
             a.y,a.grade=0,0
+            if x>R.origin+2940 and R.land then local d,y=R.land.road(a.x-R.origin,a.z) if d and d<1 and y>0 then local _,far=R.land.road(a.x-R.origin+math.sin(yaw)*12,a.z-math.cos(yaw)*12) a.y=y a.grade=((far or y)-y)/12 end end -- R156: the race goes over the bridge of the bay
             return
         end
         if k==7 then
