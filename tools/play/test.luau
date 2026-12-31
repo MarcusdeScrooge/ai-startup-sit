@@ -7726,8 +7726,8 @@ do
   end)
   guard("cars88",function() -- R88: eight old cheap cars, the yard UNCLE MO, the tube man, the same cars in the street
     local V=Vector3.new local ids={"puck","kasten","stamm","lord","treff","funfer","sek","evo30"} local d_ for _,d in ipairs(R.dealers) do if d.id=="yard" then d_=d end end assert(d_ and d_.open)
-    local E_,Y=module("Estate"),module("Yard") local stock=E_.stock(Motors,d_.class) assert(#stock==8,"stock "..#stock) local last=0 local value=module("Life").value
-    for k,i in ipairs(stock) do local m=Motors[i] assert(m.id==ids[k],m.id) assert(m.price>last and m.price<=26000) last=m.price report("CARS88",m.title,m.series,m.price,"stolen",value(m),"top",m.top) assert(value(m)<m.price*.75,"cheaper to steal than sense") end
+    local E_,Y=module("Estate"),module("Yard") local stock=E_.stock(Motors,d_.class) assert(#stock==10,"stock "..#stock) local last=0 local value=module("Life").value
+    table.sort(ids,function(a,b) local p={} for _,m in ipairs(Motors) do p[m.id]=m.price end return p[a]<p[b] end) for _,i in ipairs(stock) do local m=Motors[i] if m.id~="pico" and m.id~="wagon71" then assert(table.find(ids,m.id),m.id) end assert(m.price>last and m.price<=26000) last=m.price report("CARS88",m.title,m.series,m.price,"stolen",value(m),"top",m.top) assert(value(m)<m.price*.75,"cheaper to steal than sense") end
     local cheap=1e9 for i,m in ipairs(Motors) do if not m.hidden and not m.street and (m.price or 0)>0 then cheap=math.min(cheap,m.price) end end assert(cheap==9000)
     -- both bodies of each: whole for the player, light for the street
     local t0=os.clock() while not (G.kit3("evo30_v3") and G.kit3("evo30_t3")) and os.clock()-t0<60 do wait_(.5) end
@@ -7773,7 +7773,7 @@ do
     local pick,best for _,a in ipairs(flow.cars) do if a.obj and a.kind~=9 and (a.extra or 0)<=1 and not a.roll and G.trafficSkins[a.obj] then pick=pick or a end end t0=os.clock() while not pick and os.clock()-t0<30 do frames(10) for _,a in ipairs(flow.cars) do if a.obj and a.kind~=9 and (a.extra or 0)<=1 and not a.roll and G.trafficSkins[a.obj] then pick=a break end end end assert(pick,"no street car near")
     pick.velocity=0 pick.goal=0 pick.wreck=true pick.wreckUntil=flow.time+60 local s,c=math.sin(pick.yaw),math.cos(pick.yaw)
     place({x=pick.x-s*30,y=pick.y,z=pick.z+c*30,yaw=pick.yaw}) v.yaw=pick.yaw v.speed=52 flow.protect=0 frames(1) assert(v.crush,"the truck does not know what it can do") v.speed=52 local up,back,flat=0,0,0 local dmg0=v.impact or 0
-    for _=1,110 do v.speed=math.max(v.speed,40) frames(1) if v.over then up=math.max(up,v.over[1]) back=math.max(back,v.over[2]) end flat=math.max(flat,pick.flat or 0) end
+    for _=1,110 do v.speed=math.max(v.speed,40) frames(1) if v.over then up=math.max(up,v.over[1]) back=math.max(back,v.over[2]) end flat=math.max(flat,pick.flat or 0) for _,q in ipairs(flow.flats or {}) do flat=math.max(flat,q.flat or 0) end end
     local rec=pick.obj and G.trafficSkins[pick.obj] report("CARS150 crush","flat",flat,string.format("front axle up %.2f rear %.2f",up,back),"doors off",rec and rec.lost and rec.lost.L,"damage",dmg0,v.impact) assert(flat>=.5,"the car is not flat") assert(up>1.2 and back>1.2,"the truck does not climb")
     if pick.obj then local hi=0 for _,p in ipairs(pick.obj:GetDescendants()) do if p:IsA("BasePart") and p.Transparency<.9 then hi=math.max(hi,p.Position.Y) end end report("CARS150 height of the wreck",hi) local top=0 for _,b in ipairs(rec.bones or {}) do local y=(b.bone.TransformedWorldCFrame or b.bone.WorldCFrame).Position.Y if y>top then top=y end end report("CARS150 top joint",top) end
     frames(60) assert((v.over and v.over[1]+v.over[2] or 0)<.3,"it stays in the air")

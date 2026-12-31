@@ -41,7 +41,7 @@ function Yard.build(R,Motors,d,Estate,Show,tools,Market)
     end
     rail(-61,-41,-108,-108) rail(-19,19,-108,-108) rail(41,61,-108,-108) rail(-61.2,-61.2,-108,-63) rail(61.2,61.2,-108,-63)
     -- the light roof over the row
-    local n=math.min(#Estate.stock(Motors,d.class),8)
+    local n=math.min(#Estate.stock(Motors,d.class),Show.MOST)
     for i=-2,2 do
         local x=i*29.2
         part(at(x,6.6,30.5),.9,13,.9,TEAL,M.Metal) part(at(x,12.6,17.5)*A(-.075,0,0),.55,.8,27,TEAL,M.Metal,{ghost=true})
