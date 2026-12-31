@@ -468,7 +468,7 @@ table.insert(flow.cars,{id=id,style=style,driver=Flow.driver(id,style),driverSta
         end
     end
     local function lanesOf(road,s)
-        if road.closed then return {8,19} end if road.path then return {5.4,9.6} end
+        if road.closed then return {8,19} end if road.path then return road.lanes or {5.4,9.6} end
         return road.seg[1].half>30 and {8,22} or {4.6,13}
     end
     local chance=Random.new(607)
@@ -508,7 +508,7 @@ table.insert(flow.cars,{id=id,style=style,driver=Flow.driver(id,style),driverSta
                 if avoid and (cos<-.8 or way~=0 and math.abs(a.lane-a.lanes[way>0 and 2 or 1])>1.3) then continue end
                 local w=(way==0 and 3 or cos<-.8 and .02 or way>0 and 1.1 or .9)*math.exp(-1.2*m.e.count[m.out]*260/m.e.len)
                 if (a.extra or 0)>1.9 and way~=0 then w*=.5 end
-                if m.road.path and a.road~=m.road then w*=a.extra>0 and 0 or .22 end -- R107: few go up the hills
+                if m.road.path and a.road~=m.road then w*=a.extra>0 and 0 or m.road.cars and .8 or .22 end -- R107: few go up the hills
                 list[#list+1]={m,way,w} sum+=w
             end
         end
@@ -625,9 +625,12 @@ a.driverState="alive"a.spilled=nil a.driverEpoch=(a.driverEpoch or 0)+1 a.driver
             end
         end
     end
+    for _,road in ipairs(graph.roads) do if road.path and road.cars then for k=1,road.cars do -- R154: the parkway
+        add(7,(k-.5)*road.len/road.cars,k%2==0 and 1 or -1,road.lanes[1+math.floor(k/2)%2],47+k%5*4,{way=road,len=road.len}) flow.cars[#flow.cars].lanes=road.lanes
+    end end end
     for _,a in ipairs(flow.cars) do -- from "somewhere on a road" to a piece of the graph
         local road,at
-        if a.kind==6 then road,at=graph.roads[1],a.s%R.roads[3].len else road=graph.owner[a.street][1] at=a.s%a.street.len end
+        if a.kind==6 then road,at=graph.roads[1],a.s%R.roads[3].len else road=a.street.way or graph.owner[a.street][1] at=a.s%a.street.len end
         for _,e in ipairs(road.pieces) do
             local u=at-e.s0 if road.closed then u%=road.len end
             if u>=0 and u<=e.len then enter(a,e,a.sign,a.sign>0 and u or e.len-u) break end

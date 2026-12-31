@@ -1228,7 +1228,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-18) versionTag.TextSize=9 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R153" versionTag.Parent=hud
+versionTag.Text="NYD R154" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -2020,6 +2020,7 @@ function G.around(walker,delta,up)
     if G.luna then G.safe("luna",G.luna.tick,camera.CFrame.Position,math.min(delta,.1)) end if G.red then G.safe("redwater",G.red.tick,camera.CFrame.Position,math.min(delta,.1)) end
     if G.parkside then G.safe("parkside",G.parkside.tick,camera.CFrame.Position) end
     if G.coral then G.safe("coral",G.coral.tick,camera.CFrame.Position,math.min(delta,.1)) end
+    if G.landView then G.safe("land",G.landView.tick,camera.CFrame.Position) end
     if G.hills then G.safe("hills",G.hills.tick,camera.CFrame.Position,math.min(delta,.1),Vector3.new(walker.x,walker.y or 0,walker.z)) end
     if up then
         if G.liberty and walker.x>R.origin+1700 then G.safe("airport gates",G.liberty.tick,walker.x-R.origin,walker.z,math.min(delta,.1)) end
@@ -2422,6 +2423,7 @@ do local ok,res=pcall(function() return module("Aurora").client({G=G,player=play
 do local ok,res=pcall(function() return module("LunaPark").client({G=G,R=R,player=player,street=street,Peds=module("Peds"),net=root:WaitForChild("LunaNet",40),freeze=G.freeze,car=function() return not garage and not visiting and not G.limbo and v or nil end,
     breathe=function() task.wait() end,say=function(t,s) ui:message(t,s or 4,now) end,chime=function() mix:chime() end}) end) if ok then G.luna=res else warn("[NYD] luna: "..tostring(res)) end
     ok,res=pcall(function() return module("Parkside").client({G=G,R=R,Park=module("LunaPark"),Rooms=module("Rooms"),breathe=function() task.wait() end,car=module("RedwaterData").el_car}) end) if ok then G.parkside=res else warn("[NYD] park side: "..tostring(res)) end -- R153
+    ok,res=pcall(function() return module("LandView").client({G=G,R=R,Park=module("LunaPark"),breathe=function() task.wait() end}) end) if ok then G.landView=res else warn("[NYD] land: "..tostring(res)) end -- R154
     ok,res=pcall(function() return module("RedwaterView").client({G=G,R=R,player=player,street=street,Park=module("LunaPark"),Rooms=module("Rooms"),Peds=module("Peds"),store=root,breathe=function() task.wait() end,chime=function() mix:chime() end,oneShot=function(...) if street.oneShot then street.oneShot(...) end end, -- R149
         say=function(a,b,s,k) if street.on then arms.say(a,b,s,k) else ui:message(b and a.."  •  "..b or a,s or 3,now) end end,foot=function() if not street.on then return nil end local ch=player.Character return ch and ch:FindFirstChild("HumanoidRootPart") end}) end) if ok then G.red=res else warn("[NYD] redwater: "..tostring(res)) end end
 do local ok,res=pcall(function() return module("Trade").client({G=G,R=R,player=player,street=street,Atlas=module("Atlas"),store=root,freeze=G.freeze,car=function() return Vector3.new(v.x,v.y or 0,v.z) end,say=function(t,s) ui:message(t,s or 4,os.clock()) end,chime=function() mix:chime() end}) end) if ok then G.trade=res else warn("[NYD] trade: "..tostring(res)) end end

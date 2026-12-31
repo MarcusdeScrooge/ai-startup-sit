@@ -3,6 +3,7 @@
 -- fills Roblox terrain with it, the car's world and the map ask the same function, so nothing has to be stored or sent twice.
 -- Pictures and the way of the road: tools/hills. The view on the player's device: module HillsView.
 local Hills={}
+local Land=require(script.Parent:WaitForChild("Land")) -- R154: east and west the hills run out into the level land of the island
 local C,V,A=CFrame.new,Vector3.new,CFrame.Angles
 local M=Enum.Material
 local pi,sin,cos,abs,min,max,floor,ceil,clamp,sqrt,exp=math.pi,math.sin,math.cos,math.abs,math.min,math.max,math.floor,math.ceil,math.clamp,math.sqrt,math.exp
@@ -24,7 +25,7 @@ function Hills.raw(x,z)
         local n=.55*sin(x*.0083+1.4*sin(z*.0051+.7))+.45*sin(z*.0094+1.6*sin(x*.0063+2.1)) local m=.6*sin(x*.021+1.1*sin(z*.017))+.4*sin(z*.026+1.3*sin(x*.019+1))
         h+=k*(26*(.45-abs(n))+7*m)
     end
-    local e=sm(1720,2130,abs(x+60*sin(z*.004))) h=h*(1-e)-26*e local s=sm(-4180,-4420,z) return h*(1-s)-26*s
+    local s=sm(-4180,-4420,z) h=h*(1-s)-26*s local e=sm(1720,2130,abs(x+60*sin(z*.004))) if e>0 then h=h*(1-e)+Land.soil(x,z)*e end return h
 end
 Hills.KNOTS={{1001,-2167,0.0},{1031,-2217,0.1},{1074,-2259,0.7},{1117,-2301,2.3},{1153,-2348,5.6},{1144,-2403,10.4},{1094,-2435,16.5},{1038,-2456,24.0},{980,-2472,32.4},{921,-2486,40.5},{863,-2500,46.6},{806,-2517,49.5},{749,-2538,52.8},{695,-2564,60.1},{645,-2597,69.2},{610,-2644,77.4},{617,-2702,84.5},{664,-2736,91.0},{721,-2722,97.7},{775,-2696,103.4},{833,-2682,106.9},{892,-2692,111.2},{945,-2720,116.4},{992,-2758,120.5},{1034,-2800,124.1},{1071,-2847,129.9},{1103,-2899,135.5},{1127,-2953,140.8},{1142,-3011,148.3},{1146,-3071,156.9},{1136,-3130,166.0},{1109,-3183,175.6},{1063,-3222,184.8},{1009,-3248,192.6},{966,-3288,198.8},{948,-3345,203.0},{938,-3404,207.2},{918,-3460,214.1},{873,-3499,220.9},{817,-3520,225.7},{758,-3532,231.2},{699,-3541,237.6},{640,-3552,243.0},{581,-3561,246.5},{521,-3558,250.4},{468,-3532,257.1},{423,-3492,264.4},{380,-3450,269.0},{333,-3413,268.6},{278,-3390,264.3},{218,-3391,261.3},{161,-3407,259.3},{105,-3429,254.7},{49,-3451,248.7},{-10,-3458,241.8},{-62,-3428,235.9},{-107,-3389,233.3},{-158,-3358,233.1},{-217,-3354,231.7},{-255,-3398,227.8},{-278,-3453,225.7},{-305,-3506,227.3},{-359,-3520,231.9},{-410,-3488,238.5},{-445,-3440,244.1},{-465,-3384,248.2},{-476,-3325,252.6},{-495,-3268,253.9},{-537,-3226,248.8},{-592,-3234,240.9},{-627,-3283,232.8},{-661,-3332,225.7},{-708,-3369,219.9},{-766,-3383,214.9},{-826,-3386,210.9},{-886,-3388,209.8},{-946,-3389,212.7},{-1006,-3388,217.3},{-1066,-3384,221.1},{-1125,-3375,222.8},{-1183,-3360,220.9},{-1237,-3334,214.6},{-1282,-3295,205.4},{-1310,-3242,195.4},{-1318,-3183,185.8},{-1306,-3124,176.3},{-1278,-3072,167.1},{-1244,-3022,159.8},{-1209,-2973,156.2},{-1181,-2920,152.3},{-1159,-2864,144.6},{-1138,-2808,134.9},{-1112,-2754,126.0},{-1077,-2706,120.0},{-1032,-2667,116.9},{-975,-2666,112.1},{-929,-2704,104.2},{-884,-2744,95.9},{-828,-2757,89.2},{-786,-2716,82.7},{-785,-2657,75.7},{-815,-2605,68.4},{-857,-2563,61.3},{-908,-2531,55.9},{-964,-2511,51.5},{-1024,-2503,46.7},{-1084,-2500,41.2},{-1144,-2495,34.9},{-1203,-2485,27.9},{-1259,-2466,20.5},{-1306,-2430,13.9},{-1308,-2372,8.2},{-1278,-2320,3.8},{-1236,-2277,1.3},{-1187,-2243,0.3},{-1132,-2219,0.0},{-1075,-2200,0.0},{-1022,-2172,0.0},{-1003,-2158,0.0}}
 -- ------------------------------------------------------------------------------------------------ the road: a spline through the knots, a point every STEP studs
@@ -62,7 +63,7 @@ function Hills.road(x,z)
 end
 function Hills.land(x,z) -- the relief with its level places, before the roads are cut into it
     local h,hard=z>Hills.FLAT and 0 or Hills.raw(x,z),nil
-    if z>Hills.FLAT then local e=sm(1720,2130,abs(x+60*sin(z*.004))) h=-26*e end
+    if z>Hills.FLAT then local e=sm(1720,2130,abs(x+60*sin(z*.004))) h=e>0 and Land.soil(x,z)*e or 0 end
     for i=1,#Hills.PADS do local p=Hills.PADS[i] local dx,dz=x-p.x,z-p.z if abs(dx)+abs(dz)<p.hx+p.hz+p.blend*1.5 then local a,b=abs(dx*p.c-dz*p.s)-p.hx,abs(dx*p.s+dz*p.c)-p.hz local d=sqrt(max(a,0)^2+max(b,0)^2) if d<p.blend then h=p.y+(h-p.y)*sm(0,p.blend,d) if p.hard and d<=0 then hard=true end end end end
     return h,hard
 end
@@ -125,8 +126,7 @@ end
 function Hills.pour(X,breathe)
     local T=workspace.Terrain local Water,Air=M.Water,M.Air local L=Hills.LAND local SIZE=128 local N=SIZE/4 local LOW=-32
     T:SetMaterialColor(M.Grass,Color3.fromRGB(82,87,60)) T:SetMaterialColor(M.LeafyGrass,Color3.fromRGB(74,82,55)) T:SetMaterialColor(M.Ground,Color3.fromRGB(106,95,75)) T:SetMaterialColor(M.Rock,Color3.fromRGB(116,111,104)) T:SetMaterialColor(M.Sand,Color3.fromRGB(204,188,154))
-    -- the sea round it, from quay to quay
-    for x=-4664,4663,1024 do for z=-4728,-1573,512 do local a,b=min(x+1024,4664),min(z+512,-1572) T:FillBlock(C(X+(x+a)/2,-10,(z+b)/2),V(a-x,8,b-z),Water) end end breathe()
+    -- R154: the sea round the island is poured by module Land
     local lawn=Hills.LAWN local H={}
     for cx=L[1],L[3]-1,SIZE do for cz=L[2],L[4]-1,SIZE do
         local x1,z1=min(cx+SIZE,L[3]),min(cz+SIZE,L[4]) local nx,nz=(x1-cx)/4,(z1-cz)/4

@@ -45,7 +45,7 @@ function Radar.fan(parent,len,z)
     return f
 end
 local Atlas=require(script.Parent:WaitForChild("Atlas"))
-local X0,Z0,X1,Z1=-3400,-4700,7300,4900
+local X0,Z0,X1,Z1=-5000,-4800,7400,5600
 local K=.2
 local TILE=800
 function Radar.new(G,R,map,pins)
@@ -68,6 +68,7 @@ function Radar.new(G,R,map,pins)
         plan=Instance.new("Folder") plan.Name="Plan" plan.Parent=sheet
         local sheet=plan
         -- ground, parks, beach, piers
+        for _,l in ipairs({{-4400,-1800,-2930,3150},{-3900,-3000,-2300,-1800},{-2700,-4400,2500,-1560},{2500,-3700,3900,-1800},{2930,-2900,5000,310},{5000,-1900,6550,560},{5560,560,7100,1500},{6900,1500,7130,4100},{3560,1850,4300,4100},{4300,3700,7000,4170},{-2400,4500,2400,4980}}) do rect(sheet,l[1],l[2],l[3],l[4],0x35573F,1) end -- R154: the island
         rect(sheet,-2940,-1570,2936,4520,0x28323D,1)
         rect(sheet,-1500,-1360,1290,-34,0x2E6347,2)
         for _,l in ipairs({{772,-490,330,230},{538,-627,250,240}}) do local f=rect(sheet,l[1]-l[3],l[2]-l[4],l[1]+l[3],l[2]+l[4],0x1C526C,3) local u=Instance.new("UICorner") u.CornerRadius=UDim.new(.5,0) u.Parent=f end

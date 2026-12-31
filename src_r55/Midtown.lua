@@ -655,12 +655,12 @@ function NY.build(G,R,folder,progress)
                 if i==1 then continue end
                 local rail=C(X+i*2936,0,z)
                 -- R97: a gap of 68 studs where 42nd Street leaves for LUNA SHORE
-                for _,q in ipairs(i==-1 and {{z-761.5,math.min(990,z+761.5)},{math.max(1962,z-761.5),z+761.5}} or {{z-761.5,z+761.5}}) do if q[2]<=q[1] then continue end -- R149: open where REDWATER begins
+                for _,q in ipairs({{math.max(1962,z-761.5),z+761.5}}) do if q[2]<=q[1] then continue end -- R149: open where REDWATER begins
                     local r=C(X+i*2936,0,(q[1]+q[2])/2) P(folder,r*C(0,1.3,0),5,3.8,q[2]-q[1],0x656665,stone) P(folder,r*C(0,4.35,0),1.35,.47,q[2]-q[1],charcoal,steel)
                 end
                 for k=-7,7 do
                     local f=rail*C(-i*9,0,100*k)
-                    if i==-1 and z+100*k>975 and z+100*k<1975 then continue end
+                    if z+100*k<1975 then continue end -- R154: north of REDWATER the land goes on
                     G.post(function()
                     P(folder,f*C(0,8,0),.55,16,.55,charcoal,steel)
                     head(P(folder,f*C(0,16,0),2.5,2.1,2.5,0xFFDEAA,glow),16)
@@ -670,19 +670,14 @@ function NY.build(G,R,folder,progress)
             end
         end
         for _,z in ipairs({edge.north+4,edge.south-4}) do
-            if z<0 then -- R107: to the north the land goes on (module Hills), a wall stands only where the water begins
-                if i~=0 then local f=C(X+i*2340,0,z) P(folder,f*C(0,1.7,0),1200,4.4,6,0x787571,M.Cobblestone) P(folder,f*C(0,4.35,0),1200,.48,1.4,charcoal,steel) for k=-5,5 do P(folder,f*C(k*118,2,0),5,5,7,0xB6ACA1,stone) end end
-                continue
+            if z>0 and i~=0 then -- R107: to the north the land goes on, R154: and to the south too: a low wall is left only at the two corners, where the water begins
+                local f=C(X+i*2822,0,z) P(folder,f*C(0,1.7,0),236,4.4,6,0x787571,M.Cobblestone) P(folder,f*C(0,4.35,0),236,.48,1.4,charcoal,steel) for k=-1,1 do P(folder,f*C(k*100,2,0),5,5,7,0xB6ACA1,stone) end
             end
-            local f=C(X+i*1960,0,z)
-            P(folder,f*C(0,1.7,0),1960,4.4,6,0x787571,M.Cobblestone)
-            P(folder,f*C(0,4.35,0),1960,.48,1.4,charcoal,steel)
-            for k=-8,8 do P(folder,f*C(k*121,2,0),5,5,7,0xB6ACA1,stone) end
         end
     end
     for _,side in ipairs({-1,1}) do
         for i=0,29 do
-            local away=side==1 and -1460+202*i<3900 and 3080 or side==-1 and -1460+202*i>200 and 2100 or 0 -- R70: LIBERTY FIELD lies there now, R106: and the new districts, the far bank stands behind them
+            local away=side==1 and 3700 or 1800 -- R154: the far bank stands beyond the whole island
             local f=C(X+side*(4360+away+130*sin(i*8)),0,-1460+202*i)
             local h=90+(i*137+side*41)%327
             local skyline=P(folder,f*C(0,h/2-9,0),164,h,161,0x647783,stone)

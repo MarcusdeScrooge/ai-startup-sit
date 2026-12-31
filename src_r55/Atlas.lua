@@ -4,11 +4,11 @@ local Atlas={}
 local U,V2=UDim2.fromOffset,Vector2.new
 local floor,ceil,min,max,clamp,sqrt=math.floor,math.ceil,math.min,math.max,math.clamp,math.sqrt
 local function id(n) return "rbxassetid://"..string.format("%.0f",n) end
-Atlas.X0,Atlas.Z0,Atlas.W,Atlas.H=-4800,-4600,12000,9250 -- what the picture shows, in studs from the city's zero point
+Atlas.X0,Atlas.Z0,Atlas.W,Atlas.H=-5000,-4800,12400,10400 -- what the picture shows, in studs from the city's zero point
 Atlas.WATER=0x173A52
 Atlas.ICONS=95412304926220
-Atlas.ALL=126988879684257
-Atlas.TILES={["12"]=105287000995272,["13"]=137508027498390,["14"]=140350038762705,["15"]=126886307532607,["21"]=82817348634747,["22"]=76123432100365,["23"]=106543571629456,["24"]=85845755620943,["25"]=100807071658135,["31"]=93363599129498,["32"]=115179974491091,["33"]=111297669701147,["34"]=113521713234900,["35"]=88817691687920,["41"]=100433632736266,["42"]=125458457037094,["43"]=87593225953135,["44"]=124239508489763,["45"]=104814953283930,["53"]=113699320144457,["54"]=78729557340559,["55"]=92559155978424,["63"]=92623948916487,["64"]=85755286324911,["65"]=116485466033232}
+Atlas.ALL=76958778230598
+Atlas.TILES={["11"]=73059075361477,["12"]=104306936861793,["13"]=90788890118222,["14"]=89250831593039,["15"]=84169798408888,["21"]=117108982558826,["22"]=70824799392069,["23"]=85735609197521,["24"]=95723336381412,["25"]=88607343840266,["31"]=81185590167521,["32"]=73707926875253,["33"]=126936061857526,["34"]=116681229229811,["35"]=130985207284640,["41"]=112891921118075,["42"]=131049996898633,["43"]=98646663266040,["44"]=78270098195698,["45"]=121128183944633,["51"]=135244729065552,["52"]=140436269511007,["53"]=125321396895328,["54"]=106658945136673,["55"]=139836889354873,["62"]=80160899704315,["63"]=85637579472379,["64"]=83279608504310,["65"]=130858643313069}
 Atlas.COLS,Atlas.ROWS=6,5
 local names="home dealer arms style bank market coffee burger gems pharmacy fuel bakery shop fence race radar drift jump fish taxi parcel airport heli frame patrol guest cash hide heist market2 mark mycar friend star police eye eyeoff plus minus locate close gear route skull laptop drill bag users lock unlock bomb mask van phone bolt clock check cart chevron down list yacht camera info"
 Atlas.CELL={} do local i=0 for n in names:gmatch("%S+") do Atlas.CELL[n]=i i+=1 end end

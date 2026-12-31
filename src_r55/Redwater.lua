@@ -96,7 +96,7 @@ function Red.deck(emit)
     emit("Walk",C(-3907,-.65,1077),V(932,2,12)) emit("Lawn",C(-3966,-.62,968),V(814,2,206)) emit("Wood",C(-3930,-.6,871),V(896,2,18)) -- and of the towers
     emit("Dock",C(-4040,-.64,1916),V(720,2,86))
     -- the edge of the water
-    emit("Rail",C(-3168,1.2,990.8),V(466,3.4,1.2)) emit("Rail",C(-3168,1.2,1961.4),V(466,3.4,1.2))
+    emit("Rail",C(-3168,1.2,1961.4),V(466,3.4,1.2))
     -- houses, the railway
     for _,h in ipairs(Red.HOUSES) do for _,s in ipairs(Data[h.kind].solids) do emit("House",h.cf*Red.frame(s),V(s.s[1],s.s[2],s.s[3])) end end
     local z=Red.EL.z for _,x in ipairs(Red.SPANS) do for _,s in ipairs(Data.el_span.solids) do local q=C(x,0,z)*Red.frame(s) emit(s.s[1]>10 and "Deck" or "Post",q,V(s.s[1],s.s[2],s.s[3])) end end

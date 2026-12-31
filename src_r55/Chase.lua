@@ -25,6 +25,9 @@ function Chase.graph(R)
     if R.skyline then -- R107: SKYLINE DRIVE: open, but not straight
         local way={path=true,hill=true,len=0,seg={}} for _,e in ipairs(R.skyline.segs) do way.seg[#way.seg+1]={x=e.a.x,z=e.a.z,dx=e.dx,dz=e.dz,len=e.len,s=way.len,half=e.curb,y=e.a.y,g=e.grade} owner[e]={way,way.len} way.len+=e.len end roads[#roads+1]=way
     end
+    for _,p in ipairs(R.paths or {}) do -- R154: the parkway and its kind
+        local way={path=true,len=0,seg={},lanes=p.lanes,cars=p.cars,name=p.name} for _,e in ipairs(p.segs) do way.seg[#way.seg+1]={x=e.a.x,z=e.a.z,dx=e.dx,dz=e.dz,len=e.len,s=way.len,half=e.curb,y=e.a.y,g=e.grade} owner[e]={way,way.len} way.len+=e.len end roads[#roads+1]=way
+    end
     for _,e in ipairs(R.edges) do if not owner[e] then
         local r={len=e.len,seg={{x=e.a.x,z=e.a.z,dx=e.dx,dz=e.dz,len=e.len,s=0,half=e.curb}},cross=e.cross}
         owner[e]={r,0} roads[#roads+1]=r

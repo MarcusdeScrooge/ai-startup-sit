@@ -258,6 +258,7 @@ function Phone.client(c)
     local function show(id) return function() K.close() local L=G.life local s=L and L.byId and L.byId[id] if id=="plates" and G.plates then local out={} G.plates.pins(out) local q=out[1] s=q and {kind="story",icon="◆",name=q.name or "НОМЕРА",p=Vector3.new(q.x,0,q.z)} end if s then L.go(s,true) tell({kind="feed",title=s.name,text="отмечено на карте"}) end end end
     local function people(key) return function() page="people" sub.people=key draw() end end
     local NEWS={
+        {"ОДИН БОЛЬШОЙ ОСТРОВ","Все районы теперь соединены землёй: леса, набережная BATTERY PARK, мост через бухту и парквей вокруг аэропорта, по которому можно гонять по кругу.",0x9BE36C},
         {"ЗОЛОТОЙ ЧЕМОДАН","Раз в десять минут стоит где-то в городе. Кто его держит, тому платят $45 в секунду. Отнять просто: держитесь рядом три секунды.",0xFFC24A},
         {"ЗАЕЗД С СОСЕДОМ","Встаньте рядом с машиной другого игрока: появится кнопка. Финиш на другом конце города, дорогу выбираете сами.",0xFFC24A},
         {"ПОДНИМИТЕ ДРУГА","Рядом с другими вас не выводят из строя сразу: 14 секунд любой может помочь встать.",0x9BE36C},

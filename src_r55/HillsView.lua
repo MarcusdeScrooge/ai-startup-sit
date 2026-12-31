@@ -61,6 +61,7 @@ function View.client(c)
             for _,p in ipairs(src:GetDescendants()) do if p:IsA("MeshPart") and p.Name:find("far",1,true) then local q=p:Clone() q.Name="HillsTree" q.Anchored=true q.CanCollide=false q.CanTouch=false q.CanQuery=false q.CastShadow=false q.Material=M.SmoothPlastic q.Color=Color3.new(1,1,1) local sa=q:FindFirstChildOfClass("SurfaceAppearance") if sa then pcall(function() sa.AlphaMode=Enum.AlphaMode.Transparency sa.Color=Color3.fromRGB(204,194,178) end) end t[k]=q elseif p:IsA("MeshPart") then local q=p:Clone() q.Name="HillsTreeNear" q.Anchored=true q.CanCollide=false q.CanTouch=false q.CanQuery=false q.CastShadow=true q.Material=M.SmoothPlastic q.Color=Color3.new(1,1,1) local sa=q:FindFirstChildOfClass("SurfaceAppearance") if sa then pcall(function() sa.AlphaMode=Enum.AlphaMode.Transparency sa.Color=Color3.fromRGB(204,194,178) end) end t[k.."+"]=q end end if not t[k] then return false end end
         leaf=t return true
     end
+    K.leaves=leaves
     local function grow(f,kind,x,y,z,h,turn) local s=LEAF[kind] local p=leaf[kind]:Clone() p.Size=V(s[2][1],s[2][2],s[2][3])*h p.CFrame=C(X+x,y,z)*A(0,turn,0)*C(-s[1][1]*h,s[1][2]*h,-s[1][3]*h) p.Parent=f if h>11 then K.wood=K.wood or {} table.insert(K.wood,{p=p,k=kind,x=x,y=y,z=z,h=h,turn=turn}) end return p end K.grow=grow
     local spare={}
     local function back(e) if e.near then e.near.CFrame=C(0,-900,0) spare[e.k]=spare[e.k] or {} table.insert(spare[e.k],e.near) e.near=nil if e.p.Parent then e.p.Transparency=0 end end end

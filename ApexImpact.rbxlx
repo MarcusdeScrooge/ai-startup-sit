@@ -7776,7 +7776,7 @@ Career.places={
     {"tanks","БАКИ НА КРЫШАХ",-2010,3650,85,"Деревянные баки на крышах работают до сих пор: они держат воду для верхних этажей."},
     {"kitchen","АДСКАЯ КУХНЯ",-2010,2250,85,"Так зовут кварталы к западу отсюда. Откуда взялось имя, спорят больше ста лет."},
     {"hudson","НАБЕРЕЖНАЯ ГУДЗОНА",-2768,1600,95,"Местные племена звали Гудзон рекой, которая течёт в обе стороны: прилив поднимается вверх на 240 километров."},
-    {"yorkville","ПИРС YORKVILLE",2990,-674,80,"Йорквилл долго говорил по-немецки и по-венгерски: здесь селились пивовары и пекари."},
+    {"yorkville","ПИРС YORKVILLE",2990,428,80,"Йорквилл долго говорил по-немецки и по-венгерски: здесь селились пивовары и пекари."},
     {"river","ПИРС SUTTON",2990,628,80,"Ист-Ривер на самом деле не река, а пролив: течение меняет направление несколько раз в день."},
     {"port","ПОРТ НА ПИРСЕ 36",2990,1990,85,"Город вырос из порта: в середине XX века эта гавань была самой загруженной в мире."},
     {"murray","ПИРС MURRAY",2990,3108,80,"По легенде, в 1776 году хозяйка усадьбы на этом холме так долго угощала офицеров чаем, что армия противника успела уйти."},
@@ -7785,7 +7785,7 @@ Career.places={
 -- Twenty postcards of one correspondence: place, x, height, z, what is written on it. On foot only.
 Career.cards={
     {"ПИРС SUTTON",3048,0,628,"Э., здесь ветер унёс вашу перчатку, а вы засмеялись. С тех пор ищу повод написать. О."},
-    {"ПИРС YORKVILLE",3026,0,-674,"Э., на этом пирсе пекарь кормит чаек вчерашним хлебом. Чайки жалуются, но не улетают. О."},
+    {"ПИРС YORKVILLE",3026,0,428,"Э., на этом пирсе пекарь кормит чаек вчерашним хлебом. Чайки жалуются, но не улетают. О."},
     {"ПИРС MURRAY",3026,0,3110,"Э., мимо прошёл буксир с названием вашей улицы. Я снял шляпу. О."},
     {"ПИРС BELLEVUE",3047,0,3946,"Э., здесь тише всего. Слышно, как город думает, чем бы пошуметь. О."},
     {"СЕВЕР ПАРКА",-300,0,-1130,"Э., белка украла мой бутерброд и посмотрела так, будто виноват я. О."},
@@ -7878,7 +7878,7 @@ local DEED={
 local TOUR={ -- three places a day
     {"times","terminal","river"},{"broadway","park","port"},{"rink","empire","hudson"},{"cathedral","spire","bellevue"},{"bryant","p432","murray"},{"south","third","s34"},{"stage","madison","tanks"},
 }
-Career.NEWS=151 -- the last number of the page «НОВОЕ» in the phone (Phone.lua); whoever has not read it is told once
+Career.NEWS=154 -- the last number of the page «НОВОЕ» in the phone (Phone.lua); whoever has not read it is told once
 Career.ALL={cash=2500,xp=250,step=250,week=10000}
 local placeBy={} for i,p in ipairs(Career.places) do placeBy[p[1]]=i end
 Career.placeBy=placeBy
@@ -8664,6 +8664,9 @@ function Chase.graph(R)
     roads[1]=ring
     if R.skyline then -- R107: SKYLINE DRIVE: open, but not straight
         local way={path=true,hill=true,len=0,seg={}} for _,e in ipairs(R.skyline.segs) do way.seg[#way.seg+1]={x=e.a.x,z=e.a.z,dx=e.dx,dz=e.dz,len=e.len,s=way.len,half=e.curb,y=e.a.y,g=e.grade} owner[e]={way,way.len} way.len+=e.len end roads[#roads+1]=way
+    end
+    for _,p in ipairs(R.paths or {}) do -- R154: the parkway and its kind
+        local way={path=true,len=0,seg={},lanes=p.lanes,cars=p.cars,name=p.name} for _,e in ipairs(p.segs) do way.seg[#way.seg+1]={x=e.a.x,z=e.a.z,dx=e.dx,dz=e.dz,len=e.len,s=way.len,half=e.curb,y=e.a.y,g=e.grade} owner[e]={way,way.len} way.len+=e.len end roads[#roads+1]=way
     end
     for _,e in ipairs(R.edges) do if not owner[e] then
         local r={len=e.len,seg={{x=e.a.x,z=e.a.z,dx=e.dx,dz=e.dz,len=e.len,s=0,half=e.curb}},cross=e.cross}
@@ -10949,6 +10952,7 @@ function Phone.client(c)
     local function show(id) return function() K.close() local L=G.life local s=L and L.byId and L.byId[id] if id=="plates" and G.plates then local out={} G.plates.pins(out) local q=out[1] s=q and {kind="story",icon="◆",name=q.name or "НОМЕРА",p=Vector3.new(q.x,0,q.z)} end if s then L.go(s,true) tell({kind="feed",title=s.name,text="отмечено на карте"}) end end end
     local function people(key) return function() page="people" sub.people=key draw() end end
     local NEWS={
+        {"ОДИН БОЛЬШОЙ ОСТРОВ","Все районы теперь соединены землёй: леса, набережная BATTERY PARK, мост через бухту и парквей вокруг аэропорта, по которому можно гонять по кругу.",0x9BE36C},
         {"ЗОЛОТОЙ ЧЕМОДАН","Раз в десять минут стоит где-то в городе. Кто его держит, тому платят $45 в секунду. Отнять просто: держитесь рядом три секунды.",0xFFC24A},
         {"ЗАЕЗД С СОСЕДОМ","Встаньте рядом с машиной другого игрока: появится кнопка. Финиш на другом конце города, дорогу выбираете сами.",0xFFC24A},
         {"ПОДНИМИТЕ ДРУГА","Рядом с другими вас не выводят из строя сразу: 14 секунд любой может помочь встать.",0x9BE36C},
@@ -12512,7 +12516,7 @@ function Radar.fan(parent,len,z)
     return f
 end
 local Atlas=require(script.Parent:WaitForChild("Atlas"))
-local X0,Z0,X1,Z1=-3400,-4700,7300,4900
+local X0,Z0,X1,Z1=-5000,-4800,7400,5600
 local K=.2
 local TILE=800
 function Radar.new(G,R,map,pins)
@@ -12535,6 +12539,7 @@ function Radar.new(G,R,map,pins)
         plan=Instance.new("Folder") plan.Name="Plan" plan.Parent=sheet
         local sheet=plan
         -- ground, parks, beach, piers
+        for _,l in ipairs({{-4400,-1800,-2930,3150},{-3900,-3000,-2300,-1800},{-2700,-4400,2500,-1560},{2500,-3700,3900,-1800},{2930,-2900,5000,310},{5000,-1900,6550,560},{5560,560,7100,1500},{6900,1500,7130,4100},{3560,1850,4300,4100},{4300,3700,7000,4170},{-2400,4500,2400,4980}}) do rect(sheet,l[1],l[2],l[3],l[4],0x35573F,1) end -- R154: the island
         rect(sheet,-2940,-1570,2936,4520,0x28323D,1)
         rect(sheet,-1500,-1360,1290,-34,0x2E6347,2)
         for _,l in ipairs({{772,-490,330,230},{538,-627,250,240}}) do local f=rect(sheet,l[1]-l[3],l[2]-l[4],l[1]+l[3],l[2]+l[4],0x1C526C,3) local u=Instance.new("UICorner") u.CornerRadius=UDim.new(.5,0) u.Parent=f end
@@ -13205,20 +13210,7 @@ function Water.world(R,players,rootOf,tell)
     -- clear and quiet: the light tiles make the pools turquoise, the dark bed makes the river deep
     T.WaterColor=Color3.fromRGB(34,70,82) T.WaterTransparency=.5 T.WaterReflectance=.7 T.WaterWaveSize=.08 T.WaterWaveSpeed=7
     local X=R.origin
-    local function river(x0,x1,z0,z1) -- from -14 up to -6, in blocks
-        for x=x0,x1-1,512 do for z=z0,z1-1,512 do
-            local a,b=math.min(x+512,x1),math.min(z+512,z1)
-            T:FillBlock(C(X+(x+a)/2,-10,(z+b)/2),V(a-x,8,b-z),M.Water)
-        end end
-    end
-    river(-4664,-2932,-1572,5600) river(-6200,-4664,-200,5600) -- R97: round LUNA SHORE, R99: and round SOLITUDE
-    river(4664,7652,1000,1500) river(4664,7652,3700,4200) river(6900,7652,1500,3700) -- around LIBERTY FIELD
-    river(4664,7652,-1572,1000) -- R106: round the new districts
-    local b=R.beach
-    if b then -- the land of the beach house stays dry: its ground is a solid slab down to -6.1, only its edges stand in the water
-        local z0,z1,x1=up4(b[2]+4),math.floor((b[4]-4)/4)*4,up4(b[1]+272)
-        river(2932,4664,-1572,z0) river(2932,4664,z1,4524) river(x1,4664,z0,z1)
-    else river(2932,4664,-1572,4524) end
+    local b=R.beach -- R154: the rivers and the sea are poured by module Land, only where there is no land
     task.wait()
     for _,l in ipairs(Water.lakes) do -- ponds of Central Park: the lawn itself is the shore
         for z=up4(l[2]-l[4]),l[2]+l[4]-4,4 do
@@ -13227,7 +13219,7 @@ function Water.world(R,players,rootOf,tell)
         end
     end
     -- who fell off the quay swims, and after a while he is pulled out: the wall is too high to climb
-    local wet,home={},{}
+    local wet,home={},{} -- R154: the nearest shore is asked from module Land
     task.spawn(function()
         while true do
             task.wait(.5)
@@ -13235,16 +13227,16 @@ function Water.world(R,players,rootOf,tell)
                 local root,h=rootOf(p)
                 local pos=root and root.Position
                 local x=pos and pos.X-X
-                local inside=pos and h and h.Health>0 and p:GetAttribute("OnFoot") and not root.Anchored and pos.Y<-2.6 and pos.Y>-30 and math.abs(x)>2938
+                local inside=pos and h and h.Health>0 and p:GetAttribute("OnFoot") and not root.Anchored and pos.Y<-2.6 and pos.Y>-30 and (math.abs(x)>2938 or pos.Z>4522 or pos.Z<-1600)
                     and not (b and x>b[1] and x<b[3]+8 and pos.Z>b[2] and pos.Z<b[4])
                 local isle=pos and (x+4060)^2+(pos.Z-4270)^2<270^2 -- R99: at SOLITUDE one bathes as long as one likes
                 if isle and not (h and p:GetAttribute("Flying")) then home[p]=true elseif pos and pos.Y>0 then home[p]=nil end if isle then inside=false end
                 wet[p]=inside and (wet[p] or 0)+.5 or nil
-                if inside and wet[p]>=6 then
+                if inside and wet[p]>=((x>2930 and x<3130 or x<-2930 and x>-3130) and 6 or 45) then -- R154: at a quay he is pulled out soon, from a shore he walks out himself
                     wet[p]=nil
                     root.AssemblyLinearVelocity=Vector3.zero
-                    root.CFrame=home[p] and C(X-4060,5,4400) or x<-3330 and pos.Z>820 and pos.Z<3160 and C(X-3450,4,math.clamp(pos.Z,2100,2900)) or C(X+(x>0 and 2912 or -2912),4,math.clamp(pos.Z,-1500,4440))
-                    tell(p,home[p] and "ТЕЧЕНИЕ ВЕРНУЛО ВАС НА ОСТРОВ" or "ВАС ВЫТАЩИЛИ НА НАБЕРЕЖНУЮ")
+                    local sx,sz=R.land.shore(x,pos.Z) root.CFrame=home[p] and C(X-4060,5,4400) or C(X+sx,4,sz)
+                    tell(p,home[p] and "ТЕЧЕНИЕ ВЕРНУЛО ВАС НА ОСТРОВ" or "ВАС ВЫТАЩИЛИ НА БЕРЕГ")
                 end
             end
             for p in pairs(wet) do if not p.Parent then wet[p]=nil end end for p in pairs(home) do if not p.Parent then home[p]=nil end end
@@ -18576,7 +18568,7 @@ function Copter.client(c)
                 if Copter.step(f.m,s,x,y,l,h,W)=="crash" then K.crash() break end
             end
         end
-        if s.x<X-4680 or s.x>X+7500 or s.z<-4500 or s.z>5700 then -- the edge of the map turns him round
+        if s.x<X-5600 or s.x>X+7900 or s.z<-5100 or s.z>5900 then -- the edge of the map turns him round
             local home=math.atan2(X+1200-s.x,-(1700-s.z)) local d=(home-s.yaw+pi)%(2*pi)-pi s.yaw+=clamp(d,-dt*.9,dt*.9)
             if f.t>(f.edge or 0) then f.edge=f.t+6 K.say("ДАЛЬШЕ ТОЛЬКО ОКЕАН. ПОВОРАЧИВАЕМ К ГОРОДУ") end
         end
@@ -19633,11 +19625,11 @@ local Atlas={}
 local U,V2=UDim2.fromOffset,Vector2.new
 local floor,ceil,min,max,clamp,sqrt=math.floor,math.ceil,math.min,math.max,math.clamp,math.sqrt
 local function id(n) return "rbxassetid://"..string.format("%.0f",n) end
-Atlas.X0,Atlas.Z0,Atlas.W,Atlas.H=-4800,-4600,12000,9250 -- what the picture shows, in studs from the city's zero point
+Atlas.X0,Atlas.Z0,Atlas.W,Atlas.H=-5000,-4800,12400,10400 -- what the picture shows, in studs from the city's zero point
 Atlas.WATER=0x173A52
 Atlas.ICONS=95412304926220
-Atlas.ALL=126988879684257
-Atlas.TILES={["12"]=105287000995272,["13"]=137508027498390,["14"]=140350038762705,["15"]=126886307532607,["21"]=82817348634747,["22"]=76123432100365,["23"]=106543571629456,["24"]=85845755620943,["25"]=100807071658135,["31"]=93363599129498,["32"]=115179974491091,["33"]=111297669701147,["34"]=113521713234900,["35"]=88817691687920,["41"]=100433632736266,["42"]=125458457037094,["43"]=87593225953135,["44"]=124239508489763,["45"]=104814953283930,["53"]=113699320144457,["54"]=78729557340559,["55"]=92559155978424,["63"]=92623948916487,["64"]=85755286324911,["65"]=116485466033232}
+Atlas.ALL=76958778230598
+Atlas.TILES={["11"]=73059075361477,["12"]=104306936861793,["13"]=90788890118222,["14"]=89250831593039,["15"]=84169798408888,["21"]=117108982558826,["22"]=70824799392069,["23"]=85735609197521,["24"]=95723336381412,["25"]=88607343840266,["31"]=81185590167521,["32"]=73707926875253,["33"]=126936061857526,["34"]=116681229229811,["35"]=130985207284640,["41"]=112891921118075,["42"]=131049996898633,["43"]=98646663266040,["44"]=78270098195698,["45"]=121128183944633,["51"]=135244729065552,["52"]=140436269511007,["53"]=125321396895328,["54"]=106658945136673,["55"]=139836889354873,["62"]=80160899704315,["63"]=85637579472379,["64"]=83279608504310,["65"]=130858643313069}
 Atlas.COLS,Atlas.ROWS=6,5
 local names="home dealer arms style bank market coffee burger gems pharmacy fuel bakery shop fence race radar drift jump fish taxi parcel airport heli frame patrol guest cash hide heist market2 mark mycar friend star police eye eyeoff plus minus locate close gear route skull laptop drill bag users lock unlock bomb mask van phone bolt clock check cart chevron down list yacht camera info"
 Atlas.CELL={} do local i=0 for n in names:gmatch("%S+") do Atlas.CELL[n]=i i+=1 end end
@@ -25411,8 +25403,7 @@ function Luna.deck(emit) -- kinds: Ground, Road (asphalt), Sand, Rail (a wall)
         local L=Luna.LAP for i,p in ipairs(L) do local q=L[i%#L+1] local a,b=V(p.x,0,p.z),V(q.x,0,q.z) emit("Track",CFrame.lookAt((a+b)/2,b)*C(0,-.93+i%2*.004,0),V(Luna.TRACKW,2,(b-a).Magnitude+math.abs(p.bend)*Luna.TRACKW*.5+.6)) end
         emit("Road",C(-3985,-.945,1790),V(60,2,84))
     end
-    emit("Rail",C(-4460.3,1.5,L[2]+1),V(119.4,4,2)) emit("Rail",C(-3885.7,1.5,L[2]+1),V(971.4,4,2)) --[[R104: the way to BLACKROCK]] emit("Rail",C(-3960,1.5,L[4]-1),V(1120,4,2)) emit("Rail",C(L[1]+1,1.5,1990),V(2,4,2258))
-    emit("Rail",C(L[3]-1,1.5,926),V(2,4,128)) emit("Rail",C(L[3]-1,1.5,2025),V(2,4,126))
+    emit("Rail",C(L[3]-1,1.5,2025),V(2,4,126)) -- R154: the land goes on to the north, west and south
     emit("Rail",C(Luna.STRIP.wall,1.4,1958),V(1.4,3,1930))
     for _,r in ipairs(Luna.RAMPS) do
         local f=rampFrame(r) local flat=r.l*cos(r.a)
@@ -25919,7 +25910,7 @@ function Park.client(c)
         for i=0,5 do lampPost(f,-3650,2130+i*170,i%2==0) end for _,z in ipairs({2080,2960}) do lampPost(f,-4330,z,true) lampPost(f,-3690,z,true) end
         if G.tree then for i=0,9 do G.tree(f,O*C(-3664,0,2170+i*88),25+i%3*3,i*17+5) if i%4==3 then pause() end end end
         for i=0,8 do line(-3590+i*15,1950,.4,40) end
-        if not G.winter then for i,q in ipairs({{-3592,2100},{-3468,2104},{-3596,2048},{-3464,2052},{-3560,2126},{-3500,2128}}) do raise("r99_palm",O*C(q[1],0,q[2])*A(0,i*1.9,0),f,{shadow=true}) end end -- R99: round BOARDWALK HOUSE; on SOLITUDE it is always summer
+        if not G.winter then for i,q in ipairs({{-3592,2100},{-3468,2104},{-3596,2048},{-3464,2052},{-3560,2126},{-3500,2128}}) do if G.tree then G.tree(f,O*C(q[1],0,q[2]),22+i%3*3,i*11+3) end end end -- R99: round BOARDWALK HOUSE; on SOLITUDE it is always summer
     end
     local function zone(name,on)
         local z=K.zones[name]
@@ -28169,9 +28160,9 @@ function Coral.deck(emit)
     local q=Coral.LOT emit("Lot",C(q.x,-.93,q.z),V(q.hx*2,2,q.hz*2)) for _,s in ipairs({-1,1}) do emit("Lot",C(q.x+s*110,-.935,869),V(28,2,20)) end
     emit("Lawn",C(5386,-.35,1000),V(136,1.3,132))
     local at=L[1] for _,x in ipairs(Coral.PIERS) do emit("Rail",C((at+x-4)/2,1.5,541),V(x-4-at,4,2)) at=x+4 emit("Wood",C(x,-.1,492),V(8,1.2,102)) end emit("Rail",C((at+L[3])/2,1.5,541),V(L[3]-at,4,2))
-    emit("Rail",C(L[1]+1,1.5,704),V(2,4,328)) emit("Rail",C(L[1]+1,1.5,1006),V(2,4,148)) emit("Rail",C(L[3]-1,1.5,810),V(2,4,540))
+    emit("Rail",C(L[1]+1,1.5,704),V(2,4,328)) emit("Rail",C(L[1]+1,1.5,1006),V(2,4,148)) emit("Rail",C(L[3]-1,1.5,704),V(2,4,328)) emit("Rail",C(L[3]-1,1.5,1006),V(2,4,148)) --[[R154: OCEAN DRIVE goes on]]
     emit("Wood",C(4470,-.1,1110),V(16,1.2,310)) emit("Wood",C(4470,-.1,1285),V(64,1.2,44)) for _,s in ipairs({-1,1}) do emit("Fence",C(4470+s*7.8,1.9,1174),V(.4,3,178)) emit("Fence",C(4470+s*31.8,1.9,1285),V(.4,3,44)) emit("Fence",C(4470+s*20,1.9,1263.2),V(24,3,.4)) end
-    emit("Stop",C(4400,1.5,929),V(1840,3,1)) emit("Stop",C(5320,1.5,1004),V(1,3,150)) emit("Stop",C(5440,1.5,1078),V(240,3,1))
+    emit("Stop",C(3510.5,1.5,929),V(61,3,1)) emit("Stop",C(4449.5,1.5,929),V(1741,3,1)) --[[R154: the bridge over the bay begins at x=3560]] emit("Stop",C(5320,1.5,1004),V(1,3,150)) emit("Stop",C(5440,1.5,1078),V(240,3,1))
     for _,h in ipairs(Coral.HOTELS) do if not h.home then emit("House",C(h[2],14,836),V(56,28,42)) end end emit("Block",C(4038,6.6,848),V(19,13.2,20)) emit("Block",C(5455,6.6,949.4),V(19,13.2,13)) emit("Block",C(q.x,9,q.z-67),V(84,18,3)) -- the car parks' gates, the stage
 end
 -- ------------------------------------------------------------------------------------------------ the car meet
@@ -28362,7 +28353,7 @@ function View.client(c)
     K.things=things
     -- ===== near by: palms, lines, gardens, the lot, the pier
     local BUILD={} local function q_(n) return (G.quality or 2)>=3 and n or n*2 end
-    local function palm(f,x,z,i,y) raise("r99_palm",O*C(x,y or 0,z)*A(0,i*2.4,0),f,{shadow=(G.quality or 2)>=3}) end
+    local function palm(f,x,z,i,y) local h=G.hills if h and h.leaves and h.leaves() then h.grow(f,i%4==3 and "fir" or "linden",x,(y or 0)-.2,z,16+i*5%4*2,i*2.4) end end --[[R154: no palms round New York]]
     local function lamp(f,x,z,lit) part(f,O*C(x,6.5,z),V(.5,13,.5),CREAM,M.Metal) part(f,O*C(x,1.2,z),V(1.2,2.4,1.2),TEAL) local l=part(f,O*C(x,13.6,z),V(2.4,2.4,2.4),0xFFF0D2,M.Neon,{shape=Enum.PartType.Ball}) if lit then night(l,34,1.1) end end
     local function pond(f,x,z,w,d) part(f,O*C(x,.18,z),V(w+3,.36,d+3),CREAM,M.Marble) part(f,O*C(x,.26,z),V(w,.3,d),0x39C3D6,M.Glass,{alpha=.12}).Reflectance=.12 local l=part(f,O*C(x,.5,z),V(.2,.2,.2),0,nil,{alpha=1}) night(l,20,1.3,0x7FE6F4) end
     function BUILD.drive(f)
@@ -28372,9 +28363,9 @@ function View.client(c)
         for _,x in ipairs(Coral.CROSS) do for i=-3,3 do part(f,O*C(x+24+0,.08,900+i*4.6),V(6,.05,2.4),CREAM) end end pause()
         for _,s in ipairs({-1,1}) do part(f,O*C(4400,.05,900+s*22.4),V(1840,.16,1.4),CORAL,M.Marble) part(f,O*C(4400,.05,900+s*24.6),V(1840,.16,1.4),TEAL,M.Marble) end -- bands of the pavement
         part(f,O*C(4400,.1,943),V(1840,.3,26),0xC49A6C,M.WoodPlanks) part(f,O*C(4400,.3,956.4),V(1840,.5,.8),CREAM) -- the boardwalk
-        local n=0 for x=3530,5300,step do n+=1 for _,s in ipairs({-1,1}) do local clear=true for _,k in ipairs(Coral.CROSS) do if abs(x-k)<30 and s<0 then clear=false end end if s<0 and x>4540 and x<4820 and (abs(x-4570)<20 or abs(x-4790)<20) then clear=false end if s<0 and abs(x-4038)<16 then clear=false end if clear then palm(f,x,900+s*(s<0 and 27 or 28),n*2+s) end end if n%4==0 then pause() end end
-        for x=3552,5290,q>=2 and 88 or 176 do lamp(f,x,926.6,x%176<88) if abs(x-4038)>14 and abs(x-3640)>30 and abs(x-4470)>30 then lamp(f,x+20,873.6,x%176>=88 and q>=3) end end pause()
-        if q>=2 then for x=3492,5316,24 do part(f,O*C(x,1.1,929),V(.9,2.2,.9),CREAM,nil,{shape=Enum.PartType.Block}) part(f,O*C(x,2.3,929),V(1,.3,1),CORAL) end end pause()
+        local n=0 for x=3530,5300,step do n+=1 for _,s in ipairs({-1,1}) do local clear=true for _,k in ipairs(Coral.CROSS) do if abs(x-k)<30 and s<0 then clear=false end end if s<0 and x>4540 and x<4820 and (abs(x-4570)<20 or abs(x-4790)<20) then clear=false end if s<0 and abs(x-4038)<16 or s>0 and abs(x-3560)<34 then clear=false end if clear then palm(f,x,900+s*(s<0 and 27 or 28),n*2+s) end end if n%4==0 then pause() end end
+        for x=3552,5290,q>=2 and 88 or 176 do if abs(x-3560)>24 then lamp(f,x,926.6,x%176<88) end if abs(x-4038)>14 and abs(x-3640)>30 and abs(x-4470)>30 then lamp(f,x+20,873.6,x%176>=88 and q>=3) end end pause()
+        if q>=2 then for x=3492,5316,24 do if abs(x-3560)<22 then continue end part(f,O*C(x,1.1,929),V(.9,2.2,.9),CREAM,nil,{shape=Enum.PartType.Block}) part(f,O*C(x,2.3,929),V(1,.3,1),CORAL) end end pause()
         for i,x in ipairs({3600,3780,3930,4150,4330,4520,4720,4900,5120,5240}) do local b=O*C(x,0,934) part(f,b*C(0,1.7,0),V(8,.4,2.4),0x8A5F3F,M.WoodPlanks) for _,s in ipairs({-1,1}) do part(f,b*C(s*3,.9,0),V(.5,1.7,2),TEAL) end part(f,b*C(0,3,-1),V(8,1.4,.3),0x8A5F3F,M.WoodPlanks) if i%3==0 then pause() end end
         -- gardens between the houses: lawns, pools, hedges
         local h=Coral.HOTELS for i=0,#h do local x=i==0 and 3672 or i==#h and 4436 or (h[i][2]+h[i+1][2])/2 local w=i==0 and 20 or i==#h and 22 or 56 if x~=4056 then part(f,O*C(x,.06,832),V(w,.2,66),0x78854E,M.Grass) if w>40 and i~=3 then pond(f,x,838,26,30) palm(f,x-19,858,i) palm(f,x+19,812,i+5) end end end part(f,O*C(4400-354,.07,760),V(768,.2,70),0x78854E,M.Grass) pause()
@@ -28511,6 +28502,7 @@ return View
 -- fills Roblox terrain with it, the car's world and the map ask the same function, so nothing has to be stored or sent twice.
 -- Pictures and the way of the road: tools/hills. The view on the player's device: module HillsView.
 local Hills={}
+local Land=require(script.Parent:WaitForChild("Land")) -- R154: east and west the hills run out into the level land of the island
 local C,V,A=CFrame.new,Vector3.new,CFrame.Angles
 local M=Enum.Material
 local pi,sin,cos,abs,min,max,floor,ceil,clamp,sqrt,exp=math.pi,math.sin,math.cos,math.abs,math.min,math.max,math.floor,math.ceil,math.clamp,math.sqrt,math.exp
@@ -28532,7 +28524,7 @@ function Hills.raw(x,z)
         local n=.55*sin(x*.0083+1.4*sin(z*.0051+.7))+.45*sin(z*.0094+1.6*sin(x*.0063+2.1)) local m=.6*sin(x*.021+1.1*sin(z*.017))+.4*sin(z*.026+1.3*sin(x*.019+1))
         h+=k*(26*(.45-abs(n))+7*m)
     end
-    local e=sm(1720,2130,abs(x+60*sin(z*.004))) h=h*(1-e)-26*e local s=sm(-4180,-4420,z) return h*(1-s)-26*s
+    local s=sm(-4180,-4420,z) h=h*(1-s)-26*s local e=sm(1720,2130,abs(x+60*sin(z*.004))) if e>0 then h=h*(1-e)+Land.soil(x,z)*e end return h
 end
 Hills.KNOTS={{1001,-2167,0.0},{1031,-2217,0.1},{1074,-2259,0.7},{1117,-2301,2.3},{1153,-2348,5.6},{1144,-2403,10.4},{1094,-2435,16.5},{1038,-2456,24.0},{980,-2472,32.4},{921,-2486,40.5},{863,-2500,46.6},{806,-2517,49.5},{749,-2538,52.8},{695,-2564,60.1},{645,-2597,69.2},{610,-2644,77.4},{617,-2702,84.5},{664,-2736,91.0},{721,-2722,97.7},{775,-2696,103.4},{833,-2682,106.9},{892,-2692,111.2},{945,-2720,116.4},{992,-2758,120.5},{1034,-2800,124.1},{1071,-2847,129.9},{1103,-2899,135.5},{1127,-2953,140.8},{1142,-3011,148.3},{1146,-3071,156.9},{1136,-3130,166.0},{1109,-3183,175.6},{1063,-3222,184.8},{1009,-3248,192.6},{966,-3288,198.8},{948,-3345,203.0},{938,-3404,207.2},{918,-3460,214.1},{873,-3499,220.9},{817,-3520,225.7},{758,-3532,231.2},{699,-3541,237.6},{640,-3552,243.0},{581,-3561,246.5},{521,-3558,250.4},{468,-3532,257.1},{423,-3492,264.4},{380,-3450,269.0},{333,-3413,268.6},{278,-3390,264.3},{218,-3391,261.3},{161,-3407,259.3},{105,-3429,254.7},{49,-3451,248.7},{-10,-3458,241.8},{-62,-3428,235.9},{-107,-3389,233.3},{-158,-3358,233.1},{-217,-3354,231.7},{-255,-3398,227.8},{-278,-3453,225.7},{-305,-3506,227.3},{-359,-3520,231.9},{-410,-3488,238.5},{-445,-3440,244.1},{-465,-3384,248.2},{-476,-3325,252.6},{-495,-3268,253.9},{-537,-3226,248.8},{-592,-3234,240.9},{-627,-3283,232.8},{-661,-3332,225.7},{-708,-3369,219.9},{-766,-3383,214.9},{-826,-3386,210.9},{-886,-3388,209.8},{-946,-3389,212.7},{-1006,-3388,217.3},{-1066,-3384,221.1},{-1125,-3375,222.8},{-1183,-3360,220.9},{-1237,-3334,214.6},{-1282,-3295,205.4},{-1310,-3242,195.4},{-1318,-3183,185.8},{-1306,-3124,176.3},{-1278,-3072,167.1},{-1244,-3022,159.8},{-1209,-2973,156.2},{-1181,-2920,152.3},{-1159,-2864,144.6},{-1138,-2808,134.9},{-1112,-2754,126.0},{-1077,-2706,120.0},{-1032,-2667,116.9},{-975,-2666,112.1},{-929,-2704,104.2},{-884,-2744,95.9},{-828,-2757,89.2},{-786,-2716,82.7},{-785,-2657,75.7},{-815,-2605,68.4},{-857,-2563,61.3},{-908,-2531,55.9},{-964,-2511,51.5},{-1024,-2503,46.7},{-1084,-2500,41.2},{-1144,-2495,34.9},{-1203,-2485,27.9},{-1259,-2466,20.5},{-1306,-2430,13.9},{-1308,-2372,8.2},{-1278,-2320,3.8},{-1236,-2277,1.3},{-1187,-2243,0.3},{-1132,-2219,0.0},{-1075,-2200,0.0},{-1022,-2172,0.0},{-1003,-2158,0.0}}
 -- ------------------------------------------------------------------------------------------------ the road: a spline through the knots, a point every STEP studs
@@ -28570,7 +28562,7 @@ function Hills.road(x,z)
 end
 function Hills.land(x,z) -- the relief with its level places, before the roads are cut into it
     local h,hard=z>Hills.FLAT and 0 or Hills.raw(x,z),nil
-    if z>Hills.FLAT then local e=sm(1720,2130,abs(x+60*sin(z*.004))) h=-26*e end
+    if z>Hills.FLAT then local e=sm(1720,2130,abs(x+60*sin(z*.004))) h=e>0 and Land.soil(x,z)*e or 0 end
     for i=1,#Hills.PADS do local p=Hills.PADS[i] local dx,dz=x-p.x,z-p.z if abs(dx)+abs(dz)<p.hx+p.hz+p.blend*1.5 then local a,b=abs(dx*p.c-dz*p.s)-p.hx,abs(dx*p.s+dz*p.c)-p.hz local d=sqrt(max(a,0)^2+max(b,0)^2) if d<p.blend then h=p.y+(h-p.y)*sm(0,p.blend,d) if p.hard and d<=0 then hard=true end end end end
     return h,hard
 end
@@ -28633,8 +28625,7 @@ end
 function Hills.pour(X,breathe)
     local T=workspace.Terrain local Water,Air=M.Water,M.Air local L=Hills.LAND local SIZE=128 local N=SIZE/4 local LOW=-32
     T:SetMaterialColor(M.Grass,Color3.fromRGB(82,87,60)) T:SetMaterialColor(M.LeafyGrass,Color3.fromRGB(74,82,55)) T:SetMaterialColor(M.Ground,Color3.fromRGB(106,95,75)) T:SetMaterialColor(M.Rock,Color3.fromRGB(116,111,104)) T:SetMaterialColor(M.Sand,Color3.fromRGB(204,188,154))
-    -- the sea round it, from quay to quay
-    for x=-4664,4663,1024 do for z=-4728,-1573,512 do local a,b=min(x+1024,4664),min(z+512,-1572) T:FillBlock(C(X+(x+a)/2,-10,(z+b)/2),V(a-x,8,b-z),Water) end end breathe()
+    -- R154: the sea round the island is poured by module Land
     local lawn=Hills.LAWN local H={}
     for cx=L[1],L[3]-1,SIZE do for cz=L[2],L[4]-1,SIZE do
         local x1,z1=min(cx+SIZE,L[3]),min(cz+SIZE,L[4]) local nx,nz=(x1-cx)/4,(z1-cz)/4
@@ -28788,6 +28779,7 @@ function View.client(c)
             for _,p in ipairs(src:GetDescendants()) do if p:IsA("MeshPart") and p.Name:find("far",1,true) then local q=p:Clone() q.Name="HillsTree" q.Anchored=true q.CanCollide=false q.CanTouch=false q.CanQuery=false q.CastShadow=false q.Material=M.SmoothPlastic q.Color=Color3.new(1,1,1) local sa=q:FindFirstChildOfClass("SurfaceAppearance") if sa then pcall(function() sa.AlphaMode=Enum.AlphaMode.Transparency sa.Color=Color3.fromRGB(204,194,178) end) end t[k]=q elseif p:IsA("MeshPart") then local q=p:Clone() q.Name="HillsTreeNear" q.Anchored=true q.CanCollide=false q.CanTouch=false q.CanQuery=false q.CastShadow=true q.Material=M.SmoothPlastic q.Color=Color3.new(1,1,1) local sa=q:FindFirstChildOfClass("SurfaceAppearance") if sa then pcall(function() sa.AlphaMode=Enum.AlphaMode.Transparency sa.Color=Color3.fromRGB(204,194,178) end) end t[k.."+"]=q end end if not t[k] then return false end end
         leaf=t return true
     end
+    K.leaves=leaves
     local function grow(f,kind,x,y,z,h,turn) local s=LEAF[kind] local p=leaf[kind]:Clone() p.Size=V(s[2][1],s[2][2],s[2][3])*h p.CFrame=C(X+x,y,z)*A(0,turn,0)*C(-s[1][1]*h,s[1][2]*h,-s[1][3]*h) p.Parent=f if h>11 then K.wood=K.wood or {} table.insert(K.wood,{p=p,k=kind,x=x,y=y,z=z,h=h,turn=turn}) end return p end K.grow=grow
     local spare={}
     local function back(e) if e.near then e.near.CFrame=C(0,-900,0) spare[e.k]=spare[e.k] or {} table.insert(spare[e.k],e.near) e.near=nil if e.p.Parent then e.p.Transparency=0 end end end
@@ -32061,7 +32053,7 @@ function Red.deck(emit)
     emit("Walk",C(-3907,-.65,1077),V(932,2,12)) emit("Lawn",C(-3966,-.62,968),V(814,2,206)) emit("Wood",C(-3930,-.6,871),V(896,2,18)) -- and of the towers
     emit("Dock",C(-4040,-.64,1916),V(720,2,86))
     -- the edge of the water
-    emit("Rail",C(-3168,1.2,990.8),V(466,3.4,1.2)) emit("Rail",C(-3168,1.2,1961.4),V(466,3.4,1.2))
+    emit("Rail",C(-3168,1.2,1961.4),V(466,3.4,1.2))
     -- houses, the railway
     for _,h in ipairs(Red.HOUSES) do for _,s in ipairs(Data[h.kind].solids) do emit("House",h.cf*Red.frame(s),V(s.s[1],s.s[2],s.s[3])) end end
     local z=Red.EL.z for _,x in ipairs(Red.SPANS) do for _,s in ipairs(Data.el_span.solids) do local q=C(x,0,z)*Red.frame(s) emit(s.s[1]>10 and "Deck" or "Post",q,V(s.s[1],s.s[2],s.s[3])) end end
@@ -32970,6 +32962,341 @@ return Quarter
 ]]></ProtectedString>
         </Properties>
       </Item>
+      <Item class="ModuleScript" referent="NYD_Land">
+        <Properties>
+          <string name="Name">Land</string>
+          <ProtectedString name="Source"><![CDATA[-- R154. THE ISLAND. Until now the city was a square with districts stuck to its sides and water between them. Here lies the land that makes
+-- one island of them: a coast line drawn by hand (Land.COAST), smoothed, with the harbour in the south-west, the East River that runs up
+-- between the city and the airport and ends north of the causeway, a bay with the jet skis and a lagoon behind the hotels.
+-- The ground is a formula (Land.ground), as in the hills: the server pours the shores as terrain and covers the inside with a few big plain
+-- parts, the car's world asks the same function, nothing is stored or sent twice. Streets are ordinary streets for the traffic; the parkway
+-- is a road along a curve (Land.PATHS). The view on the player's device: module LandView.
+local Land={}
+local C,V=CFrame.new,Vector3.new
+local M=Enum.Material
+local pi,sin,cos,abs,min,max,floor,ceil,clamp,sqrt=math.pi,math.sin,math.cos,math.abs,math.min,math.max,math.floor,math.ceil,math.clamp,math.sqrt
+Land.ASSET=100623070255385 -- roads and squares of wood (tools/land/mesh.py)
+Land.TOP=-.3 -- the level lawn; roads lie at 0
+Land.SEA=-6
+Land.BANK=74 -- how wide a shore is
+Land.OCEAN={-6200,-5504,8200,6016}
+-- clockwise, seen from above with the north up; where the line runs under a district (its own quay stands there) it only closes the figure
+Land.COAST={
+    {-2200,-4400},{-1100,-4420},{0,-4410},{1100,-4420},{2100,-4400},{2650,-4270},{3180,-3960},{3700,-3760},{4170,-3330},{4560,-3080},{4900,-2640},{5420,-2380},{5820,-1960},{6090,-1420},{6500,-1040},{6640,-560},{6620,-120},{6860,300},{7080,800},{7190,1400},{7170,2100},{7210,2800},{7160,3500},{6980,3950},{6600,4150},{6000,4180},{5400,4230},{4800,4200},{4300,4170},{3960,4080},{3740,3840},{3600,3400},{3540,2900},{3500,2400},{3450,2050},{3440,1880},
+    {3600,1840},{3900,1800},{4200,1770},{4360,1690},{4420,1560},{4900,1550},{5500,1550},{5740,1500},{5830,1360},{5740,1210},{5560,1130},{5440,1040},{4900,1020},{4200,1020},{3600,1020},{3530,980},{3520,800},{3530,600},{3700,570},{4500,575},{5300,575},{5560,560},{5650,500},{5610,410},{5450,372},{4900,350},{4300,362},{3800,340},{3440,352},{3230,318},{3060,296},{2920,280},
+    {2860,400},{2850,1500},{2850,3000},{2840,4300},{2720,4560},{2430,4800},{1960,4990},{1300,5085},{600,5150},{0,5165},{-600,5140},{-1300,5080},{-1950,4990},{-2430,4810},{-2720,4560},{-2840,4300},{-2850,3000},{-2850,2150},{-2920,1950},{-3100,1920},{-3330,1925},{-3425,1990},{-3440,2300},{-3440,2900},{-3470,3090},
+    {-3560,3200},{-3850,3270},{-4180,3260},{-4460,3230},{-4640,3080},{-4720,2750},{-4740,2200},{-4710,1600},{-4760,1000},{-4720,400},{-4740,-100},{-4650,-560},{-4480,-960},{-4430,-1420},{-4300,-1900},{-4120,-2260},{-4060,-2680},{-3820,-3060},{-3500,-3300},{-3280,-3640},{-2960,-3900},{-2640,-4180}}
+-- whose ground is its own: x0,z0,x1,z1 (all of them on the grid of four studs)
+Land.OWN={{-2936,-1572,2936,4520},{-2320,-4460,2320,-1572},{-3400,988,-2936,1964},{-4520,860,-3400,3120},{-4480,40,-3980,468},{-4400,468,-4372,860},{3480,540,5560,1188},{2936,868,3480,932},{4300,1500,6900,3700},{2936,1132,3336,1468}}
+local function own(x,z,but) for i=1,#Land.OWN do local q=Land.OWN[i] if i~=but and x>q[1] and x<q[3] and z>q[2] and z<q[4] then return true end end return false end
+Land.own=own
+local HILLS=2 -- the hills have their own soil, but my streets run on over their level edge
+-- ------------------------------------------------------------------------------------------------ the coast: how far a point lies inside (minus: at sea)
+local LINE={}
+do
+    local K=Land.COAST local n=#K
+    for i=1,n do local a,b,c,d=K[(i-2)%n+1],K[i],K[i%n+1],K[(i+1)%n+1] local len=sqrt((c[1]-b[1])^2+(c[2]-b[2])^2) local m=max(1,floor(len/60+.5))
+        for j=0,m-1 do local t=j/m local p={} for k=1,2 do p[k]=b[k]+.5*t*(c[k]-a[k]+t*(2*a[k]-5*b[k]+4*c[k]-d[k]+t*(3*(b[k]-c[k])+d[k]-a[k]))) end LINE[#LINE+1]=p end end
+    Land.LINE=LINE
+end
+local BIN,FAR=128,130
+local bins,sure={},{}
+local function key(i,j) return (i+500)*2048+j+500 end
+do
+    local n=#LINE for i=1,n do local a,b=LINE[i],LINE[i%n+1] local dx,dz=b[1]-a[1],b[2]-a[2] local l=sqrt(dx*dx+dz*dz)
+        local s={x=a[1],z=a[2],dx=dx/l,dz=dz/l,len=l} LINE[i].s=s
+        for p=floor((min(a[1],b[1])-FAR)/BIN),floor((max(a[1],b[1])+FAR)/BIN) do for q=floor((min(a[2],b[2])-FAR)/BIN),floor((max(a[2],b[2])+FAR)/BIN) do local k=key(p,q) local t=bins[k] if not t then t={} bins[k]=t end t[#t+1]=s end end end
+    for i=1,n do LINE[i].s.back=LINE[(i-2)%n+1].s LINE[i].s.on=LINE[i%n+1].s end
+end
+local function within(x,z) -- the plain test: how often a ray to the east crosses the line
+    local hit=false local n=#LINE for i=1,n do local a,b=LINE[i],LINE[i%n+1] if (a[2]>z)~=(b[2]>z) and x<(b[1]-a[1])*(z-a[2])/(b[2]-a[2])+a[1] then hit=not hit end end return hit
+end
+Land.within=within
+function Land.depth(x,z)
+    local k=key(floor(x/BIN),floor(z/BIN)) local t=bins[k]
+    if not t then local s=sure[k] if s==nil then s=within(x,z) and 999 or -999 sure[k]=s end return s end
+    local best,side=1e18,0
+    for i=1,#t do local s=t[i] local px,pz=x-s.x,z-s.z local u=px*s.dx+pz*s.dz
+        if u<=0 then local d=px*px+pz*pz if d<best then best=d local b=s.back side=(s.dx+b.dx)*pz-(s.dz+b.dz)*px end
+        elseif u<s.len then local w=s.dx*pz-s.dz*px local d=w*w if d<best then best=d side=w end end end
+    if best>1e17 then return within(x,z) and FAR or -FAR end
+    local d=sqrt(best) if side<0 then d=-d end
+    return d+9*sin(x*.0171+1.7*sin(z*.0113))+7*sin(z*.0223+1.3*sin(x*.0137+1)) -- no shore is as smooth as a drawn line
+end
+-- the soil: level inside, a bank or a beach at the shore, then the bottom of the sea
+function Land.soil(x,z)
+    local d=Land.depth(x,z) if d>=Land.BANK then return Land.TOP,d end
+    if d>=0 then local t=d/Land.BANK return Land.SEA+(Land.TOP-Land.SEA)*(t*(1.6-.6*t)),d end
+    return max(-26,Land.SEA+d*.17),d
+end
+-- ------------------------------------------------------------------------------------------------ streets and the parkway
+-- x0,z0,x1,z1,name,cars. Straight ones belong to the net of streets (Region) with everything the traffic knows; WALK: pavements on both sides
+Land.HALF=17.5
+Land.STREETS={
+    {-2765,620,-3760,620,"96 STREET",2},{-3760,620,-3760,-1800,"RIVERSIDE AVENUE",5},{-1400,-1800,-3760,-1800,"MAPLE AVENUE",5},{-3428,905,-3428,-1800,"PALISADE AVENUE",6},{-3428,-880,-3760,-880,"INDEPENDENCE LANE",1},
+    {1190,-80,5900,-80,"NORTHERN BOULEVARD",10},{3360,-80,3360,-1800,"STEINWAY STREET",4},{4300,-80,4300,-1800,"JUNCTION AVENUE",4},{1400,-1800,4300,-1800,"MAPLE AVENUE",6},{3360,-880,5240,-880,"QUEENS BOULEVARD",4},{5240,-80,5240,-880,"UTOPIA PARKWAY",2},{5440,900,5900,900,"OCEAN DRIVE",1},{5900,900,5900,-80,"CROSS BAY ROAD",2}}
+Land.PATHS={
+    {name="BELT PARKWAY",half=17.5,cars=16,knots={{5900,900,0},{6080,903,0},{6300,918,0},{6540,985,0},{6770,1130,0},{6930,1340,0},{7000,1620,0},{7022,2000,0},{7026,2600,0},{7020,3200,0},{6985,3540,0},{6880,3790,0},{6680,3930,0},{6380,3975,0},{5900,3985,0},{5400,3988,0},{4900,3984,0},{4520,3965,0},{4270,3890,0},{4085,3730,0},{3985,3480,0},{3955,3120,0},{3955,2600,0},{3935,2300,0},{3830,2085,0},{3660,1960,0},{3580,1840,.6},{3560,1740,4},{3560,1600,10},{3560,1460,14.6},{3560,1340,16},{3560,1220,14.6},{3560,1100,9.2},{3560,1000,3.4},{3560,950,1.1},{3560,924,.36},{3560,900,0}}},
+    {name="RIVER ROAD",half=15,cars=4,knots={{-3760,-1800,0},{-3772,-1960,0},{-3760,-2200,0},{-3690,-2500,0},{-3540,-2780,0},{-3330,-3010,0},{-3130,-3240,0},{-2940,-3470,0},{-2780,-3650,0},{-2620,-3720,0},{-2470,-3660,0},{-2400,-3500,0},{-2392,-3200,0},{-2430,-2850,0},{-2470,-2520,0},{-2425,-2180,0},{-2400,-1960,0},{-2400,-1800,0}}},
+    {name="BATTERY DRIVE",half=15,cars=6,knots={{-2010,4250,0},{-2010,4360,0},{-2010,4520,0},{-1970,4660,0},{-1850,4775,0},{-1640,4840,0},{-1300,4880,0},{-700,4920,0},{0,4938,0},{700,4920,0},{1300,4880,0},{1540,4840,0},{1700,4775,0},{1805,4660,0},{1840,4520,0},{1840,4360,0},{1840,4250,0}}}}
+-- BATTERY PARK: the green end of the city: an old round fort, a round place with flags, a promenade at the harbour
+Land.FORT={x=-760,z=4716,r=66,h=15} Land.PLAZA={x=170,z=4716,r=62}
+Land.SOUTH={-2010,1840} -- where the drive leaves 34th Street and goes through the wall of the old quay
+local RB=64 local lanes={}
+local function put(q,r) for i=floor((min(q.a.x,q.b.x)-r)/RB),floor((max(q.a.x,q.b.x)+r)/RB) do for j=floor((min(q.a.z,q.b.z)-r)/RB),floor((max(q.a.z,q.b.z)+r)/RB) do local k=key(i,j) local t=lanes[k] if not t then t={} lanes[k]=t end t[#t+1]=q end end end
+local function span(a,b,half,walk) local q={a=a,b=b,half=half,walk=walk,dx=b.x-a.x,dz=b.z-a.z} q.l2=q.dx*q.dx+q.dz*q.dz put(q,half+40) end
+for _,q in ipairs(Land.STREETS) do span({x=q[1],z=q[2],y=0},{x=q[3],z=q[4],y=0},Land.HALF,true) end
+for _,way in ipairs(Land.PATHS) do -- a spline through the knots, a point every eleven studs
+    local K=way.knots local n=#K local fine={} local function knot(i) return K[max(1,min(n,i))] end
+    for i=1,n-1 do local a,b,c,d=knot(i-1),K[i],K[i+1],knot(i+2) for j=0,11 do local t=j/12 local p={} for k=1,3 do p[k]=b[k]+.5*t*(c[k]-a[k]+t*(2*a[k]-5*b[k]+4*c[k]-d[k]+t*(3*(b[k]-c[k])+d[k]-a[k]))) end fine[#fine+1]=p end end fine[#fine+1]=K[n]
+    local at={0} for i=2,#fine do at[i]=at[i-1]+sqrt((fine[i][1]-fine[i-1][1])^2+(fine[i][2]-fine[i-1][2])^2) end
+    local len=at[#at] local count=floor(len/11) local step=len/count local P={} local k=1
+    for i=0,count do local s=i*step while k<#fine-1 and at[k+1]<s do k+=1 end local t=(s-at[k])/max(1e-4,at[k+1]-at[k]) local a,b=fine[k],fine[k+1] local y=a[3]+(b[3]-a[3])*t P[#P+1]={x=a[1]+(b[1]-a[1])*t,z=a[2]+(b[2]-a[2])*t,y=y>.05 and y or 0,s=s} end
+    for i,p in ipairs(P) do local a,b=P[max(1,i-1)],P[min(#P,i+1)] local dx,dz=b.x-a.x,b.z-a.z local l=sqrt(dx*dx+dz*dz) p.fx,p.fz=dx/l,dz/l end
+    way.path,way.len=P,len
+    for i=1,#P-1,2 do span(P[i],P[min(#P,i+2)],way.half) end
+end
+-- the nearest road there: distance from its edge (below 0: on it), height, whether it has a pavement
+function Land.road(x,z)
+    local t=lanes[key(floor(x/RB),floor(z/RB))] if not t then return nil end local best,y,walk=1e9,0,false
+    for i=1,#t do local q=t[i] local u=((x-q.a.x)*q.dx+(z-q.a.z)*q.dz)/q.l2 u=u<0 and 0 or u>1 and 1 or u local ex,ez=x-q.a.x-q.dx*u,z-q.a.z-q.dz*u local d=sqrt(ex*ex+ez*ez)-q.half if d<best then best,y,walk=d,q.a.y+(q.b.y-q.a.y)*u,q.walk end end
+    return best,y,walk
+end
+-- what a car stands on where nobody laid a part: height, kind
+function Land.ground(x,z)
+    local d,y,walk=Land.road(x,z) if d then if d<=.6 then return y,"asphalt" end if walk and d<8 and not own(x,z,HILLS) then return .4,"paving" end end
+    if own(x,z) then return nil end
+    local h=Land.soil(x,z) if h<-4 then if h>-17 then return h,"sea" end return nil end return h,"grass"
+end
+function Land.shore(x,z) -- the nearest dry place to one who swims
+    for r=20,2400,40 do for i=0,15 do local a=i*pi/8 local u,v=x+cos(a)*r,z+sin(a)*r if Land.depth(u,v)>34 and not (own(u,v) and abs(u)>2936 and u>-2900) then return u,v end end end return 2912,2100
+end
+function Land.inside(x,z) return not own(x,z) and Land.depth(x,z)>0 end
+-- ------------------------------------------------------------------------------------------------ rectangles
+-- what is left of the rectangles when others are cut out of them
+function Land.minus(list,cuts)
+    for _,c in ipairs(cuts) do local out={}
+        for _,r in ipairs(list) do
+            if c[1]>=r[3] or c[3]<=r[1] or c[2]>=r[4] or c[4]<=r[2] then out[#out+1]=r else
+                local z0,z1=max(r[2],c[2]),min(r[4],c[4])
+                if r[2]<z0 then out[#out+1]={r[1],r[2],r[3],z0} end if z1<r[4] then out[#out+1]={r[1],z1,r[3],r[4]} end
+                if r[1]<c[1] then out[#out+1]={r[1],z0,c[1],z1} end if c[3]<r[3] then out[#out+1]={c[3],z0,r[3],z1} end end end
+        list=out end
+    return list
+end
+local SIZE=128
+-- squares of the land: wholly inside (joined to big rectangles) and those a shore runs through
+function Land.squares()
+    if Land.INNER then return Land.INNER,Land.SHORE end
+    local L=Land.OCEAN local inner,shore={},{} local rows={}
+    for z=-4736,5247,SIZE do local run=nil
+        for x=-4992,7423,SIZE do local mx,mz=x+SIZE/2,z+SIZE/2 local d=Land.depth(mx,mz) local full=d>=FAR+36
+            if full then -- far enough from every shore: all four corners say the same
+                for i=0,2 do for j=0,2 do if full and Land.depth(x+i*64,z+j*64)<Land.BANK+2 then full=false end end end end
+            local any=not full and d>-FAR-60 if any then any=false for i=0,4 do for j=0,4 do if Land.depth(x+i*32,z+j*32)>-122 then any=true end end end end
+            if any then shore[#shore+1]={x,z,x+SIZE,z+SIZE} end
+            if full then if run and x+SIZE-run[1]<=2048 then run[3]=x+SIZE else run={x,z,x+SIZE,z+SIZE} inner[#inner+1]=run end else run=nil end end end
+    local open,done={},{} for _,r in ipairs(inner) do local k=r[1]..":"..r[3] local q=open[k] if q and q[4]==r[2] and r[4]-q[2]<=2048 then q[4]=r[4] else open[k]=r done[#done+1]=r end end
+    Land.INNER,Land.SHORE=done,shore return done,shore
+end
+-- ------------------------------------------------------------------------------------------------ the server
+Land.SWELL=1.93 -- as in the hills: the skin of filled terrain lies higher than the height one fills
+local function noise(x,z) return .5+.3*sin(x*.031+1.7*sin(z*.023))+.2*sin(z*.047+1.3*sin(x*.039+1)) end
+local function skin(x,z,h,d)
+    if h<-1.9-1.6*noise(x*.6,z*.6) then return (z<-1500 or x<-4300 and z<700) and noise(x,z)>.62 and M.Rock or M.Sand end
+    return noise(x*.5+40,z*.5)>.8 and M.Ground or M.LeafyGrass
+end
+function Land.pour(X,breathe)
+    local T=workspace.Terrain local Water,Air=M.Water,M.Air local inner,shore=Land.squares()
+    -- the sea: only where it can be seen, never under the land
+    local dry={} for _,q in ipairs(inner) do dry[#dry+1]=q end for _,q in ipairs(Land.OWN) do dry[#dry+1]={q[1]+4,q[2]+4,q[3]-4,q[4]-4} end
+    local b={2936,1140,3208,1460} for i=1,#Land.OWN do local q=Land.OWN[i] if q[1]==2936 and q[2]==1132 then dry[#dry-#Land.OWN+i]=b end if q[2]==-4460 then dry[#dry-#Land.OWN+i]={-2100,-4096,2100,-1572} end end -- the spit of the beach house stands in the water with its edges; the hills come down to the sea in the north
+    local L=Land.OCEAN for x=L[1],L[3]-1,1024 do for z=L[2],L[4]-1,1024 do local list=Land.minus({{x,z,min(x+1024,L[3]),min(z+1024,L[4])}},dry)
+        for _,r in ipairs(list) do if r[3]-r[1]>=4 and r[4]-r[2]>=4 then T:FillBlock(C(X+(r[1]+r[3])/2,-10,(r[2]+r[4])/2),V(r[3]-r[1],8,r[4]-r[2]),Water) end end end breathe() end
+    local LOW=-32 local H={}
+    for _,s in ipairs(shore) do for _,r in ipairs(Land.minus({s},Land.OWN)) do
+        local x0,z0,x1,z1=r[1],r[2],r[3],r[4] local nx,nz=(x1-x0)/4,(z1-z0)/4
+        if nx>=1 and nz>=1 then
+            local lo,hi=1e9,-1e9 local D={} for i=1,nx do local row,dr=H[i] or {},{} H[i]=row D[i]=dr for k=1,nz do local h,d=Land.soil(x0+i*4-2,z0+k*4-2) h-=Land.SWELL row[k]=h dr[k]=d if h<lo then lo=h end if h>hi then hi=h end end end
+            local base=max(LOW,floor(lo/4)*4-8) local top=max(ceil(hi/4)*4,-4) local ny=(top-base)/4 local mat,occ={},{}
+            for i=1,nx do local m1,o1={},{} for y=1,ny do m1[y],o1[y]=table.create(nz,Air),table.create(nz,0) end mat[i],occ[i]=m1,o1 local x=x0+i*4-2
+                for k=1,nz do local h=H[i][k] local z=z0+k*4-2 local s_=skin(x,z,h+Land.SWELL,D[i][k]) local full=(h-base)/4
+                    for y=1,min(ny,ceil(full)) do local o=full-y+1 m1[y][k]=s_ o1[y][k]=o>1 and 1 or max(o,.004) end
+                    if h<-6-Land.SWELL then for y=max(1,ceil(full)+1),ny do local foot=base+(y-1)*4 if foot<-6 then m1[y][k]=Water o1[y][k]=min(1,(-6-foot)/4) end end end end end
+            T:WriteVoxels(Region3.new(V(X+x0,base,z0),V(X+x1,top,z1)),4,mat,occ) end end
+        breathe() end
+end
+-- the bridge over the bay is the only road that people must be held by; everywhere else the lawn does it
+function Land.deck(emit)
+    for _,way in ipairs(Land.PATHS) do local P=way.path for i=1,#P-1,3 do local a,b=P[i],P[min(#P,i+3)] if a.y>.2 or b.y>.2 then
+        local p,q=V(a.x,a.y,a.z),V(b.x,b.y,b.z) local f=CFrame.lookAt((p+q)/2,q) local l=(q-p).Magnitude+.3 emit("Road",f*C(0,-1,0),V(way.half*2,2,l)) for _,s in ipairs({-1,1}) do emit("Rail",f*C(s*(way.half+.1),1.5,0),V(1.2,3.4,l)) end end end end
+    for _,way in ipairs(Land.PATHS) do local P=way.path for i=1,#P-1,2 do local a,b=P[i],P[min(#P,i+2)] if a.y<=.2 and b.y<=.2 and (own(a.x,a.z) or own(b.x,b.z)) then -- on the ground of another district the road is a slab as its streets are
+        local p,q=V(a.x,0,a.z),V(b.x,0,b.z) emit("Street",CFrame.lookAt((p+q)/2,q)*C(0,-1,0),V(way.half*2,2,(q-p).Magnitude+2)) end end end
+    for _,s in ipairs({-1,1}) do emit("Hump",C(s*1420.6,-.53,-1800),V(9,2,35)) end -- where the outer pavement of the suburb crosses the avenue
+    local f=Land.FORT for i=1,24 do if i>2 and i<24 then local a=i*pi/12 emit("Fort",C(f.x,0,f.z)*CFrame.Angles(0,a,0)*C(0,f.h/2-.5,f.r),V(f.r*.268,f.h+1,5)) end end
+    for _,q in ipairs(Land.STREETS) do local dx,dz=q[3]-q[1],q[4]-q[2] local len=abs(dx)+abs(dz) emit("Street",C((q[1]+q[3])/2,-1,(q[2]+q[4])/2),dx~=0 and V(len,2,35) or V(35,2,len)) end
+    for _,w in ipairs(Land.walks()) do emit("Walk",C((w[1]+w[3])/2,-.6,(w[2]+w[4])/2),V(w[3]-w[1],2,w[4]-w[2])) end
+end
+function Land.near(x,z) return abs(x)<1424 and z<-1572 end -- where the streets of the suburb have their own pavements
+-- the pavements of the streets, open where another road crosses: x0,z0,x1,z1
+function Land.walks()
+    if Land.WALKS then return Land.WALKS end local out={} local W=8
+    for _,q in ipairs(Land.STREETS) do local along=q[1]~=q[3] local a,b=min(along and q[1] or q[2],along and q[3] or q[4]),max(along and q[1] or q[2],along and q[3] or q[4]) local line=along and q[2] or q[1]
+        for _,s in ipairs({-1,1}) do local v=line+s*(Land.HALF+W/2+.4) local from=nil
+            for u=a+4,b+4,8 do local x,z=along and u or v,along and v or u local free=u<b and not own(x,z,HILLS) and not Land.near(x,z) if free then local d=1e9 for _,k in ipairs({-3.6,0,3.6}) do local e=Land.road(x+(along and 0 or k),z+(along and k or 0)) d=min(d,e or 1e9) end free=d>=.3 end
+                if free then from=from or u-4 elseif from then if u-4-from>=16 then out[#out+1]=along and {from,v-W/2,u-4,v+W/2} or {v-W/2,from,v+W/2,u-4} end from=nil end end end end
+    Land.WALKS=out return out
+end
+function Land.raise(X)
+    local group=Instance.new("Folder") group.Name="NYDLand"
+    local inner=Land.squares()
+    for _,r in ipairs(Land.minus(inner,Land.OWN)) do local p=Instance.new("Part") p.Name="LandLawn" p.Anchored=true p.CanTouch=false p.CastShadow=false p.TopSurface=Enum.SurfaceType.Smooth p.Size=V(r[3]-r[1],8,r[4]-r[2]) p.CFrame=C(X+(r[1]+r[3])/2,Land.TOP-4,(r[2]+r[4])/2) p.Material=M.Grass p.Color=Color3.fromRGB(84,92,62) p.Parent=group end
+    Land.deck(function(kind,cf,size) local p=Instance.new("Part") p.Name="Land_"..kind p.Size=size p.CFrame=C(X,0,0)*cf p.Anchored=true p.CanTouch=false p.CastShadow=false p.Transparency=1 p.Parent=group end)
+    group.Parent=workspace
+    local clock=os.clock() task.spawn(function() Land.pour(X,function() if os.clock()-clock>.006 then task.wait() clock=os.clock() end end) workspace:SetAttribute("NYDLand",true) end)
+    return group
+end
+return Land
+]]></ProtectedString>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="NYD_LandView">
+        <Properties>
+          <string name="Name">LandView</string>
+          <ProtectedString name="Source"><![CDATA[-- R154. THE ISLAND on the player's device (the plan, the shores and the ground: module Land). The roads are one file of meshes (tools/land/mesh.py),
+-- the woods stand far away as squares of crowns, one mesh each, and near by as real trees at the very same places. Lamps, street trees, signs,
+-- the promenade of BATTERY PARK come and go square by square round the player.
+local View={}
+local Land=require(script.Parent:WaitForChild("Land"))
+local C,V,A=CFrame.new,Vector3.new,CFrame.Angles
+local M,N=Enum.Material,Enum.NormalId
+local pi,sin,cos,abs,min,max,floor,ceil,sqrt=math.pi,math.sin,math.cos,math.abs,math.min,math.max,math.floor,math.ceil,math.sqrt
+local function rgb(h) return Color3.fromRGB(floor(h/65536)%256,floor(h/256)%256,h%256) end
+local CELL=240
+View.CELL=CELL
+-- the trees of a square of wood, three kinds of squares: x, z from its middle, height, 1: a fir (written by tools/land/mesh.py)
+local PLAN={{{20,16,20.7,0},{-52,44,25.6,0},{35,42,33.9,1},{77,33,26.8,0},{-57,-51,24,0},{14,102,25.8,0},{110,-24,22.1,0},{78,-38,30.5,0},{-55,103,35.6,1},{-26,-106,22.4,0},{-25,-50,24.7,0},{-110,116,27.4,1},{77,-14,20.5,0},{16,-56,20.9,0},{112,-70,27.6,1},{100,58,20.6,0},{-85,98,29.7,0},{-111,93,26.1,0},{20,-15,28,1},{-111,-34,30.5,0},{104,10,33.7,1},{-93,37,20.1,0},{-96,-76,25.6,0},{15,-92,32.4,1},{-26,30,20.1,0},{-40,68,20.9,0},{64,62,24.7,0},{60,-51,23.1,0},{114,39,33.6,1},{-5,-35,22.8,0},{36,-29,26.3,1},{110,-109,27.9,0},{110,91,29.1,0},{0,49,35.5,1},{-80,-12,21,0},{46,5,30.1,0},{45,107,22.7,0},{-111,19,30.4,0},{18,62,30.1,1},{-114,-91,25.5,0},{-58,3,27.9,0},{80,95,27.1,0},{-10,-10,24.9,0},{-67,-71,30.5,0},{68,-87,30.3,0},{-83,-53,27,0},{91,-88,35.7,1},{-72,60,24.4,1}},{{-53,93,22.2,0},{15,-86,28.9,0},{96,-28,29,1},{-46,-114,30.5,1},{-24,109,28.7,0},{-18,18,23.1,0},{79,-12,24.5,0},{-81,46,20.3,0},{85,72,28.7,0},{-53,-17,23.1,0},{-15,-65,22.7,0},{-83,-105,28.6,0},{33,58,35.9,1},{45,-78,23.5,0},{-62,-86,28,0},{-76,-60,21.5,0},{48,-13,26.7,0},{16,97,29.7,1},{-111,-43,24.1,0},{17,-110,25.3,1},{113,113,22.4,0},{111,82,21.7,0},{99,1,27.7,0},{-42,72,37.1,1},{102,26,22.5,0},{-81,78,23,0},{85,-90,23.7,0},{0,-1,27.2,1},{107,-86,25.5,0},{-12,-35,28.7,0},{-47,19,37.3,1},{45,78,26.1,1},{-19,-103,28.8,1},{28,-52,32.4,1},{-32,-2,26,0},{-78,-11,25.2,0},{-15,77,28.4,1},{-114,-71,25.4,0},{109,56,29.7,0},{-105,19,25.9,1},{56,12,29.3,1},{94,-51,27.7,0},{55,-49,26.7,0},{8,25,37.2,1},{87,-114,21.3,0},{-36,-74,25.1,0},{26,4,27.7,0},{-4,57,30,0}},{{39,-46,25,0},{91,-21,30.7,1},{-50,87,23,0},{-95,-60,34,1},{1,79,25.7,0},{-38,-49,20.8,0},{-114,64,29.2,0},{115,-101,24.4,0},{-52,-19,28.6,0},{107,50,25.4,0},{32,31,20.8,0},{47,-19,28.9,0},{-86,63,28.6,0},{-6,-39,29.1,0},{3,-1,26.4,0},{-32,59,23.2,0},{73,-65,22,0},{-75,86,21.3,0},{59,0,26.4,1},{64,107,21.8,0},{29,54,21,0},{106,-44,31.3,1},{-57,109,29,0},{-60,-63,30.3,0},{80,44,25.8,0},{32,94,20.2,0},{-72,41,24.9,0},{7,26,25.5,0},{75,-102,22.4,0},{-101,-98,21.7,0},{-113,-44,23.3,0},{-50,18,23.7,0},{-109,25,25.2,0},{-23,108,23.1,0},{-36,-116,24.8,1},{-88,-28,25.4,0},{59,58,23,0},{98,16,22.9,0},{19,-69,22.8,0},{-10,-91,25.2,0},{-27,81,28.4,1},{-75,-98,24.8,1},{47,-114,22.4,0},{24,-114,30.6,0},{-67,-36,26,0},{28,-92,26.7,0},{-66,0,32.7,1},{101,72,20.8,0}}}
+-- green signs over the parkway: way, how far along it, what they say
+local SIGNS={{1,420,"BELT PARKWAY","LIBERTY FIELD  •  БАТТЕРИ"},{1,2900,"BELT PARKWAY","САУТ-ШОР  •  АСТОРИЯ"},{1,5600,"BELT PARKWAY","МОСТ ЧЕРЕЗ БУХТУ  •  МАНХЭТТЕН"},{1,8000,"BAY BRIDGE","CORAL BAY  •  МАНХЭТТЕН"},{2,300,"RIVER ROAD","СЕВЕРНЫЙ БЕРЕГ"}}
+local WOOD_FAR={1500,2600,5200,1e5}
+local NEAR={230,330,470,620}
+local MOST={16,26,38,48}
+function View.wild(i,j) -- how a square is grown: 2 wood, 1 meadow with single trees, 0 bare; kind of square, quarter turns
+    local x,z=(i+.5)*CELL,(j+.5)*CELL local w=.5+.3*sin(i*.9+1.7*sin(j*.7))+.2*sin(j*1.3+i*.4)
+    return (z>4480 or x>3300 and x<4300 and z>1700 or z>800 and x>5500) and 1 or w>.34 and 2 or 1,(i*5+j*11)%3+1,(i*7+j*3)%4
+end
+-- c: G,R,Park,breathe(),free(x,z): may something grow there (module of the districts)
+function View.client(c)
+    local G,R=c.G,c.R local X=R.origin local O=C(X,0,0) local part,text=c.Park.part,c.Park.text
+    local K={cells={},far={}} local top=Instance.new("Folder") top.Name="NYDLandView" top.Parent=workspace K.top=top local woods=Instance.new("Folder") woods.Name="Woods" woods.Parent=top
+    local tags=game:GetService("CollectionService") local store=game:GetService("ReplicatedStorage")
+    local function night(p,range,power,tone) local l=Instance.new("PointLight") l.Color=rgb(tone or 0xFFE0B0) l.Range=range l.Brightness=power or 1 l.Shadows=false l.Enabled=false l.Parent=p tags:AddTag(l,"NYDNight") return p end
+    local function qual() return G.quality or 2 end
+    -- ===== the dark bed of the sea, and what a car stands on or meets
+    local L=Land.OCEAN for x=L[1],L[3]-1,1800 do for z=L[2],L[4]-1,1920 do part(top,O*C(x+900,-19.6,z+960),V(1800,4,1920),0x436977) end end
+    Land.deck(function(kind,cf,size)
+        local wall=kind=="Rail" or kind=="Fort" if kind~="Walk" then R.space.add(O*cf,size,wall and M.Concrete or M.Asphalt,nil,nil,wall) end
+        if kind=="Hump" then part(top,O*cf,size,0x9A958A,M.Concrete) elseif kind=="Fort" then part(top,O*cf,size,0x8E6450,M.Brick) part(top,O*cf*C(0,size.Y/2+.4,0),V(size.X+.6,.8,6),0xA89E8C,M.Limestone) part(top,O*cf*C(0,2,2.6),V(5,4.6,.3),0x2A2320) end
+    end)
+    -- ===== the roads
+    local shelf local squares={}
+    local function roads()
+        shelf=shelf or store:FindFirstChild("NYDAssets") local src=shelf and shelf:FindFirstChild("land_mesh") local ref=src and src:FindFirstChild("REF",true) if not ref or ref.Size.Y<=0 then return false end
+        local k=4/ref.Size.Y local turn=A(0,pi,0) local n=0
+        for _,q in ipairs(src:GetDescendants()) do if q:IsA("MeshPart") and not q.Name:find("REF",1,true) then
+            local rel=ref.CFrame:ToObjectSpace(q.CFrame) local p=q:Clone() p.Size=q.Size*k local cf=turn*C(rel.Position*k)*rel.Rotation
+            p.Anchored=true p.CanCollide=false p.CanTouch=false p.CanQuery=false p.CastShadow=false p.Material=M.SmoothPlastic p.Color=Color3.new(1,1,1)
+            local g=q.Name:match("^grove(%d)") if g then p.Name="LandWood" squares[tonumber(g)]={part=p,cf=cf} else p.CFrame=O*cf p.Name="LandRoad" p.Parent=top n+=1 end end end
+        K.roads=n return n>0
+    end
+    -- ===== squares of green: which of them are whole woods is found out once, a few at a time
+    local function key(i,j) return i*1000+j end
+    local function bare(x,z,m) -- nothing grows there
+        if Land.own(x,z) or c.free and not c.free(x,z) then return true end local d=Land.road(x,z) if d and d<m then return true end
+        local f,q=Land.FORT,Land.PLAZA if (x-f.x)^2+(z-f.z)^2<(f.r+14)^2 or (x-q.x)^2+(z-q.z)^2<(q.r+10)^2 then return true end
+        return Land.depth(x,z)<22
+    end K.bare=bare
+    local function whole(i,j) for a=0,4 do for b=0,4 do local x,z=(i+a/4)*CELL,(j+b/4)*CELL if Land.depth(x,z)<34 or bare(x,z,16) then return false end end end return true end
+    local function forests()
+        for i=floor(-4800/CELL),floor(7300/CELL) do for j=floor(-4500/CELL),floor(5200/CELL) do
+            local x,z=(i+.5)*CELL,(j+.5)*CELL if Land.depth(x,z)>0 and not Land.own(x,z) then local kind,sort,turn=View.wild(i,j) if kind==2 and whole(i,j) then K.far[key(i,j)]={i=i,j=j,x=x,z=z,sort=sort,turn=turn} end end
+        end c.breathe() end K.mapped=true
+    end
+    local function show(e,on) -- the far square
+        if on and not e.p then local s=squares[e.sort] if not s then return end e.p=s.part:Clone() e.p.CFrame=C(X+e.x,Land.TOP-.2,e.z)*A(0,e.turn*pi/2,0)*s.cf e.p.Parent=woods elseif e.p and (e.p.Parent~=nil)~=on then e.p.Parent=on and woods or nil end
+    end
+    local solid={} local function stem(f,x,y,z) local l=solid[f] or {} solid[f]=l R.space.add(C(X+x,y+7,z),V(1.7,15,1.7),M.Wood,nil,l,true) end
+    local function fell(f) if solid[f] then R.space.clear(solid[f]) solid[f]=nil end f:Destroy() end
+    -- ===== what stands along the roads: found once, then sorted by squares
+    local posts={} local function post(x,z,o) local k=key(floor(x/CELL),floor(z/CELL)) local t=posts[k] if not t then t={} posts[k]=t end o.x,o.z=x,z t[#t+1]=o end
+    local function near_(x,z,but) for _,e in ipairs(R.edges) do if e.zone~=but then local u,v=X+x-e.a.x,z-e.a.z local t=u*e.dx+v*e.dz if t>-30 and t<e.len+30 and abs(u*e.dz-v*e.dx)<e.curb+7 then return true end end end return false end -- on another street
+    local function plan()
+        for _,q in ipairs(Land.STREETS) do local along=q[1]~=q[3] local a,b=along and q[1] or q[2],along and q[3] or q[4] if a>b then a,b=b,a end local line=along and q[2] or q[1] local n=0
+            for u=a+24,b-20,48 do n+=1 for _,s in ipairs({-1,1}) do local lamp=n%2==0 and (floor(n/2)%2==0)==(s==1) local off=lamp and Land.HALF+1.6 or Land.HALF+12.6
+                local x,z=along and u or line+s*off,along and line+s*off or u if not near_(x,z,q[5]) then post(x,z,{lamp=lamp,s=s,along=along,n=n,city=x>-2936 and x<2936 and z>-1572}) end end end c.breathe() end
+        for w,way in ipairs(Land.PATHS) do local P=way.path local n=0 for i=5,#P-3,10 do n+=1 local p=P[i] local s=n%2==0 and 1 or -1 local off=p.y>.8 and way.half+.5 or way.half+3 local x,z=p.x-p.fz*s*off,p.z+p.fx*s*off
+            if not near_(x,z,way.name) then post(x,z,{lamp=true,way=true,s=s,n=n,y=p.y,fx=p.fx,fz=p.fz}) end
+            if w==3 then local q=P[i+4] local o=way.half+15 local bx,bz=q.x-q.fz*o,q.z+q.fx*o if q.z>4600 then post(bx,bz,{bench=true,fx=q.fx,fz=q.fz}) end end end c.breathe() end
+        for _,q in ipairs(SIGNS) do local way=Land.PATHS[q[1]] local P=way.path local p=P[min(#P,max(1,floor(q[2]/way.len*#P)))] post(p.x,p.z,{sign=q,fx=p.fx,fz=p.fz,y=p.y,half=way.half}) end
+        K.planned=true
+    end
+    local STEEL,DARK=0x7D858C,0x3A3F46
+    local function stand(f,o,q)
+        local G_=G.hills
+        if o.lamp then
+            local cf=o.way and O*CFrame.lookAt(V(o.x,o.y,o.z),V(o.x+o.fx,o.y,o.z+o.fz)) or O*C(o.x,0,o.z)*A(0,o.along and -pi/2 or 0,0) -- its -Z runs along the road
+            local s=o.way and o.s or o.s -- the arm reaches over the road
+            local tall=o.way and 26 or 21 part(f,cf*C(0,tall/2,0),V(.5,tall,.5),o.way and STEEL or DARK,M.Metal) part(f,cf*C(-s*4,tall,0),V(8.4,.34,.4),o.way and STEEL or DARK,M.Metal)
+            local l=part(f,cf*C(-s*7.4,tall-.2,0),V(2.6,.3,1),0xFFE9C4,M.Neon) if q>=3 or o.n%2==0 then night(l,54,1.25) end
+        elseif o.bench then
+            local cf=O*CFrame.lookAt(V(o.x,Land.TOP+.25,o.z),V(o.x+o.fx,Land.TOP+.25,o.z+o.fz))*A(0,-pi/2,0) -- it looks at the sea
+            part(f,cf*C(0,1.7,0),V(9,.35,2.2),0x7A5A3C,M.WoodPlanks) part(f,cf*C(0,3,1),V(9,1.6,.3),0x7A5A3C,M.WoodPlanks) for _,s in ipairs({-1,1}) do part(f,cf*C(s*3.6,.8,0),V(.4,1.7,2),DARK,M.Metal) end
+        elseif o.sign then
+            local cf=O*CFrame.lookAt(V(o.x,o.y,o.z),V(o.x+o.fx,o.y,o.z+o.fz)) for _,s in ipairs({-1,1}) do part(f,cf*C(s*(o.half+3.4),12,0),V(1,24,1),STEEL,M.Metal) R.space.add(cf*C(s*(o.half+3.4),6,0),V(1.4,12,1.4),M.Metal,nil,(function() local l=solid[f] or {} solid[f]=l return l end)(),true) end
+            part(f,cf*C(0,23.4,0),V(o.half*2+8,1,1),STEEL,M.Metal) for _,s in ipairs({-1,1}) do local b=part(f,cf*C(s*8.6,20.4,s*.5)*A(0,s==1 and pi or 0,0),V(15.4,6.6,.4),0x1E6B45,M.Metal) text(b,N.Front,o.sign[3].."\n"..o.sign[4],0xF4F7F5,Enum.Font.GothamBold) end
+        elseif G_ and G_.grow then G_.grow(f,o.n%9==0 and "fir" or "linden",o.x,o.city and .1 or Land.TOP-.2,o.z,19+(o.n*7%5)*2.4,o.n*.7+o.s) stem(f,o.x,0,o.z) end
+    end
+    local function battery(f) -- the place with the flags, the paths, the planks at the harbour
+        local q,w=Land.PLAZA,Land.FORT local paving,stone=0x9A948A,0xB6B0A4
+        local disc=part(f,O*C(q.x,Land.TOP+.1,q.z)*A(0,0,pi/2),V(.5,q.r*2,q.r*2),paving,M.Pavement,{shape=Enum.PartType.Cylinder}) disc.Name="Plaza" part(f,O*C(q.x,Land.TOP+.2,q.z)*A(0,0,pi/2),V(.5,64,64),0x7F5D4E,M.Brick,{shape=Enum.PartType.Cylinder})
+        for i=0,7 do local a=i*pi/4+pi/8 local cf=O*C(q.x+cos(a)*44,Land.TOP,q.z+sin(a)*44) part(f,cf*C(0,17,0),V(.6,34,.6),0xD9DDE0,M.Metal) part(f,cf*C(0,34.3,0),V(1.2,1.2,1.2),0xC9A24A,M.Metal,{shape=Enum.PartType.Ball}) part(f,cf*C(4.4,29.6,0),V(8,5.4,.12),({0x27406E,0xB23A3A,0xE9ECEF})[i%3+1],M.Fabric) end
+        part(f,O*C(q.x,1.4,q.z)*A(0,0,pi/2),V(3.4,18,18),stone,M.Granite,{shape=Enum.PartType.Cylinder}) part(f,O*C(q.x,9,q.z),V(5,13,5),stone,M.Granite) local ball=part(f,O*C(q.x,19.6,q.z),V(9,9,9),0xB08B4A,M.Metal,{shape=Enum.PartType.Ball,shadow=true}) ball.Reflectance=.18
+        for _,l in ipairs({{q.x,4520,q.x,q.z-q.r+2,16},{q.x,q.z+q.r-2,q.x,4920,16},{w.x+w.r+2,w.z,q.x-q.r+2,q.z,14},{w.x,4520,w.x,w.z-w.r-2,14},{-1620,4520,-1620,4822,12},{1100,4520,1100,4884,12},{q.x+q.r-2,q.z,1100,q.z,12}}) do local dx,dz=l[3]-l[1],l[4]-l[2] part(f,O*C((l[1]+l[3])/2,Land.TOP-.04,(l[2]+l[4])/2),V(max(abs(dx),l[5]),.5,max(abs(dz),l[5])),paving,M.Pavement) end
+        part(f,O*C(w.x,Land.TOP,w.z)*A(0,0,pi/2),V(.5,w.r*2,w.r*2),0x8A8272,M.Cobblestone,{shape=Enum.PartType.Cylinder})
+        local P=Land.PATHS[3].path local o=Land.PATHS[3].half+15 for i=1,#P-4,4 do local a,b=P[i],P[i+4] if a.z>4600 and b.z>4600 then local u,v=V(X+a.x-a.fz*o,Land.TOP,a.z+a.fx*o),V(X+b.x-b.fz*o,Land.TOP,b.z+b.fx*o) part(f,CFrame.lookAt((u+v)/2,v)*C(0,-.02+i%8*.004,0),V(15,.5,(v-u).Magnitude+.8),0x8F6B4A,M.WoodPlanks) end end
+    end
+    -- ===== a square near the player
+    local function build(i,j)
+        local f=Instance.new("Folder") f.Name="LandSquare" local q=qual() local t0=os.clock() local function rest() if os.clock()-t0>.002 then c.breathe() t0=os.clock() end end
+        for _,o in ipairs(posts[key(i,j)] or {}) do stand(f,o,q) rest() end
+        local x0,z0=(i+.5)*CELL,(j+.5)*CELL local kind,sort,turn=View.wild(i,j) local a=turn*pi/2 local cs,sn=floor(cos(a)+.5),floor(sin(a)+.5) local G_=G.hills
+        if Land.depth(x0,z0)>-160 and G_ and G_.grow then local wood=K.far[key(i,j)]~=nil local n=0 for k,p in ipairs(PLAN[sort]) do if n<MOST[q] and (kind==2 or k%5==0) then
+            local x,z=x0+p[1]*cs+p[2]*sn,z0-p[1]*sn+p[2]*cs if wood or not bare(x,z,13) then local y=Land.soil(x,z) if y>-2.2 then n+=1 G_.grow(f,p[4]==1 and "fir" or "linden",x,y-.4,z,p[3],k*1.9) stem(f,x,y,z) end end rest() end end end
+        return f
+    end
+    local frame=0
+    function K.tick(eye)
+        frame+=1 local x,z=eye.X-X,eye.Z
+        if not K.roads and frame%30==0 then roads() end
+        if not K.mapping then K.mapping=true task.spawn(function() local ok,e=pcall(function() plan() forests() end) if not ok then warn("[NYD] land: "..tostring(e)) end end) end
+        if not K.planned then return end
+        if frame%12==9 then local q=qual() local r=NEAR[q] local a,b,n=floor(x/CELL),floor(z/CELL),ceil(r/CELL)
+            if eye.Y>260 then r=0 end -- from the air the far squares do
+            for k,e in pairs(K.cells) do local d=sqrt(max(0,e.i*CELL-x,x-(e.i+1)*CELL)^2+max(0,e.j*CELL-z,z-(e.j+1)*CELL)^2) if d>r+130 then if e.f then fell(e.f) end K.cells[k]=nil local w=K.far[k] if w then w.near=nil end end end
+            if not K.laying and r>0 and G.hills and G.hills.leaves and G.hills.leaves() then local best,bd for i=a-n,a+n do for j=b-n,b+n do local k=key(i,j) if not K.cells[k] and (posts[k] or Land.depth((i+.5)*CELL,(j+.5)*CELL)>-160) then local d=sqrt(max(0,i*CELL-x,x-(i+1)*CELL)^2+max(0,j*CELL-z,z-(j+1)*CELL)^2) if d<r and (not bd or d<bd) then best,bd={i=i,j=j},d end end end end
+                if best then K.laying=true local k=key(best.i,best.j) K.cells[k]=best task.spawn(function() local ok,f=pcall(build,best.i,best.j) K.laying=nil if not ok then K.err=f warn("[NYD] land square: "..tostring(f)) return end
+                    if K.cells[k]==best then best.f=f f.Parent=top if K.far[k] then K.far[k].near=true show(K.far[k],false) end else fell(f) end end) end end
+        elseif frame%12==4 and K.roads then -- the far squares, a part of them each time
+            local r=WOOD_FAR[qual()] K.round=((K.round or 0)+1)%8 local n=0 for _,e in pairs(K.far) do n+=1 if n%8==K.round then show(e,not e.near and (e.x-x)^2+(e.z-z)^2<r*r) end end
+        elseif frame%12==1 then local on=z>3300 and abs(x)<3400 if on and not K.park then K.park=Instance.new("Folder") K.park.Name="Battery" battery(K.park) K.park.Parent=top elseif K.park and (K.park.Parent~=nil)~=on then K.park.Parent=on and top or nil end
+        elseif frame%12==7 and G.hills and not G.hills.near and G.hills.close then G.hills.close(x,z) end
+    end
+    return K
+end
+return View
+]]></ProtectedString>
+        </Properties>
+      </Item>
       <Item class="ModuleScript" referent="RBX12">
         <Properties>
           <string name="Name">Motors</string>
@@ -33467,8 +33794,19 @@ do -- R107: north of Central Park: the streets of MAPLE HILLS and SKYLINE DRIVE 
     local segs,s,P={},0,Hills.path for i=1,#P-1,3 do local a,b=P[i],P[math.min(#P,i+3)] local e=segment({x=R.origin+a.x,z=a.z,y=a.y},{x=R.origin+b.x,z=b.z,y=b.y},4,15,s) e.zone="SKYLINE DRIVE" e.hill=true segs[#segs+1]=e s+=e.len end
     R.skyline={segs=segs,len=s}
 end
+-- R154: the streets and the parkway of the land that joins the districts (module Land)
+local Land=require(script.Parent:WaitForChild("Land")) R.land=Land
+R.paths={}
+do
+    for _,q in ipairs(Land.STREETS) do road(q[1],q[2],q[3],q[4],q[5],Land.HALF) local e=R.links[#R.links] e.airport=true e.land=true e.coral=q[6] end
+    for _,way in ipairs(Land.PATHS) do local P,segs,s,i=way.path,{},0,1
+        while i<#P do local j=i+1 -- one piece as long as the road runs straight and level
+            while j<#P and j-i<(P[j].y==P[i].y and 18 or 4) and P[i].fx*P[j+1].fx+P[i].fz*P[j+1].fz>.9992 and (P[j+1].y==P[i].y or j-i<3) do j+=1 end if j-i<3 and i+3<=#P and P[i].fx*P[i+3].fx+P[i].fz*P[i+3].fz>.985 then j=i+3 end
+            local a,b=P[i],P[j] local e=segment({x=R.origin+a.x,z=a.z,y=a.y},{x=R.origin+b.x,z=b.z,y=b.y},4,way.half,s) e.zone=way.name e.way=way.half e.airport=true segs[#segs+1]=e s+=e.len i=j end
+        R.paths[#R.paths+1]={segs=segs,len=s,name=way.name,cars=way.cars,lanes=way.half>16 and {5,13} or {5.4,9.6}} end
+end
 function R.lift(x,z) -- the height of the ground where a car of the police or a guard is set down
-    if z and z<-2160 then local h=Hills.ground(x-R.origin,z) return h or 0 end return (R.viaduct(x))
+    if z and math.abs(z-2600)>60 then local d,y=Land.road(x-R.origin,z) if d and d<=1 then return y end if z<-1560 and math.abs(x-R.origin)<2320 then local h=Hills.ground(x-R.origin,z) return h or 0 end local h=Land.ground(x-R.origin,z) return h or 0 end return (R.viaduct(x))
 end
 -- height and slope of the bridge at a world x
 function R.viaduct(x)
@@ -33480,7 +33818,7 @@ function R.viaduct(x)
 end
 -- R49: `w` is how far the asphalt slab reaches (it runs under the pavements); `curb` is the real kerb line. Traffic,
 -- markings, pavements, lamps, trees and pedestrians all use the kerb, so nobody drives on a pavement any more.
-for _,e in ipairs(R.edges) do e.curb=e.hill and 15 or e.k==4 and (e.w>=31 and 31 or 17.5) or e.w end
+for _,e in ipairs(R.edges) do e.curb=e.hill and 15 or e.way or e.k==4 and (e.w>=31 and 31 or 17.5) or e.w end
 -- Paved blocks between the kerbs, computed from this road network (tools/blocks.py): x0,z0,x1,z1 from the origin.
 R.blocks={{-2790,-1500,-1558,-44},{-2790,-44,-2590,156},{-2790,156,-2710,308},{-2790,308,-2758,428},{-2790,428,-2774,484},{-2790,484,-2782,516},{-2790,2972,-2782,4500},{-2782,3004,-2774,4500},{-2774,428,-2766,452},{-2774,3028,-2766,4500},{-2766,3052,-2758,4500},{-2758,308,-2734,364},{-2758,364,-2750,404},{-2758,3068,-2750,4500},{-2750,364,-2742,380},{-2750,3092,-2742,4500},{-2742,3108,-2734,4500},{-2734,308,-2726,340},{-2734,788,-2027.5,1068},{-2734,2396,-2027.5,2582.5},{-2734,2617.5,-2027.5,2740},{-2734,3124,-2726,4500},{-2726,308,-2718,324},{-2726,700,-2027.5,788},{-2726,1068,-2027.5,1082.5},{-2726,1117.5,-2027.5,1832.5},{-2726,1867.5,-2027.5,2396},{-2726,2740,-2027.5,2812},{-2726,3140,-2718,4500},{-2718,644,-2027.5,700},{-2718,2812,-2027.5,2868},{-2718,3148,-2710,4500},{-2710,156,-2662,236},{-2710,236,-2686,268},{-2710,268,-2702,292},{-2710,596,-2027.5,644},{-2710,2868,-2027.5,2908},{-2710,3164,-2702,4500},{-2702,268,-2694,276},{-2702,548,-2027.5,596},{-2702,2908,-2027.5,2940},{-2702,3172,-2694,4500},{-2694,516,-2027.5,548},{-2694,2940,-2027.5,2972},{-2694,3188,-2686,4500},{-2686,236,-2678,252},{-2686,484,-2027.5,516},{-2686,2972,-2027.5,2996},{-2686,3196,-2678,4500},{-2678,236,-2670,244},{-2678,460,-2027.5,484},{-2678,2996,-2027.5,3012},{-2678,3212,-2670,4500},{-2670,436,-2027.5,460},{-2670,3012,-2027.5,3036},{-2670,3220,-2662,4500},{-2662,156,-2630,196},{-2662,196,-2646,212},{-2662,212,-2654,220},{-2662,412.1,-2027.5,436},{-2662,3036,-2027.5,3052},{-2662,3228,-2654,4500},{-2654,396,-2027.5,412.1},{-2654,3052,-2027.5,3068},{-2654,3244,-2646,4500},{-2646,196,-2638,204},{-2646,372,-2027.5,396},{-2646,3068,-2027.5,3084},{-2646,3252,-2638,4500},{-2638,356,-2027.5,372},{-2638,3084,-2027.5,3100},{-2638,3260,-2630,4500},{-2630,156,-2606,172},{-2630,172,-2622,180},{-2630,348,-2027.5,356},{-2630,3100,-2027.5,3116},{-2630,3268,-2622,4500},{-2622,332,-2027.5,348},{-2622,3116,-2027.5,3124},{-2622,3284,-2614,4500},{-2614,316,-2027.5,332},{-2614,3124,-2027.5,3140},{-2614,3292,-2606,4500},{-2606,156,-2598,164},{-2606,308,-2027.5,316},{-2606,3140,-2027.5,3148},{-2606,3300,-2598,4500},{-2598,292,-2027.5,308},{-2598,3148,-2027.5,3156},{-2598,3308,-2590,4500},{-2590,-44,-2350,20},{-2590,20,-2478,76},{-2590,76,-2542,116},{-2590,116,-2574,140},{-2590,140,-2582,148},{-2590,284,-2027.5,292},{-2590,3156,-2027.5,3172},{-2590,3316,-2582,4500},{-2582,276,-2027.5,284},{-2582,3172,-2027.5,3180},{-2582,3324,-2574,4500},{-2574,116,-2566,132},{-2574,268,-2027.5,276},{-2574,3180,-2027.5,3188},{-2574,3332,-2558,4500},{-2566,116,-2558,124},{-2566,252,-2027.5,268},{-2566,3188,-2027.5,3196},{-2558,244,-2027.5,252},{-2558,3196,-2027.5,3212},{-2558,3348,-2534,4500},{-2550,236,-2027.5,244},{-2550,3212,-2027.5,3220},{-2542,76,-2518,100},{-2542,100,-2534,108},{-2542,228,-2027.5,236},{-2542,3220,-2027.5,3228},{-2534,3228,-2027.5,3236},{-2534,3356,-2518,4500},{-2526,220,-2027.5,228},{-2526,3236,-2027.5,3244},{-2518,76,-2494,84},{-2518,84,-2510,92},{-2518,212,-2027.5,220},{-2518,3244,-2027.5,3252},{-2518,3364,-2502,4500},{-2510,204,-2027.5,212},{-2510,3252,-2027.5,3260},{-2502,196,-2027.5,204},{-2502,3260,-2027.5,3268},{-2502,3372,-2486,4500},{-2494,188,-2027.5,196},{-2486,3268,-2027.5,3276},{-2486,3380,-2470,4500},{-2478,20,-2422,44},{-2478,44,-2454,60},{-2478,60,-2470,68},{-2478,180,-2027.5,188},{-2470,172,-2027.5,180},{-2470,3276,-2027.5,3284},{-2470,3388,-2438,4500},{-2454,44,-2438,52},{-2454,164,-2027.5,172},{-2454,3284,-2027.5,3292},{-2446,156,-2027.5,164},{-2438,3292,-2027.5,3300},{-2438,3396,-2398,4500},{-2430,148,-2027.5,156},{-2422,20,-2382,28},{-2422,28,-2398,32.9},{-2414,140,-2027.5,148},{-2406,3300,-2027.5,3308},{-2398,132,-2027.5,140},{-2398,3402.9,-2366,4500},{-2382,124,-2027.5,132},{-2366,116,-2027.5,124},{-2366,3308,-2027.5,3316},{-2366,3412,-2326,4500},{-2350,-44,-2166,-20},{-2350,-20,-2262,-4},{-2350,-4,-2326,12},{-2350,108,-2027.5,116},{-2334,100,-2027.5,108},{-2334,3316,-2027.5,3324},{-2326,-4,-2302,4},{-2326,92,-2027.5,100},{-2326,3420,-2238,4500},{-2302,84,-2027.5,92},{-2286,76,-2027.5,84},{-2278,3324,-2027.5,3332},{-2262,-20,-2230,-12},{-2246,68,-2027.5,76},{-2238,3428,-2027.5,4500},{-2214,60,-2027.5,68},{-2214,3332,-2027.5,3337.1},{-2166,-44,-2014,-32.9},{-2166,-32.9,-2086,-28},{-2158,52,-2027.5,60},{-2078,44,-2027.5,52},{-2027.5,4267.5,2786,4500},{-1992.5,44,-1550,1082.5},{-1992.5,1117.5,-1411,1832.5},{-1992.5,1867.5,-1411,2582.5},{-1992.5,2617.5,-1406,3332},{-1992.5,3332,-1814,3337.1},{-1992.5,3428,-1397.5,4232.5},{-1886,32.9,-1582,44},{-1774,3420,-1397.5,3428},{-1702,3332,-1678,3337.1},{-1614,3412,-1397.5,3420},{-1558,-1500,-1438,-1180},{-1558,-1180,-1526,-1012},{-1558,-1012,-1550,-644},{-1558,-588,-1550,-92},{-1558,-76,-1550,-44},{-1550,-1012,-1542,-852},{-1550,60,-1542,1082.5},{-1542,-1012,-1534,-964},{-1542,156,-1534,1082.5},{-1534,204,-1526,1082.5},{-1526,-1180,-1502,-1092},{-1526,-1092,-1518,-1052},{-1526,236,-1518,1082.5},{-1518,-1092,-1510,-1076},{-1518,260,-1510,1082.5},{-1510,276,-1502,1082.5},{-1502,-1180,-1462,-1156},{-1502,-1156,-1486,-1132},{-1502,-1132,-1494,-1116},{-1502,292,-1494,1082.5},{-1494,308,-1486,1082.5},{-1486,-1156,-1478,-1148},{-1486,324,-1478,1082.5},{-1478,-692,-1438,-580},{-1478,-140,-1438,-76},{-1478,340,-1470,1082.5},{-1470,-844,-1438,-692},{-1470,-580,-1438,-140},{-1470,-76,-1438,-44},{-1470,44,-657.5,52},{-1470,348,-1462,1082.5},{-1462,-1180,-1454,-1164},{-1462,-956,-1438,-844},{-1462,52,-657.5,148},{-1462,356,-1454,1082.5},{-1454,-1180,-1446,-1172},{-1454,-1004,-1438,-956},{-1454,148,-657.5,188},{-1454,364,-1446,1082.5},{-1446,-1036,-1438,-1004},{-1446,188,-657.5,220},{-1446,380,-1438,1082.5},{-1438,220,-657.5,236},{-1438,388,-1422,1082.5},{-1430,236,-657.5,252},{-1422,32.9,-657.5,44},{-1422,252,-657.5,268},{-1422,404,-1406,1082.5},{-1411,268,-657.5,284},{-1406,284,-657.5,292},{-1406,412.1,-1397.5,1068},{-1406,2628,-1397.5,3332},{-1397.5,292,-657.5,308},{-1397.5,420,-1390,1068},{-1390,308,-657.5,316},{-1390,428,-1374,1068},{-1382,316,-657.5,324},{-1374,324,-657.5,332},{-1374,436,-1358,1068},{-1362.5,332,-657.5,340},{-1362.5,2628,-657.5,3324},{-1362.5,3412,-657.5,4232.5},{-1358,340,-657.5,348},{-1358,444,-1334,1076},{-1349,348,-657.5,356},{-1349,1076,-657.5,1082.5},{-1349,1117.5,-657.5,1832.5},{-1349,1867.5,-657.5,2582.5},{-1349,2617.5,-657.5,2628},{-1334,356,-657.5,364},{-1334,452,-1318,1076},{-1318,460,-1294,1076},{-1310,364,-657.5,372},{-1294,372,-657.5,380},{-1294,468,-1254,1076},{-1278,380,-657.5,388},{-1254,477.9,-1206,1076},{-1238,388,-657.5,396},{-1206,484,-1150,1076},{-1198,396,-657.5,404},{-1150,492,-657.5,1076},{-1142,404,-657.5,412.1},{-902,412.1,-734,420},{-718,484,-657.5,492},{-622.5,32.9,152.5,412.1},{-622.5,484,152.5,1082.5},{-622.5,1117.5,152.5,1832.5},{-622.5,1867.5,152.5,2582.5},{-622.5,2617.5,152.5,3324},{-622.5,3412,152.5,4232.5},{-438,477.9,152.5,484},{187.5,32.9,474,412.1},{187.5,477.9,792.5,1082.5},{187.5,1117.5,792.5,1832.5},{187.5,1867.5,792.5,2582.5},{187.5,2617.5,792.5,3324},{187.5,3412,792.5,4232.5},{474,44,792.5,412.1},{827.5,44,2786,404},{827.5,404,1698,412.1},{827.5,477.9,1182.5,1082.5},{827.5,1117.5,1182.5,1832.5},{827.5,1867.5,1182.5,2582.5},{827.5,2617.5,1182.5,3324},{827.5,3412,1182.5,4232.5},{978,32.9,1002,44},{1010,32.9,2786,44},{1042,28,2786,32.9},{1098,20,2786,28},{1130,12,2786,20},{1162,4,2786,12},{1182.5,-4,2786,4},{1202,-12,2786,-4},{1217.5,-20,2786,-12},{1217.5,477.9,1698,1082.5},{1217.5,1117.5,1822.5,1832.5},{1217.5,1867.5,1822.5,2582.5},{1217.5,2617.5,1822.5,3324},{1217.5,3412,1570,4232.5},{1234,-28,2786,-20},{1290,-1500,2786,-1180},{1290,-84,2786,-28},{1298,-1180,2786,-1164},{1298,-100,2786,-84},{1306,-1164,2786,-1140},{1306,-116,2786,-100},{1314,-1140,2786,-1116},{1314,-132,2786,-116},{1322,-1116,2786,-1084},{1322,-148,2786,-132},{1330,-1084,2786,-1044},{1330,-188,2786,-148},{1330,3324,1822.5,3332},{1338,-1044,2786,-1028},{1338,-236,2786,-188},{1346,-1028,2786,-1004},{1346,-436,2786,-236},{1354,-1004,2786,-908},{1354,-620,2786,-436},{1362,-908,2786,-620},{1570,3420,1746,4232.5},{1642,3332,1698,3337.1},{1698,484,1822.5,1082.5},{1746,3428,1822.5,4232.5},{1794,3332,1822.5,3337.1},{1857.5,484,2250,1082.5},{1857.5,1117.5,2682,1832.5},{1857.5,1867.5,2714,2582.5},{1857.5,2617.5,2562,3196},{1857.5,3196,2322,3308},{1857.5,3308,2154,3332},{1857.5,3332,2066,3337.1},{1857.5,3428,2786,4267.5},{1890,477.9,2146,484},{2090,3420,2786,3428},{2154,3308,2218,3324},{2202,3412,2786,3420},{2218,3308,2274,3316},{2250,492,2338,1082.5},{2258,404,2786,412.1},{2266,3402.9,2786,3412},{2314,3396,2786,3402.9},{2322,3196,2450,3268},{2322,3268,2386,3292},{2322,3292,2354,3300},{2338,500,2394,1082.5},{2346,412.1,2786,420},{2354,3388,2786,3396},{2386,3268,2410,3284},{2386,3380,2786,3388},{2394,508,2418,1082.5},{2410,420,2786,428},{2410,3268,2426,3276},{2418,516,2450,1082.5},{2418,3372,2786,3380},{2434,428,2786,436},{2442,3364,2786,3372},{2450,524,2466,1082.5},{2450,3196,2506,3236},{2450,3236,2466,3260},{2458,3356,2786,3364},{2466,436,2786,444},{2466,532,2482,1082.5},{2466,3236,2490,3244},{2466,3244,2474,3252},{2482,540,2490,1082.5},{2482,3348,2786,3356},{2490,444,2786,452},{2490,548,2498,1082.5},{2498,556,2506,1082.5},{2506,452,2786,460},{2506,564,2522,1082.5},{2506,3196,2530,3220},{2506,3220,2514,3228},{2506,3337.1,2786,3348},{2514,3332,2786,3337.1},{2522,460,2786,468},{2522,572,2530,1082.5},{2530,580,2546,1082.5},{2530,3196,2538,3212},{2530,3324,2786,3332},{2538,3196,2546,3204},{2538,3316,2786,3324},{2546,588,2554,1082.5},{2554,468,2786,477.9},{2554,596,2562,1082.5},{2554,3308,2786,3316},{2562,477.9,2786,484},{2562,604,2570,1082.5},{2562,2617.5,2698,3020},{2562,3020,2642,3116},{2562,3116,2602,3156},{2562,3156,2578,3180},{2562,3180,2570,3188},{2570,484,2786,492},{2570,612,2578,1082.5},{2570,3300,2786,3308},{2578,620,2586,1082.5},{2578,3156,2586,3172},{2578,3292,2786,3300},{2586,492,2786,500},{2586,628,2594,1082.5},{2586,3156,2594,3164},{2586,3284,2786,3292},{2594,500,2786,508},{2594,636,2602,1082.5},{2602,644,2610,1082.5},{2602,3116,2618,3140},{2602,3140,2610,3148},{2602,3276,2786,3284},{2610,508,2786,516},{2610,660,2618,1082.5},{2610,3268,2786,3276},{2618,516,2786,524},{2618,668,2626,1082.5},{2618,3116,2626,3132},{2618,3260,2786,3268},{2626,524,2786,532},{2626,684,2634,1082.5},{2626,3116,2634,3124},{2634,532,2786,540},{2634,700,2642,1082.5},{2634,3252,2786,3260},{2642,540,2786,548},{2642,724,2650,1082.5},{2642,3020,2666,3084},{2642,3084,2650,3100},{2642,3244,2786,3252},{2650,548,2786,556},{2650,740,2658,1082.5},{2650,3084,2658,3092},{2650,3236,2786,3244},{2658,556,2786,564},{2658,764,2666,1082.5},{2658,3228,2786,3236},{2666,564,2786,572},{2666,804,2674,1082.5},{2666,3020,2682,3052},{2666,3052,2674,3068},{2666,3220,2786,3228},{2674,572,2786,588},{2674,860,2682,1082.5},{2674,3212,2786,3220},{2682,588,2786,596},{2682,1388,2690,1832.5},{2682,3020,2690,3036},{2682,3204,2786,3212},{2690,596,2786,612},{2690,1540,2698,1832.5},{2690,3196,2786,3204},{2698,612,2786,620},{2698,1668,2706,1832.5},{2698,2617.5,2738,2860},{2698,2860,2722,2940},{2698,2940,2714,2972},{2698,2972,2706,2996},{2698,3188,2786,3196},{2706,620,2786,636},{2706,1804,2714,1832.5},{2706,3172,2786,3188},{2714,636,2786,644},{2714,1948,2722,2582.5},{2714,3164,2786,3172},{2722,644,2786,668},{2722,2140,2730,2582.5},{2722,2860,2730,2900},{2722,3156,2786,3164},{2730,668,2786,692},{2730,2316,2738,2582.5},{2730,3148,2786,3156},{2738,692,2786,708},{2738,2484,2746,2582.5},{2738,2617.5,2746,2788},{2738,3132,2786,3148},{2746,708,2786,732},{2746,3116,2786,3132},{2754,732,2786,764},{2754,3100,2786,3116},{2762,764,2786,812},{2762,3084,2786,3100},{2770,812,2786,924},{2770,1132,2786,1276},{2770,3076,2786,3084},{2778,924,2786,1132},{2778,1276,2786,1460},{2778,3052,2786,3076}}
 R.kerbs={{-2027.5,44,-2027.5,1082.5},{-2027.5,1117.5,-2027.5,1832.5},{-2027.5,1867.5,-2027.5,2582.5},{-2027.5,2617.5,-2027.5,3337.1},{-2027.5,3428,-2027.5,4267.5},{-1992.5,44,-1992.5,1082.5},{-1992.5,1117.5,-1992.5,1832.5},{-1992.5,1867.5,-1992.5,2582.5},{-1992.5,2617.5,-1992.5,3337.1},{-1992.5,3428,-1992.5,4232.5},{-1411,1117.5,-1411,1832.5},{-1411,1867.5,-1411,2582.5},{-1406,1068,-1406,1082.5},{-1406,2617.5,-1406,2628},{-1397.5,2628,-1397.5,3332},{-1397.5,3412,-1397.5,4232.5},{-1362.5,2628,-1362.5,3324},{-1362.5,3412,-1362.5,4232.5},{-1358,1068,-1358,1076},{-1349,1076,-1349,1082.5},{-1349,1117.5,-1349,1832.5},{-1349,1867.5,-1349,2582.5},{-1349,2617.5,-1349,2628},{-657.5,32.9,-657.5,412.1},{-657.5,484,-657.5,1082.5},{-657.5,1117.5,-657.5,1832.5},{-657.5,1867.5,-657.5,2582.5},{-657.5,2617.5,-657.5,3324},{-657.5,3412,-657.5,4232.5},{-622.5,32.9,-622.5,412.1},{-622.5,484,-622.5,1082.5},{-622.5,1117.5,-622.5,1832.5},{-622.5,1867.5,-622.5,2582.5},{-622.5,2617.5,-622.5,3324},{-622.5,3412,-622.5,4232.5},{152.5,32.9,152.5,412.1},{152.5,477.9,152.5,1082.5},{152.5,1117.5,152.5,1832.5},{152.5,1867.5,152.5,2582.5},{152.5,2617.5,152.5,3324},{152.5,3412,152.5,4232.5},{187.5,32.9,187.5,412.1},{187.5,477.9,187.5,1082.5},{187.5,1117.5,187.5,1832.5},{187.5,1867.5,187.5,2582.5},{187.5,2617.5,187.5,3324},{187.5,3412,187.5,4232.5},{792.5,44,792.5,412.1},{792.5,477.9,792.5,1082.5},{792.5,1117.5,792.5,1832.5},{792.5,1867.5,792.5,2582.5},{792.5,2617.5,792.5,3324},{792.5,3412,792.5,4232.5},{827.5,44,827.5,412.1},{827.5,477.9,827.5,1082.5},{827.5,1117.5,827.5,1832.5},{827.5,1867.5,827.5,2582.5},{827.5,2617.5,827.5,3324},{827.5,3412,827.5,4232.5},{1182.5,477.9,1182.5,1082.5},{1182.5,1117.5,1182.5,1832.5},{1182.5,1867.5,1182.5,2582.5},{1182.5,2617.5,1182.5,3324},{1182.5,3412,1182.5,4232.5},{1217.5,477.9,1217.5,1082.5},{1217.5,1117.5,1217.5,1832.5},{1217.5,1867.5,1217.5,2582.5},{1217.5,2617.5,1217.5,3324},{1217.5,3412,1217.5,4232.5},{1822.5,484,1822.5,1082.5},{1822.5,1117.5,1822.5,1832.5},{1822.5,1867.5,1822.5,2582.5},{1822.5,2617.5,1822.5,3337.1},{1822.5,3428,1822.5,4232.5},{1857.5,484,1857.5,1082.5},{1857.5,1117.5,1857.5,1832.5},{1857.5,1867.5,1857.5,2582.5},{1857.5,2617.5,1857.5,3337.1},{1857.5,3428,1857.5,4267.5},{-1406,1068,-1358,1068},{-1358,1076,-1349,1076},{-2726,1082.5,-2027.5,1082.5},{-1992.5,1082.5,-1406,1082.5},{-1349,1082.5,-657.5,1082.5},{-622.5,1082.5,152.5,1082.5},{187.5,1082.5,792.5,1082.5},{827.5,1082.5,1182.5,1082.5},{1217.5,1082.5,1822.5,1082.5},{1857.5,1082.5,2682,1082.5},{-2726,1117.5,-2027.5,1117.5},{-1992.5,1117.5,-1411,1117.5},{-1349,1117.5,-657.5,1117.5},{-622.5,1117.5,152.5,1117.5},{187.5,1117.5,792.5,1117.5},{827.5,1117.5,1182.5,1117.5},{1217.5,1117.5,1822.5,1117.5},{1857.5,1117.5,2682,1117.5},{-2726,1832.5,-2027.5,1832.5},{-1992.5,1832.5,-1411,1832.5},{-1349,1832.5,-657.5,1832.5},{-622.5,1832.5,152.5,1832.5},{187.5,1832.5,792.5,1832.5},{827.5,1832.5,1182.5,1832.5},{1217.5,1832.5,1822.5,1832.5},{1857.5,1832.5,2714,1832.5},{-2726,1867.5,-2027.5,1867.5},{-1992.5,1867.5,-1411,1867.5},{-1349,1867.5,-657.5,1867.5},{-622.5,1867.5,152.5,1867.5},{187.5,1867.5,792.5,1867.5},{827.5,1867.5,1182.5,1867.5},{1217.5,1867.5,1822.5,1867.5},{1857.5,1867.5,2714,1867.5},{-2734,2582.5,-2027.5,2582.5},{-1992.5,2582.5,-1411,2582.5},{-1349,2582.5,-657.5,2582.5},{-622.5,2582.5,152.5,2582.5},{187.5,2582.5,792.5,2582.5},{827.5,2582.5,1182.5,2582.5},{1217.5,2582.5,1822.5,2582.5},{1857.5,2582.5,2746,2582.5},{-2734,2617.5,-2027.5,2617.5},{-1992.5,2617.5,-1406,2617.5},{-1349,2617.5,-657.5,2617.5},{-622.5,2617.5,152.5,2617.5},{187.5,2617.5,792.5,2617.5},{827.5,2617.5,1182.5,2617.5},{1217.5,2617.5,1822.5,2617.5},{1857.5,2617.5,2746,2617.5},{-1406,2628,-1397.5,2628},{-1362.5,2628,-1349,2628},{-1992.5,4232.5,-1397.5,4232.5},{-1362.5,4232.5,-657.5,4232.5},{-622.5,4232.5,152.5,4232.5},{187.5,4232.5,792.5,4232.5},{827.5,4232.5,1182.5,4232.5},{1217.5,4232.5,1822.5,4232.5},{-2027.5,4267.5,1857.5,4267.5}}
@@ -33529,15 +33867,22 @@ function R.testWall(v,D)
     v.x+=o.X v.z+=o.Z
 end
 R.bounds={west=-4600,east=6900,north=-1570,south=4520}
+R.greens[25]={-2144,4296,-2034,4464} -- R154: BATTERY DRIVE goes past this little park
+-- R154: streets of the island that leave the city: its pavements and kerbs open for them. x0,z0,x1,z1
+do local Q={{1226,-97.5,2936,-62.5},{-2025,4267.5,-1995,4516},{1825,4267.5,1855,4516},{-2936,602.5,-2766,637.5}}
+    R.blocks=Land.minus(R.blocks,Q) local out={}
+    for _,k in ipairs(R.kerbs) do local list={{k[1],k[2],math.max(k[3],k[1]+.01),math.max(k[4],k[2]+.01)}} for _,r in ipairs(Land.minus(list,Q)) do local flat=k[4]-k[2]<.02 out[#out+1]={r[1],r[2],flat and r[3] or k[3],flat and k[4] or r[4]} end end
+    for i,q in ipairs(Q) do if i==1 then out[#out+1]={1290,q[2],2786,q[2]} out[#out+1]={1290,q[4],2786,q[4]} elseif i<4 then out[#out+1]={q[1],q[2],q[1],4500} out[#out+1]={q[3],q[2],q[3],4500} end end R.kerbs=out end
 -- East River. A single layout feeds both the car index and server Humanoids.
 R.stunt={-4330,2060,-3690,2960} -- R97: the arena of LUNA SHORE
-R.piers={{-674,102,38,"YORKVILLE"},{628,124,44,"SUTTON"},{1990,152,52,"MIDTOWN"},{3108,110,40,"MURRAY"},{3945,131,46,"BELLEVUE"}}
+R.piers={{428,102,38,"YORKVILLE"},{628,124,44,"SUTTON"},{1990,152,52,"MIDTOWN"},{3108,110,40,"MURRAY"},{3945,131,46,"BELLEVUE"}}
 -- R54: a spit of land with the beach house between two piers (module Villa): from x to x, from z to z beyond the quay
 R.beach={2936,1135,3336,1465}
-R.GAPS={{866,934}} -- R106: where a causeway leaves the east quay
+R.LANDFALL=300 -- R154: north of this line no water lies east of the city
+R.GAPS={{-1580,300},{866,934}} -- R106: where a causeway leaves the east quay
 function R.gap(z,m) for _,g in ipairs(R.GAPS) do if z>g[1]-(m or 0) and z<g[2]+(m or 0) then return true end end return false end
 function R.quay(emit)
-    local last=R.bounds.north
+    local last=R.LANDFALL
     local function shoreline(z)
         for _,g in ipairs(R.GAPS) do if last<g[1] and z>g[2] then emit("SeaWall",R.origin+2936,(last+g[1])*.5,2.3,g[1]-last) last=g[2] end end
         emit("SeaWall",R.origin+2936,(last+z)*.5,2.3,z-last)
@@ -33813,11 +34158,11 @@ function R.world()
                         local k=1-(a/o.a)^2-(b/o.b)^2
                         h=k>0 and (o.top+o.base+(o.top-o.base)*math.sqrt(k))*.5 or -1e6
                     end
-                    if h>height then height,kind=h,o.kind end
+                    if h>height and not (h>9 and Hills.at and Hills.at()<h-9) then height,kind=h,o.kind end -- R154: under a bridge its deck is no ground
                 end
             end
         end
-        if z<-1560 and not kind then local h,k=Hills.ground(x-R.origin,z) if h then height,kind=h,k end end -- R107: a formula instead of parts
+        if not kind or height<-5 then local h,k=Land.ground(x-R.origin,z) if not h and z<-1560 then h,k=Hills.ground(x-R.origin,z) end if h and h>height then height,kind=h,k end end -- R107: a formula instead of parts, R154: and so all of the island
         return height,kind
     end
     -- R96: the box in which a point stands (a car that leaves a garage door stands in the house for a moment)
@@ -42854,12 +43199,12 @@ function NY.build(G,R,folder,progress)
                 if i==1 then continue end
                 local rail=C(X+i*2936,0,z)
                 -- R97: a gap of 68 studs where 42nd Street leaves for LUNA SHORE
-                for _,q in ipairs(i==-1 and {{z-761.5,math.min(990,z+761.5)},{math.max(1962,z-761.5),z+761.5}} or {{z-761.5,z+761.5}}) do if q[2]<=q[1] then continue end -- R149: open where REDWATER begins
+                for _,q in ipairs({{math.max(1962,z-761.5),z+761.5}}) do if q[2]<=q[1] then continue end -- R149: open where REDWATER begins
                     local r=C(X+i*2936,0,(q[1]+q[2])/2) P(folder,r*C(0,1.3,0),5,3.8,q[2]-q[1],0x656665,stone) P(folder,r*C(0,4.35,0),1.35,.47,q[2]-q[1],charcoal,steel)
                 end
                 for k=-7,7 do
                     local f=rail*C(-i*9,0,100*k)
-                    if i==-1 and z+100*k>975 and z+100*k<1975 then continue end
+                    if z+100*k<1975 then continue end -- R154: north of REDWATER the land goes on
                     G.post(function()
                     P(folder,f*C(0,8,0),.55,16,.55,charcoal,steel)
                     head(P(folder,f*C(0,16,0),2.5,2.1,2.5,0xFFDEAA,glow),16)
@@ -42869,19 +43214,14 @@ function NY.build(G,R,folder,progress)
             end
         end
         for _,z in ipairs({edge.north+4,edge.south-4}) do
-            if z<0 then -- R107: to the north the land goes on (module Hills), a wall stands only where the water begins
-                if i~=0 then local f=C(X+i*2340,0,z) P(folder,f*C(0,1.7,0),1200,4.4,6,0x787571,M.Cobblestone) P(folder,f*C(0,4.35,0),1200,.48,1.4,charcoal,steel) for k=-5,5 do P(folder,f*C(k*118,2,0),5,5,7,0xB6ACA1,stone) end end
-                continue
+            if z>0 and i~=0 then -- R107: to the north the land goes on, R154: and to the south too: a low wall is left only at the two corners, where the water begins
+                local f=C(X+i*2822,0,z) P(folder,f*C(0,1.7,0),236,4.4,6,0x787571,M.Cobblestone) P(folder,f*C(0,4.35,0),236,.48,1.4,charcoal,steel) for k=-1,1 do P(folder,f*C(k*100,2,0),5,5,7,0xB6ACA1,stone) end
             end
-            local f=C(X+i*1960,0,z)
-            P(folder,f*C(0,1.7,0),1960,4.4,6,0x787571,M.Cobblestone)
-            P(folder,f*C(0,4.35,0),1960,.48,1.4,charcoal,steel)
-            for k=-8,8 do P(folder,f*C(k*121,2,0),5,5,7,0xB6ACA1,stone) end
         end
     end
     for _,side in ipairs({-1,1}) do
         for i=0,29 do
-            local away=side==1 and -1460+202*i<3900 and 3080 or side==-1 and -1460+202*i>200 and 2100 or 0 -- R70: LIBERTY FIELD lies there now, R106: and the new districts, the far bank stands behind them
+            local away=side==1 and 3700 or 1800 -- R154: the far bank stands beyond the whole island
             local f=C(X+side*(4360+away+130*sin(i*8)),0,-1460+202*i)
             local h=90+(i*137+side*41)%327
             local skyline=P(folder,f*C(0,h/2-9,0),164,h,161,0x647783,stone)
@@ -46441,7 +46781,7 @@ table.insert(flow.cars,{id=id,style=style,driver=Flow.driver(id,style),driverSta
         end
     end
     local function lanesOf(road,s)
-        if road.closed then return {8,19} end if road.path then return {5.4,9.6} end
+        if road.closed then return {8,19} end if road.path then return road.lanes or {5.4,9.6} end
         return road.seg[1].half>30 and {8,22} or {4.6,13}
     end
     local chance=Random.new(607)
@@ -46481,7 +46821,7 @@ table.insert(flow.cars,{id=id,style=style,driver=Flow.driver(id,style),driverSta
                 if avoid and (cos<-.8 or way~=0 and math.abs(a.lane-a.lanes[way>0 and 2 or 1])>1.3) then continue end
                 local w=(way==0 and 3 or cos<-.8 and .02 or way>0 and 1.1 or .9)*math.exp(-1.2*m.e.count[m.out]*260/m.e.len)
                 if (a.extra or 0)>1.9 and way~=0 then w*=.5 end
-                if m.road.path and a.road~=m.road then w*=a.extra>0 and 0 or .22 end -- R107: few go up the hills
+                if m.road.path and a.road~=m.road then w*=a.extra>0 and 0 or m.road.cars and .8 or .22 end -- R107: few go up the hills
                 list[#list+1]={m,way,w} sum+=w
             end
         end
@@ -46598,9 +46938,12 @@ a.driverState="alive"a.spilled=nil a.driverEpoch=(a.driverEpoch or 0)+1 a.driver
             end
         end
     end
+    for _,road in ipairs(graph.roads) do if road.path and road.cars then for k=1,road.cars do -- R154: the parkway
+        add(7,(k-.5)*road.len/road.cars,k%2==0 and 1 or -1,road.lanes[1+math.floor(k/2)%2],47+k%5*4,{way=road,len=road.len}) flow.cars[#flow.cars].lanes=road.lanes
+    end end end
     for _,a in ipairs(flow.cars) do -- from "somewhere on a road" to a piece of the graph
         local road,at
-        if a.kind==6 then road,at=graph.roads[1],a.s%R.roads[3].len else road=graph.owner[a.street][1] at=a.s%a.street.len end
+        if a.kind==6 then road,at=graph.roads[1],a.s%R.roads[3].len else road=a.street.way or graph.owner[a.street][1] at=a.s%a.street.len end
         for _,e in ipairs(road.pieces) do
             local u=at-e.s0 if road.closed then u%=road.len end
             if u>=0 and u<=e.len then enter(a,e,a.sign,a.sign>0 and u or e.len-u) break end
@@ -51065,7 +51408,7 @@ CAR_ASSETS[#CAR_ASSETS+1]={"r69_jet",136758512464517}
 for _,a in ipairs(require(store:WaitForChild("Kerb")).ASSETS) do CAR_ASSETS[#CAR_ASSETS+1]=a end -- R126
 for _,a in ipairs(require(store:WaitForChild("Luna")).ASSETS) do CAR_ASSETS[#CAR_ASSETS+1]=a end -- R97
 for _,n in ipairs({"RedwaterData","ParkData"}) do for k,d in pairs(require(store:WaitForChild(n))) do if (d.asset or 0)>0 then CAR_ASSETS[#CAR_ASSETS+1]={d.model,d.asset} end end end -- R149, R153
-CAR_ASSETS[#CAR_ASSETS+1]={"hills_roads",require(store:WaitForChild("Hills")).ROADS} CAR_ASSETS[#CAR_ASSETS+1]={"house_far",require(store:WaitForChild("Hills")).FAR} -- R107
+CAR_ASSETS[#CAR_ASSETS+1]={"hills_roads",require(store:WaitForChild("Hills")).ROADS} CAR_ASSETS[#CAR_ASSETS+1]={"house_far",require(store:WaitForChild("Hills")).FAR} CAR_ASSETS[#CAR_ASSETS+1]={"land_mesh",require(store:WaitForChild("Land")).ASSET} -- R107
 for _,a in ipairs(require(store:WaitForChild("Copter")).assets) do CAR_ASSETS[#CAR_ASSETS+1]=a end
 for _,a in ipairs(require(store:WaitForChild("Guns")).ASSETS) do CAR_ASSETS[#CAR_ASSETS+1]=a end
 -- Keep the starting car first; the three small fashion models must not queue behind dozens of vehicles.
@@ -52897,6 +53240,7 @@ do
         touch=function(p) local pr=profile[p] if pr then pr.rev=(pr.rev or 0)+1 dirty[p]=true end end,earn=function(p,sum,why) return Economy.add(p,sum,why) end,spend=function(p,sum) return Economy.spend(p,sum,"luna") end,
         note=function(p,text) footRemote:FireClient(p,"note",text) end}) end)
     if not ok then warn("[NYD] luna: "..tostring(err)) end
+    ok,err=pcall(function() require(store:WaitForChild("Land")).raise(R.origin) end) if not ok then warn("[NYD] land: "..tostring(err)) end -- R154
     ok,err=pcall(function() require(store:WaitForChild("Quarter")).server(require(store:WaitForChild("Parkside")),"NYDParksideGround",R.origin) end) if not ok then warn("[NYD] park side: "..tostring(err)) end -- R153
     ok,err=pcall(function() Atelier.redwater=require(store:WaitForChild("Redwater")).server({R=R,store=store,players=function() return Players:GetPlayers() end,rootOf=rootOf,profile=profile,carAt=carAt, -- R149
         touch=function(p) local pr=profile[p] if pr then pr.rev=(pr.rev or 0)+1 dirty[p]=true end end,earn=function(p,sum,why) return Economy.add(p,sum,why) end,note=function(p,t) footRemote:FireClient(p,"note",t) end}) end)
@@ -54514,7 +54858,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-18) versionTag.TextSize=9 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R153" versionTag.Parent=hud
+versionTag.Text="NYD R154" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -55306,6 +55650,7 @@ function G.around(walker,delta,up)
     if G.luna then G.safe("luna",G.luna.tick,camera.CFrame.Position,math.min(delta,.1)) end if G.red then G.safe("redwater",G.red.tick,camera.CFrame.Position,math.min(delta,.1)) end
     if G.parkside then G.safe("parkside",G.parkside.tick,camera.CFrame.Position) end
     if G.coral then G.safe("coral",G.coral.tick,camera.CFrame.Position,math.min(delta,.1)) end
+    if G.landView then G.safe("land",G.landView.tick,camera.CFrame.Position) end
     if G.hills then G.safe("hills",G.hills.tick,camera.CFrame.Position,math.min(delta,.1),Vector3.new(walker.x,walker.y or 0,walker.z)) end
     if up then
         if G.liberty and walker.x>R.origin+1700 then G.safe("airport gates",G.liberty.tick,walker.x-R.origin,walker.z,math.min(delta,.1)) end
@@ -55708,6 +56053,7 @@ do local ok,res=pcall(function() return module("Aurora").client({G=G,player=play
 do local ok,res=pcall(function() return module("LunaPark").client({G=G,R=R,player=player,street=street,Peds=module("Peds"),net=root:WaitForChild("LunaNet",40),freeze=G.freeze,car=function() return not garage and not visiting and not G.limbo and v or nil end,
     breathe=function() task.wait() end,say=function(t,s) ui:message(t,s or 4,now) end,chime=function() mix:chime() end}) end) if ok then G.luna=res else warn("[NYD] luna: "..tostring(res)) end
     ok,res=pcall(function() return module("Parkside").client({G=G,R=R,Park=module("LunaPark"),Rooms=module("Rooms"),breathe=function() task.wait() end,car=module("RedwaterData").el_car}) end) if ok then G.parkside=res else warn("[NYD] park side: "..tostring(res)) end -- R153
+    ok,res=pcall(function() return module("LandView").client({G=G,R=R,Park=module("LunaPark"),breathe=function() task.wait() end}) end) if ok then G.landView=res else warn("[NYD] land: "..tostring(res)) end -- R154
     ok,res=pcall(function() return module("RedwaterView").client({G=G,R=R,player=player,street=street,Park=module("LunaPark"),Rooms=module("Rooms"),Peds=module("Peds"),store=root,breathe=function() task.wait() end,chime=function() mix:chime() end,oneShot=function(...) if street.oneShot then street.oneShot(...) end end, -- R149
         say=function(a,b,s,k) if street.on then arms.say(a,b,s,k) else ui:message(b and a.."  •  "..b or a,s or 3,now) end end,foot=function() if not street.on then return nil end local ch=player.Character return ch and ch:FindFirstChild("HumanoidRootPart") end}) end) if ok then G.red=res else warn("[NYD] redwater: "..tostring(res)) end end
 do local ok,res=pcall(function() return module("Trade").client({G=G,R=R,player=player,street=street,Atlas=module("Atlas"),store=root,freeze=G.freeze,car=function() return Vector3.new(v.x,v.y or 0,v.z) end,say=function(t,s) ui:message(t,s or 4,os.clock()) end,chime=function() mix:chime() end}) end) if ok then G.trade=res else warn("[NYD] trade: "..tostring(res)) end end
@@ -56043,6 +56389,14 @@ print("[NYD] Ready",#R.edges,"road segments",#Motors,"cars")
       </Item>
     </Item>
   </Item>
+
+
+
+
+
+
+
+
 
 
 

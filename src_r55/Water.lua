@@ -104,20 +104,7 @@ function Water.world(R,players,rootOf,tell)
     -- clear and quiet: the light tiles make the pools turquoise, the dark bed makes the river deep
     T.WaterColor=Color3.fromRGB(34,70,82) T.WaterTransparency=.5 T.WaterReflectance=.7 T.WaterWaveSize=.08 T.WaterWaveSpeed=7
     local X=R.origin
-    local function river(x0,x1,z0,z1) -- from -14 up to -6, in blocks
-        for x=x0,x1-1,512 do for z=z0,z1-1,512 do
-            local a,b=math.min(x+512,x1),math.min(z+512,z1)
-            T:FillBlock(C(X+(x+a)/2,-10,(z+b)/2),V(a-x,8,b-z),M.Water)
-        end end
-    end
-    river(-4664,-2932,-1572,5600) river(-6200,-4664,-200,5600) -- R97: round LUNA SHORE, R99: and round SOLITUDE
-    river(4664,7652,1000,1500) river(4664,7652,3700,4200) river(6900,7652,1500,3700) -- around LIBERTY FIELD
-    river(4664,7652,-1572,1000) -- R106: round the new districts
-    local b=R.beach
-    if b then -- the land of the beach house stays dry: its ground is a solid slab down to -6.1, only its edges stand in the water
-        local z0,z1,x1=up4(b[2]+4),math.floor((b[4]-4)/4)*4,up4(b[1]+272)
-        river(2932,4664,-1572,z0) river(2932,4664,z1,4524) river(x1,4664,z0,z1)
-    else river(2932,4664,-1572,4524) end
+    local b=R.beach -- R154: the rivers and the sea are poured by module Land, only where there is no land
     task.wait()
     for _,l in ipairs(Water.lakes) do -- ponds of Central Park: the lawn itself is the shore
         for z=up4(l[2]-l[4]),l[2]+l[4]-4,4 do
@@ -126,7 +113,7 @@ function Water.world(R,players,rootOf,tell)
         end
     end
     -- who fell off the quay swims, and after a while he is pulled out: the wall is too high to climb
-    local wet,home={},{}
+    local wet,home={},{} -- R154: the nearest shore is asked from module Land
     task.spawn(function()
         while true do
             task.wait(.5)
@@ -134,16 +121,16 @@ function Water.world(R,players,rootOf,tell)
                 local root,h=rootOf(p)
                 local pos=root and root.Position
                 local x=pos and pos.X-X
-                local inside=pos and h and h.Health>0 and p:GetAttribute("OnFoot") and not root.Anchored and pos.Y<-2.6 and pos.Y>-30 and math.abs(x)>2938
+                local inside=pos and h and h.Health>0 and p:GetAttribute("OnFoot") and not root.Anchored and pos.Y<-2.6 and pos.Y>-30 and (math.abs(x)>2938 or pos.Z>4522 or pos.Z<-1600)
                     and not (b and x>b[1] and x<b[3]+8 and pos.Z>b[2] and pos.Z<b[4])
                 local isle=pos and (x+4060)^2+(pos.Z-4270)^2<270^2 -- R99: at SOLITUDE one bathes as long as one likes
                 if isle and not (h and p:GetAttribute("Flying")) then home[p]=true elseif pos and pos.Y>0 then home[p]=nil end if isle then inside=false end
                 wet[p]=inside and (wet[p] or 0)+.5 or nil
-                if inside and wet[p]>=6 then
+                if inside and wet[p]>=((x>2930 and x<3130 or x<-2930 and x>-3130) and 6 or 45) then -- R154: at a quay he is pulled out soon, from a shore he walks out himself
                     wet[p]=nil
                     root.AssemblyLinearVelocity=Vector3.zero
-                    root.CFrame=home[p] and C(X-4060,5,4400) or x<-3330 and pos.Z>820 and pos.Z<3160 and C(X-3450,4,math.clamp(pos.Z,2100,2900)) or C(X+(x>0 and 2912 or -2912),4,math.clamp(pos.Z,-1500,4440))
-                    tell(p,home[p] and "ТЕЧЕНИЕ ВЕРНУЛО ВАС НА ОСТРОВ" or "ВАС ВЫТАЩИЛИ НА НАБЕРЕЖНУЮ")
+                    local sx,sz=R.land.shore(x,pos.Z) root.CFrame=home[p] and C(X-4060,5,4400) or C(X+sx,4,sz)
+                    tell(p,home[p] and "ТЕЧЕНИЕ ВЕРНУЛО ВАС НА ОСТРОВ" or "ВАС ВЫТАЩИЛИ НА БЕРЕГ")
                 end
             end
             for p in pairs(wet) do if not p.Parent then wet[p]=nil end end for p in pairs(home) do if not p.Parent then home[p]=nil end end

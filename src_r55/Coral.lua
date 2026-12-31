@@ -41,9 +41,9 @@ function Coral.deck(emit)
     local q=Coral.LOT emit("Lot",C(q.x,-.93,q.z),V(q.hx*2,2,q.hz*2)) for _,s in ipairs({-1,1}) do emit("Lot",C(q.x+s*110,-.935,869),V(28,2,20)) end
     emit("Lawn",C(5386,-.35,1000),V(136,1.3,132))
     local at=L[1] for _,x in ipairs(Coral.PIERS) do emit("Rail",C((at+x-4)/2,1.5,541),V(x-4-at,4,2)) at=x+4 emit("Wood",C(x,-.1,492),V(8,1.2,102)) end emit("Rail",C((at+L[3])/2,1.5,541),V(L[3]-at,4,2))
-    emit("Rail",C(L[1]+1,1.5,704),V(2,4,328)) emit("Rail",C(L[1]+1,1.5,1006),V(2,4,148)) emit("Rail",C(L[3]-1,1.5,810),V(2,4,540))
+    emit("Rail",C(L[1]+1,1.5,704),V(2,4,328)) emit("Rail",C(L[1]+1,1.5,1006),V(2,4,148)) emit("Rail",C(L[3]-1,1.5,704),V(2,4,328)) emit("Rail",C(L[3]-1,1.5,1006),V(2,4,148)) --[[R154: OCEAN DRIVE goes on]]
     emit("Wood",C(4470,-.1,1110),V(16,1.2,310)) emit("Wood",C(4470,-.1,1285),V(64,1.2,44)) for _,s in ipairs({-1,1}) do emit("Fence",C(4470+s*7.8,1.9,1174),V(.4,3,178)) emit("Fence",C(4470+s*31.8,1.9,1285),V(.4,3,44)) emit("Fence",C(4470+s*20,1.9,1263.2),V(24,3,.4)) end
-    emit("Stop",C(4400,1.5,929),V(1840,3,1)) emit("Stop",C(5320,1.5,1004),V(1,3,150)) emit("Stop",C(5440,1.5,1078),V(240,3,1))
+    emit("Stop",C(3510.5,1.5,929),V(61,3,1)) emit("Stop",C(4449.5,1.5,929),V(1741,3,1)) --[[R154: the bridge over the bay begins at x=3560]] emit("Stop",C(5320,1.5,1004),V(1,3,150)) emit("Stop",C(5440,1.5,1078),V(240,3,1))
     for _,h in ipairs(Coral.HOTELS) do if not h.home then emit("House",C(h[2],14,836),V(56,28,42)) end end emit("Block",C(4038,6.6,848),V(19,13.2,20)) emit("Block",C(5455,6.6,949.4),V(19,13.2,13)) emit("Block",C(q.x,9,q.z-67),V(84,18,3)) -- the car parks' gates, the stage
 end
 -- ------------------------------------------------------------------------------------------------ the car meet

@@ -75,8 +75,7 @@ function Luna.deck(emit) -- kinds: Ground, Road (asphalt), Sand, Rail (a wall)
         local L=Luna.LAP for i,p in ipairs(L) do local q=L[i%#L+1] local a,b=V(p.x,0,p.z),V(q.x,0,q.z) emit("Track",CFrame.lookAt((a+b)/2,b)*C(0,-.93+i%2*.004,0),V(Luna.TRACKW,2,(b-a).Magnitude+math.abs(p.bend)*Luna.TRACKW*.5+.6)) end
         emit("Road",C(-3985,-.945,1790),V(60,2,84))
     end
-    emit("Rail",C(-4460.3,1.5,L[2]+1),V(119.4,4,2)) emit("Rail",C(-3885.7,1.5,L[2]+1),V(971.4,4,2)) --[[R104: the way to BLACKROCK]] emit("Rail",C(-3960,1.5,L[4]-1),V(1120,4,2)) emit("Rail",C(L[1]+1,1.5,1990),V(2,4,2258))
-    emit("Rail",C(L[3]-1,1.5,926),V(2,4,128)) emit("Rail",C(L[3]-1,1.5,2025),V(2,4,126))
+    emit("Rail",C(L[3]-1,1.5,2025),V(2,4,126)) -- R154: the land goes on to the north, west and south
     emit("Rail",C(Luna.STRIP.wall,1.4,1958),V(1.4,3,1930))
     for _,r in ipairs(Luna.RAMPS) do
         local f=rampFrame(r) local flat=r.l*cos(r.a)

@@ -51,7 +51,7 @@ function View.client(c)
     K.things=things
     -- ===== near by: palms, lines, gardens, the lot, the pier
     local BUILD={} local function q_(n) return (G.quality or 2)>=3 and n or n*2 end
-    local function palm(f,x,z,i,y) raise("r99_palm",O*C(x,y or 0,z)*A(0,i*2.4,0),f,{shadow=(G.quality or 2)>=3}) end
+    local function palm(f,x,z,i,y) local h=G.hills if h and h.leaves and h.leaves() then h.grow(f,i%4==3 and "fir" or "linden",x,(y or 0)-.2,z,16+i*5%4*2,i*2.4) end end --[[R154: no palms round New York]]
     local function lamp(f,x,z,lit) part(f,O*C(x,6.5,z),V(.5,13,.5),CREAM,M.Metal) part(f,O*C(x,1.2,z),V(1.2,2.4,1.2),TEAL) local l=part(f,O*C(x,13.6,z),V(2.4,2.4,2.4),0xFFF0D2,M.Neon,{shape=Enum.PartType.Ball}) if lit then night(l,34,1.1) end end
     local function pond(f,x,z,w,d) part(f,O*C(x,.18,z),V(w+3,.36,d+3),CREAM,M.Marble) part(f,O*C(x,.26,z),V(w,.3,d),0x39C3D6,M.Glass,{alpha=.12}).Reflectance=.12 local l=part(f,O*C(x,.5,z),V(.2,.2,.2),0,nil,{alpha=1}) night(l,20,1.3,0x7FE6F4) end
     function BUILD.drive(f)
@@ -61,9 +61,9 @@ function View.client(c)
         for _,x in ipairs(Coral.CROSS) do for i=-3,3 do part(f,O*C(x+24+0,.08,900+i*4.6),V(6,.05,2.4),CREAM) end end pause()
         for _,s in ipairs({-1,1}) do part(f,O*C(4400,.05,900+s*22.4),V(1840,.16,1.4),CORAL,M.Marble) part(f,O*C(4400,.05,900+s*24.6),V(1840,.16,1.4),TEAL,M.Marble) end -- bands of the pavement
         part(f,O*C(4400,.1,943),V(1840,.3,26),0xC49A6C,M.WoodPlanks) part(f,O*C(4400,.3,956.4),V(1840,.5,.8),CREAM) -- the boardwalk
-        local n=0 for x=3530,5300,step do n+=1 for _,s in ipairs({-1,1}) do local clear=true for _,k in ipairs(Coral.CROSS) do if abs(x-k)<30 and s<0 then clear=false end end if s<0 and x>4540 and x<4820 and (abs(x-4570)<20 or abs(x-4790)<20) then clear=false end if s<0 and abs(x-4038)<16 then clear=false end if clear then palm(f,x,900+s*(s<0 and 27 or 28),n*2+s) end end if n%4==0 then pause() end end
-        for x=3552,5290,q>=2 and 88 or 176 do lamp(f,x,926.6,x%176<88) if abs(x-4038)>14 and abs(x-3640)>30 and abs(x-4470)>30 then lamp(f,x+20,873.6,x%176>=88 and q>=3) end end pause()
-        if q>=2 then for x=3492,5316,24 do part(f,O*C(x,1.1,929),V(.9,2.2,.9),CREAM,nil,{shape=Enum.PartType.Block}) part(f,O*C(x,2.3,929),V(1,.3,1),CORAL) end end pause()
+        local n=0 for x=3530,5300,step do n+=1 for _,s in ipairs({-1,1}) do local clear=true for _,k in ipairs(Coral.CROSS) do if abs(x-k)<30 and s<0 then clear=false end end if s<0 and x>4540 and x<4820 and (abs(x-4570)<20 or abs(x-4790)<20) then clear=false end if s<0 and abs(x-4038)<16 or s>0 and abs(x-3560)<34 then clear=false end if clear then palm(f,x,900+s*(s<0 and 27 or 28),n*2+s) end end if n%4==0 then pause() end end
+        for x=3552,5290,q>=2 and 88 or 176 do if abs(x-3560)>24 then lamp(f,x,926.6,x%176<88) end if abs(x-4038)>14 and abs(x-3640)>30 and abs(x-4470)>30 then lamp(f,x+20,873.6,x%176>=88 and q>=3) end end pause()
+        if q>=2 then for x=3492,5316,24 do if abs(x-3560)<22 then continue end part(f,O*C(x,1.1,929),V(.9,2.2,.9),CREAM,nil,{shape=Enum.PartType.Block}) part(f,O*C(x,2.3,929),V(1,.3,1),CORAL) end end pause()
         for i,x in ipairs({3600,3780,3930,4150,4330,4520,4720,4900,5120,5240}) do local b=O*C(x,0,934) part(f,b*C(0,1.7,0),V(8,.4,2.4),0x8A5F3F,M.WoodPlanks) for _,s in ipairs({-1,1}) do part(f,b*C(s*3,.9,0),V(.5,1.7,2),TEAL) end part(f,b*C(0,3,-1),V(8,1.4,.3),0x8A5F3F,M.WoodPlanks) if i%3==0 then pause() end end
         -- gardens between the houses: lawns, pools, hedges
         local h=Coral.HOTELS for i=0,#h do local x=i==0 and 3672 or i==#h and 4436 or (h[i][2]+h[i+1][2])/2 local w=i==0 and 20 or i==#h and 22 or 56 if x~=4056 then part(f,O*C(x,.06,832),V(w,.2,66),0x78854E,M.Grass) if w>40 and i~=3 then pond(f,x,838,26,30) palm(f,x-19,858,i) palm(f,x+19,812,i+5) end end end part(f,O*C(4400-354,.07,760),V(768,.2,70),0x78854E,M.Grass) pause()

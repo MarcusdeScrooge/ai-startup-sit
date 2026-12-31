@@ -266,7 +266,7 @@ function Park.client(c)
         for i=0,5 do lampPost(f,-3650,2130+i*170,i%2==0) end for _,z in ipairs({2080,2960}) do lampPost(f,-4330,z,true) lampPost(f,-3690,z,true) end
         if G.tree then for i=0,9 do G.tree(f,O*C(-3664,0,2170+i*88),25+i%3*3,i*17+5) if i%4==3 then pause() end end end
         for i=0,8 do line(-3590+i*15,1950,.4,40) end
-        if not G.winter then for i,q in ipairs({{-3592,2100},{-3468,2104},{-3596,2048},{-3464,2052},{-3560,2126},{-3500,2128}}) do raise("r99_palm",O*C(q[1],0,q[2])*A(0,i*1.9,0),f,{shadow=true}) end end -- R99: round BOARDWALK HOUSE; on SOLITUDE it is always summer
+        if not G.winter then for i,q in ipairs({{-3592,2100},{-3468,2104},{-3596,2048},{-3464,2052},{-3560,2126},{-3500,2128}}) do if G.tree then G.tree(f,O*C(q[1],0,q[2]),22+i%3*3,i*11+3) end end end -- R99: round BOARDWALK HOUSE; on SOLITUDE it is always summer
     end
     local function zone(name,on)
         local z=K.zones[name]
