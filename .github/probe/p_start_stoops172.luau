@@ -3136,7 +3136,7 @@ go(east,4.6,1.2,10)live_(.4)assert(KB.inside and KB.inside.e==e and G.inHouse,"n
 for i,q in ipairs(Bu.LOOT.town)do local at=Bu.spot(Ro,east,q)local ok for a=0,15 do local x,z=at.X+math.cos(a*math.pi/8)*4.6,at.Z+math.sin(a*math.pi/8)*4.6 local y=fl(x,at.Y+2.4,z)local base=at.Y>13 and 13.6 or 1.2 if math.abs(y-base)<.2 and math.abs(x)<9 and z<17 and z>-23 then local o=(cf*CFrame.new(x,base+3.4,z)).Position local d=(cf*CFrame.new(at)).Position-o local h=workspace:Raycast(o,d*.86,fp)if not h then ok=true end end end report("STOOPS172 thing",i,q.name,"free",ok)assert(ok,"cannot be reached: "..q.name)end
 local function take(i)local at=Bu.spot(Ro,east,Bu.LOOT.town[i])go(east,at.X,at.Y>13 and 13.6 or 1.2,at.Z)return B.take(me,i)end
 go(east,Bu.spot(Ro,east,Bu.LOOT.town[1]).X,1.2,Bu.spot(Ro,east,Bu.LOOT.town[1]).Z)assert(not B.take(me,1),"taken through the ceiling")assert(take(1)and take(2)and take(3)and take(4))live_(.3)assert(not take(5),"a fifth in the bag")local bag=B.loot[me]report("STOOPS172 bag",#bag.items,bag.sum)assert(take(8),"the picture stays")assert(bag.hand and bag.what and bag.what.kind=="art"and ch:FindFirstChild("BurglarSafe"),"no picture in his arms")live_(.4)assert(r.items[8]==nil)
-go(east,5.4,0,30)index=pick("gclass_v3")if not index then index=1 end H.carAt=H.carAt live_(.2)assert(B.h[east.id].st=="open")
+go(east,5.4,0,30)live_(.2)assert(B.h[east.id].st=="open")
 S.look=nil local S2=S local now=100 do local gx,gz,dx,dz=St.guard(1,now)local a=St.seen(gx,gz,dx,dz,gx+dx*20,gz+dz*20)local b=St.seen(gx,gz,dx,dz,gx-dx*20,gz-dz*20)assert(a and not b)end
 local walked=0 for i=1,#St.WATCH do local px,pz for t=0,90,.5 do local gx,gz=St.guard(i,t)if px then local d=((gx-px)^2+(gz-pz)^2)^.5 walked=math.max(walked,d)end px,pz=gx,gz local h=workspace:Raycast(V(X+gx,6,gz),V(0,-5.4,0),rp)assert(not h,"the watch walks through a house")end end report("STOOPS172 the watch: longest step in half a second",string.format("%.1f",walked))assert(walked<St.PACE*.5+.1)
 _G.STOOPS_LOOK=true B.drop(me,"test")B.close(B.h[east.id],workspace:GetServerTimeNow())live_(.5)
@@ -3383,4 +3383,4 @@ for i,k in ipairs(order) do if i<=45 then print(string.format("ERR x%d [%s] %s",
 local parts=0 for _,d in ipairs(workspace:GetDescendants()) do if d:IsA("BasePart") then parts+=1 end end
 print("workspace parts",parts,string.format("total %.0fs",os.clock()-T0))
 return _G.DUMP or "ok"
--- 1798777797
+-- 1798777863
