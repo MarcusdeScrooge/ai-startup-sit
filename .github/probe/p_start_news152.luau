@@ -1,4 +1,4 @@
-local PART={start=true,frame138=true}
+local PART={start=true,news152=true}
 
 local REAL=game
 local T0=os.clock()
@@ -3044,21 +3044,6 @@ if way>.02 then local dir=d.Unit local hit=workspace:Blockcast(CFrame.new(at),Ve
 local f=r:FindFirstChildOfClass("AlignOrientation")local look=f and f.Enabled and f.CFrame.LookVector or d.Magnitude>.2 and d.Unit or r.CFrame.LookVector
 m:PivotTo(CFrame.lookAt(at,at+Vector3.new(look.X,0,look.Z)))end end end
 end
-guard("frame138",function() 
-G.autoTop=3 G.quality=2 flow.quality=2 G.automatic=false prefs()G.limbo=false index=1 spawn()for k_,q_ in pairs({OnFoot=false,NoCar=false,InApartment=false,InStore=false,InParking=false,Wanted=0})do player:SetAttribute(k_,q_)end flow.enabled=true
-local real={safe=G.safe}local cost={}G.safe=function(name,f,...)local t=os.clock()local r=table.pack(real.safe(name,f,...))local d=os.clock()-t local c=cost[name]if not c then c={0,0}cost[name]=c end c[1]+=d c[2]=math.max(c[2],d)return table.unpack(r,1,r.n)end
-local function sample(title,n,step)table.clear(cost)table.clear(G.heavy)local total,worst,over=0,0,0 local list={}for i=1,n do step(i)local t=os.clock()frames(1,1/45)local d=(os.clock()-t)*1000 total+=d worst=math.max(worst,d)if d>8 then over+=1 end list[i]=d if i%2==0 then task.wait()end end table.sort(list)
-local rows={}for k,c in pairs(G.heavy)do rows[#rows+1]={k,c[1]/n*1000,c[2]*1000}end for k,c in pairs(cost)do if not G.heavy[k]then rows[#rows+1]={k,c[1]/n*1000,c[2]*1000}end end table.sort(rows,function(a,b)return a[2]>b[2]end)local w,known="",0 for i,r in ipairs(rows)do known+=r[2]if i<=26 then w..=string.format(" %s %.2f/%.0f",r[1],r[2],r[3])end end
-report("FRAME138",title,string.format("mean %.2f median %.2f p95 %.2f worst %.0f ms, over 8 ms: %d of %d, named %.2f",total/n,list[n//2],list[math.floor(n*.95)],worst,over,n,known),"|",w)end
-local function w_(name,f)return function(...)local t=os.clock()local r=table.pack(f(...))local d=os.clock()-t local c=G.heavy[name]if not c then c={0,0}G.heavy[name]=c end c[1]+=d c[2]=math.max(c[2],d)return table.unpack(r,1,r.n)end end
-flow:profile(w_)for _,k in ipairs({"glide","glideAll","rollWheels","blinker","farCars","rollSpeed"})do if G[k]then G[k]=w_("t."..k,G[k])end end if G.driverPool then for _,k in ipairs({"pose","tick"})do local f=G.driverPool[k]G.driverPool[k]=w_("t.driver "..k,f)end end
-if rig.pose then rig.pose=w_("own rig",rig.pose)end D.step=w_("own physics",D.step)if ui.update then ui.update=w_("hud",ui.update)end if effects and effects.update then effects.update=w_("effects",effects.update)end if mix.update then mix.update=w_("mix",mix.update)end if show then show=w_("tiles",show)end
-place({x=R.origin-640+13,y=0,z=2600,yaw=0})for i=1,240 do v.speed=60 frames(1,1/45)if i%2==0 then task.wait()end end
-sample("driving",600,function()v.speed=60 if v.z<700 then v.z=2600 end v.failed=false v.crashComplete=false end)
-player:SetAttribute("Wanted",4)sample("chase",1500,function()v.speed=70 if v.z<700 then v.z=2600 end v.failed=false v.crashComplete=false flow.protect=flow.time+9 player:SetAttribute("CarHealth",100)end)
-player:SetAttribute("Wanted",0)chase.clear()onFoot(Vector3.new(R.origin-500,3,1200))sample("on foot",600,function()end)
-G.safe=real.safe G.automatic=true report("FRAME138 PASS")
-end)
 WALK109=function(only) 
 local V=Vector3.new local X=R.origin local Walk=module("Walkin")local K=G.walkin assert(K,"no module")local pr=H.profile[me]local cash0=pr.cash flow.enabled=false local ch=player.Character local root=ch.HumanoidRootPart
 local function live_(t)local t1=os.clock()repeat frames(1)task.wait()until os.clock()-t1>t end local function till(f,sec)for i=1,(sec or 8)*20 do if f()then return true end live_(.05)end return f()end
@@ -3107,6 +3092,16 @@ end
 pr.cash=cash0 flow.enabled=true if not only then report("WALK109 PASS")end
 end
 guard("walk109",function()WALK109()end)
+guard("news152",function() 
+local bad={}local function ok(c_,w)if not c_ then bad[#bad+1]=w end return c_ end local shot,pics=shooter()local P=G.career local pr=H.profile[me]local s=pr.life.career ok(s~=nil,"no book")local xp0,news0,wel=s.xp,s.news,s.welcome s.xp=5000 s.news=0 s.welcome="free"for _,k in ipairs({"InApartment","InParking","InStore"})do player:SetAttribute(k,nil)end
+onFoot(Vector3.new(R.origin-640,3.2,1500))player:SetAttribute("OnFoot",true)H.economy.add(me,0,"test")remote("Career"):FireServer("hello")live_(2.5)report("NEWS152 state",P.state and P.state.news,P.state and P.state.welcome,P.state and P.state.xp,"unread",P.unreadNews and P.unreadNews())
+if P.state then P.state.xp=5000 P.state.news=0 P.state.welcome="free"end ok(P.unreadNews(),"nothing unread")
+for _,q in ipairs({{"phone",844,390},{"land",1180,820},{"port",390,844}})do _G.NYDVIEW=Vector2.new(q[2],q[3])live_(.3)if P.isOpen()then P.close()end P.state.news=0 P.open()live_(.6)local v_=P.test.view().root local n=0 for i=1,#P.NEWS do if v_:FindFirstChild("News_"..i,true)then n+=1 end end ok(n==#P.NEWS,q[1].." cards "..n)shot(q[1].."_news")
+local list=v_:FindFirstChild("TodayNews",true)ok(list and list.CanvasSize.Y.Offset>100,"no list")for _,o in ipairs(list:GetDescendants())do if o:IsA("TextLabel")and not o.TextFits and o.TextTruncate==Enum.TextTruncate.None then ok(false,q[1]..": does not fit: "..o.Text:sub(1,30))end end ok(not P.unreadNews(),"still unread")P.close()live_(.1)end _G.NYDVIEW=Vector2.new(844,390)
+live_(.6)report("NEWS152 saved",s.news)P.open()live_(.3)ok(P.test.view().root:FindFirstChild("TodayNews",true)==nil,"shown again")P.close()live_(.2)
+for i,q in ipairs(P.NEWS)do if q[5]then P.open("today")live_(.2)G.life.nav=nil q[5]()live_(.4)local open_=P.isOpen()local m=G.market and G.market.on report("NEWS152 button",i,q[1],"map",G.life.nav and G.life.nav.name,"phone",open_,"site",m)local case=G.watches and G.watches.isOpen()ok(G.life.nav or open_ or m or case,"leads nowhere: "..q[1])if case then G.watches.close()end if m then G.market.close()end if P.isOpen()then P.close()end live_(.1)end end G.life.go(nil)
+s.xp,s.news,s.welcome=xp0,news0,wel player:SetAttribute("OnFoot",false)frames(3)_G.DUMP=table.concat(pics,"\n")report(#bad==0 and "NEWS152 PASS"or "NEWS152 FAIL "..table.concat(bad," | "):sub(1,900))
+end)
 local qaEngineRoles={SE11_ffffff_bay=true,SE12_ffffff_rails=true,SE13_ffffff_bankl=true,SE14_ffffff_bankr=true,SE15_ffffff_ducts=true,SE16_ffffff_housing=true,SE17_ffffff_ribs=true,SE18_ffffff_fittings=true}
 local qaEngineID=107009182757896 
 local function qa65matrix(q)
@@ -3343,4 +3338,4 @@ for i,k in ipairs(order) do if i<=45 then print(string.format("ERR x%d [%s] %s",
 local parts=0 for _,d in ipairs(workspace:GetDescendants()) do if d:IsA("BasePart") then parts+=1 end end
 print("workspace parts",parts,string.format("total %.0fs",os.clock()-T0))
 return _G.DUMP or "ok"
--- 1798764344
+-- 1798764679
