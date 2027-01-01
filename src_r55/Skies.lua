@@ -235,11 +235,11 @@ function Skies.new(G,player)
     function S.hour() return day.hour end
     S.RING="rbxassetid://80530253580792" -- R93: drops that hit the road leave rings
     -- R174: is there a roof over the camera (it snowed in the hall of the jets): something solid above, or one of the halls whose roof is only a picture
-    function S.over(camera) local now=os.clock() if now<(S.overAt or 0) then return S.roof_ end S.overAt=now+.25 local p=camera.CFrame.Position S.roof_=false
+    function S.sheltered(camera) local now=os.clock() if now<(S.roofAt_ or 0) then return S.roof_ end S.roofAt_=now+.25 local p=camera.CFrame.Position S.roof_=false
         for _,r in ipairs(G.roofs or {}) do if p.X>r[1] and p.X<r[3] and p.Z>r[2] and p.Z<r[4] and p.Y>r[5]-4 and p.Y<r[6] then S.roof_=true return true end end
-        local rp=S.overRay if not rp then rp=RaycastParams.new() rp.RespectCanCollide=true S.overRay=rp end local hit=workspace:Raycast(p,Vector3.new(0,110,0),rp) if hit and hit.Instance:IsA("BasePart") and (hit.Instance.Size.X>7 and hit.Instance.Size.Z>7) then S.roof_=true end return S.roof_ end
+        local rp=S.roofRay if not rp then rp=RaycastParams.new() rp.RespectCanCollide=true S.roofRay=rp end local hit=workspace:Raycast(p,Vector3.new(0,110,0),rp) if hit and hit.Instance:IsA("BasePart") and (hit.Instance.Size.X>7 and hit.Instance.Size.Z>7) then S.roof_=true end return S.roof_ end
     function S.rainTick(camera,covered,floor_)
-        covered=covered or ((S.rain or 0)>.02 or (S.snow or 0)>.02) and S.over(camera)
+        covered=covered or ((S.rain or 0)>.02 or (S.snow or 0)>.02) and S.sheltered(camera)
         sun.step(camera,covered) local at_=os.clock() local step_=math.clamp(at_-(S.seen or at_),.001,.1) S.seen=at_ if G.scene then G.scene(camera,step_) end if G.fuel then G.fuel.frame(camera,step_) end if G.watches then G.watches.frame(camera) end
         -- its sound: outside full, under a roof far away
         local loud=S.rain>.02 and not G.muted and S.rain*(covered and .07 or .3) or 0

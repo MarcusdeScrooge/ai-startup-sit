@@ -2131,7 +2131,7 @@ local function render(delta)
         pcall(mix.tick,mix,s_ or spec,v_ or v,delta,cameraMode==3 and not s_,s_==nil)
         mix.away=nil
         motion.tick(math.min(delta,.06),false,v,rig,nil)
-        light.rainTick(camera,G.limbo and player:GetAttribute("InParking") or player:GetAttribute("InApartment") and player:GetAttribute("InApartment")~="beach",hrp and not G.limbo and not player:GetAttribute("InApartment") and not player:GetAttribute("InStore") and hrp.Position.Y<40 and hrp.Position.Y-3 or nil)
+        G.safe("sky",light.rainTick,camera,G.limbo and player:GetAttribute("InParking") or player:GetAttribute("InApartment") and player:GetAttribute("InApartment")~="beach",hrp and not G.limbo and not player:GetAttribute("InApartment") and not player:GetAttribute("InStore") and hrp.Position.Y<40 and hrp.Position.Y-3 or nil)
         return
     end
     if visiting then
@@ -2321,7 +2321,7 @@ local function render(delta)
     if G.panelsDrive then G.safe("panels",G.panelsDrive,rig.skin,rig,v,dt) G.safe("innards",G.innardsTick) end -- R103
     motion.tick(dt,not garage and cameraMode<=2,v,rig,body or cf,not garage and (cameraMode==3 or cameraMode==5))
     G.muted=mix.muted
-    light.rainTick(camera,garage and G.studio or adaptation>.36,not garage and v.y or nil)
+    G.safe("sky",light.rainTick,camera,garage and G.studio or adaptation>.36,not garage and v.y or nil)
     v.scrape=math.max((v.scrape or 0)-dt*1.6,(contact or v.obstacle and math.abs(v.speed)>14) and math.clamp(math.abs(v.speed)/110,0,.8) or 0)
     if rig and rig.skin and rig.skin.bay then
         G.bayUpdate(rig.skin.bay,v)
@@ -2407,7 +2407,7 @@ function G.photoFrame(dt) -- the city goes on around the player who takes pictur
     G.photo.tick(dt)
     if G.shine and rig and rig.skin then G.shine.tick(dt,rig.bodyCF,rig.skin.meta and rig.skin.meta.dims,flow.cars,not G.limbo) end
     motion.tick(dt,false,v,rig,nil)
-    light.rainTick(camera,street.on and (player:GetAttribute("InParking") or player:GetAttribute("InApartment") and player:GetAttribute("InApartment")~="beach"))
+    G.safe("sky",light.rainTick,camera,street.on and (player:GetAttribute("InParking") or player:GetAttribute("InApartment") and player:GetAttribute("InApartment")~="beach"))
     mix.away=G.limbo and 0 or nil
     pcall(mix.tick,mix,spec,v,dt,false,true)
     mix.away=nil

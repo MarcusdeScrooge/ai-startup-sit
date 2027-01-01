@@ -8848,6 +8848,8 @@ local flat=0
     for i=1,200 do G.safe("airport",G.airport.tick,setmetatable({x=X+15000,y=900,z=1700,speed=0},{__index=v}),1/20,true) if i%4==0 then task.wait() end end report("ISLE174 far away field",G.airport.zones.field~=nil) assert(not G.airport.zones.field,"it stays for ever")
     -- the way on the map
     local w=G.life.trace(X,1500,X+25040,1630) report("ISLE174 way points",#w,"last",w[#w][1]-X) assert(w.tail and #w>2) local w2=G.life.trace(X+25000,1700,X,1500) assert(#w2==2)
+    -- snow: in the open it falls, under a roof it does not, and the sky's own numbers stay numbers
+    do local L=G.light local s0,r0=L.snow,L.rain L.snow=.8 L.rain=0 local cam=CAM() local old=cam.CFrame cam.CFrame=CFrame.new(X+6560,12,2510) task.wait(.3) local roof=G.roofs and L.sheltered(cam) cam.CFrame=CFrame.new(X+4000,40,-900) task.wait(.3) local open=L.sheltered(cam) for i=1,3 do L.rainTick(cam,false,nil) end report("ISLE174 roof over the jets",roof,"open field",open,"over",type(L.over)) assert(open==false and type(L.over)~="function" and (roof or not G.roofs)) cam.CFrame=old L.snow,L.rain=s0,r0 end
     report("ISLE174 PASS")
   end)
   guard("hitch174",function() -- R174: the worst single step of everything, all over the map (the camera flies with the player)
