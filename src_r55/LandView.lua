@@ -60,6 +60,7 @@ function View.client(c)
     local function show(e,on) -- the far square
         if on and not e.p then local s=squares[e.sort] if not s then return end e.p=s.part:Clone() e.p.CFrame=C(X+e.x,Land.TOP-.2,e.z)*A(0,e.turn*pi/2,0)*s.cf e.p.Parent=woods elseif e.p and (e.p.Parent~=nil)~=on then e.p.Parent=on and woods or nil end
     end
+    local function drive(x,z) for _,f in ipairs(R.flats) do if f.park then local p=f.base:PointToObjectSpace(V(X+x,f.base.Position.Y,z)) if p.Z>20 and p.Z<60 and (math.abs(p.X+16)<14 or math.abs(p.X-8.6)<7) then return true end end end return false end -- R173: no tree and no lamp before the garage and the door of a home
     local solid={} local function stem(f,x,y,z) local l=solid[f] or {} solid[f]=l R.space.add(C(X+x,y+7,z),V(1.7,15,1.7),M.Wood,nil,l,true) end
     local function fell(f) if solid[f] then R.space.clear(solid[f]) solid[f]=nil end f:Destroy() end
     -- ===== what stands along the roads: found once, then sorted by squares
@@ -68,7 +69,7 @@ function View.client(c)
     local function plan()
         for _,q in ipairs(Land.STREETS) do local along=q[1]~=q[3] local a,b=along and q[1] or q[2],along and q[3] or q[4] if a>b then a,b=b,a end local line=along and q[2] or q[1] local n=0
             for u=a+24,b-20,48 do n+=1 for _,s in ipairs({-1,1}) do local lamp=n%2==0 and (floor(n/2)%2==0)==(s==1) local off=lamp and Land.HALF+1.6 or Land.HALF+12.6
-                local x,z=along and u or line+s*off,along and line+s*off or u if not near_(x,z,q[5]) then post(x,z,{lamp=lamp,s=s,along=along,n=n,city=x>-2936 and x<2936 and z>-1572}) end end end c.breathe() end
+                local x,z=along and u or line+s*off,along and line+s*off or u if not near_(x,z,q[5]) and not drive(x,z) then post(x,z,{lamp=lamp,s=s,along=along,n=n,city=x>-2936 and x<2936 and z>-1572}) end end end c.breathe() end
         for w,way in ipairs(Land.PATHS) do local P=way.path local n=0 for i=5,#P-3,10 do n+=1 local p=P[i] local s=n%2==0 and 1 or -1 local off=p.y>.8 and way.half+.5 or way.half+3 local x,z=p.x-p.fz*s*off,p.z+p.fx*s*off
             if not near_(x,z,way.name) then post(x,z,{lamp=true,way=true,s=s,n=n,y=p.y,fx=p.fx,fz=p.fz}) end
             if w==3 then local q=P[i+4] local o=way.half+15 local bx,bz=q.x-q.fz*o,q.z+q.fx*o if q.z>4600 then post(bx,bz,{bench=true,fx=q.fx,fz=q.fz}) end end end c.breathe() end

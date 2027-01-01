@@ -15,7 +15,7 @@ local Water=require(script.Parent:WaitForChild("Water"))
 Estate.Water=Water
 local function hex(h) return typeof(h)=="Color3" and h or Color3.fromRGB(math.floor(h/65536)%256,math.floor(h/256)%256,h%256) end
 Estate.hex=hex
-Estate.tier={studio=1,loft=2,penthouse=3,hudson=4,park432=4,chrysler=5,empire=5,parktower=6,beach=7,brick=2,kyoto=4,duplex=6,cedar=4,manor=5,salt=1,carousel=4,horizon=6,isle=7,pelican=8,azur=8,ridge=4,ashford=5,montauk=5,dunehouse=6}
+Estate.tier={studio=1,loft=2,penthouse=3,hudson=4,park432=4,chrysler=5,empire=5,parktower=6,beach=7,brick=2,kyoto=4,duplex=6,cedar=4,manor=5,salt=1,carousel=4,horizon=6,isle=7,pelican=8,azur=8,ridge=4,ashford=5,montauk=5,dunehouse=6,larkin=4,alden=7}
 Estate.RENT={every=72000,sum=25000} -- R99: the berths of SOLITUDE
 Estate.TRUST={every=72000,sum=42000} -- R110: the family safe of ASHFORD HALL
 Estate.STOW={x=-13800,y=0,z=14000,yaw=0} -- where the car object waits while the player has no car in the street

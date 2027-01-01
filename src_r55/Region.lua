@@ -446,6 +446,13 @@ do -- R166: two homes on DUNE ROAD (module Hamptons): DUNE HOUSE with its galler
     sea("dunehouse",Land.HOMES.dunehouse,"DUNE HOUSE",3900000,{bw=94,bd=54,wide=94,deep=62,tall=30,leaf=0x6A4A30,garage={-46,-30,-14,22},out={-23.75,48},door={9.6,23.4},gate={-23.75,23},high=11.4,spots={{x=-4,y=.48,z=12}},
         desc="THE HAMPTONS, первая линия дюн: стеклянная галерея на пять машин с видом на бассейн и океан, ещё одна кружится на подиуме в холле и видна с дороги. Две спальни, терраса с купелью над галереей, настил до самого пляжа"})
 end
+do -- R173: two homes beside Central Park (tools/rooms/parkhome.py): one walks in from the street, the garage opens to it, behind lies a garden, on the roof another
+    local TURN_=CFrame.Angles(0,math.pi,0)
+    local function park(id,x,z,title,price,leaf,desc) local base=CFrame.new(R.origin+x,.17,z) local f={key=id,id=id,title=title,price=price,house=true,walk=true,park=true,base=base,mid=base,y=0,bw=58,bd=46,wide=66,deep=112,tall=40,room="room_"..id,outer="house_"..id,look="white",leaf=leaf,garage={-28,-22,-4,22},plate=CFrame.new(-16,12.7,23.7),
+        start={x-16,z+52,0,0},door=base*CFrame.new(8.6,0,23.4)*TURN_,gate=base*CFrame.new(-16,0,23)*TURN_,desc=desc} R.flats[#R.flats+1]=f R.flatBy[id]=f end
+    park("larkin",-2605,-388,"LARKIN HOUSE",1250000,0x5A1F24,"UPPER WEST SIDE, W 72 STREET: кирпичный дом музыканта. Салон с роялем, кухня с выходом в сад с костром и гирляндами, на крыше купель и телескоп. Гараж на четыре машины прямо с улицы")
+    park("alden",2509,-428,"THE ALDEN HOUSE",5200000,0x1F3A30,"UPPER EAST SIDE, E 72 STREET: особняк из светлого камня с колоннами. Салон на четыре окна, бассейн в саду за стеной, терраса на крыше, гараж на четыре машины. Вокруг квартала ходит охрана")
+end
 -- R92: AURORA, the restaurant in a tower of the same street as the first homes: a storey open to the city like a flat, but nobody's
 R.aurora={key="lot148",id="aurora",title="AURORA",bw=106,bd=94,y=180,wide=66,tall=15,mid=at(593,1176,0)+Vector3.new(0,180,0),base=at(593,1176,0)*CFrame.new(0,180,-47+21.4),door=at(593,1127.4,0),room="room_aurora"}
 R.flatBy.lot148=R.aurora

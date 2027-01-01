@@ -3,8 +3,8 @@ Side: green and oak, an artist lives there). Hall with the stairs, living room w
 Same origin as the row: x=0 its middle, +z the street, floors at 1.2 and 13.6. python3 stoop.py r|s [--quick]; the solid boxes and marks go to out/town_X_in.json for uptown.py"""
 import sys as _s; WHO = [a for a in _s.argv[1:] if a in 'rs']; _s.argv = ['x', 'in']+[a for a in _s.argv[1:] if a == '--quick']; _s.path[:0] = ['/home/claude/ai-startup-sit/tools/rooms', '/home/claude/rooms']
 import os as _o
-for f_ in ('Wood026', 'WoodFloor057'): # two woods this machine has not
-    for e_ in ('_Color.jpg', '_NormalGL.jpg', '_Displacement.jpg'): d_ = '/home/claude/rooms/tex/'; _o.path.exists(d_+f_+e_) or _o.symlink(d_+'Wood067'+e_, d_+f_+e_)
+for f_, g_ in (('Wood026', 'Wood067'), ('WoodFloor057', 'Wood067'), ('Plaster003', 'Plaster001'), ('Marble021', 'Marble014'), ('Marble012', 'Marble014'), ('Bricks108A', 'Bricks104'), ('Tiles142', 'Terrazzo018')): # pictures this machine has not
+    for e_ in ('_Color.jpg', '_NormalGL.jpg', '_Displacement.jpg'): d_ = '/home/claude/rooms/tex/'; _o.path.lexists(d_+f_+e_) or not _o.path.exists(d_+g_+e_) or _o.symlink(d_+g_+e_, d_+f_+e_)
 import ashford; from ashford import *
 MAH = ashford.MAH = 'ph:Wood067:6:0:.3'; MAHV = ashford.MAHV = 'ph:Wood067:6:1.5708:.3' # the textures of this machine
 def herring(col='8a5a34'): # parquet in panels

@@ -32,18 +32,18 @@ front(1,1840,-52,240,{"slab","mans"}) front(3,1840,-52,246,A3)
 front(1,1840,-632,-108,A2) front(1,1840,-1087,-688,A1) front(3,1840,-342,-108,A4) front(3,1840,-632,-398,A3) front(3,1840,-1087,-688,A2)
 front(1,2300,-342,-108,A2) front(1,2300,-632,-398,A4) front(1,2300,-1087,-688,A3) front(3,2300,-342,-108,A1) front(3,2300,-632,-398,A2) front(3,2300,-1087,-688,A4)
 front(1,2720,-342,-108,A4) front(1,2720,-632,-398,A3) front(1,2720,-1087,-688,A1) front(3,2720,-632,-108,A1) front(3,2720,-1087,-688,A2)
-for i_,q in ipairs({{1974,2166},{2434,2584}}) do local I_=i_==1 front(0,-370,q[1],q[2],{I_ and "town_r" or "town_a","walk_tan"},2) front(2,-370,q[1],q[2],{I_ and "town_b" or "town_r","walk_red"},2) front(0,-660,q[1],q[2],{I_ and "town_b" or "town_r","walk_dark"},2) front(2,-660,q[1],q[2],{I_ and "town_r" or "town_a","walk_tan"},2) front(2,-1115,q[1],q[2],{"brown","walk_plum"},2) end
+for i_,q in ipairs({{1974,2166},{2434,2584}}) do local I_=i_==1 if I_ then front(0,-370,q[1],q[2],{"town_r","walk_tan"},2) end --[[R173: on the other lot stands THE ALDEN HOUSE, on W 72 STREET LARKIN HOUSE]] front(2,-370,q[1],q[2],{I_ and "town_b" or "town_r","walk_red"},2) front(0,-660,q[1],q[2],{I_ and "town_b" or "town_r","walk_dark"},2) front(2,-660,q[1],q[2],{I_ and "town_r" or "town_a","walk_tan"},2) front(2,-1115,q[1],q[2],{"brown","walk_plum"},2) end
 front(0,-80,2434,2584,{"brown"}) front(0,-80,1974,2166,{"slab"}) front(2,-80,1990,2780,{"modern","slab","brick","deco","modern","glass"},10)
 front(0,-660,1496,1706,{"town_a","town_r"},2) front(2,-660,1600,1706,{"town_r"},2)
 front(0,-1115,1870,2272,{"block_red","walk_plum","block_tan","walk_red","block_red"},8) front(0,-1115,2328,2692,{"block_tan","walk_dark","block_red","walk_tan","block_tan"},8)
 for i,q in ipairs({{1940,-1310},{2080,-1370},{1940,-1450},{2200,-1480},{2230,-1300},{2400,-1360},{2560,-1310},{2420,-1500},{2600,-1470},{2760,-1390},{2790,-1230},{1480,-1330},{1620,-1290},{1480,-1470},{1660,-1440}}) do P.set("tower",q[1],q[2],(i*3)%4) end
 for _,h in ipairs(P.HOUSES) do h.cf=C(0,Y,0)*h.cf end
 -- lawns between the towers, yards behind the rows
-P.LAWNS={{-1866,-1290,-1690,-792},{-1866,-604,-1690,-70},{-2380,-1550,-2040,-1252},{-2784,-1550,-2462,-1252},{-1960,-1550,-1600,-1330},{1880,-1550,2290,-1188},{2312,-1550,2780,-1188},{1400,-1550,1760,-1210},{-2280,-640,-2150,-388},{-2280,-1120,-2150,-756},{-2652,-640,-2560,-388},{-2652,-1120,-2560,-756},{1520,-1060,1700,-746},{1980,-1050,2160,-746},{2440,-1050,2580,-746}}
+P.LAWNS={{-1866,-1290,-1690,-792},{-1866,-604,-1690,-70},{-2380,-1550,-2040,-1252},{-2784,-1550,-2462,-1252},{-1960,-1550,-1600,-1330},{1880,-1550,2290,-1188},{2312,-1550,2780,-1188},{1400,-1550,1760,-1210},{-2280,-640,-2150,-388},{-2280,-1120,-2150,-756},{-2652,-640,-2560,-446},{-2652,-1120,-2560,-756},{1520,-1060,1700,-746},{1980,-1050,2160,-746},{2440,-1050,2580,-746}}
 function P.deck(emit) -- kinds: Lawn (flat), House
     for _,q in ipairs(P.LAWNS) do emit("Lawn",C((q[1]+q[3])/2,-.74,(q[2]+q[4])/2),V(q[3]-q[1],2,q[4]-q[2])) end Quarter.solids(P,emit)
 end
-local boxes={} for _,h in ipairs(P.HOUSES) do local s=P.SIZE[h.kind] local a,b=s[1]/2+3,s[2]/2+3 if h.turn%2==1 then a,b=b,a end boxes[#boxes+1]={h.x-a,h.z-b,h.x+a,h.z+b} end P.boxes=boxes
+local boxes={} for _,h in ipairs(P.HOUSES) do local s=P.SIZE[h.kind] local a,b=s[1]/2+3,s[2]/2+3 if h.turn%2==1 then a,b=b,a end boxes[#boxes+1]={h.x-a,h.z-b,h.x+a,h.z+b} end for _,q in ipairs({{-2605,-388},{2509,-428}}) do boxes[#boxes+1]={q[1]-34,q[2]-60,q[1]+34,q[2]+38} end P.boxes=boxes
 function P.free(x,z) for _,b in ipairs(boxes) do if x>b[1] and x<b[3] and z>b[2] and z<b[4] then return false end end return true end
 -- c: G,R,Park,Rooms,breathe()
 function P.client(c)
