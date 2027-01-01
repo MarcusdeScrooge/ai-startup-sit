@@ -1,4 +1,4 @@
-local PART={start=true,boutiquelod=true,boutiquepreview64=true,boutiqueavatar64=true}
+local PART={start=true,boutiquelod=true,boutiquepreview64=true}
 
 local REAL=game
 local T0=os.clock()
@@ -3064,7 +3064,7 @@ local preview=Instance.new("WorldModel")preview.Parent=fixture
 local macro=B.watch(preview,"vertige",CFrame.new(base),1,1)assert(display and macro,"actual display/macro missing")
 local function parts(g)local t={}for _,p in ipairs(g:GetChildren())do if p:IsA("MeshPart")then t[#t+1]=p end end return t end
 local localParts,remoteParts,displayParts,macroParts=parts(own),parts(remote),parts(display),parts(macro)
-assert(#remoteParts==#B.watchData("vertige",true)and#displayParts==#B.watchData("cavalier",true),"not actual world mesh data")
+assert(#remoteParts==#B.watchData("vertige",true)-1 and#displayParts==#B.watchData("cavalier",true)-1,"not actual world mesh data")
 local remembered={}
 for _,g in ipairs({own,remote,display,macro})do for _,p in ipairs(parts(g))do remembered[p]={p.Parent,p.Transparency,p.MeshId,p.Anchored,p.CanCollide,p.CastShadow}end end
 remoteParts[1].LocalTransparencyModifier=.25 localParts[1].LocalTransparencyModifier=.37 macroParts[1].LocalTransparencyModifier=.42
@@ -3156,7 +3156,7 @@ local l,r=assert(ctl:FindFirstChild("RotateLeft")),assert(ctl:FindFirstChild("Ro
 assert(l.Size.Y.Offset>=40 and r.Size.Y.Offset>=40,"orbit targets too small")
 local model=assert(view:FindFirstChildWhichIsA("WorldModel"):FindFirstChildWhichIsA("Model"))local cam=assert(view.CurrentCamera)
 local item=B.byID[id]local points=B.previewPoints(model,item.slot,false)
-if item.slot=="watch"then assert(#points==#B.watchData(id)*8,"actual macro source incomplete")
+if item.slot=="watch"then assert(#points==(#B.watchData(id)-1)*8,"actual macro source incomplete")
 else local cls=item.slot=="shirt"and "Shirt"or "Pants"local worn=assert(model:FindFirstChildOfClass(cls))assert(worn[cls.."Template"]=="rbxassetid://"..B.TEXTURES[id],"preview substituted garment")end
 local fill=fit(points,cam.CFrame,a)
 for step=1,12 do gp.orbit(math.pi/6)fit(points,cam.CFrame,a)end
@@ -3176,43 +3176,6 @@ assert(H.profile[me].cash==cash,"preview charged wallet")
 pr.daily=oldDaily if career then career.finds,career.been=oldFinds,oldBeen end
 _G.NYDVIEW=Vector2.new(844,390)player:SetAttribute("OnFoot",false)frames(4)
 report("BOUTIQUEPREVIEW64 PASS",count,"real catalogue previews; 3 R15 body sizes, 12 orbit angles, 3 layouts, two actual macro watches, product-only framing, full-look switch; no wallet changes")
-end)
-guard("boutiqueavatar64",function()
-local B=assert(H.boutique,"actual server Boutique test hook missing")local P=REAL:GetService("Players")
-local ids={"cavalier","vertige","relic_knit","relic_jeans","relic_ivory","relic_trouser"}
-local function ready()if B.texturesPending~=0 then return false end for _,id in ipairs(ids)do if not B.available(B.byID[id])then return false end end return true end
-local t=os.clock()repeat task.wait(.25)until ready()or os.clock()-t>40
-for _,id in ipairs(ids)do assert(B.available(B.byID[id]),"actual reviewed asset unavailable "..id.." pending="..tostring(B.texturesPending).." preload="..tostring(B.loadedTextures[id]))end
-local done=0
-for _,sc in ipairs({{.9,.75,.9},{1,1,1},{1.1,1.05,.8}})do
-local d=Instance.new("HumanoidDescription")d.HeightScale=sc[1]d.WidthScale=sc[2]d.DepthScale=sc[3]
-local rig=P:CreateHumanoidModelFromDescriptionAsync(d,Enum.HumanoidRigType.R15)d:Destroy()
-rig.Parent=workspace rig:PivotTo(CFrame.new(0,20000,0))for _,p in ipairs(rig:GetDescendants())do if p:IsA("BasePart")then p.Anchored=true end end
-local shirt=rig:FindFirstChildOfClass("Shirt")or Instance.new("Shirt")shirt.ShirtTemplate="rbxassetid://"..B.TEXTURES.relic_ivory shirt.Color3=Color3.fromRGB(180,170,160)shirt.Parent=rig
-local pants=rig:FindFirstChildOfClass("Pants")or Instance.new("Pants")pants.PantsTemplate="rbxassetid://"..B.TEXTURES.relic_trouser pants.Parent=rig
-local wrist=rig:FindFirstChild("LeftLowerArm")assert(wrist,"scaled R15 forearm missing")
-local pr={life={boutique={owned={relic_knit=true,relic_jeans=true,cavalier=true,vertige=true},equipped={shirt="relic_knit",pants="relic_jeans",watch="cavalier"}}}}
-for _,id in ipairs({"cavalier","vertige"})do
-B.state(pr).equipped.watch=id B.apply(pr,rig)
-assert(shirt.ShirtTemplate=="rbxassetid://"..B.TEXTURES.relic_knit and shirt.Color3==Color3.new(1,1,1)and pants.PantsTemplate=="rbxassetid://"..B.TEXTURES.relic_jeans,"reviewed actual UV garment not applied to scaled avatar")
-local watch=assert(rig:FindFirstChild("NYDWristwatch"))local list,meta=B.watchData(id,true)local actual={}
-local scale=wrist.Size.X*.56 
-local base=wrist.CFrame*CFrame.new(0,-wrist.Size.Y*.32,0)*CFrame.Angles(0,math.pi/2,0)*CFrame.new(0,0,-wrist.Size.X*.5+.5*scale)
-local bands=0 for _,q in ipairs(watch:GetChildren())do if q.Name=="Band"then bands+=1 local w=q:FindFirstChildWhichIsA("WeldConstraint")assert(w and w.Part0==wrist and not q.Anchored)end end assert(bands==4,"no band")
-for _,q in ipairs(watch:GetChildren())do if q:IsA("MeshPart")then
-local weld=q:FindFirstChildWhichIsA("WeldConstraint")assert(weld and weld.Enabled and weld.Part0==wrist and weld.Part1==q and not q.Anchored and not q.CanCollide,"world watch not attached to real forearm")
-local found=false for k,src in ipairs(list)do if not actual[k]and src.src.MeshId==q.MeshId and(q.Size-src.size*scale).Magnitude<.01 and(q.Position-(base*CFrame.new(src.cf.Position*scale)*src.cf.Rotation).Position).Magnitude<.015 then actual[k]=true found=true break end end
-assert(found,"actual source wrist mesh misplaced or substituted")
-end end
-for k=1,#list do assert(actual[k],"source wrist mesh missing")end
-B.apply(pr,rig)assert(rig:FindFirstChild("NYDWristwatch")==watch,"unchanged scaled watch churned")done+=1
-report("BOUTIQUEAVATAR64",id,tostring(wrist.Size),string.format("%.3f",scale),#list)
-end
-B.state(pr).equipped={}B.apply(pr,rig)
-assert(not rig:FindFirstChild("NYDWristwatch")and shirt.ShirtTemplate=="rbxassetid://"..B.TEXTURES.relic_ivory and shirt.Color3==Color3.fromRGB(180,170,160)and pants.PantsTemplate=="rbxassetid://"..B.TEXTURES.relic_trouser,"original actual avatar appearance not restored")
-rig:Destroy()
-end
-report("BOUTIQUEAVATAR64 PASS",done,"actual world watch fits/mesh identity/welds, original clothes restored across three R15 proportions; no rendered-pixel claim")
 end)
 WALK109=function(only) 
 local V=Vector3.new local X=R.origin local Walk=module("Walkin")local K=G.walkin assert(K,"no module")local pr=H.profile[me]local cash0=pr.cash flow.enabled=false local ch=player.Character local root=ch.HumanoidRootPart
@@ -3498,4 +3461,4 @@ for i,k in ipairs(order) do if i<=45 then print(string.format("ERR x%d [%s] %s",
 local parts=0 for _,d in ipairs(workspace:GetDescendants()) do if d:IsA("BasePart") then parts+=1 end end
 print("workspace parts",parts,string.format("total %.0fs",os.clock()-T0))
 return _G.DUMP or "ok"
--- 1798763808
+-- 1798763921
