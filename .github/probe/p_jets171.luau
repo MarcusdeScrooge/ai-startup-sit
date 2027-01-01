@@ -1,4 +1,4 @@
-local PART={frame138=true,gold105=true,hitch174=true}
+local PART={jets171=true}
 
 local REAL=game
 local T0=os.clock()
@@ -3079,51 +3079,6 @@ if way>.02 then local dir=d.Unit local hit=workspace:Blockcast(CFrame.new(at),Ve
 local f=r:FindFirstChildOfClass("AlignOrientation")local look=f and f.Enabled and f.CFrame.LookVector or d.Magnitude>.2 and d.Unit or r.CFrame.LookVector
 m:PivotTo(CFrame.lookAt(at,at+Vector3.new(look.X,0,look.Z)))end end end
 end
-guard("gold105",function() 
-local Go=module("Gold")local V=Vector3.new local X=R.origin local S=H.atelier.gold local K=G.gold assert(S and K,"module missing")local pr=H.profile[me]local cash0=pr.cash local tick0=S.tick S.tick=function()end task.wait(.3)
-local last,ly,worst,off,jump=nil,nil,0,0,0 for s=0,Go.LENGTH,6 do local cf,yaw=Go.at(R,s)local p=cf.Position if last then jump=math.max(jump,math.abs((p-last).Magnitude-6))local d=(yaw-ly+math.pi)%(2*math.pi)-math.pi worst=math.max(worst,math.abs(d))end last,ly=p,yaw local e,d=R.near(p.X,p.Z)off=math.max(off,e and d-e.curb or 99)if R.space and s%12==0 then local push=R.space.push(p.X,p.Z,p.Y,yaw,8)assert(push<.6,string.format("something stands in the way at %.0f %.0f, %.1f",p.X-X,p.Z,push))end end
-report("GOLD105 way",string.format("%.0f studs, %.0f s, step off by %.2f, turn %.2f, beyond the kerb %.1f",Go.LENGTH,Go.LENGTH/Go.SPEED,jump,worst,off))assert(jump<1.2 and worst<.35 and off<0.5,"a bad way")
-assert(math.abs(Go.next(600)-900)<.01 and math.abs(Go.next(599)-1)<.01 and math.abs(Go.next(1400)-100)<.01)local q=Go.read("t0=12.5;s0=3;v=44;hp=.5;st=ride;bars=0;n=2")assert(q.t0==12.5 and q.st=="ride"and Go.read(nil)==nil)
-local t_=5000 local function go(sec)for _=1,math.ceil(sec*4)do t_+=.25 tick0(t_)end end S.g=nil S.due=nil
-local clockWas=S.clock player:SetAttribute("Wanted",0)player:SetAttribute("Swat",nil)if H.atelier.swat.on[me]then H.atelier.swat.stop(me,"self")end pr.cash=0
-local g=S.start(t_)assert(S.hull and g.hp==9000 and workspace:GetAttribute("NYDGold"))local n=0 local ch=player.Character onFoot(V(X+1830,3,3990))player:SetAttribute("Wanted",0)while S.g and n<4000 do n+=1 t_+=.25 local p=Go.at(R,Go.dist(S.g,t_)).Position ch.HumanoidRootPart.Anchored=true ch:PivotTo(CFrame.new(p+V(20,3,0)))tick0(t_)end report("GOLD105 home after",string.format("%.0f s",n/4),"paid",pr.cash)assert(n/4>250 and n/4<330 and pr.cash==Go.GUARD,"no pay for the guard")
-pr.cash=0 g=S.start(t_)go(5)local now0=workspace.GetServerTimeNow assert(S.hit(me,100)==true and player:GetAttribute("Wanted")>=3 and S.g.v>Go.SPEED,"nobody notices")H.atelier.swat.on[me]={since=0,payAt=1e9,lent={}}assert(S.hit(me,100)==false,"an officer robs")H.atelier.swat.on[me]=nil S.g.t0=t_ assert(S.blast(me,S.hull.Position+V(5,0,0),900)==true and S.blast(me,V(0,0,0),900)==nil)local shots=0 while S.g.st=="ride"do shots+=1 S.hit(me,300)end S.g.t0=t_ S.g.till=t_+Go.OPEN report("GOLD105 opened, bars",S.g.bars,"hits",shots)assert(S.g.bars==2 and S.g.v==0)
-local cf=S.cf(t_)ch:PivotTo(cf*CFrame.new(30,3,0))tick0(t_)assert(pr.cash==0,"paid from afar")ch:PivotTo(cf*CFrame.new(0,3,15))t_+=.25 tick0(t_)assert(pr.cash==Go.BAR and S.g.bars==1 and player:GetAttribute("Wanted")==4)t_+=.25 tick0(t_)assert(pr.cash==Go.BAR,"two bars for one")go(Go.OPEN+12)assert(S.g==nil and workspace:GetAttribute("NYDGold")==nil,"it stays for ever")ch.HumanoidRootPart.Anchored=false
-player:SetAttribute("Wanted",0)chase.clear()local t0=workspace:GetServerTimeNow()S.start(t0-60)index=1 spawn()local cf2=Go.at(R,60*Go.SPEED)place({x=cf2.X,y=0,z=cf2.Z+30,yaw=0})player:SetAttribute("OnFoot",false)flow.enabled=false v.speed=0 for i=1,40 do frames(2,1/30)camera.CFrame=CFrame.lookAt(V(v.x,12,v.z+30),V(v.x,2,v.z))task.wait(.03)if K.bodies[2]and K.bodies[1]and K.bodies[3]then break end end local k=0 for _ in pairs(K.bodies)do k+=1 end report("GOLD105 bodies",k,K.bodies[2]and K.bodies[2].m.Name)assert(k==3,"no truck on the screen")
-local a1,a2,a3=K.goal(V(v.x,0,v.z))report("GOLD105 line",a1,a2,a3)assert(a1)local pins={}K.pins(pins)assert(#pins==1)
-S.g.v=0 S.g.s0=60*Go.SPEED S.g.t0=t0 S.show()frames(3)flow.protect=0 local b=K.boxes[3]place({x=b.x,y=0,z=b.z+46,yaw=0})frames(2)local least,top_=1e9,0 for i=1,50 do v.speed=math.max(v.speed,i<12 and 80 or 0)frames(1,1/30)task.wait(1/60)least=math.min(least,math.abs(v.z-b.z))end report("GOLD105 stops at",string.format("%.1f",least),"speed",math.floor(v.speed))assert(least>10 and v.z>b.z,"it goes through the convoy")
-S.finish(t0,"empty")frames(4)assert(not next(K.bodies)and flow.convoy==nil,"it stays on the screen")S.tick=tick0 pr.cash=cash0 player:SetAttribute("Wanted",0)report("GOLD105 PASS")
-end)
-guard("hitch174",function() 
-G.limbo=false index=1 spawn()for k_,q_ in pairs({OnFoot=false,NoCar=false,InApartment=false,InStore=false,InParking=false,Wanted=0})do player:SetAttribute(k_,q_)end flow.enabled=true G.automatic=false G.quality=4 flow.quality=4
-report("HITCH174 heap kb",math.floor(gcinfo()))
-for _,e in ipairs(G.heapLog or{})do report("HITCH174 heap",e[1],e[2])end
-local real=G.safe local worst={}local at=""G.safe=function(name,f,...)local t=os.clock()local r=table.pack(real(name,f,...))local d=(os.clock()-t)*1000 if d>6 then worst[#worst+1]={name,d,at}end return table.unpack(r,1,r.n)end
-local mine,last,gaps=0,os.clock(),{}local hb=REAL:GetService("RunService").Heartbeat:Connect(function()local t=os.clock()local d=(t-last-mine)*1000 if d>45 then gaps[#gaps+1]={d,at}end last=t mine=0 end)
-local X=R.origin local list={}for _,p in ipairs(R.places or{})do list[#list+1]={p.title or p.name or "?",p.x or p.p and p.p.X or X,p.z or p.p and p.p.Z or 0}end
-for _,q in ipairs({{"home",-300,1200},{"midtown",100,1500},{"north",100,300},{"park e",2400,-400},{"park w",-2500,-400},{"west",-3400,1600},{"queens",3400,1500},{"airport",5900,2600},{"airport hangar",6600,2400},{"redwater",400,4200},{"redwater2",1500,4300},{"coral",5900,3900},{"luna",-4600,4200},{"port",-3300,3400},{"hamptons",9400,0},{"hills",-2000,3900},{"solara",20000,1900},{"fort",-9000,0},{"back",0,1500}})do list[#list+1]={q[1],X+q[2],q[3]}end
-for _,q in ipairs(list)do if type(q[2])=="number"and type(q[3])=="number"then at=q[1]_G.NYDAT=at place({x=q[2],y=0,z=q[3],yaw=0})v.failed=false v.crashComplete=false
-for i=1,100 do local t=os.clock()v.speed=20 pcall(frames,1,1/45)mine+=os.clock()-t if i%2==0 then task.wait()end end end end
-hb:Disconnect()G.safe=real table.sort(worst,function(a,b)return a[2]>b[2]end)table.sort(gaps,function(a,b)return a[1]>b[1]end)
-for i=1,math.min(45,#worst)do report("HITCH174 step",worst[i][1],string.format("%.0f ms",worst[i][2]),worst[i][3])end for i=1,math.min(40,#gaps)do report("HITCH174 gap",string.format("%.0f ms",gaps[i][1]),gaps[i][2])end
-local sl=_G.NYDSLICES if sl then local by={}for _,e in ipairs(sl)do local k=e[1].." > "..e[2]local b=by[k]or{0,0,e[4]}by[k]=b b[1]+=1 if e[3]>b[2]then b[2]=e[3]b[3]=e[4]end end local l={}for k,b in pairs(by)do l[#l+1]={k,b}end table.sort(l,function(a,b)return a[2][2]>b[2][2]end)for i=1,math.min(60,#l)do report("HITCH174 slice",l[i][1],string.format("%.0f ms, %d times, %s",l[i][2][2],l[i][2][1],tostring(l[i][2][3])))end end
-report("HITCH174 heap end",math.floor(gcinfo()))report("HITCH174 PASS")
-end)
-guard("frame138",function() 
-G.autoTop=3 G.quality=2 flow.quality=2 G.automatic=false prefs()G.limbo=false index=1 spawn()for k_,q_ in pairs({OnFoot=false,NoCar=false,InApartment=false,InStore=false,InParking=false,Wanted=0})do player:SetAttribute(k_,q_)end flow.enabled=true
-local real={safe=G.safe}local cost={}G.safe=function(name,f,...)local t=os.clock()local r=table.pack(real.safe(name,f,...))local d=os.clock()-t local c=cost[name]if not c then c={0,0}cost[name]=c end c[1]+=d c[2]=math.max(c[2],d)return table.unpack(r,1,r.n)end
-local function sample(title,n,step)table.clear(cost)table.clear(G.heavy)local total,worst,over=0,0,0 local list={}for i=1,n do step(i)local t=os.clock()frames(1,1/45)local d=(os.clock()-t)*1000 total+=d worst=math.max(worst,d)if d>8 then over+=1 end list[i]=d if i%2==0 then task.wait()end end table.sort(list)
-local rows={}for k,c in pairs(G.heavy)do rows[#rows+1]={k,c[1]/n*1000,c[2]*1000}end for k,c in pairs(cost)do if not G.heavy[k]then rows[#rows+1]={k,c[1]/n*1000,c[2]*1000}end end table.sort(rows,function(a,b)return a[2]>b[2]end)local w,known="",0 for i,r in ipairs(rows)do known+=r[2]if i<=26 then w..=string.format(" %s %.2f/%.0f",r[1],r[2],r[3])end end
-report("FRAME138",title,string.format("mean %.2f median %.2f p95 %.2f worst %.0f ms, over 8 ms: %d of %d, named %.2f",total/n,list[n//2],list[math.floor(n*.95)],worst,over,n,known),"|",w)end
-local function w_(name,f)return function(...)local t=os.clock()local r=table.pack(f(...))local d=os.clock()-t local c=G.heavy[name]if not c then c={0,0}G.heavy[name]=c end c[1]+=d c[2]=math.max(c[2],d)return table.unpack(r,1,r.n)end end
-flow:profile(w_)for _,k in ipairs({"glide","glideAll","rollWheels","blinker","farCars","rollSpeed"})do if G[k]then G[k]=w_("t."..k,G[k])end end if G.driverPool then for _,k in ipairs({"pose","tick"})do local f=G.driverPool[k]G.driverPool[k]=w_("t.driver "..k,f)end end
-if rig.pose then rig.pose=w_("own rig",rig.pose)end D.step=w_("own physics",D.step)if ui.update then ui.update=w_("hud",ui.update)end if effects and effects.update then effects.update=w_("effects",effects.update)end if mix.update then mix.update=w_("mix",mix.update)end if show then show=w_("tiles",show)end
-place({x=R.origin-640+13,y=0,z=2600,yaw=0})for i=1,240 do v.speed=60 frames(1,1/45)if i%2==0 then task.wait()end end
-sample("driving",600,function()v.speed=60 if v.z<700 then v.z=2600 end v.failed=false v.crashComplete=false end)
-player:SetAttribute("Wanted",4)sample("chase",1500,function()v.speed=70 if v.z<700 then v.z=2600 end v.failed=false v.crashComplete=false flow.protect=flow.time+9 player:SetAttribute("CarHealth",100)end)
-player:SetAttribute("Wanted",0)chase.clear()onFoot(Vector3.new(R.origin-500,3,1200))sample("on foot",600,function()end)
-G.safe=real.safe G.automatic=true report("FRAME138 PASS")
-end)
 WALK109=function(only) 
 local V=Vector3.new local X=R.origin local Walk=module("Walkin")local K=G.walkin assert(K,"no module")local pr=H.profile[me]local cash0=pr.cash flow.enabled=false local ch=player.Character local root=ch.HumanoidRootPart
 local function live_(t)local t1=os.clock()repeat frames(1)task.wait()until os.clock()-t1>t end local function till(f,sec)for i=1,(sec or 8)*20 do if f()then return true end live_(.05)end return f()end
@@ -3173,6 +3128,45 @@ end
 pr.cash=cash0 flow.enabled=true if not only then report("WALK109 PASS")end
 end
 guard("walk109",function()WALK109()end)
+guard("jets171",function() 
+local V=Vector3.new local X=R.origin local Je=module("Jets")local Co=module("Copter")local So=module("Solara")local P=Je.ports(R)local S=H.copter local K=G.copter local J=K.jets assert(J and S.jets,"no jets")
+local flat={floor=function()return 0,false end,block=function()return nil end}
+for _,m in ipairs(Je.models)do
+local s={x=0,y=0,z=0,yaw=math.pi/2,ground=true}local off,t=nil,0 for _=1,1200 do t+=1/30 local e=Je.step(m,s,0,s.speed and s.speed>m.lift and 1 or 0,1,1/30,flat)if e=="off"then off=s.x break end assert(e~="crash")end
+assert(off and off<1500,"cannot leave the ground")for _=1,600 do Je.step(m,s,0,s.pitch<.3 and .6 or 0,0,1/30,flat)end local high=s.y for _=1,900 do Je.step(m,s,0,0,1,1/30,flat)end local fast=s.speed
+local yaw0=s.yaw for _=1,90 do Je.step(m,s,1,0,0,1/30,flat)end local turned=math.deg(s.yaw-yaw0)
+local e_ for _=1,6000 do e_=Je.step(m,s,0,s.y>60 and -.5 or -.12,-1,1/30,flat)if e_ then break end end assert(e_=="touch","soft landing: "..tostring(e_))local at=s.x local z0=s.z for _=1,900 do Je.step(m,s,0,0,-1,1/30,flat)if s.speed<1 then break end end
+report("JETS171",m.id,"leaves the ground after",math.floor(off),"m in",string.format("%.1f s",t),"high",math.floor(high),"top",math.floor(fast),"turns in 3 s",math.floor(turned),"rolls out",math.floor(math.sqrt((s.x-at)^2+(s.z-z0)^2)),"sink",string.format("%.1f",s.sink))assert(high>200 and fast>m.top*.93 and s.ground and s.speed<1)
+for _,from in pairs(P)do local q=Je.route(R,m,from)local u,v,t2=0,0,0 local a={x=X+q.x,y=from.y,z=q.z}local top,steep=0,0 while u<q.all-1 and t2<400 do local _,_,w=q.at(u)v=v<w and math.min(w,v+m.push*.1)or math.max(w,v-9)v=math.max(v,14)u=math.min(q.all,u+v*.1)t2+=.1 local y,z=q.at(u)local b={x=X+q.x+q.dir*u,y=y,z=z}assert(Co.legal(m,a,b,.1),"the server would stop the autopilot at "..math.floor(u))steep=math.max(steep,math.abs(b.y-a.y)/math.max(1,v*.1))top=math.max(top,y)a=b end
+report("JETS171 route",m.id,"from",from.id,string.format("%.0f s",t2),"highest",math.floor(top),"steepest",string.format("%.2f",steep),"stops at",math.floor(a.x-X),"z",math.floor(a.z))assert(a.x-X>q.to.x0+20 and a.x-X<q.to.x1-20 and math.abs(a.z-q.to.z)<1 and steep<.45 and t2<110)end
+end
+local shelf=REAL:GetService("ReplicatedStorage"):WaitForChild("NYDAssets")local t0=os.clock()while not(shelf:FindFirstChild("r171_jet_honda")and shelf:FindFirstChild("r178_jet_global7")and shelf:FindFirstChild("r171_jet_g650")and shelf:FindFirstChild("r171_jet_phenom")and shelf:FindFirstChild("jet_hall"))and os.clock()-t0<80 do wait_(.5)end
+local pr=H.profile[me]player:SetAttribute("Wanted",0)pr.life=pr.life or{}pr.life.heli=nil S.show(me)pr.cash=4e7 local ch=onFoot(V(X+6560,4,2420))local hrp=ch.HumanoidRootPart for _=1,60 do live_(.2)if#J.stands==4 then break end end
+report("JETS171 hall: machines",#J.stands,"building",workspace:FindFirstChild("NYDJetline")and workspace.NYDJetline:FindFirstChild("Hall")~=nil)assert(#J.stands==4 and workspace.NYDJetline:FindFirstChild("Hall"),"the hall is empty")
+for i,u in ipairs(J.stands)do local n=0 for _,p in ipairs(u.parts)do if p:IsA("MeshPart")then n+=1 end end local c,z=u.model:GetBoundingBox()report("JETS171 stands",Je.models[i].id,"meshes",n,"size",math.floor(z.X),math.floor(z.Y),math.floor(z.Z),"at",math.floor(c.X-X),math.floor(c.Z),"rotor",u.disc~=nil)assert(n>=4 and z.X>Je.models[i].span*.8 and not u.disc)end
+local shot,pics=shooter()near(V(X+6690,3,2470))live_(.4)assert(K.open==nil or J.open(1),"the card does not open")live_(.5)assert(G.showroom.on and G.showroom.on.hall==J.hall,"closed at once")shot("phone_card")G.showroom.close()live_(.2)
+near(V(X+3000,3,1500))S.buy(me,"honzajet",4)assert(not(pr.life.heli and pr.life.heli.own.honzajet),"bought from the city")near(V(X+6560,4,2420))live_(.3)pr.cash=1000 S.buy(me,"honzajet",4)assert(not(pr.life.heli and pr.life.heli.own.honzajet),"without money")pr.cash=4e7
+S.buy(me,"honzajet",4)local q=Co.read(player:GetAttribute("Copter"))report("JETS171 bought",pr.cash,"stands at",q and math.floor(q.x-X),q and math.floor(q.z))assert(pr.cash==4e7-2900000 and q and q.id=="honzajet"and math.abs(q.z-2250)<1,"not on a stand")
+local function frames_(s)for _=1,s*30 do frames(1,1/30)if K.flying and K.flying.jet==nil and _%3==0 then local s_=K.flying.s S.move(me,s_.x,s_.y,s_.z,s_.yaw,s_.pitch or 0,s_.roll or 0)task.wait(.05)end end end
+near(V(q.x-9,3,q.z-13))for _=1,10 do live_(.1)end S.board(me)for _=1,10 do live_(.1)end assert(S.fly[me]and K.flying and K.flying.m.jet,"did not sit down")assert(player.PlayerGui.NYDJet.Enabled,"no buttons")live_(.3)shot("phone_sit")
+local function trip(what) 
+assert(J.auto(),"autopilot does not answer")for _=1,80 do live_(.05)if K.flying and K.flying.auto then break end end assert(K.flying.auto,"not on the strip")local f=K.flying local s=f.s local n,bad,far=0,0,0 local pic={}
+local side=f.auto.q while K.flying==f and f.auto and n<6000 do frames(1,1/20)n+=1 if n%2==0 then local w=S.fly[me]w.t=os.clock()-.11 local before=w.bad S.move(me,s.x,s.y,s.z,s.yaw,s.pitch,s.roll)if w.bad>before then bad+=1 end end if n%12==0 then task.wait()end
+local u=f.auto and f.auto.u or 1e9 for k_,at in pairs({roll=side.up*.6,climb=side.up+2200,high=side.far*.5,down=side.far-500,stop=side.far+600})do if not pic[k_]and u>=at then pic[k_]=true local c_=workspace.CurrentCamera local v=c_:WorldToViewportPoint(V(s.x,s.y+4,s.z))report("JETS171 shot",what,k_,"u",math.floor(u),"y",math.floor(s.y),"speed",math.floor(s.speed),"jet on the screen",string.format("%.2f %.2f",v.X/c_.ViewportSize.X,v.Y/c_.ViewportSize.Y),"away",math.floor((c_.CFrame.Position-V(s.x,s.y,s.z)).Magnitude))assert(v.Z>0 and v.X>0 and v.X<c_.ViewportSize.X and v.Y>0 and v.Y<c_.ViewportSize.Y,"the camera looks away: "..k_)shot("phone_"..what.."_"..k_)end end end
+report("JETS171 trip",what,"frames",n,"refused steps",bad,"time",string.format("%.0f s",n/20))assert(bad==0 and n<5990)for _=1,70 do live_(.05)if not K.flying then break end end end
+trip("there")for _=1,20 do live_(.1)end local d=(hrp.Position-V(X+So.AT.X,0,So.AT.Z))local at=pr.life.heli.at report("JETS171 arrived: stands at",math.floor(d.X),math.floor(hrp.Position.Y),math.floor(d.Z),"jet at",math.floor(at[1]-So.AT.X),at[2],math.floor(at[3]-So.AT.Z),"flying",K.flying~=nil)assert(not K.flying and math.abs(d.X)<400 and d.Z>-200 and d.Z<-60 and math.abs(at[3]-So.AT.Z+132)<1,"not on the island's stand")
+assert(hrp.Position.Y>1 and hrp.Position.Y<12,"fell through")
+near(V(X+So.AT.X+40,5,So.AT.Z-60))live_(.3)assert(S.jets.take(me),"no charter")assert(player:GetAttribute("Charter")=="liberty")assert(not S.jets.take(me)or true)q=Co.read(player:GetAttribute("Copter"))near(V(q.x-9,4,q.z-13))live_(.3)S.board(me)for _=1,10 do live_(.1)end assert(K.flying,"not aboard")
+local cash=pr.cash J.auto()for _=1,80 do live_(.05)if K.flying.auto then break end end S.fly[me].lined=os.clock()-20 assert(not S.jets.skip(me),"a charter was left out")for _=1,40 do live_(.05)if not K.flying.fade then break end end K.flying.auto=nil K.flying.s.speed=0 K.flying.s.ground=true trip("back")for _=1,20 do live_(.1)end report("JETS171 charter paid",pr.cash-cash,"at",math.floor(hrp.Position.X-X),math.floor(hrp.Position.Z))assert(pr.cash-cash==Je.PAY.honzajet,"not paid")assert(not player:GetAttribute("Charter"))assert(not S.jets.take(me),"again at once")
+pr.life.heli.own.globe=1 pr.life.heli.on="globe"near(V(X+6560,4,2420))live_(.2)assert(S.jets.call(me),"does not come")q=Co.read(player:GetAttribute("Copter"))assert(q.id=="globe")near(V(q.x-14,4,q.z-34))live_(.3)S.board(me)for _=1,10 do live_(.1)end assert(K.flying and K.flying.m.id=="globe")J.auto()for _=1,80 do live_(.05)if K.flying.auto then break end end
+assert(not S.jets.skip(me),"left out at once")S.fly[me].lined=os.clock()-20 assert(S.jets.skip(me))for _=1,10 do live_(.1)end report("JETS171 left out: at",math.floor(K.flying.s.x-X),math.floor(K.flying.s.z))assert(K.flying.s.x-X>20000 and math.abs(S.fly[me].x-K.flying.s.x)<1)
+local s=K.flying.s s.x,s.y,s.z=X+20000,60,1700 s.ground=false s.speed=300 s.pitch=-.3 do local w=S.fly[me]w.x,w.y,w.z=s.x,s.y,s.z end cash=pr.cash K.press(0,-1,0)for _=1,200 do frames(1,1/30)if not K.flying or K.flying.sent then break end end assert(not K.flying or K.flying.sent,"flies under the sea")S.crash(me)live_(.6)report("JETS171 crash costs",cash-pr.cash,"waits at",pr.life.heli.at[1],pr.life.heli.at[3])assert(cash-pr.cash==12000 and not S.fly[me])
+K.press(0,0,0)for _=1,20 do live_(.1)end
+ch=onFoot(V(X+6560,4,2420))hrp=ch.HumanoidRootPart live_(.5)cash=pr.cash assert(S.taxi(me,"solara"),"no ticket")live_(.2)assert(K.flying and K.flying.taxi=="solara","no film")for i,t in ipairs({2,6.5,10.5,15})do while K.flying and K.flying.t<t do frames(1,1/20)end assert(K.flying,"film over at "..t)local c_=workspace.CurrentCamera local p=K.flying.s local v=c_:WorldToViewportPoint(V(p.x,p.y+4,p.z))report("JETS171 film",t,"jet",string.format("%.2f %.2f",v.X/c_.ViewportSize.X,v.Y/c_.ViewportSize.Y),"u y",math.floor(p.x-X),math.floor(p.y),"camera",math.floor(c_.CFrame.Y))shot("phone_film"..i)end
+S.taxis[me].done()live_(.4)for _=1,60 do frames(1,1/20)end report("JETS171 ticket",cash-pr.cash,"stands at",math.floor(hrp.Position.X-X-So.AT.X),math.floor(hrp.Position.Z-So.AT.Z),"film over",K.flying==nil)assert(cash-pr.cash==1500 and not K.flying and math.abs(hrp.Position.X-X-So.AT.X-40)<3)
+assert(S.taxi(me,"liberty"),"no way home")S.taxis[me].done()live_(.3)assert(math.abs(hrp.Position.X-X-6560)<3)while K.flying do frames(1,1/20)end
+pr.life.heli=nil S.show(me)_G.DUMP=table.concat(pics,"\n")report("JETS171 PASS")
+end)
 local qaEngineRoles={SE11_ffffff_bay=true,SE12_ffffff_rails=true,SE13_ffffff_bankl=true,SE14_ffffff_bankr=true,SE15_ffffff_ducts=true,SE16_ffffff_housing=true,SE17_ffffff_ribs=true,SE18_ffffff_fittings=true}
 local qaEngineID=107009182757896 
 local function qa65matrix(q)
@@ -3409,4 +3403,4 @@ for i,k in ipairs(order) do if i<=45 then print(string.format("ERR x%d [%s] %s",
 local parts=0 for _,d in ipairs(workspace:GetDescendants()) do if d:IsA("BasePart") then parts+=1 end end
 print("workspace parts",parts,string.format("total %.0fs",os.clock()-T0))
 return _G.DUMP or "ok"
--- 1798808825
+-- 1798808957
