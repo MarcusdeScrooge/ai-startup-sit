@@ -222,8 +222,11 @@ R.dealers={
 }
 R.bases={[4]="swat",[5]="plates"} -- R104: UNIT 9 (module Swat)
 R.plots={} -- R92: lawns with a house of its own, filled below
+R.fuel={[83]=true,[57]=true} -- R169: petrol stations (module Fuel)
+R.mouths={{-529,1054,-437,1087},{-627,983,-590,1041},{-2060,1923,-2025,2015}} -- where one drives in over the pavement: no lamp there
+function R.mouth(p) local x,z=p.X-R.origin,p.Z for _,q in ipairs(R.mouths) do if x>q[1] and x<q[3] and z>q[2] and z<q[4] then return true end end return false end
 function R.greenUse(i)
-    local g=R.greens[i]
+    local g=R.greens[i] if R.fuel[i] then return "fuel" end
     for _,d in ipairs(R.dealers) do if d.lot==i then return "dealer" end end
     if R.plots[i] then return "home" end if R.bases[i] then return "base" end
     local w,d=g[3]-g[1],g[4]-g[2]

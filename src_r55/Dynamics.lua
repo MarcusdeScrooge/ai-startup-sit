@@ -500,7 +500,7 @@ function D.step(R,s,v,gas,steering,lock,h)
         if v.gear~=g then v.shift=s.shift or .145 end
     elseif v.speed<=0 then v.gear=1 end
     local torque=(1-.57*clamp(speed/s.top,0,1))*(1-.52*(v.engine or 0)-.26*v.temp)*(1-.095*v.limp)
-    local push=s.accel*torque*(v.shift>0 and .24 or 1)
+    local push=s.accel*(v.octane or 1)*torque*(v.shift>0 and .24 or 1)
     if gas<0 then push=31 end
     if b then push*=1-b.loss end
     v.abs=braking and speed>18 and math.abs(gas)>.91 and not lock

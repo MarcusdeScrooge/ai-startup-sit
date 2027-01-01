@@ -7,7 +7,7 @@ local lighting=game:GetService("Lighting")
 local root=game:GetService("ReplicatedStorage"):WaitForChild("Apex")
 local function module(name) return require(root:WaitForChild(name)) end
 local G=module("Geometry")
-module("Panels").install(G) -- R103: bonnets, boots and bumpers that come loose
+module("Doors").install(G) module("Panels").install(G) -- R103: bonnets, boots and bumpers that come loose
 module("Dents").install(G) -- R81: crushed bodies, lamps and panes
 local Shell=module("Shell")
 -- R102: where the automatic graphics begin. A tablet used to begin on MEDIUM and had to drive for two minutes to win its ULTRA back.
@@ -290,7 +290,7 @@ local function spawn()
             pr.MaxActivationDistance=16 pr.RequiresLineOfSight=false pr.Enabled=false
             pr.Triggered:Connect(function() if G.onEnterCar then G.onEnterCar() end end)
             pr.Parent=holder
-            G.enterPrompt=pr
+            G.enterPrompt=pr if G.doors then G.doors.prompt(holder) end
         end
     end
     for _,q in ipairs({-1,1}) do
@@ -1228,7 +1228,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-18) versionTag.TextSize=9 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R168" versionTag.Parent=hud
+versionTag.Text="NYD R169" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -2092,7 +2092,7 @@ local function render(delta)
     if G.start then G.safe("start",G.start.tick,math.min(delta,.1)) end if G.ten then G.safe("ten",G.ten.tick,math.min(delta,.1)) end if G.firstNight then G.safe("night",G.firstNight.tick,math.min(delta,.1)) end if G.caper then G.safe("caper",G.caper.tick,math.min(delta,.1)) end
     if G.market then G.safe("market",G.market.tick,math.min(delta,.1)) end
     if G.cannon then G.safe("cannon",G.cannon.tick,math.min(delta,.1)) end
-    G.around(walker,delta,false) if G.drifts then G.safe("drifts",G.drifts.step,V(walker.x,walker.y,walker.z),walker==v and not street.on and not garage and v or nil) end -- R167
+    G.around(walker,delta,false) if G.doors then G.safe("doors",G.doors.tick,math.min(delta,.1)) end if G.fuel then G.safe("fuel",G.fuel.tick,V(walker.x,walker.y,walker.z),math.min(delta,.1)) end if G.drifts then G.safe("drifts",G.drifts.step,V(walker.x,walker.y,walker.z),walker==v and not street.on and not garage and v or nil) end -- R167
     if G.burglar then G.safe("burglar",G.burglar.tick,math.min(delta,.1)) end
     if G.ride and not G.rideDone then G.safe("ride",G.ride.tick,math.min(delta,.1)) end G.rideDone=false
     G.safe("street",streetTick,math.min(delta,.06))
@@ -2475,6 +2475,15 @@ do local ok,res=pcall(function() return module("Walkin").client({G=G,R=R,player=
 do local ok,res=pcall(function() return module("Garage").client({G=G,R=R,player=player,street=street,Motors=Motors,palette=palette,Walk=module("Walkin"),freeze=G.freeze,chime=function() mix:chime() end,net=function() return G.estateNet end,garage=function() return G.estate and G.estate.garage() or {} end,
     look=function(id) return G.estate and (G.estate.look(id)) or 1 end,mods=function(id) return G.works and G.works.mine(id) or nil end,veil=function(on,t) if G.estate then G.estate.veil(on,t) end end,beach=function() return G.estate and G.estate.beachBays() end,
     bay=function(f,k) local E=module("Estate") return E.room(f)*E.bay(k) end}) end) if ok then G.garage=res else warn("[NYD] garage: "..tostring(res)) end end -- R116
+do local ok,res=pcall(function() -- R169: the doors of the own car and of the cars of others
+    local k=module("Doors").client({G=G,player=player,street=street,store=root,flow=flow,rig=function() return rig,v end,sound=function(on) if G.work and rig and rig.body then G.work(on and "open" or "shut",rig.body.PrimaryPart,.5) end end})
+    if G.enterPrompt and G.enterPrompt.Parent then k.prompt(G.enterPrompt.Parent) end end) if not ok then warn("[NYD] doors: "..tostring(res)) end end
+do local ok,res=pcall(function() -- R169: hands before the eyes, the petrol stations
+    local hands=module("Hands").client({G=G,player=player,Guns=Guns,Boutique=module("Boutique")})
+    return module("Fuel").client({G=G,R=R,player=player,street=street,store=root,Hands=hands,Rooms=module("Rooms"),camera=function() return camera end,freeze=G.freeze,chime=function() mix:chime() end,
+        say=function(a,b,s,k) if street.on then arms.say(a,b,s,k) else ui:message(b and a.."  •  "..b or a,s or 3,now) end end,
+        car=function() if player:GetAttribute("NoCar") or not rig or not rig.body or not rig.body.PrimaryPart or garage then return nil end return v,rig.body.PrimaryPart.CFrame,rig.skin and rig.skin.meta and rig.skin.meta.dims or {width=6.6,height=4.6,rear=7.4,front=-7.4},rig.body end}) end)
+    if not ok then warn("[NYD] fuel: "..tostring(res)) end end
 do local ok,res=pcall(function() return module("Burglar").client({Atlas=module("Atlas"),G=G,R=R,player=player,street=street,Park=module("LunaPark"),Rooms=module("Rooms"),Peds=module("Peds"),store=root,input=input,say=function(a,b,s,k) if street.on then arms.say(a,b,s,k) else ui:message(b and a.."  •  "..b or a,s or 3,now) end end,chime=function() mix:chime() end,go=function(q) if G.life then pcall(G.life.go,q,q~=nil) end end,
     carPos=function() if player:GetAttribute("NoCar") then return nil end return Vector3.new(v.x,v.y or 0,v.z),v.yaw end,fences=(function() local t={} for _,s in ipairs(module("Life").spots(R)) do if s.kind=="fence" then t[#t+1]=s.p end end return t end)()}) end) if ok then G.burglar=res else warn("[NYD] burglar: "..tostring(res)) end end -- R108
 do local ok,res=pcall(function() local kit={G=G,R=R,Park=module("LunaPark"),Rooms=module("Rooms"),breathe=function() task.wait() end} G.riverdale=module("Riverdale").client(kit) kit.player,kit.street,kit.store,kit.Motors,kit.palette,kit.estate=player,street,root,Motors,palette,G.riverdale

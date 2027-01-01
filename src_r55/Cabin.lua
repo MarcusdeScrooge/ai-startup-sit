@@ -280,7 +280,7 @@ function Cabin.readout(s,v,spec,night,lock)
     s.rpm=v.failed and 0 or clamp(v.rpm or 0,0,1.05)
     s.gear=(v.speed or 0)<-.6 and "R" or speed<1 and (spec.electric and "P" or "N") or spec.electric and "D" or tostring(v.gear or 1)
     s.power=clamp(abs(v.throttle or 0)*(.35+.65*min(1,speed/40)),0,1)
-    s.fuel=.78-.5*((v.distance or 0)/90000%1)
+    s.fuel=max(.1,1-.9*min(1,((v.distance or 0)-(v.fuelAt or -70000))/170000)) -- R169: see module Fuel
     s.temp=clamp(.46+(v.temp or 0)*.6,0,1)
     s.oil=clamp(.30+.45*s.rpm-(v.engine or 0)*.25,0,1)
     s.light=night==true s.brake=lock==true or speed<.5 or v.brake==true

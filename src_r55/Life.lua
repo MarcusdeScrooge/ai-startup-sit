@@ -109,6 +109,7 @@ function Life.spots(R)
     for _,site in ipairs(R.boutiques) do add("boutique_"..site.boutique,"style",site.name,site.boutique=="relic" and "Готика, кожа и серебро. Вход пешком" or site.boutique=="crowe" and "Костюмы, смокинги, шляпы. Как у боссов. Вход пешком" or "Часы: от стальных до золотых. Вход пешком",site.frame*V(0,0,-6)) end
     for _,d in ipairs(R.dealers) do local g=R.greens[d.lot] add("dealer_"..d.id,"dealer",d.name,d.desc,V(X+g[1]+34,0,(g[2]+g[4])/2),{dealer=d}) end
     for _,site in ipairs(R.stores) do add("store"..site.id,"store",site.name,(site.kind=="credit" or site.kind=="trust") and (site.kind=="trust" and "Крупный банк: четыре охранника" or "Небольшой банк: двое охранников") or site.label..". Касса, перекус",site.frame*V(0,0,-6),{shop=site.kind}) end
+    for i in pairs(R.fuel) do local g=R.greens[i] add("gas"..i,"store","GASLIGHT","Заправка: девяносто третий прибавляет тяги на пять минут. Заезжайте под навес",V(X+(g[1]+g[3])/2,0,(g[2]+g[4])/2),{shop="fuel"}) end
     local function wall(x,z,turn) return C(X+x,0,z)*A(0,turn*pi/2,0) end
     for i,w in ipairs({{-1983.2,1510,1,"VINNY’S GARAGE"},{1813.2,2250,-1,"ROCCO & SONS"},{-1351.2,2870,1,"DOUBLE L MOTORS"}}) do
         local f=wall(w[1],w[2],w[3])

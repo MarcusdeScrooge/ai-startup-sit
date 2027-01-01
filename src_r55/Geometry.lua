@@ -655,6 +655,13 @@ function G.sourceFinish(p,e)
     elseif cat=="P" then p.Reflectance=math.max(p.Reflectance,.24) end
 end
 local PANE={G=true,J=true,V=true}
+-- R169: big black outer panels (roofs, lower halves, aero): the files call them trim, on the real cars they are lacquered. Measured by area and height
+local GLOSS={gclass="SK13 SK14 OLK0 ORK0",wraith="SK04 QBFK0",coupe="SK10",vantor="SK08 SK07 QTKK0",kaveria="SK09 QTKK0",regent="SK11",maywald="SK19",hai="SK15",sonder="SK13 SK14",suprema="SK08",spectra="SK00 SK01 QHDK0",
+ aervelto="SK09 SK10",serafina="SK10 SK11",valor="SK13 SK12 QTKK0",torvane="SK04 SK05 OLK0 ORK0",bolide="SK03 SK04 SK05 OLK0 ORK0 QTKK0 QBFK0",agerra="SK00 SK01 SK02 QTKK0 OLK0 ORK0 QBFK0",falke="SK04 QTKK0",
+ roadster="SK04 SK05",nevara="SK00 QTKK0 QBRK0 QBFK0",rivolto="SK07 SK08 SK09 QTKK0",uno="SK04 SK05 SK06 QTKK0 OLK0 ORK0"}
+for id,list in pairs(GLOSS) do local set={} for w in string.gmatch(list,"%S+") do set[w]=true end GLOSS[id]=set end
+G.GLOSS=GLOSS
+function G.dark(c) return .2126*c.R+.7152*c.G+.0722*c.B<.14 end
 -- R70.1: these parts already carry both walls in the file (a front and a back sheet in the same place). Drawn from both sides
 -- they fight each other and the paint gets dark splinters, so they stay one-sided. Measured from the models: tools/cars/see/rule.py
 local SHEETS={
@@ -703,6 +710,7 @@ if d:IsA("SurfaceAppearance")and not(restored or e.sourceAtlas and(TEXSHEEN[e.ca
     if e.cat=="P" then
         p.Color=paint p.Material=Enum.Material.SmoothPlastic p.Reflectance=.2
         if G.carVariants then p.MaterialVariant="NYDCarPaint" p.Reflectance=.21 end
+        if G.dark(paint) then p.MaterialVariant="" p.Reflectance=.27 end -- R169: metal flakes under a black lacquer swallow the sky: black cars looked like cardboard
     else
         local c=CAT[e.cat] or CAT.X
         local col=c[1] or e.color
@@ -738,6 +746,7 @@ end
         if p:IsA("MeshPart") then p.DoubleSided=true end
     end
     textured(p,e)
+    if e.gloss then p.Material=Enum.Material.SmoothPlastic p.MaterialVariant="" p.Reflectance=.23 end -- R169
     -- Source fixed livery is the actual authored red/carbon/gold texture, not an ordinary paint chip.
 if e.sourceCabinMap or e.sourceOpticMap then
 p.Color=Color3.new(1,1,1)p.Material=Enum.Material.SmoothPlastic
@@ -2005,6 +2014,7 @@ or e.sourceLamp and e.sourceLamp.kind=="lens"or(cat=="J"or cat=="V")and not e.so
                     if type(own)=="string" then local set={} for w in string.gmatch(own,"%S+") do set[w]=true end SHEETS[name]=set own=set end
                     e.oneSided=own[p.Name] or own[string.match(p.Name,"^[^_]+")]
                 end
+                do local g=GLOSS[string.match(name,"^(%w-)_v3$") or ""] if g and cat=="K" and kind~="wheel" and g[string.match(p.Name,"^[^_]+")] then e.gloss=true end end
                 if kind=="wheel" then table.insert(kit.wheels[extra],e)
                 else
                     if kind=="panel" then e.panel=extra elseif kind=="door" then e.side=extra end
@@ -2663,7 +2673,7 @@ local rest=rigid and p.HasSkinnedMesh
         local h=meta.doors and meta.doors[side]
         if not h or not rig.body.PrimaryPart then return end
         local a=math.max(self.open[side],self.hang[side])
-        local ang=side=="L" and -a or a
+        local turn=G.doorTurn and G.doorTurn(kit.name,h,side,self.open[side],self.hang[side]) or CFrame.Angles(0,side=="L" and -a or a,0) -- R169: some go up
         local hinge=CFrame.new(h.x,0,h.z)
         local frame=rig.body.PrimaryPart.CFrame
         if self.torn["D"..side] then frame=frame*CFrame.new(0,-70,0) end -- R96: it lies on the road (its copy); the door itself waits under the car
@@ -2674,7 +2684,7 @@ local rest=rigid and p.HasSkinnedMesh
             if k.part.Parent==rig.body and not k.gone then
                 local rest=k.cf
                 if fit then local size rest,size=G.doorPart(fit,k.cf,k.size) if (k.part.Size-size).Magnitude>.004 then k.part.Size=size end end
-                k.part.CFrame=frame*hinge*CFrame.Angles(0,ang,0)*sag*hinge:Inverse()*rest
+                k.part.CFrame=frame*hinge*turn*sag*hinge:Inverse()*rest
             end
         end
     end
@@ -2682,7 +2692,7 @@ local rest=rigid and p.HasSkinnedMesh
     function skin:swingDoor(side)
         side=side or "L"
         if meta.doorStatic or not meta.doors or not meta.doors[side] or self.swinging then return end
-        self.swinging=true
+        self.swinging=true if G.work and rig.body then G.work("open",rig.body.PrimaryPart,.4) end
         task.spawn(function()
             local function go(from,to,t)
                 local t0=os.clock()
@@ -2695,7 +2705,7 @@ local rest=rigid and p.HasSkinnedMesh
                     task.wait()
                 end
             end
-            go(0,1.05,.32) task.wait(.75) go(1.05,0,.38)
+            go(self.open[side] or 0,1.05,(self.open[side] or 0)>.5 and .05 or .32) task.wait(.75) go(1.05,0,.38) if G.work and self.alive and rig.body then G.work("shut",rig.body.PrimaryPart,.45) end
             self.swinging=false
         end)
     end
@@ -2896,14 +2906,14 @@ function G.trafficDoor(obj,side,angle)
     local frame=obj:GetPivot()
     if rec.lost and rec.lost[side] then frame=frame*CFrame.new(0,-70,0) end
     local a=side=="L" and -angle or angle
-    rec.angle=rec.angle or {} rec.angle[side]=angle
+    rec.angle=rec.angle or {} rec.angle[side]=angle local turn=G.doorTurn and G.doorTurn(obj:GetAttribute("Kit"),h,side,angle,0) or CFrame.Angles(0,a,0)
     local fit=rec.fit and rec.fit[side]
     if fit then hinge=fit.hinge end
     for _,k in ipairs(rec.doors[side]) do
         if k.part.Parent==obj and not (k.set and k.set.cur=="gone") then
             local rest=k.cf
             if fit then local size rest,size=G.doorPart(fit,k.cf,k.size) if (k.part.Size-size).Magnitude>.004 then k.part.Size=size end end
-            k.part.CFrame=frame*hinge*CFrame.Angles(0,a,0)*hinge:Inverse()*rest
+            k.part.CFrame=frame*hinge*turn*hinge:Inverse()*rest
         end
     end
 end

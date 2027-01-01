@@ -354,7 +354,7 @@ function Works.dress(G,p,e,m,asset)
         end
         strip(p) p.Material=M.Metal
         p.Color=m.chrome==2 and Color3.fromRGB(16,17,20) or m.chrome==4 and Color3.fromRGB(205,186,152) or Color3.fromRGB(92,97,104)
-        if m.chrome==2 then p.Material=M.SmoothPlastic p.MaterialVariant=G.carVariants and "NYDCarPaint" or "" p.Reflectance=.12 else p.Reflectance=.3 end
+        if m.chrome==2 then p.Material=M.SmoothPlastic p.MaterialVariant="" p.Reflectance=.24 else p.Reflectance=.3 end
     elseif cat=="G" and (m.glass or 1)>1 then
         if e.sourceGauge or e.sourceAtlas and not e.sourceGlass then return end
         if e.sourceGlass then

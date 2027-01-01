@@ -164,10 +164,10 @@ function Photo.new(c)
     -- ---------- everything else on the screen steps aside and comes back exactly as it was
     local hidden={}
     local function hide(g)
-        if g==gui or not g:IsA("ScreenGui") or hidden[g] then return end
+        if g==gui or g==P.keep or not g:IsA("ScreenGui") or hidden[g] then return end
         local rec={want=g.Enabled} hidden[g]=rec
         g.Enabled=false
-        rec.con=g:GetPropertyChangedSignal("Enabled"):Connect(function() if P.active and g.Enabled then rec.want=true g.Enabled=false end end)
+        rec.con=g:GetPropertyChangedSignal("Enabled"):Connect(function() if (P.active or P.keep) and g.Enabled then rec.want=true g.Enabled=false end end)
     end
     local core={}
     local function others(off)
@@ -189,6 +189,7 @@ function Photo.new(c)
         end
         for _,p in ipairs(c.marks()) do p.LocalTransparencyModifier=off and 1 or 0 end
     end
+    function P.veil(keep) if keep then P.keep=keep others(true) elseif P.keep then P.keep=nil others(false) c.prefs() end end -- R169: a scene with its own window (module Fuel)
     -- ---------- the flying camera
     local params=RaycastParams.new() params.FilterType=Enum.RaycastFilterType.Exclude params.RespectCanCollide=true
     local near=OverlapParams.new() near.FilterType=Enum.RaycastFilterType.Exclude near.RespectCanCollide=true near.MaxParts=1

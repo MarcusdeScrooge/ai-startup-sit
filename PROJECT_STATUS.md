@@ -1661,3 +1661,14 @@ Peds.route, Peds.crowd и Venues. Обычный шаг 4–6 студов/с, �
 - **Залы и витрины**: `props.hung` вешает вещь с её же картинкой и рукавами, `props.stock` задаёт ассортимент зала. Запечены заново `room_relic/crowe/palisade`, `front_relic/crowe/palisade/time`. Потерянные модели мелочей заменены своими (`props.Proc`).
 - В коробке для часов часы крупнее.
 - Проверки: clothes168, boutiqueclothes, boutiquepreview64, boutiques87, watch167.
+
+
+## R169 · машины: двери вверх, чёрный лак, заправки с заправкой своими руками, 01.01.2027 (igor)
+
+- **`Doors.lua`**: как открываются двери (`Doors.KIND`: lift, wing, coach; остальные распашные), `G.doorTurn` в `Geometry` для своей машины и для чужих (`trafficDoor`). Вторая строка на карточке у своей машины: «Открыть двери» (`DoorsNet`, атрибут `CarShow`, видят все). Картинка всех поз: `tools/cars/doors.py`. Капоты и багажники гиперкаров в моделях рваные, их не поднимать.
+- **`Fuel.lua`**: две станции GASLIGHT на участках 83 и 57 (`R.fuel`, `R.greenUse` = "fuel", въезды `R.mouths`), модель `tools/rooms/gasstation.py`, сервер `FuelNet pay` (цена за галлон, проверка места), сцена от первого лица (кнопка, пистолет, крышка, налив, цифры), `Octane/OctaneTill` и `v.octane` в `Dynamics`. Бензин не кончается: стрелка только для вида (`Fuel.level`). Кадр сцены: тест `pic169` и `tools/rooms/pic169.py`.
+- **`Hands.lua`**: руки перед глазами для любой работы (`G.hands.hold/drop`) и звуки работы (`G.work(name, part, volume)`, `tools/rooms/work_sound.py`).
+- **Чёрный лак**: металлик под чёрной краской гасил отражение. Тёмная краска (`G.dark`) теперь гладкая с отражением .27, большие чёрные панели из списка `GLOSS` .23.
+- **`RoomsMore.lua`**: новые комнаты пишутся сюда, `RoomsData` упёрся в длину скрипта.
+- `Photo.veil(gui)`: сцена со своим окном прячет остальные.
+- Проверки: fuel169, doors169, start105, frame138, news152.
