@@ -2472,7 +2472,7 @@ function NY.build(G,R,folder,progress)
             P(folder,mid*C(0,-.1,0),w,.5,d,0x55703F,grass).CastShadow=false
             for _,q in ipairs({-1,1}) do P(folder,mid*C(0,.12,q*(d/2+.4)),w+1.6,.7,.8,0xB9B2A6,stone) P(folder,mid*C(q*(w/2+.4),.12,0),.8,.7,d,0xB9B2A6,stone) end
             local f=R.flatBy[R.plots[i]] for k,c in ipairs({{-52,-64},{-20,-66},{22,-66},{52,-64},{-53,-30},{53,-32},{-53,16}}) do local q=f.base*C(c[1],-.9,c[2]) local l=mid:PointToObjectSpace(q.Position) if math.abs(l.X)<w/2-3 and math.abs(l.Z)<d/2-3 then tree(C(q.X,.3,q.Z),22+(i*5+k*7)%9,i*13+k) end end
-        elseif use=="fuel" then -- R169: laid by module Fuel
+        elseif use=="fuel" or use=="cargo" then -- R169: laid by modules Fuel and Cargo
         elseif use=="dealer" or use=="base" then -- the dealership itself is built by module Estate: here only its square
             P(folder,mid*C(0,-.15,0),w,.6,d,0x8C8A86,M.Slate).CastShadow=false
         elseif use=="parking" then

@@ -16,7 +16,7 @@ local function rgb(h) return Color3.fromRGB(floor(h/65536)%256,floor(h/256)%256,
 -- what the signs mean: key, name in the legend, drawing, colour, group (the phone opens the map by group), small: a dot from far away
 Atlas.KINDS={
     {"home","Дома","home",0x62DC92,"ДОМА"},
-    {"heist","Дела","heist",0xFF5E7A,"УГОН"},{"black","Чёрный рынок","market2",0xC9A2FF,"УГОН"},{"burgle","Дома для ограбления","mask",0xFFA24A,"УГОН",true},
+    {"heist","Дела","heist",0xFF5E7A,"УГОН"},{"black","Чёрный рынок","market2",0xC9A2FF,"УГОН"},{"burgle","Дома для ограбления","mask",0xFFA24A,"УГОН",true},{"cargo","Фуры","van",0xFFA24A,"УГОН"},
     {"bank","Банки","bank",0xF7CB52,"ГОРОД"},{"arms","Оружие","arms",0xFF7A5C,"ГОРОД"},{"dealer","Автосалоны","dealer",0xFFB03A,"ГОРОД"},{"heli","Вертолёты","heli",0x7FDDEC,"ГОРОД"},
     {"airport","Аэропорт","airport",0x7FDDEC,"ГОРОД"},{"park","Развлечения","race",0xFF7FB0,"ГОРОД"},{"food","Рестораны","coffee",0xFFD479,"ГОРОД"},{"style","Одежда и часы","style",0xBE97FF,"ГОРОД"},{"store","Магазины","market",0x57D0A8,"МАГАЗИНЫ"},
     {"shop","Мастерские","shop",0x66B8FF,"УГОН"},{"fence","Скупка машин","fence",0xFF8E62,"УГОН"},
@@ -31,7 +31,7 @@ local SHOPS={market="market",coffee="coffee",burger="burger",gems="gems",pharmac
 function Atlas.kind(s) return s.kind=="store" and (s.shop=="credit" or s.shop=="trust") and "bank" or s.kind end
 function Atlas.look(s) -- drawing and colour of a place
     local k=BY[Atlas.kind(s)]
-    if s.house and Atlas.burgle then local n,color=Atlas.burgle(s.house) return n,color,k end
+    if s.cargo and Atlas.cargo then local n,color=Atlas.cargo(s.cargo) return n,color,k end if s.house and Atlas.burgle then local n,color=Atlas.burgle(s.house) return n,color,k end
     if k then return k.key=="store" and SHOPS[s.shop] or k.icon,k.color,k end
     local o=OTHER[s.kind] or OTHER.story
     return o[1],o[2]

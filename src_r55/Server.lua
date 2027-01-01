@@ -2040,6 +2040,9 @@ do
         touch=function(p) local pr=profile[p] if pr then pr.rev=(pr.rev or 0)+1 dirty[p]=true end end,earn=function(p,sum,why) return Economy.add(p,sum,why) end,note=function(p,text) footRemote:FireClient(p,"note",text) end,
         event=function(p,kind) if Atelier.count then Atelier.count(p,kind) end if Atelier.career then pcall(Atelier.career.event,p,kind) end end}) end)
     if not ok then warn("[NYD] burglar: "..tostring(err)) end
+    ok,err=pcall(function() Atelier.cargo=require(store:WaitForChild("Cargo")).server({R=R,store=store,Rooms=require(store:WaitForChild("Rooms")),Burglar=Atelier.burglar,players=function() return Players:GetPlayers() end,rootOf=rootOf,carAt=carAt,wanted=function(p,n) Wanted.add(p,n,"burglary") end,
+        officer=function(p) return Atelier.swat~=nil and Atelier.swat.on[p]~=nil end,note=function(p,text) footRemote:FireClient(p,"note",text) end,event=function(p,kind) if Atelier.count then Atelier.count(p,kind) end if Atelier.career then pcall(Atelier.career.event,p,kind) end end}) end) -- R170
+    if not ok then warn("[NYD] cargo: "..tostring(err)) end
     ok,err=pcall(function() Atelier.aurora=require(store:WaitForChild("Aurora")).server({R=R,store=store,players=function() return Players:GetPlayers() end,spend=function(p,sum) return Economy.spend(p,sum,"aurora") end,note=function(p,text) footRemote:FireClient(p,"note",text) end,
         seat=function(cf,parent) local q=Instance.new("Seat") q.Name="AuroraSeat" q.Anchored=true q.CanCollide=false q.Transparency=1 q.Size=Vector3.new(2.4,.3,2.2) q.CFrame=cf q.Parent=parent end}) end)
     if not ok then warn("[NYD] aurora: "..tostring(err)) end

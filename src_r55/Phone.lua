@@ -258,6 +258,8 @@ function Phone.client(c)
     local function show(id) return function() K.close() local L=G.life local s=L and L.byId and L.byId[id] local who=id=="plates" and G.plates or id=="list" and G.port or id=="scrap" and G.scrap or id=="spray" and G.spray or id=="museum" and G.museum or id=="finds" and G.hamptons or (id=="caper" or id=="flight") and G.caper if who then local out={} who.pins(out) local q=out[id=="flight" and 2 or 1] s=q and {kind="story",icon="◆",name=q.name or "НОМЕРА",p=Vector3.new(q.x,0,q.z)} end if s then L.go(s,true) tell({kind="feed",title=s.name,text="отмечено на карте"}) end end end
     local function people(key) return function() page="people" sub.people=key draw() end end
     local NEWS={
+        {"ФУРЫ NIGHT OWL","Пять стоянок по городу. Вскройте замок, зайдите в кузов, вынесите ящики к себе в багажник и уезжайте, пока водитель пьёт кофе. Дороже всего то, что у дальней стены",0xF2A32C,"НА КАРТУ",show("cargo1")},
+        {"СУМКИ В БАГАЖНИК","Сумка полная? Положите её в багажник и идите в следующий дом. Влезает восемь: сумки, сейфы, ящики. Всё сразу берёт скупщик",0x7CCBA0},
         {"ДВЕРИ ВВЕРХ","У LAMBERTI, KONNIGSBERG, RIMARK и других гиперкаров двери поднимаются, у SILVER SHADE открываются назад. Встаньте рядом со своей машиной и нажмите «Открыть двери»: увидят все вокруг",0xFF8E62},
         {"ЗАПРАВКИ GASLIGHT","Две станции в центре. Выберите 87, 89 или 93, возьмите пистолет, открутите крышку и держите кнопку. Девяносто третий даёт +7% тяги на пять минут",0xF2A32C,"НА КАРТУ",show("gas83")},
         {"ЧЁРНЫЙ ЛАК","Чёрные машины, крыши и обвесы теперь блестят, а не выглядят матовым картоном",0xB8C4D4},

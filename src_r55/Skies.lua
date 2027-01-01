@@ -235,7 +235,7 @@ function Skies.new(G,player)
     function S.hour() return day.hour end
     S.RING="rbxassetid://80530253580792" -- R93: drops that hit the road leave rings
     function S.rainTick(camera,covered,floor_)
-        sun.step(camera,covered) if G.fuel then G.fuel.frame(camera,S.step or 1/60) end if G.watches then G.watches.frame(camera) end
+        sun.step(camera,covered) local at_=os.clock() local step_=math.clamp(at_-(S.seen or at_),.001,.1) S.seen=at_ if G.scene then G.scene(camera,step_) end if G.fuel then G.fuel.frame(camera,step_) end if G.watches then G.watches.frame(camera) end
         -- its sound: outside full, under a roof far away
         local loud=S.rain>.02 and not G.muted and S.rain*(covered and .07 or .3) or 0
         if loud>0 and not S.sound then

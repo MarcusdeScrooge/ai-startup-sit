@@ -285,3 +285,4 @@ R161, четыре машины (модели с Sketchfab, CC BY 4.0; знак�
 - NEVARA R: «Rimac Nevera», 3dblender_1, https://sketchfab.com/3d-models/a56cbbb94174426c8011031ca6ca24ac
 - RIVOLTO 1015: «Free Lamborghini Revuelto», ALIEEEN, https://sketchfab.com/3d-models/cf52245eb68f48daa909c7ad2a8deaa3
 - W-ONE: «McLAREN W1», huzaifainnovator, https://sketchfab.com/3d-models/f8a80c2844cd4a7eaee16a9da6e52b1e
+- "Semi Truck 1980" by CMBC — https://sketchfab.com/3d-models/5f6db10ac12645b8938a4b76942d9133 (CC BY 4.0), R170

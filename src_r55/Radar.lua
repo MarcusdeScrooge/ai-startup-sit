@@ -72,7 +72,7 @@ function Radar.new(G,R,map,pins)
         rect(sheet,-2940,-1570,2936,4520,0x28323D,1)
         rect(sheet,-1500,-1360,1290,-34,0x2E6347,2)
         for _,l in ipairs({{772,-490,330,230},{538,-627,250,240}}) do local f=rect(sheet,l[1]-l[3],l[2]-l[4],l[1]+l[3],l[2]+l[4],0x1C526C,3) local u=Instance.new("UICorner") u.CornerRadius=UDim.new(.5,0) u.Parent=f end
-        for i,g in ipairs(R.greens) do local use=R.greenUse(i) if use~="parking" then rect(sheet,g[1],g[2],g[3],g[4],use=="dealer" and 0x6B5630 or use=="base" and 0x27406E or use=="fuel" and 0x4A4D50 or use=="court" and 0x3C5A66 or 0x2E6347,3) end end
+        for i,g in ipairs(R.greens) do local use=R.greenUse(i) if use~="parking" then rect(sheet,g[1],g[2],g[3],g[4],use=="dealer" and 0x6B5630 or use=="base" and 0x27406E or (use=="fuel" or use=="cargo") and 0x4A4D50 or use=="court" and 0x3C5A66 or 0x2E6347,3) end end
         for _,p in ipairs(R.piers) do rect(sheet,2936,p[1]-p[3]/2,2936+p[2],p[1]+p[3]/2,0x4A5562,3) end
         if R.beach then local b=R.beach rect(sheet,b[1],b[2],b[1]+290,b[4],0x35704F,3) rect(sheet,b[1]+284,b[2],b[3],b[4],0xC9B27C,3) end
         rect(sheet,4300,1500,6900,3700,0x283D40,1) rect(sheet,4600,1680,6600,1830,0x70818A,2) rect(sheet,5390,2390,5810,2510,0x59CCD4,3) -- LIBERTY FIELD

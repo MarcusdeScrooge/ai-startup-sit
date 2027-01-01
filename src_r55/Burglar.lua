@@ -11,6 +11,7 @@ Burglar.COOL=540 -- a robbed house is guarded so long
 Burglar.ALARM=46 -- seconds from the door to the alarm, unless somebody finds the panel
 Burglar.STAY=230 -- then the neighbours have noticed
 Burglar.BAG=4
+Burglar.BOOT=8 -- R170: so many bags, safes and crates go into the boot of any car
 Burglar.BACK={85,135} -- when the owners of an empty house come home
 Burglar.TIP={every=480,k=1.8}
 Burglar.DUO=1.15
@@ -34,7 +35,7 @@ function Burglar.number(h) return h.id*2+(h.row%2==0 and 1 or 0) end
 -- ===================================================================== server
 -- c: R,store,players(),rootOf(p),profile,carAt,stars(p),wanted(p,n),officer(p),touch(p),earn(p,sum,why),fade(p,kind,sum),note(p,text),event(p,kind),fences={Vector3…}
 function Burglar.server(c)
-    local X=c.R.origin local Hills=c.R.hills local Rooms=require(script.Parent:WaitForChild("Rooms")) local S={h={},loot={},try={},was={}} local rnd=Random.new() S.rnd=rnd
+    local X=c.R.origin local Hills=c.R.hills local Rooms=require(script.Parent:WaitForChild("Rooms")) local S={h={},loot={},try={},was={},worn={}} local rnd=Random.new() S.rnd=rnd
     local net=Instance.new("RemoteEvent") net.Name="BurglarNet" net.Parent=c.store S.net=net local function tell(p,...) if c.tell then c.tell(p,...) else net:FireClient(p,...) end end
     local clock=c.now or function() return workspace:GetServerTimeNow() end S.clock=clock
     for _,h in ipairs(Hills.HOUSES) do S.h[h.id]={h=h,cf=Burglar.place(X,h),st="closed"} end
@@ -71,17 +72,33 @@ function Burglar.server(c)
         local L=S.loot[p] or {items={},sum=0} S.loot[p]=L if L.hand then c.note(p,"РУКИ ЗАНЯТЫ: СНАЧАЛА СЕЙФ В МАШИНУ") return end if not q.big and #L.items>=Burglar.BAG then c.note(p,"СУМКА ПОЛНАЯ") return end
         local n=0 for _ in pairs(e.who) do n+=1 end local sum=floor(rnd:NextNumber(q.sum[1],q.sum[2])*e.k*(n>1 and Burglar.DUO or 1)/10+.5)*10 e.items[i]=false e.noise+=q.n
         if q.big then L.hand=sum p:SetAttribute("Carry","safe") S.gear(p,true) else L.items[#L.items+1]={q.name,sum} L.sum+=sum end
-        to(e,"gone",e.h.id,i) tell(p,"got",q.name,q.big and 0 or sum,#L.items,L.sum,q.big==true) return true
+        to(e,"gone",e.h.id,i) tell(p,"got",q.name,q.big and 0 or sum,#L.items,L.sum,q.big==true) S.sack(p) return true
     end
     function S.quiet(p) local at=S.where(p) if not at then return end for _,e in pairs(S.h) do if e.st=="open" and e.who[p] and not e.quiet and not e.ring then local w=e.cf*Burglar.PANEL[Burglar.base(e.h.kind)] if ((w-at)*V(1,0,1)).Magnitude<8 then e.quiet=true to(e,"quiet",e.h.id) return true end end end end
     -- the safe in his arms, seen by everybody
-    function S.gear(p,on) local ch=p.Character local old=ch and ch:FindFirstChild("BurglarSafe") if old then old:Destroy() end if not on or not ch then return end local root=ch:FindFirstChild("HumanoidRootPart") if not root then return end
+    local function dressed(p,name,asset,at,scale) -- a baked thing welded to his body
+        local ch=p.Character local root=ch and ch:FindFirstChild("HumanoidRootPart") local old=ch and ch:FindFirstChild(name) if old then old:Destroy() end if not root or not asset then return end
+        local shelf=game:GetService("ReplicatedStorage"):FindFirstChild("NYDAssets") local src=shelf and shelf:FindFirstChild(asset) if not src then return false end
+        local m=Instance.new("Model") m.Name=name if Rooms.dress(m,src,C())==0 then m:Destroy() return false end m.WorldPivot=C() if scale then m:ScaleTo(scale) end m:PivotTo(root.CFrame*at)
+        for _,b in ipairs(m:GetDescendants()) do if b:IsA("BasePart") then b.Anchored=false b.CanCollide=false b.CanTouch=false b.CanQuery=false b.Massless=true local w=Instance.new("WeldConstraint") w.Part0=root w.Part1=b w.Parent=b end end m.Parent=ch return true
+    end S.dressed=dressed
+    function S.sack(p) local L=S.loot[p] local on=L and #L.items>0 if (S.worn[p]==true)~=(on==true) or on and p.Character and not p.Character:FindFirstChild("LootBag") then S.worn[p]=on or nil if on then dressed(p,"LootBag","loot_bag",C(-.1,-.35,1.05)*A(0,0,.5),.8) else local old=p.Character and p.Character:FindFirstChild("LootBag") if old then old:Destroy() end end end end
+    function S.gear(p,on,kind) local ch=p.Character local old=ch and ch:FindFirstChild("BurglarSafe") if old then old:Destroy() end if not on or not ch then return end local root=ch:FindFirstChild("HumanoidRootPart") if not root then return end
+        if kind and dressed(p,"BurglarSafe","crate_"..kind,C(0,-1.1,-1.75)) then return end
         local m=Instance.new("Model") m.Name="BurglarSafe" for _,q in ipairs({{V(2.1,2,1.7),C(0,.1,-1.75),0x3C444E},{V(1.7,1.6,.1),C(0,.1,-2.62),0x555F6B},{V(.6,.6,.16),C(.3,.1,-2.72),0xC9A052}}) do local b=Instance.new("Part") b.Size=q[1] b.Color=Color3.fromRGB(floor(q[3]/65536)%256,floor(q[3]/256)%256,q[3]%256) b.Material=M.Metal b.CanCollide=false b.CanTouch=false b.CanQuery=false b.Massless=true b.CFrame=root.CFrame*q[2] local w=Instance.new("WeldConstraint") w.Part0=root w.Part1=b w.Parent=b b.Parent=m end m.Parent=ch end
-    function S.trunk(p) local L=S.loot[p] local at=S.where(p) local car=c.carAt[p] if not L or not L.hand or not at or not car or p:GetAttribute("NoCar") or ((car-at)*V(1,0,1)).Magnitude>17 then return end L.safe=(L.safe or 0)+L.hand L.safes=(L.safes or 0)+1 L.hand=nil p:SetAttribute("Carry",nil) S.gear(p,false) tell(p,"trunk",L.sum,#L.items) return true end
-    function S.drop(p,why) local L=S.loot[p] if not L then return end S.loot[p]=nil p:SetAttribute("Carry",nil) S.gear(p,false) if #L.items>0 or L.safe or L.hand then tell(p,"lost",why) end end
+    -- R170: into the boot goes what is in his hands, else the bag from his back (a new empty one is on his shoulder at once)
+    function S.boot(L) local n,sum,safe,t=0,0,0,{} for _,q in ipairs(L.boot or {}) do n+=1 if q.k=="safe" then safe+=q.sum else sum+=q.sum end t[n]=q.k=="crate" and q.kind or q.k end return n,sum,safe,table.concat(t,",") end
+    function S.carry(p,kind,name,sum) local L=S.loot[p] or {items={},sum=0} S.loot[p]=L if L.hand then c.note(p,"РУКИ ЗАНЯТЫ") return false end L.hand=sum L.what={k="crate",kind=kind,name=name} p:SetAttribute("Carry","crate") S.gear(p,true,kind) tell(p,"lift",name,kind,sum) return true end
+    function S.trunk(p)
+        local L=S.loot[p] local at=S.where(p) local car=c.carAt[p] if not L or not (L.hand or #L.items>0) or not at or not car or p:GetAttribute("NoCar") or ((car-at)*V(1,0,1)).Magnitude>17 then return end
+        L.boot=L.boot or {} if #L.boot>=Burglar.BOOT then c.note(p,"БАГАЖНИК ПОЛОН: ВЕЗИТЕ СКУПЩИКУ") return end local q
+        if L.hand then q=L.what or {k="safe",name="СЕЙФ"} q.sum=L.hand L.hand=nil L.what=nil p:SetAttribute("Carry",nil) S.gear(p,false) else q={k="bag",name="СУМКА",sum=L.sum,n=#L.items} L.items={} L.sum=0 end
+        L.boot[#L.boot+1]=q L.safe=nil for _,b in ipairs(L.boot) do if b.k=="safe" then L.safe=(L.safe or 0)+b.sum end end local n,sum,_,list=S.boot(L) tell(p,"trunk",L.sum,#L.items,q.k=="crate" and q.kind or q.k,n,sum,list) S.sack(p) return true
+    end
+    function S.drop(p,why) local L=S.loot[p] if not L then return end S.loot[p]=nil p:SetAttribute("Carry",nil) S.gear(p,false) S.sack(p) if #L.items>0 or L.boot and #L.boot>0 or L.hand then tell(p,"lost",why) end end
     function S.sell(p,now)
-        local L=S.loot[p] if not L or (#L.items==0 and not L.safe) then return end local sum=L.sum+(L.safe or 0) local paid=sum if c.fade then paid=c.fade(p,"burglary",sum) or sum end S.loot[p]=L.hand and {items={},sum=0,hand=L.hand} or nil paid=c.earn(p,paid,"burglary") or paid
-        local b=shelf(p) if b then b.n=(b.n or 0)+1 b.sum=(b.sum or 0)+paid if paid>(b.best or 0) then b.best=paid end end c.touch(p) if c.event then c.event(p,"burglary") end tell(p,"sold",paid,L.safe or 0,b and b.n or 1) return paid
+        local L=S.loot[p] local n,inside,safe=0,0,0 if L then n,inside,safe=S.boot(L) end if not L or (#L.items==0 and n==0) then return end local sum=L.sum+inside+safe local paid=sum if c.fade then paid=c.fade(p,"burglary",sum) or sum end S.loot[p]=L.hand and {items={},sum=0,hand=L.hand,what=L.what} or nil S.sack(p) paid=c.earn(p,paid,"burglary") or paid
+        local b=shelf(p) if b then b.n=(b.n or 0)+1 b.sum=(b.sum or 0)+paid if paid>(b.best or 0) then b.best=paid end end c.touch(p) if c.event then c.event(p,"burglary") end tell(p,"sold",paid,safe,b and b.n or 1) return paid
     end
     function S.newTip(now) local id repeat id=rnd:NextInteger(1,#Hills.HOUSES) until S.h[id].st=="closed" and not (S.tip and S.tip.id==id) S.tip={id=id,till=now+Burglar.TIP.every} workspace:SetAttribute("NYDTip",id) for _,p in ipairs(c.players()) do local at=c.carAt[p] or (S.where(p)) if at and at.Z<-1200 then tell(p,"tip",id) end end end
     function S.tick(now,dt)
@@ -102,7 +119,7 @@ function Burglar.server(c)
             end
         end
         for p,L in pairs(S.loot) do if not p.Parent then S.loot[p]=nil else
-            if p:GetAttribute("Jail") then S.drop(p,"jail") elseif (#L.items>0 or L.safe) then local at=S.where(p) or p:GetAttribute("OnFoot")~=true and c.carAt[p] if at then for _,f in ipairs(c.fences) do if ((f-at)*V(1,0,1)).Magnitude<44 then if c.stars(p)>0 then if now-(L.told or 0)>12 then L.told=now c.note(p,"СКУПЩИК: СНАЧАЛА ОТОРВИТЕСЬ ОТ ПОЛИЦИИ") end else S.sell(p,now) end break end end end end end end
+            if p:GetAttribute("Jail") then S.drop(p,"jail") elseif (#L.items>0 or L.boot and #L.boot>0) then if L.hand==nil and now-(L.looked or 0)>2 then L.looked=now S.sack(p) end local at=S.where(p) or p:GetAttribute("OnFoot")~=true and c.carAt[p] if at then for _,f in ipairs(c.fences) do if ((f-at)*V(1,0,1)).Magnitude<44 then if c.stars(p)>0 then if now-(L.told or 0)>12 then L.told=now c.note(p,"СКУПЩИК: СНАЧАЛА ОТОРВИТЕСЬ ОТ ПОЛИЦИИ") end else S.sell(p,now) end break end end end end end end
     end
     S.last=clock() function S.beat() local now=clock() local dt=clamp(now-S.last,.05,1) S.last=now S.tick(now,dt) end
     task.spawn(function() while true do task.wait(.25) local ok,err=pcall(function() S.beat() end) if not ok then warn("[NYD] burglar: "..tostring(err)) task.wait(4) end end end)
@@ -123,7 +140,7 @@ function Burglar.client(c)
     local function named(id) return "ДОМ "..Burglar.number(H[id]) end
     -- ===== a prompt that stands where it is wanted
     local function prompt(name,reach,hold) local p=part(top,C(0,-900,0),V(1,1,1),0,nil,{alpha=1}) p.Name=name local q=Instance.new("ProximityPrompt") q.Name=name q.MaxActivationDistance=reach q.HoldDuration=hold q.RequiresLineOfSight=false q.Style=Enum.ProximityPromptStyle.Custom q.Enabled=false q.Parent=p return q,p end
-    local door,doorAt=prompt("BurglarDoor",10,.35) local boot,bootAt=prompt("BurglarTrunk",11,.6) boot.ActionText="Положить в машину" boot.ObjectText="Сейф" K.door,K.boot=door,boot
+    local door,doorAt=prompt("BurglarDoor",10,.35) local boot,bootAt=prompt("BurglarTrunk",11,.35) boot.ActionText="Положить в багажник" boot.ObjectText="Сейф" K.door,K.boot=door,boot
     door.Triggered:Connect(function() if K.near and not (G.lock and G.lock.game) then send("pick",K.near.h.id) end end) boot.Triggered:Connect(function() send("trunk") end)
     -- ===== things that can be taken
     local function thing(f,cf,kind)
@@ -154,10 +171,11 @@ function Burglar.client(c)
     local function paint()
         local J=K.job if J then local left=J.alarm-clock() title.Text=named(J.id).."  •  "..(J.awake and "ХОЗЯИН ПРОСНУЛСЯ" or J.sleep and "ХОЗЯЕВА СПЯТ" or "НИКОГО НЕТ") if J.ring then alarm.Text="ТРЕВОГА" alarm.TextColor3=rgb(RED) elseif J.quiet then alarm.Text="ТИХО" alarm.TextColor3=rgb(GREEN) else alarm.Text="ПУЛЬТ  "..max(0,ceil(left)) alarm.TextColor3=rgb(left<12 and RED or AMBER) end
             rail.Visible=J.sleep==true local n=clamp(J.noise or 0,0,100)/100 fill.Size=UDim2.fromOffset(floor(292*n),9) fill.BackgroundColor3=rgb(n>.72 and RED or n>.4 and AMBER or GREEN) bag.Position=UDim2.fromOffset(14,J.sleep and 49 or 33) card.Size=UDim2.fromOffset(320,J.sleep and 76 or 60) end
-        bag.Text=K.hand and "СЕЙФ В РУКАХ: НЕСИТЕ К СВОЕЙ МАШИНЕ" or "СУМКА "..K.bag.." / "..Burglar.BAG.."   •   "..cash(K.sum)..(K.safe and "   •   СЕЙФ" or "") local on=K.job~=nil if gui.Enabled~=on then gui.Enabled=on end
+        bag.Text=K.hand and (K.what and "ЯЩИК В РУКАХ" or "СЕЙФ В РУКАХ")..": НЕСИТЕ К СВОЕЙ МАШИНЕ" or "СУМКА "..K.bag.." / "..Burglar.BAG.."   •   "..cash(K.sum)..((K.boot_ or 0)>0 and "   •   БАГАЖНИК "..K.boot_.." / "..Burglar.BOOT or "") local on=K.job~=nil if gui.Enabled~=on then gui.Enabled=on end
     end K.paint=paint
+    local function rich() return K.bag>0 or K.safe or (K.boot_ or 0)>0 end
     local function fence() -- the way to the nearest one who buys
-        if (K.bag>0 or K.safe) and not K.job and not K.sent then K.sent=true local at=player.Character and player.Character:FindFirstChild("HumanoidRootPart") local best,bd for _,f in ipairs(c.fences) do local d=at and (f-at.Position).Magnitude or 0 if not bd or d<bd then best,bd=f,d end end if best then c.go({kind="mark",icon="●",name="СКУПЩИК",p=best}) c.say("ВЕЗИТЕ ДОБЫЧУ СКУПЩИКУ",K.safe and cash(K.sum).." И СЕЙФ" or cash(K.sum),4,AMBER) end end
+        if rich() and not K.job and not K.sent then K.sent=true local at=player.Character and player.Character:FindFirstChild("HumanoidRootPart") local best,bd for _,f in ipairs(c.fences) do local d=at and (f-at.Position).Magnitude or 0 if not bd or d<bd then best,bd=f,d end end if best then c.go({kind="mark",icon="●",name="СКУПЩИК",p=best}) local all=K.sum+(K.inside or 0) c.say("ВЕЗИТЕ ДОБЫЧУ СКУПЩИКУ",cash(all)..(K.safe and " И СЕЙФ" or ""),4,AMBER) end end
     end
     -- ===== what the server says
     local on={} K.on=on
@@ -165,16 +183,21 @@ function Burglar.client(c)
     function on.enter(id,sleep,till,items,k) K.job={id=id,sleep=sleep,alarm=till,quiet=till==0,noise=0,items=items} K.sent=nil K.items=items c.say(k>1 and "НАВОДКА: ДОРОГОЙ ДОМ" or named(id),sleep and "ХОЗЯЕВА СПЯТ. ПРИСЯДЬТЕ, И ШАГОВ НЕ СЛЫШНО" or "ХОЗЯЕВА МОГУТ ВЕРНУТЬСЯ. НАЙДИТЕ ПУЛЬТ У ДВЕРИ",4,AMBER) paint() end
     function on.gone(id,i) if K.job and K.job.id==id then K.job.items[i]=false end local r=K.rooms[id] if r then local t=r.items[i] if t then t:Destroy() r.items[i]=nil end end end
     function on.got(name,sum,n,all,big) K.bag,K.sum=n,all if big then K.hand=true c.say("СЕЙФ","ЧТО ВНУТРИ, УЗНАЕТЕ У СКУПЩИКА",3,AMBER) else c.say(name,"+"..cash(sum),1.8,0x9BE36C) end c.chime() paint() end
-    function on.trunk(all,n) K.hand=nil K.safe=true c.say("СЕЙФ В МАШИНЕ",nil,2,GREEN) c.chime() paint() fence() end
+    function on.trunk(all,n,kind,count,inside,list) -- R170: seen from inside the boot (module Boot), then one goes on
+        K.hand=nil K.what=nil K.bag,K.sum=n,all K.boot_,K.inside,K.list=count or 1,inside or 0,list or "" if kind=="safe" then K.safe=true end
+        local function told() c.say("В БАГАЖНИКЕ "..K.boot_.." ИЗ "..Burglar.BOOT,K.boot_>=Burglar.BOOT and "ПОЛОН. ВЕЗИТЕ СКУПЩИКУ" or "МОЖНО ВЗЯТЬ ЕЩЁ ИЛИ ЕХАТЬ К СКУПЩИКУ",3.2,GREEN) paint() end
+        if not (G.boot and G.boot.play(kind or "safe",list,told)) then c.chime() told() end
+    end
+    function on.lift(name,kind,sum) K.hand=true K.what=kind c.say(name,"НЕСИТЕ К СВОЕЙ МАШИНЕ  •  "..cash(sum),2.2,0x9BE36C) if G.work then local r=player.Character and player.Character:FindFirstChild("HumanoidRootPart") G.work("box",r,.5) end paint() end
     function on.noise(n) if K.job then K.job.noise=n paint() end end
     function on.quiet(id) if K.job then K.job.quiet=true end local r=K.rooms[id] if r then r.led.Color=rgb(GREEN) r.panel.Enabled=false end c.say("СИГНАЛИЗАЦИЯ ОТКЛЮЧЕНА",nil,2,GREEN) paint() end
     function on.ring(id) if K.job and K.job.id==id then K.job.ring=true end K.ringing=id K.ringTill=os.clock()+26 c.say("СИГНАЛИЗАЦИЯ!","ПОЛИЦИЯ УЖЕ ЗНАЕТ",3,RED) paint() end
     local function owner(id,text) local r=K.rooms[id] if K.job then K.job.awake=true K.job.noise=100 end c.say(text,"ОН ЗВОНИТ В ПОЛИЦИЮ. УХОДИТЕ!",4,RED) if r and not r.man then local ok,a=pcall(c.Peds.actor,r.m,140+id%12,r.e.cf*C(r.base=="ranch" and V(4.4,0,-1) or V(-4.6,0,-3))*A(0,pi,0),"phone") r.man=ok and a or true end if r and r.zz then r.zz:Destroy() r.zz=nil end paint() end
     function on.wake(id) owner(id,"«КТО ЗДЕСЬ?!»") end function on.back(id) owner(id,"ХОЗЯЕВА ВЕРНУЛИСЬ!") end
     function on.called() c.say("ПОЛИЦИЯ ВЫЕХАЛА",nil,3,RED) end
-    function on.leave(id) if K.job and K.job.id==id then K.job=nil end paint() fence() end
-    function on.sold(sum,safe,n) K.bag,K.sum,K.safe,K.sent=0,0,nil,nil c.go(nil) c.say("ПРОДАНО СКУПЩИКУ","+"..cash(sum)..(safe>0 and "   •   В СЕЙФЕ БЫЛО "..cash(safe) or ""),6,0xFFC24A) c.chime() paint() end
-    function on.lost(why) K.bag,K.sum,K.safe,K.hand,K.sent=0,0,nil,nil,nil c.say("ДОБЫЧА ПОТЕРЯНА",nil,3,RED) K.job=nil paint() end
+    function on.leave(id) if K.job and K.job.id==id then K.job=nil end paint() if K.bag>0 and not player:GetAttribute("NoCar") and (K.boot_ or 0)<Burglar.BOOT then c.say("ПОЛОЖИТЕ СУМКУ В БАГАЖНИК","И МОЖНО В СЛЕДУЮЩИЙ ДОМ",4,AMBER) else fence() end end
+    function on.sold(sum,safe,n) K.bag,K.sum,K.safe,K.sent=0,0,nil,nil K.boot_,K.inside,K.list=0,0,"" c.go(nil) c.say("ПРОДАНО СКУПЩИКУ","+"..cash(sum)..(safe>0 and "   •   В СЕЙФЕ БЫЛО "..cash(safe) or ""),6,0xFFC24A) c.chime() paint() end
+    function on.lost(why) K.bag,K.sum,K.safe,K.hand,K.sent=0,0,nil,nil,nil K.what=nil K.boot_,K.inside,K.list=0,0,"" c.say("ДОБЫЧА ПОТЕРЯНА",nil,3,RED) K.job=nil paint() end
     function on.tip(id) c.say("НАВОДКА: "..named(id),"ВНУТРИ ПОЧТИ ВДВОЕ БОЛЬШЕ",4,AMBER) end
     function on.hello(n) K.count=n end
     task.spawn(function() net=c.store:WaitForChild("BurglarNet",120) if net then net.OnClientEvent:Connect(function(op,...) if on[op] then on[op](...) end end) net:FireServer("hello") end end)
@@ -192,18 +215,22 @@ function Burglar.client(c)
             if m.id~=q[2] then m.id=q[2] m.key=nil local d=c.Rooms.DATA["house_"..q[3].h.kind].marks.door m.p.CFrame=C(q[3].cf*V(d[1],d[2]+5.6,d[3]+1.6)) end local n,col=K.sign(q[2]) if m.key~=n..col then m.key=n..col m.s.BackgroundColor3=rgb(col) for _,x in ipairs(m.s:GetDescendants()) do if x:IsA("ImageLabel") then Atlas.setIcon(x,n) end end end if not m.g.Enabled then m.g.Enabled=true end
         elseif m and m.g.Enabled then m.g.Enabled=false end end
     end K.marks=marks
+    local function foot_() return player:GetAttribute("OnFoot")==true end
+    function K.trunkPrompt(at) -- his car takes what he carries
+        local cp,yaw if (K.hand or K.bag>0) and not (G.boot and G.boot.on) then cp,yaw=c.carPos() end local near=cp~=nil and foot_() and ((cp-at)*V(1,0,1)).Magnitude<22 and math.abs(cp.Y-at.Y)<9 if near then boot.ObjectText=K.hand and (K.what and "Ящик" or "Сейф") or "Сумка: "..K.bag.." из "..Burglar.BAG..", "..cash(K.sum)  bootAt.CFrame=C(cp-V(sin(yaw),0,-cos(yaw))*8+V(0,2,0)) end if boot.Enabled~=near then boot.Enabled=near end
+        if foot_()~=K.walked then K.walked=foot_() if not K.walked and rich() then K.sent=nil fence() end end -- behind the wheel with the loot: the way to the one who buys
+    end
     -- ===== every frame
     local frame=0 local ring
     function K.tick(dt)
         frame+=1 local L=G.hills if not L then return end local ch=player.Character local root=ch and ch:FindFirstChild("HumanoidRootPart") local foot=player:GetAttribute("OnFoot")==true local at=root and root.Position if not at then return end
-        if at.Z>-1200 then if marks[1] then for _,m in pairs(marks) do m.g.Enabled=false end end if K.near then K.near=nil door.Enabled=false end if next(K.rooms)==nil and not K.job then if boot.Enabled then boot.Enabled=false end return end end
+        if at.Z>-1200 then if marks[1] then for _,m in pairs(marks) do m.g.Enabled=false end end if K.near then K.near=nil door.Enabled=false end if next(K.rooms)==nil and not K.job then if frame%10==0 then K.trunkPrompt(at) end return end end
         if frame%30==0 then overdoor(at) end
         if frame%10==0 then
             -- the door he stands at
             local best,bd for _,e in ipairs(L.houses) do if e.m then local d=c.Rooms.DATA["house_"..e.h.kind].marks.door local w=e.cf*V(d[1],d[2],d[3]) local q=((w-at)*V(1,0,1)).Magnitude if q<26 and (not bd or q<bd) then best,bd=e,q K.spot=w end end end K.near=best
             local st=best and K.state[best.h.id] local free=best~=nil and foot and st==nil and not player:GetAttribute("Carry") and not (G.swat and G.swat.on and G.swat.on()) if free then doorAt.CFrame=C(K.spot) door.ActionText="Вскрыть замок" local tip=workspace:GetAttribute("NYDTip")==best.h.id local k=floor(clock()/600) local sleep=(best.h.id*7919+k*104729)%100<58 door.ObjectText=named(best.h.id)..(sleep and "  •  хозяева спят" or "  •  никого нет")..(tip and "  •  наводка" or "") end if door.Enabled~=free then door.Enabled=free end
-            -- his car takes the safe
-            local cp,yaw if K.hand then cp,yaw=c.carPos() end local near=cp~=nil and ((cp-at)*V(1,0,1)).Magnitude<22 if near then bootAt.CFrame=C(cp-V(sin(yaw),0,-cos(yaw))*8+V(0,2,0)) end if boot.Enabled~=near then boot.Enabled=near end
+            K.trunkPrompt(at)
             -- rooms of open houses near by
             for id,q in pairs(K.state) do local e=L.houses[id] if q=="o" and e.m and not K.rooms[id] and (e.cf.Position-at).Magnitude<130 then K.rooms[id]=furnish(e,id) local r=K.rooms[id] if r then if K.job and K.job.id==id then stock(r,K.job.items) if K.job.sleep and not K.job.awake then local z=Instance.new("BillboardGui") z.Name="Sleep" z.Size=UDim2.fromOffset(70,30) z.StudsOffsetWorldSpace=V(0,1,0) z.MaxDistance=60 local t=Instance.new("TextLabel") t.Size=UDim2.fromScale(1,1) t.BackgroundTransparency=1 t.Font=Enum.Font.FredokaOne t.TextSize=22 t.TextColor3=rgb(0xDCE8F4) t.Text="z Z z" t.TextStrokeTransparency=.5 t.Parent=z local p=part(r.m,e.cf*C(Burglar.BED[r.base]),V(.2,.2,.2),0,nil,{alpha=1}) z.Adornee=p z.Parent=p r.zz=p end end end end end
             for id,r in pairs(K.rooms) do local e=r.e local keep=K.state[id]=="o" and e.m~=nil and (e.cf.Position-at).Magnitude<170 if keep and K.job and K.job.id==id and not r.stocked then r.stocked=true stock(r,K.job.items) end if not keep then r.m:Destroy() K.rooms[id]=nil L.clear(e,false) end end

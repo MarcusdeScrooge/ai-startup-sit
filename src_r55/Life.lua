@@ -82,7 +82,7 @@ local KIND={ -- icon, colour, group
     airport={"✈",0x6CE1E6,"ГОРОД"},park={"🎡",0xFF7FB0,"ГОРОД"},heli={"🚁",0x9FE0FF,"ГОРОД"},
     black={"◆",0xC9A2FF,"УГОН"},home={"🏠",0x7CF0A8,"ДОМА"},dealer={"🚗",0xFFD696,"ГОРОД"},arms={"🔫",0xFF956F,"ГОРОД"},style={"👕",0xC6A7FE,"ГОРОД"},bank={"🏦",0xFFD476,"ГОРОД"},store={"🛒",0x79DDA9,"МАГАЗИНЫ"},
     shop={"🔧",0x6FD0FF,"УГОН"},fence={"⚓",0xFF7D6B,"УГОН"},race={"🏁",0xFFFFFF,"АКТИВНОСТИ"},radar={"📷",0xFFE46B,"АКТИВНОСТИ"},drift={"🌀",0xD59BFF,"АКТИВНОСТИ"},
-    burgle={"🎭",0xFFA24A,"УГОН"},jump={"🪂",0x7FE3FF,"АКТИВНОСТИ"},fish={"🎣",0x8FD0FF,"АКТИВНОСТИ"},taxi={"🚕",0xFFD476,"ПОДРАБОТКИ"},parcel={"📦",0x80DFD5,"ПОДРАБОТКИ"},
+    burgle={"🎭",0xFFA24A,"УГОН"},cargo={"🚚",0xFFA24A,"УГОН"},jump={"🪂",0x7FE3FF,"АКТИВНОСТИ"},fish={"🎣",0x8FD0FF,"АКТИВНОСТИ"},taxi={"🚕",0xFFD476,"ПОДРАБОТКИ"},parcel={"📦",0x80DFD5,"ПОДРАБОТКИ"},
 }
 Life.KIND=KIND
 -- R129 (the owner: fewer things, clearer): fares, parcels and fishing are closed: no sign, no prompt, no task. The code stays; empty this table and they are back
@@ -109,6 +109,7 @@ function Life.spots(R)
     for _,site in ipairs(R.boutiques) do add("boutique_"..site.boutique,"style",site.name,site.boutique=="relic" and "Готика, кожа и серебро. Вход пешком" or site.boutique=="crowe" and "Костюмы, смокинги, шляпы. Как у боссов. Вход пешком" or "Часы: от стальных до золотых. Вход пешком",site.frame*V(0,0,-6)) end
     for _,d in ipairs(R.dealers) do local g=R.greens[d.lot] add("dealer_"..d.id,"dealer",d.name,d.desc,V(X+g[1]+34,0,(g[2]+g[4])/2),{dealer=d}) end
     for _,site in ipairs(R.stores) do add("store"..site.id,"store",site.name,(site.kind=="credit" or site.kind=="trust") and (site.kind=="trust" and "Крупный банк: четыре охранника" or "Небольшой банк: двое охранников") or site.label..". Касса, перекус",site.frame*V(0,0,-6),{shop=site.kind}) end
+    for i,s in ipairs(require(script.Parent:WaitForChild("Cargo")).SITES) do local g=R.greens[s.lot] add("cargo"..i,"cargo",s.name,"Здесь стоят фуры NIGHT OWL. Вскройте замок, вынесите ящики в багажник и везите скупщику",V(X+(g[1]+g[3])/2,0,(g[2]+g[4])/2),{cargo=i}) end
     for i in pairs(R.fuel) do local g=R.greens[i] add("gas"..i,"store","GASLIGHT","Заправка: девяносто третий прибавляет тяги на пять минут. Заезжайте под навес",V(X+(g[1]+g[3])/2,0,(g[2]+g[4])/2),{shop="fuel"}) end
     local function wall(x,z,turn) return C(X+x,0,z)*A(0,turn*pi/2,0) end
     for i,w in ipairs({{-1983.2,1510,1,"VINNY’S GARAGE"},{1813.2,2250,-1,"ROCCO & SONS"},{-1351.2,2870,1,"DOUBLE L MOTORS"}}) do

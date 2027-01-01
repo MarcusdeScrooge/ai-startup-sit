@@ -184,7 +184,7 @@ local KIND={ -- icon, colour, group
     airport={"✈",0x6CE1E6,"ГОРОД"},park={"🎡",0xFF7FB0,"ГОРОД"},heli={"🚁",0x9FE0FF,"ГОРОД"},
     black={"◆",0xC9A2FF,"УГОН"},home={"🏠",0x7CF0A8,"ДОМА"},dealer={"🚗",0xFFD696,"ГОРОД"},arms={"🔫",0xFF956F,"ГОРОД"},style={"👕",0xC6A7FE,"ГОРОД"},bank={"🏦",0xFFD476,"ГОРОД"},store={"🛒",0x79DDA9,"МАГАЗИНЫ"},
     shop={"🔧",0x6FD0FF,"УГОН"},fence={"⚓",0xFF7D6B,"УГОН"},race={"🏁",0xFFFFFF,"АКТИВНОСТИ"},radar={"📷",0xFFE46B,"АКТИВНОСТИ"},drift={"🌀",0xD59BFF,"АКТИВНОСТИ"},
-    burgle={"🎭",0xFFA24A,"УГОН"},jump={"🪂",0x7FE3FF,"АКТИВНОСТИ"},fish={"🎣",0x8FD0FF,"АКТИВНОСТИ"},taxi={"🚕",0xFFD476,"ПОДРАБОТКИ"},parcel={"📦",0x80DFD5,"ПОДРАБОТКИ"},
+    burgle={"🎭",0xFFA24A,"УГОН"},cargo={"🚚",0xFFA24A,"УГОН"},jump={"🪂",0x7FE3FF,"АКТИВНОСТИ"},fish={"🎣",0x8FD0FF,"АКТИВНОСТИ"},taxi={"🚕",0xFFD476,"ПОДРАБОТКИ"},parcel={"📦",0x80DFD5,"ПОДРАБОТКИ"},
 }
 Life.KIND=KIND
 -- R129 (the owner: fewer things, clearer): fares, parcels and fishing are closed: no sign, no prompt, no task. The code stays; empty this table and they are back
@@ -211,6 +211,7 @@ function Life.spots(R)
     for _,site in ipairs(R.boutiques) do add("boutique_"..site.boutique,"style",site.name,site.boutique=="relic" and "Готика, кожа и серебро. Вход пешком" or site.boutique=="crowe" and "Костюмы, смокинги, шляпы. Как у боссов. Вход пешком" or "Часы: от стальных до золотых. Вход пешком",site.frame*V(0,0,-6)) end
     for _,d in ipairs(R.dealers) do local g=R.greens[d.lot] add("dealer_"..d.id,"dealer",d.name,d.desc,V(X+g[1]+34,0,(g[2]+g[4])/2),{dealer=d}) end
     for _,site in ipairs(R.stores) do add("store"..site.id,"store",site.name,(site.kind=="credit" or site.kind=="trust") and (site.kind=="trust" and "Крупный банк: четыре охранника" or "Небольшой банк: двое охранников") or site.label..". Касса, перекус",site.frame*V(0,0,-6),{shop=site.kind}) end
+    for i,s in ipairs(require(script.Parent:WaitForChild("Cargo")).SITES) do local g=R.greens[s.lot] add("cargo"..i,"cargo",s.name,"Здесь стоят фуры NIGHT OWL. Вскройте замок, вынесите ящики в багажник и везите скупщику",V(X+(g[1]+g[3])/2,0,(g[2]+g[4])/2),{cargo=i}) end
     for i in pairs(R.fuel) do local g=R.greens[i] add("gas"..i,"store","GASLIGHT","Заправка: девяносто третий прибавляет тяги на пять минут. Заезжайте под навес",V(X+(g[1]+g[3])/2,0,(g[2]+g[4])/2),{shop="fuel"}) end
     local function wall(x,z,turn) return C(X+x,0,z)*A(0,turn*pi/2,0) end
     for i,w in ipairs({{-1983.2,1510,1,"VINNY’S GARAGE"},{1813.2,2250,-1,"ROCCO & SONS"},{-1351.2,2870,1,"DOUBLE L MOTORS"}}) do
@@ -7895,7 +7896,7 @@ local DEED={
 local TOUR={ -- three places a day
     {"times","terminal","river"},{"broadway","park","port"},{"rink","empire","hudson"},{"cathedral","spire","bellevue"},{"bryant","p432","murray"},{"south","third","s34"},{"stage","madison","tanks"},
 }
-Career.NEWS=169 -- the last number of the page «НОВОЕ» in the phone (Phone.lua); whoever has not read it is told once
+Career.NEWS=170 -- the last number of the page «НОВОЕ» in the phone (Phone.lua); whoever has not read it is told once
 Career.ALL={cash=2500,xp=250,step=250,week=10000}
 local placeBy={} for i,p in ipairs(Career.places) do placeBy[p[1]]=i end
 Career.placeBy=placeBy
@@ -10969,6 +10970,8 @@ function Phone.client(c)
     local function show(id) return function() K.close() local L=G.life local s=L and L.byId and L.byId[id] local who=id=="plates" and G.plates or id=="list" and G.port or id=="scrap" and G.scrap or id=="spray" and G.spray or id=="museum" and G.museum or id=="finds" and G.hamptons or (id=="caper" or id=="flight") and G.caper if who then local out={} who.pins(out) local q=out[id=="flight" and 2 or 1] s=q and {kind="story",icon="◆",name=q.name or "НОМЕРА",p=Vector3.new(q.x,0,q.z)} end if s then L.go(s,true) tell({kind="feed",title=s.name,text="отмечено на карте"}) end end end
     local function people(key) return function() page="people" sub.people=key draw() end end
     local NEWS={
+        {"ФУРЫ NIGHT OWL","Пять стоянок по городу. Вскройте замок, зайдите в кузов, вынесите ящики к себе в багажник и уезжайте, пока водитель пьёт кофе. Дороже всего то, что у дальней стены",0xF2A32C,"НА КАРТУ",show("cargo1")},
+        {"СУМКИ В БАГАЖНИК","Сумка полная? Положите её в багажник и идите в следующий дом. Влезает восемь: сумки, сейфы, ящики. Всё сразу берёт скупщик",0x7CCBA0},
         {"ДВЕРИ ВВЕРХ","У LAMBERTI, KONNIGSBERG, RIMARK и других гиперкаров двери поднимаются, у SILVER SHADE открываются назад. Встаньте рядом со своей машиной и нажмите «Открыть двери»: увидят все вокруг",0xFF8E62},
         {"ЗАПРАВКИ GASLIGHT","Две станции в центре. Выберите 87, 89 или 93, возьмите пистолет, открутите крышку и держите кнопку. Девяносто третий даёт +7% тяги на пять минут",0xF2A32C,"НА КАРТУ",show("gas83")},
         {"ЧЁРНЫЙ ЛАК","Чёрные машины, крыши и обвесы теперь блестят, а не выглядят матовым картоном",0xB8C4D4},
@@ -12598,7 +12601,7 @@ function Radar.new(G,R,map,pins)
         rect(sheet,-2940,-1570,2936,4520,0x28323D,1)
         rect(sheet,-1500,-1360,1290,-34,0x2E6347,2)
         for _,l in ipairs({{772,-490,330,230},{538,-627,250,240}}) do local f=rect(sheet,l[1]-l[3],l[2]-l[4],l[1]+l[3],l[2]+l[4],0x1C526C,3) local u=Instance.new("UICorner") u.CornerRadius=UDim.new(.5,0) u.Parent=f end
-        for i,g in ipairs(R.greens) do local use=R.greenUse(i) if use~="parking" then rect(sheet,g[1],g[2],g[3],g[4],use=="dealer" and 0x6B5630 or use=="base" and 0x27406E or use=="fuel" and 0x4A4D50 or use=="court" and 0x3C5A66 or 0x2E6347,3) end end
+        for i,g in ipairs(R.greens) do local use=R.greenUse(i) if use~="parking" then rect(sheet,g[1],g[2],g[3],g[4],use=="dealer" and 0x6B5630 or use=="base" and 0x27406E or (use=="fuel" or use=="cargo") and 0x4A4D50 or use=="court" and 0x3C5A66 or 0x2E6347,3) end end
         for _,p in ipairs(R.piers) do rect(sheet,2936,p[1]-p[3]/2,2936+p[2],p[1]+p[3]/2,0x4A5562,3) end
         if R.beach then local b=R.beach rect(sheet,b[1],b[2],b[1]+290,b[4],0x35704F,3) rect(sheet,b[1]+284,b[2],b[3],b[4],0xC9B27C,3) end
         rect(sheet,4300,1500,6900,3700,0x283D40,1) rect(sheet,4600,1680,6600,1830,0x70818A,2) rect(sheet,5390,2390,5810,2510,0x59CCD4,3) -- LIBERTY FIELD
@@ -13108,7 +13111,7 @@ function Skies.new(G,player)
     function S.hour() return day.hour end
     S.RING="rbxassetid://80530253580792" -- R93: drops that hit the road leave rings
     function S.rainTick(camera,covered,floor_)
-        sun.step(camera,covered) if G.fuel then G.fuel.frame(camera,S.step or 1/60) end if G.watches then G.watches.frame(camera) end
+        sun.step(camera,covered) local at_=os.clock() local step_=math.clamp(at_-(S.seen or at_),.001,.1) S.seen=at_ if G.scene then G.scene(camera,step_) end if G.fuel then G.fuel.frame(camera,step_) end if G.watches then G.watches.frame(camera) end
         -- its sound: outside full, under a roof far away
         local loud=S.rain>.02 and not G.muted and S.rain*(covered and .07 or .3) or 0
         if loud>0 and not S.sound then
@@ -19769,7 +19772,7 @@ local function rgb(h) return Color3.fromRGB(floor(h/65536)%256,floor(h/256)%256,
 -- what the signs mean: key, name in the legend, drawing, colour, group (the phone opens the map by group), small: a dot from far away
 Atlas.KINDS={
     {"home","Дома","home",0x62DC92,"ДОМА"},
-    {"heist","Дела","heist",0xFF5E7A,"УГОН"},{"black","Чёрный рынок","market2",0xC9A2FF,"УГОН"},{"burgle","Дома для ограбления","mask",0xFFA24A,"УГОН",true},
+    {"heist","Дела","heist",0xFF5E7A,"УГОН"},{"black","Чёрный рынок","market2",0xC9A2FF,"УГОН"},{"burgle","Дома для ограбления","mask",0xFFA24A,"УГОН",true},{"cargo","Фуры","van",0xFFA24A,"УГОН"},
     {"bank","Банки","bank",0xF7CB52,"ГОРОД"},{"arms","Оружие","arms",0xFF7A5C,"ГОРОД"},{"dealer","Автосалоны","dealer",0xFFB03A,"ГОРОД"},{"heli","Вертолёты","heli",0x7FDDEC,"ГОРОД"},
     {"airport","Аэропорт","airport",0x7FDDEC,"ГОРОД"},{"park","Развлечения","race",0xFF7FB0,"ГОРОД"},{"food","Рестораны","coffee",0xFFD479,"ГОРОД"},{"style","Одежда и часы","style",0xBE97FF,"ГОРОД"},{"store","Магазины","market",0x57D0A8,"МАГАЗИНЫ"},
     {"shop","Мастерские","shop",0x66B8FF,"УГОН"},{"fence","Скупка машин","fence",0xFF8E62,"УГОН"},
@@ -19784,7 +19787,7 @@ local SHOPS={market="market",coffee="coffee",burger="burger",gems="gems",pharmac
 function Atlas.kind(s) return s.kind=="store" and (s.shop=="credit" or s.shop=="trust") and "bank" or s.kind end
 function Atlas.look(s) -- drawing and colour of a place
     local k=BY[Atlas.kind(s)]
-    if s.house and Atlas.burgle then local n,color=Atlas.burgle(s.house) return n,color,k end
+    if s.cargo and Atlas.cargo then local n,color=Atlas.cargo(s.cargo) return n,color,k end if s.house and Atlas.burgle then local n,color=Atlas.burgle(s.house) return n,color,k end
     if k then return k.key=="store" and SHOPS[s.shop] or k.icon,k.color,k end
     local o=OTHER[s.kind] or OTHER.story
     return o[1],o[2]
@@ -29110,6 +29113,7 @@ Burglar.COOL=540 -- a robbed house is guarded so long
 Burglar.ALARM=46 -- seconds from the door to the alarm, unless somebody finds the panel
 Burglar.STAY=230 -- then the neighbours have noticed
 Burglar.BAG=4
+Burglar.BOOT=8 -- R170: so many bags, safes and crates go into the boot of any car
 Burglar.BACK={85,135} -- when the owners of an empty house come home
 Burglar.TIP={every=480,k=1.8}
 Burglar.DUO=1.15
@@ -29133,7 +29137,7 @@ function Burglar.number(h) return h.id*2+(h.row%2==0 and 1 or 0) end
 -- ===================================================================== server
 -- c: R,store,players(),rootOf(p),profile,carAt,stars(p),wanted(p,n),officer(p),touch(p),earn(p,sum,why),fade(p,kind,sum),note(p,text),event(p,kind),fences={Vector3…}
 function Burglar.server(c)
-    local X=c.R.origin local Hills=c.R.hills local Rooms=require(script.Parent:WaitForChild("Rooms")) local S={h={},loot={},try={},was={}} local rnd=Random.new() S.rnd=rnd
+    local X=c.R.origin local Hills=c.R.hills local Rooms=require(script.Parent:WaitForChild("Rooms")) local S={h={},loot={},try={},was={},worn={}} local rnd=Random.new() S.rnd=rnd
     local net=Instance.new("RemoteEvent") net.Name="BurglarNet" net.Parent=c.store S.net=net local function tell(p,...) if c.tell then c.tell(p,...) else net:FireClient(p,...) end end
     local clock=c.now or function() return workspace:GetServerTimeNow() end S.clock=clock
     for _,h in ipairs(Hills.HOUSES) do S.h[h.id]={h=h,cf=Burglar.place(X,h),st="closed"} end
@@ -29170,17 +29174,33 @@ function Burglar.server(c)
         local L=S.loot[p] or {items={},sum=0} S.loot[p]=L if L.hand then c.note(p,"РУКИ ЗАНЯТЫ: СНАЧАЛА СЕЙФ В МАШИНУ") return end if not q.big and #L.items>=Burglar.BAG then c.note(p,"СУМКА ПОЛНАЯ") return end
         local n=0 for _ in pairs(e.who) do n+=1 end local sum=floor(rnd:NextNumber(q.sum[1],q.sum[2])*e.k*(n>1 and Burglar.DUO or 1)/10+.5)*10 e.items[i]=false e.noise+=q.n
         if q.big then L.hand=sum p:SetAttribute("Carry","safe") S.gear(p,true) else L.items[#L.items+1]={q.name,sum} L.sum+=sum end
-        to(e,"gone",e.h.id,i) tell(p,"got",q.name,q.big and 0 or sum,#L.items,L.sum,q.big==true) return true
+        to(e,"gone",e.h.id,i) tell(p,"got",q.name,q.big and 0 or sum,#L.items,L.sum,q.big==true) S.sack(p) return true
     end
     function S.quiet(p) local at=S.where(p) if not at then return end for _,e in pairs(S.h) do if e.st=="open" and e.who[p] and not e.quiet and not e.ring then local w=e.cf*Burglar.PANEL[Burglar.base(e.h.kind)] if ((w-at)*V(1,0,1)).Magnitude<8 then e.quiet=true to(e,"quiet",e.h.id) return true end end end end
     -- the safe in his arms, seen by everybody
-    function S.gear(p,on) local ch=p.Character local old=ch and ch:FindFirstChild("BurglarSafe") if old then old:Destroy() end if not on or not ch then return end local root=ch:FindFirstChild("HumanoidRootPart") if not root then return end
+    local function dressed(p,name,asset,at,scale) -- a baked thing welded to his body
+        local ch=p.Character local root=ch and ch:FindFirstChild("HumanoidRootPart") local old=ch and ch:FindFirstChild(name) if old then old:Destroy() end if not root or not asset then return end
+        local shelf=game:GetService("ReplicatedStorage"):FindFirstChild("NYDAssets") local src=shelf and shelf:FindFirstChild(asset) if not src then return false end
+        local m=Instance.new("Model") m.Name=name if Rooms.dress(m,src,C())==0 then m:Destroy() return false end m.WorldPivot=C() if scale then m:ScaleTo(scale) end m:PivotTo(root.CFrame*at)
+        for _,b in ipairs(m:GetDescendants()) do if b:IsA("BasePart") then b.Anchored=false b.CanCollide=false b.CanTouch=false b.CanQuery=false b.Massless=true local w=Instance.new("WeldConstraint") w.Part0=root w.Part1=b w.Parent=b end end m.Parent=ch return true
+    end S.dressed=dressed
+    function S.sack(p) local L=S.loot[p] local on=L and #L.items>0 if (S.worn[p]==true)~=(on==true) or on and p.Character and not p.Character:FindFirstChild("LootBag") then S.worn[p]=on or nil if on then dressed(p,"LootBag","loot_bag",C(-.1,-.35,1.05)*A(0,0,.5),.8) else local old=p.Character and p.Character:FindFirstChild("LootBag") if old then old:Destroy() end end end end
+    function S.gear(p,on,kind) local ch=p.Character local old=ch and ch:FindFirstChild("BurglarSafe") if old then old:Destroy() end if not on or not ch then return end local root=ch:FindFirstChild("HumanoidRootPart") if not root then return end
+        if kind and dressed(p,"BurglarSafe","crate_"..kind,C(0,-1.1,-1.75)) then return end
         local m=Instance.new("Model") m.Name="BurglarSafe" for _,q in ipairs({{V(2.1,2,1.7),C(0,.1,-1.75),0x3C444E},{V(1.7,1.6,.1),C(0,.1,-2.62),0x555F6B},{V(.6,.6,.16),C(.3,.1,-2.72),0xC9A052}}) do local b=Instance.new("Part") b.Size=q[1] b.Color=Color3.fromRGB(floor(q[3]/65536)%256,floor(q[3]/256)%256,q[3]%256) b.Material=M.Metal b.CanCollide=false b.CanTouch=false b.CanQuery=false b.Massless=true b.CFrame=root.CFrame*q[2] local w=Instance.new("WeldConstraint") w.Part0=root w.Part1=b w.Parent=b b.Parent=m end m.Parent=ch end
-    function S.trunk(p) local L=S.loot[p] local at=S.where(p) local car=c.carAt[p] if not L or not L.hand or not at or not car or p:GetAttribute("NoCar") or ((car-at)*V(1,0,1)).Magnitude>17 then return end L.safe=(L.safe or 0)+L.hand L.safes=(L.safes or 0)+1 L.hand=nil p:SetAttribute("Carry",nil) S.gear(p,false) tell(p,"trunk",L.sum,#L.items) return true end
-    function S.drop(p,why) local L=S.loot[p] if not L then return end S.loot[p]=nil p:SetAttribute("Carry",nil) S.gear(p,false) if #L.items>0 or L.safe or L.hand then tell(p,"lost",why) end end
+    -- R170: into the boot goes what is in his hands, else the bag from his back (a new empty one is on his shoulder at once)
+    function S.boot(L) local n,sum,safe,t=0,0,0,{} for _,q in ipairs(L.boot or {}) do n+=1 if q.k=="safe" then safe+=q.sum else sum+=q.sum end t[n]=q.k=="crate" and q.kind or q.k end return n,sum,safe,table.concat(t,",") end
+    function S.carry(p,kind,name,sum) local L=S.loot[p] or {items={},sum=0} S.loot[p]=L if L.hand then c.note(p,"РУКИ ЗАНЯТЫ") return false end L.hand=sum L.what={k="crate",kind=kind,name=name} p:SetAttribute("Carry","crate") S.gear(p,true,kind) tell(p,"lift",name,kind,sum) return true end
+    function S.trunk(p)
+        local L=S.loot[p] local at=S.where(p) local car=c.carAt[p] if not L or not (L.hand or #L.items>0) or not at or not car or p:GetAttribute("NoCar") or ((car-at)*V(1,0,1)).Magnitude>17 then return end
+        L.boot=L.boot or {} if #L.boot>=Burglar.BOOT then c.note(p,"БАГАЖНИК ПОЛОН: ВЕЗИТЕ СКУПЩИКУ") return end local q
+        if L.hand then q=L.what or {k="safe",name="СЕЙФ"} q.sum=L.hand L.hand=nil L.what=nil p:SetAttribute("Carry",nil) S.gear(p,false) else q={k="bag",name="СУМКА",sum=L.sum,n=#L.items} L.items={} L.sum=0 end
+        L.boot[#L.boot+1]=q L.safe=nil for _,b in ipairs(L.boot) do if b.k=="safe" then L.safe=(L.safe or 0)+b.sum end end local n,sum,_,list=S.boot(L) tell(p,"trunk",L.sum,#L.items,q.k=="crate" and q.kind or q.k,n,sum,list) S.sack(p) return true
+    end
+    function S.drop(p,why) local L=S.loot[p] if not L then return end S.loot[p]=nil p:SetAttribute("Carry",nil) S.gear(p,false) S.sack(p) if #L.items>0 or L.boot and #L.boot>0 or L.hand then tell(p,"lost",why) end end
     function S.sell(p,now)
-        local L=S.loot[p] if not L or (#L.items==0 and not L.safe) then return end local sum=L.sum+(L.safe or 0) local paid=sum if c.fade then paid=c.fade(p,"burglary",sum) or sum end S.loot[p]=L.hand and {items={},sum=0,hand=L.hand} or nil paid=c.earn(p,paid,"burglary") or paid
-        local b=shelf(p) if b then b.n=(b.n or 0)+1 b.sum=(b.sum or 0)+paid if paid>(b.best or 0) then b.best=paid end end c.touch(p) if c.event then c.event(p,"burglary") end tell(p,"sold",paid,L.safe or 0,b and b.n or 1) return paid
+        local L=S.loot[p] local n,inside,safe=0,0,0 if L then n,inside,safe=S.boot(L) end if not L or (#L.items==0 and n==0) then return end local sum=L.sum+inside+safe local paid=sum if c.fade then paid=c.fade(p,"burglary",sum) or sum end S.loot[p]=L.hand and {items={},sum=0,hand=L.hand,what=L.what} or nil S.sack(p) paid=c.earn(p,paid,"burglary") or paid
+        local b=shelf(p) if b then b.n=(b.n or 0)+1 b.sum=(b.sum or 0)+paid if paid>(b.best or 0) then b.best=paid end end c.touch(p) if c.event then c.event(p,"burglary") end tell(p,"sold",paid,safe,b and b.n or 1) return paid
     end
     function S.newTip(now) local id repeat id=rnd:NextInteger(1,#Hills.HOUSES) until S.h[id].st=="closed" and not (S.tip and S.tip.id==id) S.tip={id=id,till=now+Burglar.TIP.every} workspace:SetAttribute("NYDTip",id) for _,p in ipairs(c.players()) do local at=c.carAt[p] or (S.where(p)) if at and at.Z<-1200 then tell(p,"tip",id) end end end
     function S.tick(now,dt)
@@ -29201,7 +29221,7 @@ function Burglar.server(c)
             end
         end
         for p,L in pairs(S.loot) do if not p.Parent then S.loot[p]=nil else
-            if p:GetAttribute("Jail") then S.drop(p,"jail") elseif (#L.items>0 or L.safe) then local at=S.where(p) or p:GetAttribute("OnFoot")~=true and c.carAt[p] if at then for _,f in ipairs(c.fences) do if ((f-at)*V(1,0,1)).Magnitude<44 then if c.stars(p)>0 then if now-(L.told or 0)>12 then L.told=now c.note(p,"СКУПЩИК: СНАЧАЛА ОТОРВИТЕСЬ ОТ ПОЛИЦИИ") end else S.sell(p,now) end break end end end end end end
+            if p:GetAttribute("Jail") then S.drop(p,"jail") elseif (#L.items>0 or L.boot and #L.boot>0) then if L.hand==nil and now-(L.looked or 0)>2 then L.looked=now S.sack(p) end local at=S.where(p) or p:GetAttribute("OnFoot")~=true and c.carAt[p] if at then for _,f in ipairs(c.fences) do if ((f-at)*V(1,0,1)).Magnitude<44 then if c.stars(p)>0 then if now-(L.told or 0)>12 then L.told=now c.note(p,"СКУПЩИК: СНАЧАЛА ОТОРВИТЕСЬ ОТ ПОЛИЦИИ") end else S.sell(p,now) end break end end end end end end
     end
     S.last=clock() function S.beat() local now=clock() local dt=clamp(now-S.last,.05,1) S.last=now S.tick(now,dt) end
     task.spawn(function() while true do task.wait(.25) local ok,err=pcall(function() S.beat() end) if not ok then warn("[NYD] burglar: "..tostring(err)) task.wait(4) end end end)
@@ -29222,7 +29242,7 @@ function Burglar.client(c)
     local function named(id) return "ДОМ "..Burglar.number(H[id]) end
     -- ===== a prompt that stands where it is wanted
     local function prompt(name,reach,hold) local p=part(top,C(0,-900,0),V(1,1,1),0,nil,{alpha=1}) p.Name=name local q=Instance.new("ProximityPrompt") q.Name=name q.MaxActivationDistance=reach q.HoldDuration=hold q.RequiresLineOfSight=false q.Style=Enum.ProximityPromptStyle.Custom q.Enabled=false q.Parent=p return q,p end
-    local door,doorAt=prompt("BurglarDoor",10,.35) local boot,bootAt=prompt("BurglarTrunk",11,.6) boot.ActionText="Положить в машину" boot.ObjectText="Сейф" K.door,K.boot=door,boot
+    local door,doorAt=prompt("BurglarDoor",10,.35) local boot,bootAt=prompt("BurglarTrunk",11,.35) boot.ActionText="Положить в багажник" boot.ObjectText="Сейф" K.door,K.boot=door,boot
     door.Triggered:Connect(function() if K.near and not (G.lock and G.lock.game) then send("pick",K.near.h.id) end end) boot.Triggered:Connect(function() send("trunk") end)
     -- ===== things that can be taken
     local function thing(f,cf,kind)
@@ -29253,10 +29273,11 @@ function Burglar.client(c)
     local function paint()
         local J=K.job if J then local left=J.alarm-clock() title.Text=named(J.id).."  •  "..(J.awake and "ХОЗЯИН ПРОСНУЛСЯ" or J.sleep and "ХОЗЯЕВА СПЯТ" or "НИКОГО НЕТ") if J.ring then alarm.Text="ТРЕВОГА" alarm.TextColor3=rgb(RED) elseif J.quiet then alarm.Text="ТИХО" alarm.TextColor3=rgb(GREEN) else alarm.Text="ПУЛЬТ  "..max(0,ceil(left)) alarm.TextColor3=rgb(left<12 and RED or AMBER) end
             rail.Visible=J.sleep==true local n=clamp(J.noise or 0,0,100)/100 fill.Size=UDim2.fromOffset(floor(292*n),9) fill.BackgroundColor3=rgb(n>.72 and RED or n>.4 and AMBER or GREEN) bag.Position=UDim2.fromOffset(14,J.sleep and 49 or 33) card.Size=UDim2.fromOffset(320,J.sleep and 76 or 60) end
-        bag.Text=K.hand and "СЕЙФ В РУКАХ: НЕСИТЕ К СВОЕЙ МАШИНЕ" or "СУМКА "..K.bag.." / "..Burglar.BAG.."   •   "..cash(K.sum)..(K.safe and "   •   СЕЙФ" or "") local on=K.job~=nil if gui.Enabled~=on then gui.Enabled=on end
+        bag.Text=K.hand and (K.what and "ЯЩИК В РУКАХ" or "СЕЙФ В РУКАХ")..": НЕСИТЕ К СВОЕЙ МАШИНЕ" or "СУМКА "..K.bag.." / "..Burglar.BAG.."   •   "..cash(K.sum)..((K.boot_ or 0)>0 and "   •   БАГАЖНИК "..K.boot_.." / "..Burglar.BOOT or "") local on=K.job~=nil if gui.Enabled~=on then gui.Enabled=on end
     end K.paint=paint
+    local function rich() return K.bag>0 or K.safe or (K.boot_ or 0)>0 end
     local function fence() -- the way to the nearest one who buys
-        if (K.bag>0 or K.safe) and not K.job and not K.sent then K.sent=true local at=player.Character and player.Character:FindFirstChild("HumanoidRootPart") local best,bd for _,f in ipairs(c.fences) do local d=at and (f-at.Position).Magnitude or 0 if not bd or d<bd then best,bd=f,d end end if best then c.go({kind="mark",icon="●",name="СКУПЩИК",p=best}) c.say("ВЕЗИТЕ ДОБЫЧУ СКУПЩИКУ",K.safe and cash(K.sum).." И СЕЙФ" or cash(K.sum),4,AMBER) end end
+        if rich() and not K.job and not K.sent then K.sent=true local at=player.Character and player.Character:FindFirstChild("HumanoidRootPart") local best,bd for _,f in ipairs(c.fences) do local d=at and (f-at.Position).Magnitude or 0 if not bd or d<bd then best,bd=f,d end end if best then c.go({kind="mark",icon="●",name="СКУПЩИК",p=best}) local all=K.sum+(K.inside or 0) c.say("ВЕЗИТЕ ДОБЫЧУ СКУПЩИКУ",cash(all)..(K.safe and " И СЕЙФ" or ""),4,AMBER) end end
     end
     -- ===== what the server says
     local on={} K.on=on
@@ -29264,16 +29285,21 @@ function Burglar.client(c)
     function on.enter(id,sleep,till,items,k) K.job={id=id,sleep=sleep,alarm=till,quiet=till==0,noise=0,items=items} K.sent=nil K.items=items c.say(k>1 and "НАВОДКА: ДОРОГОЙ ДОМ" or named(id),sleep and "ХОЗЯЕВА СПЯТ. ПРИСЯДЬТЕ, И ШАГОВ НЕ СЛЫШНО" or "ХОЗЯЕВА МОГУТ ВЕРНУТЬСЯ. НАЙДИТЕ ПУЛЬТ У ДВЕРИ",4,AMBER) paint() end
     function on.gone(id,i) if K.job and K.job.id==id then K.job.items[i]=false end local r=K.rooms[id] if r then local t=r.items[i] if t then t:Destroy() r.items[i]=nil end end end
     function on.got(name,sum,n,all,big) K.bag,K.sum=n,all if big then K.hand=true c.say("СЕЙФ","ЧТО ВНУТРИ, УЗНАЕТЕ У СКУПЩИКА",3,AMBER) else c.say(name,"+"..cash(sum),1.8,0x9BE36C) end c.chime() paint() end
-    function on.trunk(all,n) K.hand=nil K.safe=true c.say("СЕЙФ В МАШИНЕ",nil,2,GREEN) c.chime() paint() fence() end
+    function on.trunk(all,n,kind,count,inside,list) -- R170: seen from inside the boot (module Boot), then one goes on
+        K.hand=nil K.what=nil K.bag,K.sum=n,all K.boot_,K.inside,K.list=count or 1,inside or 0,list or "" if kind=="safe" then K.safe=true end
+        local function told() c.say("В БАГАЖНИКЕ "..K.boot_.." ИЗ "..Burglar.BOOT,K.boot_>=Burglar.BOOT and "ПОЛОН. ВЕЗИТЕ СКУПЩИКУ" or "МОЖНО ВЗЯТЬ ЕЩЁ ИЛИ ЕХАТЬ К СКУПЩИКУ",3.2,GREEN) paint() end
+        if not (G.boot and G.boot.play(kind or "safe",list,told)) then c.chime() told() end
+    end
+    function on.lift(name,kind,sum) K.hand=true K.what=kind c.say(name,"НЕСИТЕ К СВОЕЙ МАШИНЕ  •  "..cash(sum),2.2,0x9BE36C) if G.work then local r=player.Character and player.Character:FindFirstChild("HumanoidRootPart") G.work("box",r,.5) end paint() end
     function on.noise(n) if K.job then K.job.noise=n paint() end end
     function on.quiet(id) if K.job then K.job.quiet=true end local r=K.rooms[id] if r then r.led.Color=rgb(GREEN) r.panel.Enabled=false end c.say("СИГНАЛИЗАЦИЯ ОТКЛЮЧЕНА",nil,2,GREEN) paint() end
     function on.ring(id) if K.job and K.job.id==id then K.job.ring=true end K.ringing=id K.ringTill=os.clock()+26 c.say("СИГНАЛИЗАЦИЯ!","ПОЛИЦИЯ УЖЕ ЗНАЕТ",3,RED) paint() end
     local function owner(id,text) local r=K.rooms[id] if K.job then K.job.awake=true K.job.noise=100 end c.say(text,"ОН ЗВОНИТ В ПОЛИЦИЮ. УХОДИТЕ!",4,RED) if r and not r.man then local ok,a=pcall(c.Peds.actor,r.m,140+id%12,r.e.cf*C(r.base=="ranch" and V(4.4,0,-1) or V(-4.6,0,-3))*A(0,pi,0),"phone") r.man=ok and a or true end if r and r.zz then r.zz:Destroy() r.zz=nil end paint() end
     function on.wake(id) owner(id,"«КТО ЗДЕСЬ?!»") end function on.back(id) owner(id,"ХОЗЯЕВА ВЕРНУЛИСЬ!") end
     function on.called() c.say("ПОЛИЦИЯ ВЫЕХАЛА",nil,3,RED) end
-    function on.leave(id) if K.job and K.job.id==id then K.job=nil end paint() fence() end
-    function on.sold(sum,safe,n) K.bag,K.sum,K.safe,K.sent=0,0,nil,nil c.go(nil) c.say("ПРОДАНО СКУПЩИКУ","+"..cash(sum)..(safe>0 and "   •   В СЕЙФЕ БЫЛО "..cash(safe) or ""),6,0xFFC24A) c.chime() paint() end
-    function on.lost(why) K.bag,K.sum,K.safe,K.hand,K.sent=0,0,nil,nil,nil c.say("ДОБЫЧА ПОТЕРЯНА",nil,3,RED) K.job=nil paint() end
+    function on.leave(id) if K.job and K.job.id==id then K.job=nil end paint() if K.bag>0 and not player:GetAttribute("NoCar") and (K.boot_ or 0)<Burglar.BOOT then c.say("ПОЛОЖИТЕ СУМКУ В БАГАЖНИК","И МОЖНО В СЛЕДУЮЩИЙ ДОМ",4,AMBER) else fence() end end
+    function on.sold(sum,safe,n) K.bag,K.sum,K.safe,K.sent=0,0,nil,nil K.boot_,K.inside,K.list=0,0,"" c.go(nil) c.say("ПРОДАНО СКУПЩИКУ","+"..cash(sum)..(safe>0 and "   •   В СЕЙФЕ БЫЛО "..cash(safe) or ""),6,0xFFC24A) c.chime() paint() end
+    function on.lost(why) K.bag,K.sum,K.safe,K.hand,K.sent=0,0,nil,nil,nil K.what=nil K.boot_,K.inside,K.list=0,0,"" c.say("ДОБЫЧА ПОТЕРЯНА",nil,3,RED) K.job=nil paint() end
     function on.tip(id) c.say("НАВОДКА: "..named(id),"ВНУТРИ ПОЧТИ ВДВОЕ БОЛЬШЕ",4,AMBER) end
     function on.hello(n) K.count=n end
     task.spawn(function() net=c.store:WaitForChild("BurglarNet",120) if net then net.OnClientEvent:Connect(function(op,...) if on[op] then on[op](...) end end) net:FireServer("hello") end end)
@@ -29291,18 +29317,22 @@ function Burglar.client(c)
             if m.id~=q[2] then m.id=q[2] m.key=nil local d=c.Rooms.DATA["house_"..q[3].h.kind].marks.door m.p.CFrame=C(q[3].cf*V(d[1],d[2]+5.6,d[3]+1.6)) end local n,col=K.sign(q[2]) if m.key~=n..col then m.key=n..col m.s.BackgroundColor3=rgb(col) for _,x in ipairs(m.s:GetDescendants()) do if x:IsA("ImageLabel") then Atlas.setIcon(x,n) end end end if not m.g.Enabled then m.g.Enabled=true end
         elseif m and m.g.Enabled then m.g.Enabled=false end end
     end K.marks=marks
+    local function foot_() return player:GetAttribute("OnFoot")==true end
+    function K.trunkPrompt(at) -- his car takes what he carries
+        local cp,yaw if (K.hand or K.bag>0) and not (G.boot and G.boot.on) then cp,yaw=c.carPos() end local near=cp~=nil and foot_() and ((cp-at)*V(1,0,1)).Magnitude<22 and math.abs(cp.Y-at.Y)<9 if near then boot.ObjectText=K.hand and (K.what and "Ящик" or "Сейф") or "Сумка: "..K.bag.." из "..Burglar.BAG..", "..cash(K.sum)  bootAt.CFrame=C(cp-V(sin(yaw),0,-cos(yaw))*8+V(0,2,0)) end if boot.Enabled~=near then boot.Enabled=near end
+        if foot_()~=K.walked then K.walked=foot_() if not K.walked and rich() then K.sent=nil fence() end end -- behind the wheel with the loot: the way to the one who buys
+    end
     -- ===== every frame
     local frame=0 local ring
     function K.tick(dt)
         frame+=1 local L=G.hills if not L then return end local ch=player.Character local root=ch and ch:FindFirstChild("HumanoidRootPart") local foot=player:GetAttribute("OnFoot")==true local at=root and root.Position if not at then return end
-        if at.Z>-1200 then if marks[1] then for _,m in pairs(marks) do m.g.Enabled=false end end if K.near then K.near=nil door.Enabled=false end if next(K.rooms)==nil and not K.job then if boot.Enabled then boot.Enabled=false end return end end
+        if at.Z>-1200 then if marks[1] then for _,m in pairs(marks) do m.g.Enabled=false end end if K.near then K.near=nil door.Enabled=false end if next(K.rooms)==nil and not K.job then if frame%10==0 then K.trunkPrompt(at) end return end end
         if frame%30==0 then overdoor(at) end
         if frame%10==0 then
             -- the door he stands at
             local best,bd for _,e in ipairs(L.houses) do if e.m then local d=c.Rooms.DATA["house_"..e.h.kind].marks.door local w=e.cf*V(d[1],d[2],d[3]) local q=((w-at)*V(1,0,1)).Magnitude if q<26 and (not bd or q<bd) then best,bd=e,q K.spot=w end end end K.near=best
             local st=best and K.state[best.h.id] local free=best~=nil and foot and st==nil and not player:GetAttribute("Carry") and not (G.swat and G.swat.on and G.swat.on()) if free then doorAt.CFrame=C(K.spot) door.ActionText="Вскрыть замок" local tip=workspace:GetAttribute("NYDTip")==best.h.id local k=floor(clock()/600) local sleep=(best.h.id*7919+k*104729)%100<58 door.ObjectText=named(best.h.id)..(sleep and "  •  хозяева спят" or "  •  никого нет")..(tip and "  •  наводка" or "") end if door.Enabled~=free then door.Enabled=free end
-            -- his car takes the safe
-            local cp,yaw if K.hand then cp,yaw=c.carPos() end local near=cp~=nil and ((cp-at)*V(1,0,1)).Magnitude<22 if near then bootAt.CFrame=C(cp-V(sin(yaw),0,-cos(yaw))*8+V(0,2,0)) end if boot.Enabled~=near then boot.Enabled=near end
+            K.trunkPrompt(at)
             -- rooms of open houses near by
             for id,q in pairs(K.state) do local e=L.houses[id] if q=="o" and e.m and not K.rooms[id] and (e.cf.Position-at).Magnitude<130 then K.rooms[id]=furnish(e,id) local r=K.rooms[id] if r then if K.job and K.job.id==id then stock(r,K.job.items) if K.job.sleep and not K.job.awake then local z=Instance.new("BillboardGui") z.Name="Sleep" z.Size=UDim2.fromOffset(70,30) z.StudsOffsetWorldSpace=V(0,1,0) z.MaxDistance=60 local t=Instance.new("TextLabel") t.Size=UDim2.fromScale(1,1) t.BackgroundTransparency=1 t.Font=Enum.Font.FredokaOne t.TextSize=22 t.TextColor3=rgb(0xDCE8F4) t.Text="z Z z" t.TextStrokeTransparency=.5 t.Parent=z local p=part(r.m,e.cf*C(Burglar.BED[r.base]),V(.2,.2,.2),0,nil,{alpha=1}) z.Adornee=p z.Parent=p r.zz=p end end end end end
             for id,r in pairs(K.rooms) do local e=r.e local keep=K.state[id]=="o" and e.m~=nil and (e.cf.Position-at).Magnitude<170 if keep and K.job and K.job.id==id and not r.stocked then r.stocked=true stock(r,K.job.items) end if not keep then r.m:Destroy() K.rooms[id]=nil L.clear(e,false) end end
@@ -29883,7 +29913,7 @@ function Kerb.new(G,R)
         for _,s in ipairs(R.stores or {}) do way(s.frame,7) end for _,s in ipairs(R.boutiques or {}) do way(s.frame,7) end
         if R.aurora then way(R.aurora.door,7) end
         for _,s in ipairs(R.extra or {}) do if s.front then way(s.front,12) end end
-        for lot in pairs(R.fuel or {}) do local g=R.greens[lot] if g then t[#t+1]={g[1]-34,g[2]-4,g[3]+34,g[4]+30} end end
+        for _,q in ipairs(R.mouths or {}) do t[#t+1]={q[1]-4,q[2]-4,q[3]+4,q[4]+4} end
         for lot in pairs(R.bases or {}) do local g=R.greens[lot] if g then t[#t+1]={g[1],g[2],g[3]+52,g[4]} end end -- R147: the gates of the squad and of the plate office
         for _,d in ipairs(R.dealers or {}) do local g=R.greens[d.lot] if g then t[#t+1]={g[1]-24,g[2]-24,g[3]+24,g[4]+24} end end
         if R.extra then ways=t end return t
@@ -36429,7 +36459,315 @@ return {
         neon={},
         live={{p={-46,15.5,17},c="fff0d8",r=46,b=1.5,night=true},{p={-6,15.5,17},c="fff0d8",r=46,b=1.5,night=true},{p={-14,9,-20},c="fff0d8",r=30,b=1,night=true},{p={40,9,-20},c="fff0d8",r=30,b=1,night=true},{p={-82,20,52},c="ffd9a0",r=24,b=0.8,night=true}},
         marks={["pump1"]={-46,5.95,4,0},["pump2"]={-6,5.95,4,0},["pump3"]={-46,5.95,30,0},["pump4"]={-6,5.95,30,0},["shop"]={38,3.4,-25,0}}},
+    cargo_truck={asset=83183038195392,
+        solids={{p={-4.7,9.3,-23},s={46,9.6,0.3},y=-1.5708},{p={4.7,9.3,-23},s={46,9.6,0.3},y=1.5708},{p={0,4.25,-23},s={9.4,0.5,46}},{p={0,14.1,-23},s={9.4,0.3,46}},{p={0,9.3,-46},s={9.4,9.6,0.3}},{p={0,2.2,-9.4},s={9.2,4.2,9}},{p={0,6.4,-51},s={9.2,12.8,28}}},
+        glass={},
+        neon={},
+        live={{p={0,12.7,-10},c="fff2dc",r=24,b=1.1,night=false},{p={0,12.7,-32},c="fff2dc",r=24,b=1.1,night=false}},
+        marks={["box1"]={-3,4.52,-44,0},["box2"]={-0.4,4.52,-44,0.2},["box3"]={2.7,4.52,-43.5,-0.15},["box4"]={-3,4.52,-38.5,0.1},["box5"]={2.9,4.52,-37.5,-0.2},["box6"]={-2.9,4.52,-32,0.15},["box7"]={2.8,4.52,-30.5,0},["box8"]={-3,4.52,-25,-0.1},["box9"]={2.9,4.52,-23,0.2},["box10"]={0,4.52,-35,0.35},["doors"]={0,4.5,0,0},["cab"]={-6.5,0,-52,0}}},
+    cargo_leafL={asset=101732052978398,
+        solids={},
+        glass={},
+        neon={},
+        live={},
+        marks={}},
+    cargo_leafR={asset=119098305213391,
+        solids={},
+        glass={},
+        neon={},
+        live={},
+        marks={}},
+    cargo_ramp={asset=118584791638374,
+        solids={{p={0,-2.3436,6.0351},r={1,0,0,0,0.9363,0.3511,0,-0.3511,0.9363},s={6.4,0.3,12.816}}},
+        glass={},
+        neon={},
+        live={},
+        marks={}},
+    crate_tv={asset=120460648249481,
+        solids={},
+        glass={},
+        neon={},
+        live={},
+        marks={}},
+    crate_tech={asset=93642038534274,
+        solids={},
+        glass={},
+        neon={},
+        live={},
+        marks={}},
+    crate_shoes={asset=86073490582940,
+        solids={},
+        glass={},
+        neon={},
+        live={},
+        marks={}},
+    crate_watch={asset=90598210936841,
+        solids={},
+        glass={},
+        neon={},
+        live={},
+        marks={}},
+    crate_art={asset=114104914050909,
+        solids={},
+        glass={},
+        neon={},
+        live={},
+        marks={}},
+    crate_tools={asset=82214235049042,
+        solids={},
+        glass={},
+        neon={},
+        live={},
+        marks={}},
+    loot_bag={asset=134360078359064,
+        solids={},
+        glass={},
+        neon={},
+        live={},
+        marks={}},
+    boot_well={asset=92317606734962,
+        solids={},
+        glass={},
+        neon={},
+        live={{p={1.9,1.9,-1.6},c="ffe2b8",r=8,b=1,night=false}},
+        marks={}},
+    boot_lid={asset=134199349787084,
+        solids={},
+        glass={},
+        neon={},
+        live={},
+        marks={}},
+    truck_stop={asset=76713511250898,
+        solids={{p={-26,5,-44},s={34.4,10,13.4}},{p={54,12,54},s={1.3,24,1.3}},{p={-52,12,42},s={1.2,24,1.2}},{p={22,12,-52},s={1.2,24,1.2}},{p={-52,1.5,-58},s={8.6,3,1.8}},{p={-42.6,1.5,-58},s={8.6,3,1.8}},{p={-33.2,1.5,-58},s={8.6,3,1.8}},{p={-23.8,1.5,-58},s={8.6,3,1.8}},{p={-14.4,1.5,-58},s={8.6,3,1.8}},{p={-5,1.5,-58},s={8.6,3,1.8}},{p={4.4,1.5,-58},s={8.6,3,1.8}},{p={13.8,1.5,-58},s={8.6,3,1.8}},{p={4,1.6,-48},s={4.2,3.2,4}},{p={13.5,2.4,-49},s={8.2,4.8,4.8}}},
+        glass={},
+        neon={},
+        live={{p={-52,21,42},c="ffeccc",r=54,b=1.5,night=true},{p={22,21,-52},c="ffeccc",r=54,b=1.5,night=true},{p={-26,8,-34},c="ffdba0",r=34,b=1.3,night=true},{p={54,20,60},c="ffe6c0",r=20,b=0.8,night=true}},
+        marks={["diner"]={-26.3,0,-35,0}}},
 }
+]]></ProtectedString>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="NYD_Boot">
+        <Properties>
+          <string name="Name">Boot</string>
+          <ProtectedString name="Source"><![CDATA[-- R170. The look out of the boot: one stands behind the car, the lid goes up, the light falls in, the bag (the safe, the crate) is laid to the others, the
+-- lid shuts. Two seconds, seen from inside. The bodies of the cars have no clean boot of their own, so the car steps aside for that time. With the police
+-- behind him nobody looks: the thing is thrown in at once.
+local Boot={}
+local C,V,A=CFrame.new,Vector3.new,CFrame.Angles
+local pi,sin,cos,min,max,clamp,exp,floor=math.pi,math.sin,math.cos,math.min,math.max,math.clamp,math.exp,math.floor
+Boot.LAST=2.15
+-- where the things lie on the floor of the boot (model boot_well: x to the right of who looks out, +z to the street), and how they are turned
+Boot.SLOT={{1.75,0,-1.45,.1},{1.7,0,.15,-.12},{.15,0,.75,.2},{-1.55,0,1.1,-.1},{1.75,1.0,-1.35,-.15},{1.65,1.0,.3,.1},{.1,1.0,.9,-.2},{-1.5,1.0,1.2,.15}}
+Boot.SIZE={bag=.72,safe=1,tv=.5,tech=.72,shoes=.66,watch=.72,art=.52,tools=.64}
+Boot.EYE={V(-1.95,1.42,-2.05),V(.75,1.75,4.2)}
+local function ease(u) u=clamp(u,0,1) return u*u*(3-2*u) end
+function Boot.lid(t) return 1.28*(t<1.55 and ease((t-.10)/.42) or 1-ease((t-1.62)/.26)) end -- how far the lid is open at a time
+-- c: G,player,street,Rooms,Park,freeze(on),camera(),car() -> body model, its CFrame, dims
+function Boot.client(c)
+    local G,player=c.G,c.player local K={on=nil} local part=c.Park.part
+    local function shelf() return game:GetService("ReplicatedStorage"):FindFirstChild("NYDAssets") end
+    local function baked(host,asset,scale) local s=shelf() local src=s and s:FindFirstChild(asset) if not src then return end local m=Instance.new("Model") m.Name=asset if c.Rooms.dress(m,src,C())==0 then m:Destroy() return end m.WorldPivot=C() if scale and scale~=1 then m:ScaleTo(scale) end m.Parent=host return m end
+    local function thing(host,kind) -- a bag, a crate, or the safe (made of parts, as in the arms)
+        if kind~="safe" then return baked(host,kind=="bag" and "loot_bag" or "crate_"..kind,Boot.SIZE[kind] or .6) end
+        local m=Instance.new("Model") m.Name="safe" for _,q in ipairs({{V(1.5,1.4,1.3),C(0,.7,0),0x3C444E},{V(1.2,1.1,.08),C(0,.7,.67),0x555F6B},{V(.4,.4,.12),C(.2,.7,.74),0xC9A052}}) do part(m,q[2],q[1],q[3],Enum.Material.Metal) end m.WorldPivot=C() m.Parent=host return m
+    end
+    -- the one who lays it in: his own double with the arms before him
+    local function double(host,cf)
+        local ch=player.Character if not ch or not ch:FindFirstChild("HumanoidRootPart") then return end local was=ch.Archivable ch.Archivable=true local ok,d=pcall(function() return ch:Clone() end) ch.Archivable=was if not ok or not d then return end
+        d.Name="BootDouble" for _,x in ipairs(d:GetDescendants()) do if x:IsA("LuaSourceContainer") or x:IsA("Sound") or x:IsA("ProximityPrompt") or x:IsA("BillboardGui") then x:Destroy() end end
+        for _,n in ipairs({"BurglarSafe","LootBag"}) do local x=d:FindFirstChild(n) if x then x:Destroy() end end
+        local root=d:FindFirstChild("HumanoidRootPart") local h=d:FindFirstChildOfClass("Humanoid") if h then h.DisplayDistanceType=Enum.HumanoidDisplayDistanceType.None pcall(function() h.EvaluateStateMachine=false end) end
+        for _,p in ipairs(d:GetDescendants()) do if p:IsA("BasePart") then p.CanCollide=false p.CanQuery=false p.CanTouch=false p.Anchored=p==root p.LocalTransparencyModifier=0 end end
+        local arms={} for _,n in ipairs({"LeftShoulder","RightShoulder","Waist","Left Shoulder","Right Shoulder"}) do local j=d:FindFirstChild(n,true) if j and j:IsA("Motor6D") then arms[#arms+1]={j,j.C0,n} end end
+        root.CFrame=cf d.Parent=host return {m=d,root=root,at=cf,arms=arms}
+    end
+    -- kind: what goes in; list: what lies there then, the new one last ("bag,safe,tv"); done(): when the lid is shut
+    function K.play(kind,list,done)
+        if K.on or not c.street.on or c.street.menu or (player:GetAttribute("Wanted") or 0)>0 or G.photoOn or G.scene then return false end
+        local body,cf,dims,whole=c.car() if not body then return false end local host=Instance.new("Folder") host.Name="NYDBootScene" host.Parent=workspace
+        local well=baked(host,"boot_well") local lid=well and baked(host,"boot_lid") if not lid then host:Destroy() return false end
+        local base=cf*C(0,max(1.0,dims.height*.24),(dims.rear or 7)-2.6) well:PivotTo(base) local things={} local names=string.split(list or "",",") if names[1]=="" then names={kind} end
+        for i,n in ipairs(names) do local s=Boot.SLOT[i] local m=s and thing(host,n) if m then local at=base*C(s[1],s[2],s[3])*A(0,s[4],0) m:PivotTo(at) things[#things+1]={m=m,at=at} end end
+        local ground=cf.Position.Y local q={t0=os.clock(),host=host,lid=lid,base=base,things=things,new=things[#things],done=done,hidden={},shake=0,man=double(host,CFrame.lookAt(V(0,0,0),-cf.ZVector)+(base*V(.35,0,4.3))*V(1,0,1)+V(0,ground+3.05,0))} K.on=q
+        for _,p in ipairs((whole or body):GetDescendants()) do if p:IsA("BasePart") then q.hidden[#q.hidden+1]={p,p.LocalTransparencyModifier} p.LocalTransparencyModifier=1 end end
+        local cam=c.camera() q.fov=cam.FieldOfView q.was=cam.CFrame c.freeze(true) G.photoOn=true if G.photo and G.photo.veil then local g=Instance.new("ScreenGui") g.Name="NYDBootVeil" g.IgnoreGuiInset=true g.DisplayOrder=80 g.ResetOnSpawn=false g.Parent=player:WaitForChild("PlayerGui") local b=Instance.new("Frame") b.Size=UDim2.fromScale(1,1) b.BorderSizePixel=0 b.BackgroundColor3=Color3.new(0,0,0) b.Parent=g q.gui,q.dark=g,b G.photo.veil(g) end
+        G.scene=K.frame if G.work then G.work("boot",lid:FindFirstChildWhichIsA("BasePart"),.6) end K.frame(cam,0) return true
+    end
+    function K.stop()
+        local q=K.on if not q then return end K.on=nil G.scene=nil q.host:Destroy() for _,h in ipairs(q.hidden) do if h[1].Parent then h[1].LocalTransparencyModifier=h[2] end end if q.ch then for _,h in ipairs(q.ch) do if h[1].Parent then h[1].LocalTransparencyModifier=h[2] end end end
+        G.photoOn=nil if G.photo and G.photo.veil then G.photo.veil(nil) end if q.gui then q.gui:Destroy() end c.camera().FieldOfView=q.fov c.freeze(false) if q.done then q.done() end
+    end
+    function K.frame(camera,dt)
+        local q=K.on if not q then return end local t=os.clock()-q.t0
+        local ch=player.Character if ch then if not q.ch then q.ch={} for _,p in ipairs(ch:GetDescendants()) do if p:IsA("BasePart") then q.ch[#q.ch+1]={p,p.LocalTransparencyModifier} end end end for _,h in ipairs(q.ch) do h[1].LocalTransparencyModifier=1 end end for _,h in ipairs(q.hidden) do h[1].LocalTransparencyModifier=1 end
+        q.lid:PivotTo(q.base*C(0,2.3,-2.4)*A(-Boot.lid(t),0,0)) -- hinge at the front edge, over the heads of the things
+        local u=ease((t-.62)/.42) local n=q.new if n then local from=q.base*C(.35,2.5,4.0) local at=from:Lerp(n.at,u)+V(0,sin(u*pi)*.7,0) local b=clamp((t-1.04)/.16,0,1) if b<1 and u>=1 then at=n.at+V(0,sin(b*pi)*.10,0) end n.m:PivotTo(at) if t>1.02 and not q.fell then q.fell=true q.shake=.09 if G.work then G.work("bag",n.m:FindFirstChildWhichIsA("BasePart"),.7) end end end
+        if t>1.60 and not q.shut then q.shut=true q.quiet=true if G.work then G.work("lid",q.lid:FindFirstChildWhichIsA("BasePart"),.7) end end
+        if q.man then local lean=ease((t-.5)/.4)*(1-ease((t-1.15)/.3)) q.man.root.CFrame=q.man.at*A(-.20*lean,0,0) for _,j in ipairs(q.man.arms) do local up=1.15+.25*lean if t>1.25 then up=1.15+1.2*ease((t-1.25)/.28) end j[1].C0=j[3]=="Waist" and j[2]*A(-.22*lean,0,0) or j[2]*(j[3]:find(" ") and A(0,0,j[3]:sub(1,1)=="L" and -up or up) or A(up,0,0)) end end
+        q.shake*=exp(-dt*9) local e=q.base*Boot.EYE[1] camera.CameraType=Enum.CameraType.Scriptable camera.FieldOfView=82 camera.CFrame=CFrame.lookAt(e,q.base*Boot.EYE[2])*C(sin(t*71)*q.shake,cos(t*63)*q.shake,0)
+        if q.dark then local d=t<.22 and 0 or t<.5 and (t-.22)/.28 or t>1.72 and 1-clamp((t-1.72)/.14,0,1) or 1 q.dark.BackgroundTransparency=d end
+        if t>=Boot.LAST or player:GetAttribute("Down") or player:GetAttribute("Jail") then K.stop() end
+    end
+    G.boot=K return K
+end
+return Boot
+]]></ProtectedString>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="NYD_Cargo">
+        <Properties>
+          <string name="Name">Cargo</string>
+          <ProtectedString name="Source"><![CDATA[-- R170. NIGHT OWL FREIGHT: trucks that stand at the truck stops while their drivers drink coffee. One picks the lock of the trailer, the leaves swing, a ramp comes
+-- out, one walks in, carries the crates out one by one to one's own car and drives to the fence. The driver comes back after a while and calls the police.
+-- The server knows which truck stands where, what is still inside and who carries what (the boot is that of module Burglar); the device builds the rest.
+local Cargo={}
+local C,V,A=CFrame.new,Vector3.new,CFrame.Angles
+local pi,floor,min,max,clamp,abs,sin,cos,exp,ceil=math.pi,math.floor,math.min,math.max,math.clamp,math.abs,math.sin,math.cos,math.exp,math.ceil
+local M=Enum.Material
+Cargo.SITES={ -- lot, how its front (+z) looks to the road, studs from the lot to the kerb
+    {lot=74,yaw=pi,kerb=28,name="СТОЯНКА НА 30-Й"},{lot=68,yaw=0,kerb=26,name="СТОЯНКА У ИСТ-РИВЕР"},{lot=62,yaw=-pi/2,kerb=30,name="СТОЯНКА НА ЗАПАДЕ"},
+    {lot=38,yaw=pi,kerb=28,name="СТОЯНКА У БАТТЕРИ"},{lot=29,yaw=pi,kerb=28,name="СТОЯНКА У ПОРТА"}}
+Cargo.OUT=3 -- so many trucks stand at a time
+Cargo.BACK={75,115} -- the driver has finished his coffee
+Cargo.LEAVE=70 -- after that the truck drives off
+Cargo.GUARD=150 -- a lock that was broken badly
+Cargo.REST=150 -- a place stays empty so long
+Cargo.BOXES=10
+Cargo.KINDS={tv={name="ТЕЛЕВИЗОР 65\"",sum={800,1300},w=3},tech={name="ЯЩИК НОУТБУКОВ",sum={1000,1700},w=3},shoes={name="ОДЕЖДА GRAVEN",sum={700,1200},w=3},tools={name="ИНСТРУМЕНТ",sum={400,800},w=2},watch={name="КЕЙС CORONEX",sum={2600,4200},w=0},art={name="КАРТИНА ИЗ МУЗЕЯ",sum={2000,3400},w=0}}
+Cargo.ORDER={"tv","tech","shoes","tools","watch","art"}
+Cargo.TRUCK=C(14,0,12)*A(0,pi/2,0) -- where the truck stands on its lot: the rear doors look to +x
+function Cargo.frame(R,s) local g=R.greens[s.lot] return C(R.origin+(g[1]+g[3])/2,.30,(g[2]+g[4])/2)*A(0,s.yaw,0) end
+function Cargo.truck(R,s) return Cargo.frame(R,s)*Cargo.TRUCK end
+function Cargo.mark(Rooms,name) local m=Rooms.DATA.cargo_truck.marks[name] return C(m[1],m[2],m[3])*A(0,m[4] or 0,0) end
+function Cargo.inside(cf,p,m) local l=cf:PointToObjectSpace(p) m=m or 0 return abs(l.X)<4.7+m and l.Z<m and l.Z>-46-m and l.Y>3 and l.Y<15 end
+-- what a truck carries: the dear things lie at the far end (places 1..3)
+function Cargo.load(rnd)
+    local t={} local pool={} for _,k in ipairs(Cargo.ORDER) do for _=1,Cargo.KINDS[k].w do pool[#pool+1]=k end end for i=1,Cargo.BOXES do t[i]=pool[rnd:NextInteger(1,#pool)] end
+    t[rnd:NextInteger(1,2)]="watch" t[3]="art" if rnd:NextNumber()<.3 then t[rnd:NextInteger(4,6)]="watch" end return t
+end
+-- ===================================================================== server
+-- c: R,store,Rooms,Burglar (its server state),players(),rootOf(p),carAt,wanted(p,n),note(p,text),event(p,kind),officer(p)
+function Cargo.server(c)
+    local R=c.R local S={s={},try={}} local rnd=Random.new() S.rnd=rnd local clock=c.now or function() return workspace:GetServerTimeNow() end S.clock=clock
+    local net=Instance.new("RemoteEvent") net.Name="CargoNet" net.Parent=c.store S.net=net local function tell(p,...) if c.tell then c.tell(p,...) else net:FireClient(p,...) end end
+    for i,s in ipairs(Cargo.SITES) do S.s[i]={i=i,s=s,cf=Cargo.truck(R,s),st="none",till=0,seen={}} end
+    -- st: none, parked, open, guarded, off (the driver has called, the truck is about to go)
+    local function show(e) local t={} for i=1,Cargo.BOXES do t[i]=e.boxes and e.boxes[i] or "-" end local v=e.st..":"..(e.st=="open" and string.format("%.0f",e.back) or "0")..":"..table.concat(t,",") if workspace:GetAttribute("NYDCargo"..e.i)~=v then workspace:SetAttribute("NYDCargo"..e.i,v) end end S.show=show
+    function S.where(p) local r=c.rootOf(p) if not r or p:GetAttribute("OnFoot")~=true or p:GetAttribute("Jail") or p:GetAttribute("Down") then return nil end return r.Position end
+    local function near(cf,d) for _,p in ipairs(c.players()) do local r=c.rootOf(p) local at=p:GetAttribute("OnFoot")==true and r and r.Position or c.carAt[p] if at and ((at-cf.Position)*V(1,0,1)).Magnitude<d then return true end end return false end
+    local function all(e,...) for _,p in ipairs(c.players()) do local at=S.where(p) or c.carAt[p] if at and ((at-e.cf.Position)*V(1,0,1)).Magnitude<220 then tell(p,...) end end end
+    function S.park(e) e.st="parked" e.boxes=Cargo.load(rnd) e.seen={} e.called=nil show(e) end
+    function S.clear(e,now) e.st="none" e.boxes=nil e.till=now+Cargo.REST show(e) end
+    function S.pick(p,i)
+        local e=S.s[i] local at=S.where(p) if not e or not at then return end if c.officer(p) then c.note(p,"ВЫ НА СЛУЖБЕ") return end if e.st=="guarded" then c.note(p,"У ФУРЫ ДЕЖУРИТ ОХРАНА, ПОПРОБУЙТЕ ПОЗЖЕ") return end if e.st~="parked" then return end
+        local l=e.cf:PointToObjectSpace(at) if abs(l.X)>8 or l.Z<-3 or l.Z>14 then return end local L=c.Burglar.loot[p] if L and L.hand then c.note(p,"РУКИ ЗАНЯТЫ") return end
+        S.try[p]={i=i,t=clock()} tell(p,"pick",i,2) return true
+    end
+    function S.result(p,ok)
+        local t=S.try[p] S.try[p]=nil if not t then return end local e=S.s[t.i] local at=S.where(p) local now=clock() if not at or (e.cf.Position-at).Magnitude>34 or now-t.t<1 or now-t.t>150 or e.st~="parked" then return end
+        if ok~=true then e.st="guarded" e.till=now+Cargo.GUARD show(e) c.wanted(p,1) all(e,"ring",t.i) return false end
+        e.st="open" e.back=now+rnd:NextNumber(Cargo.BACK[1],Cargo.BACK[2]) e.seen[p]=now show(e) all(e,"open",t.i) return true
+    end
+    function S.take(p,i,k)
+        local e=S.s[i] local at=S.where(p) if not e or not at or type(k)~="number" or (e.st~="open" and e.st~="off") or not e.boxes or not e.boxes[k] or e.boxes[k]=="-" then return end if c.officer(p) then return end
+        local w=(e.cf*Cargo.mark(c.Rooms,"box"..k)).Position if ((w-at)*V(1,0,1)).Magnitude>7.5 or not Cargo.inside(e.cf,at,1.5) then return end
+        local kind=e.boxes[k] local q=Cargo.KINDS[kind] local sum=floor(rnd:NextNumber(q.sum[1],q.sum[2])/10+.5)*10 if c.Burglar.carry(p,kind,q.name,sum)==false then return end e.boxes[k]="-" e.seen[p]=clock() show(e) if c.event then c.event(p,"cargo") end return true
+    end
+    function S.tick(now)
+        local n=0 for _,e in ipairs(S.s) do if e.st~="none" then n+=1 end end
+        for _,e in ipairs(S.s) do
+            if e.st=="guarded" and now>=e.till then e.st="parked" e.seen={} show(e)
+            elseif e.st=="open" then
+                for _,p in ipairs(c.players()) do local at=S.where(p) if at and not c.officer(p) and (Cargo.inside(e.cf,at,2)) then e.seen[p]=now end end
+                if now>=e.back then e.st="off" e.till=now+Cargo.LEAVE show(e) all(e,"driver",e.i) for p,t in pairs(e.seen) do if p.Parent and now-t<16 and not c.officer(p) then c.wanted(p,2) end end end
+            elseif e.st=="off" and now>=e.till and not near(e.cf,170) then S.clear(e,now) end
+        end
+        if n<Cargo.OUT then local free={} for _,e in ipairs(S.s) do if e.st=="none" and now>=e.till and not near(e.cf,260) then free[#free+1]=e end end if #free>0 then S.park(free[rnd:NextInteger(1,#free)]) end end
+    end
+    if not c.still then task.spawn(function() while true do task.wait(.5) local ok,err=pcall(function() S.tick(clock()) end) if not ok then warn("[NYD] cargo: "..tostring(err)) task.wait(4) end end end) end
+    local busy=setmetatable({},{__mode="k"}) net.OnServerEvent:Connect(function(p,op,a,b) local t=os.clock() if t-(busy[p] or 0)<.12 then return end busy[p]=t if op=="pick" and type(a)=="number" then S.pick(p,a) elseif op=="result" then if a=="left" then S.try[p]=nil else S.result(p,a==true) end elseif op=="take" and type(a)=="number" then S.take(p,a,b) end end)
+    for _,e in ipairs(S.s) do show(e) end return S
+end
+-- ===================================================================== on the device
+-- c: G,R,player,street,store,Rooms,Park,Peds,Atlas,say(a,b,sec,color),chime(),now()
+function Cargo.client(c)
+    local G,R,player,street=c.G,c.R,c.player,c.street local part=c.Park.part local K={s={},errors=0} local net local clock=c.now or function() return workspace:GetServerTimeNow() end
+    local top=Instance.new("Folder") top.Name="NYDCargo" top.Parent=workspace K.top=top local function rgb(h) return Color3.fromRGB(floor(h/65536)%256,floor(h/256)%256,h%256) end
+    local AMBER,RED,GREEN,PAPER,INK=0xFFB03A,0xFF5A4A,0x86E58C,0xF4F8FC,0x0C1118 local function shelf() return game:GetService("ReplicatedStorage"):FindFirstChild("NYDAssets") end
+    local function baked(host,asset) local s=shelf() local src=s and s:FindFirstChild(asset) if not src then return end local m=Instance.new("Model") m.Name=asset if c.Rooms.dress(m,src,C())==0 then m:Destroy() return end m.WorldPivot=C() m.Parent=host return m end
+    local function at_(q) return q.r and CFrame.new(q.p[1],q.p[2],q.p[3],table.unpack(q.r)) or C(q.p[1],q.p[2],q.p[3]) end
+    local function solids(host,name,cf,from) local out={} for i,q in ipairs(c.Rooms.DATA[name].solids) do if not from or from(i,q) then local p=part(host,cf*at_(q),V(q.s[1],q.s[2],q.s[3]),0x2C2A28,nil,{alpha=1}) p.CanCollide=true p.CanQuery=true p.Name="Solid" out[#out+1]=p end end return out end
+    local function block(name,cf,low) local t={} for _,q in ipairs(c.Rooms.DATA[name].solids) do if q.p[2]-q.s[2]/2<(low or 6) then if R.space then R.space.add(cf*at_(q),V(q.s[1],q.s[2],q.s[3]),M.Concrete,nil,t,true) end end end return t end
+    -- ---------- the yards: always there
+    for i,s in ipairs(Cargo.SITES) do
+        local f=Cargo.frame(R,s) local g=R.greens[s.lot] local w,d=g[3]-g[1],g[4]-g[2] if abs(abs(s.yaw)-pi/2)<.1 then w,d=d,w end local m=Instance.new("Model") m.Name="Yard"..i m.Parent=top
+        part(m,f*C(0,-.25,0),V(w,.6,d),0x4A4D50,M.Asphalt).CanCollide=true part(m,f*C(38,-.24,d/2+s.kerb/2+.5),V(44,.6,s.kerb+1),0x4A4D50,M.Asphalt).CanCollide=true part(m,f*C(-26,.07,-28),V(36,.06,14),0x9A9C9E,M.Concrete)
+        for k=-1,1,2 do part(m,f*C(-18,.07,12+k*7),V(70,.03,.35),0xE6D9A8) end for k=0,3 do part(m,f*C(30+k*9,.07,-26),V(.3,.03,16),0xE6E1D2) end
+        K.s[i]={i=i,s=s,f=f,cf=f*Cargo.TRUCK,d=d,yard=m,st="none",box={}} block("truck_stop",f)
+    end
+    -- ---------- the prompts
+    local function prompt(name,reach,hold) local p=part(top,C(0,-900,0),V(1,1,1),0,nil,{alpha=1}) p.Name=name local q=Instance.new("ProximityPrompt") q.Name=name q.MaxActivationDistance=reach q.HoldDuration=hold q.RequiresLineOfSight=false q.Style=Enum.ProximityPromptStyle.Custom q.Enabled=false q.Parent=p return q,p end
+    local door,doorAt=prompt("CargoDoor",11,.35) door.ActionText="Вскрыть замок" door.ObjectText="Фура NIGHT OWL" local take,takeAt=prompt("CargoBox",7,.4) take.ActionText="Поднять" K.door,K.take=door,take
+    door.Triggered:Connect(function() if K.near and not (G.lock and G.lock.game) then net:FireServer("pick",K.near.i) end end) take.Triggered:Connect(function() if K.at then net:FireServer("take",K.at.i,K.box) end end)
+    -- ---------- the card: who comes back when, what is left
+    local gui=Instance.new("ScreenGui") gui.Name="NYDCargoUI" gui.ResetOnSpawn=false gui.IgnoreGuiInset=true gui.DisplayOrder=41 gui.Enabled=false gui.Parent=player:WaitForChild("PlayerGui") K.gui=gui
+    local card=Instance.new("Frame") card.Name="Card" card.AnchorPoint=Vector2.new(.5,0) card.Position=UDim2.new(.5,0,0,60) card.Size=UDim2.fromOffset(330,58) card.BackgroundColor3=rgb(INK) card.BackgroundTransparency=.18 card.BorderSizePixel=0 card.Parent=gui local cr=Instance.new("UICorner") cr.CornerRadius=UDim.new(0,12) cr.Parent=card
+    local function label(name,x,y,w,size,col,align) local t=Instance.new("TextLabel") t.Name=name t.BackgroundTransparency=1 t.Position=UDim2.fromOffset(x,y) t.Size=UDim2.fromOffset(w,18) t.Font=Enum.Font.GothamBold t.TextSize=size t.TextColor3=rgb(col) t.TextXAlignment=align or Enum.TextXAlignment.Left t.Text="" t.Parent=card return t end
+    local title,right,low=label("Title",14,9,190,13,PAPER),label("Time",176,9,140,13,AMBER,Enum.TextXAlignment.Right),label("Low",14,31,302,13,0xC9D5E0)
+    -- ---------- a truck that stands there
+    local function read(e) local v=workspace:GetAttribute("NYDCargo"..e.i) if v==e.v then return end e.v=v local st,back,list="none","0","" if type(v)=="string" then st,back,list=v:match("^(%a+):(%d+):(.*)$") end e.st=st or "none" e.back=tonumber(back) or 0 e.list=string.split(list or "",",") e.left=0 for _,k in ipairs(e.list) do if k~="-" and k~="" then e.left+=1 end end e.dirty=true end K.read=read
+    local function drop(e) if e.m then e.m:Destroy() e.m=nil end if e.space and R.space and R.space.clear then R.space.clear(e.space) end e.space=nil e.box={} e.swing=0 e.lit=nil if e.man and typeof(e.man)=="table" and e.man.model then pcall(function() e.man.model:Destroy() end) end e.man=nil end
+    local function build(e)
+        local m=Instance.new("Model") m.Name="Truck"..e.i local t=baked(m,"cargo_truck") if not t then m:Destroy() return end t:PivotTo(e.cf) e.m=m e.walls=solids(m,"cargo_truck",e.cf) e.space=block("cargo_truck",e.cf,7)
+        e.L,e.R=baked(m,"cargo_leafL"),baked(m,"cargo_leafR") e.ramp=baked(m,"cargo_ramp") e.shut=part(m,e.cf*C(0,9.3,.1),V(9.4,9.6,.4),0,nil,{alpha=1}) e.shut.CanCollide=true e.shut.CanQuery=true e.shut.Name="Solid" e.slope=part(m,C(0,-900,0),V(6.4,.3,12.9),0,nil,{alpha=1}) e.slope.CanCollide=true e.slope.Name="Solid"
+        local d=c.Rooms.DATA.cargo_truck for _,l in ipairs(d.live or {}) do local p=part(m,e.cf*C(l.p[1],l.p[2],l.p[3]),V(.2,.2,.2),0,nil,{alpha=1}) local q=Instance.new("PointLight") q.Color=rgb(tonumber(l.c,16)) q.Range=l.r q.Brightness=l.b q.Shadows=false q.Enabled=false q.Parent=p e.lights=e.lights or {} e.lights[#e.lights+1]=q end
+        e.swing=0 e.dirty=true m.Parent=top return true
+    end
+    local function pose(e) -- leaves and ramp by e.swing 0..1
+        local u=clamp(e.swing/.6,0,1) u=u*u*(3-2*u) local a=u*4.25 if e.L then e.L:PivotTo(e.cf*C(-4.7,4.5,.3)*A(0,-a*.62,0)) end if e.R then e.R:PivotTo(e.cf*C(4.7,4.5,.3)*A(0,a*.62,0)) end
+        local r=clamp((e.swing-.55)/.45,0,1) r=r*r*(3-2*r) if e.ramp then e.ramp:PivotTo(r<=0 and C(0,-900,0) or e.cf*C(0,4.5-(1-r)*.9,.35-(1-r)*11)*A((1-r)*-.35,0,0)) end
+        local open=e.swing>.5 if e.shut and e.shut.CanCollide==open then e.shut.CanCollide=not open e.shut.CanQuery=not open end if e.slope then e.slope.CFrame=r>.9 and e.cf*C(0,2.1,6.35)*A(math.atan2(4.5,12),0,0) or C(0,-900,0) end
+    end K.pose=pose
+    local function stock(e) -- the crates that are still inside
+        for k=1,Cargo.BOXES do local kind=e.list and e.list[k] local b=e.box[k] if b and b.kind~=kind then b.m:Destroy() e.box[k]=nil b=nil end if not b and kind and kind~="-" and kind~="" and Cargo.KINDS[kind] and (e.swing or 0)>0 then local m=baked(e.m,"crate_"..kind) if m then local at=e.cf*Cargo.mark(c.Rooms,"box"..k) m:PivotTo(at) e.box[k]={m=m,kind=kind,at=at} end end end
+    end
+    -- ---------- what the server says
+    local on={} K.on=on
+    function on.pick(i,level) local e=K.s[i] if G.lock and G.lock.open then G.lock.open({level=level,title="ФУРА NIGHT OWL",there=function() local r=player.Character and player.Character:FindFirstChild("HumanoidRootPart") return r~=nil and (r.Position-e.cf.Position).Magnitude<30 end,done=function(how) net:FireServer("result",how=="open" and true or how=="lost" and "lost" or "left") end}) else net:FireServer("result",true) end end
+    function on.open(i) local e=K.s[i] c.say("КУЗОВ ОТКРЫТ","ВОДИТЕЛЬ ПЬЁТ КОФЕ. САМОЕ ДОРОГОЕ У ДАЛЬНЕЙ СТЕНЫ",4,AMBER) if G.work and e.m then G.work("bolt",e.shut,.8) end end
+    function on.ring(i) c.say("ЗАМОК ЗАКЛИНИЛО","СРАБОТАЛА СИГНАЛИЗАЦИЯ",3,RED) end
+    function on.driver(i) local e=K.s[i] c.say("ВОДИТЕЛЬ ВЕРНУЛСЯ!","ОН ЗВОНИТ В ПОЛИЦИЮ. УЕЗЖАЙТЕ!",4,RED) if e.m and not e.man then local ok,a=pcall(c.Peds.actor,e.m,171+i,e.f*C(8,2.9,-14)*A(0,pi*.9,0),"phone") e.man=ok and a or true end end
+    task.spawn(function() net=c.store:WaitForChild("CargoNet",120) K.net=net if net then net.OnClientEvent:Connect(function(op,...) local f=on[op] if f then local ok,err=pcall(f,...) if not ok then K.errors+=1 K.last=err warn("[NYD] cargo: "..tostring(err)) end end end) end end)
+    -- R170: the sign on the maps: a truck that stands there, an empty yard, a guard
+    function K.sign(i) local e=K.s[i] read(e) local st=e.st if st=="parked" then return "van",0xFFA24A,"Стоит фура. Водитель в кафе: вскройте замок сзади" elseif st=="open" or st=="off" then return "unlock",0xFF5E7A,"Кузов уже открыт" elseif st=="guarded" then return "lock",0x8D97A3,"Охрана у фуры: подождите" end return "van",0x5B6672,"Пусто. Фуры приезжают каждые несколько минут" end if c.Atlas then c.Atlas.cargo=K.sign end
+    -- ---------- every frame
+    local frame=0 local rp=RaycastParams.new() rp.FilterType=Enum.RaycastFilterType.Include rp.RespectCanCollide=true
+    function K.tick(dt)
+        frame+=1 local ch=player.Character local root=ch and ch:FindFirstChild("HumanoidRootPart") local foot=player:GetAttribute("OnFoot")==true local at=street.on and root and root.Position or c.car and c.car() if not at then return end
+        if frame%15==0 then for _,e in ipairs(K.s) do read(e) local d=((e.cf.Position-at)*V(1,0,1)).Magnitude e.d_=d
+            if d<520 and not e.stop then local m=baked(e.yard,"truck_stop") if m then m:PivotTo(e.f) e.stop=m solids(e.yard,"truck_stop",e.f) for _,l in ipairs(c.Rooms.DATA.truck_stop.live or {}) do local p=part(e.yard,e.f*C(l.p[1],l.p[2],l.p[3]),V(.2,.2,.2),0,nil,{alpha=1}) local q=Instance.new("PointLight") q.Color=rgb(tonumber(l.c,16)) q.Range=l.r q.Brightness=l.b q.Shadows=false q.Enabled=false q.Parent=p game:GetService("CollectionService"):AddTag(q,"NYDNight") end end end
+            if e.st~="none" and d<460 and not e.m then build(e) if e.m and (e.st=="open" or e.st=="off") then e.swing=1 end pose(e) elseif e.m and (e.st=="none" or d>560) then drop(e) end
+            if e.m and e.dirty then e.dirty=nil stock(e) end end end
+        local best,inside for _,e in ipairs(K.s) do if e.m then
+            local want=(e.st=="open" or e.st=="off") and 1 or 0 if e.swing~=want then local was=e.swing e.swing=want>was and min(want,was+dt/1.7) or max(want,was-dt/1.2) pose(e) if was==0 or e.swing==1 then stock(e) end end
+            local lit=want==1 if e.lit~=lit then e.lit=lit for _,l in ipairs(e.lights or {}) do l.Enabled=lit end end
+            if foot and root then local l=e.cf:PointToObjectSpace(at) if abs(l.X)<40 and l.Z>-60 and l.Z<46 then best=e if Cargo.inside(e.cf,at,.2) then inside=e end end end end end
+        K.close,K.inside=best,inside
+        local hands=player:GetAttribute("Carry")~=nil local quiet=not street.menu and not (G.swat and G.swat.on and G.swat.on())
+        if frame%6==0 then
+            local e=best local l=e and e.cf:PointToObjectSpace(at) local free=e~=nil and e.st=="parked" and not hands and quiet and abs(l.X)<9 and l.Z>-2 and l.Z<13 K.near=free and e or nil if free then doorAt.CFrame=e.cf*C(0,6.4,1.2) end if door.Enabled~=free then door.Enabled=free end
+            local pick,pd if inside and not hands and quiet then for k,b in pairs(inside.box) do local d=((b.at.Position-at)*V(1,0,1)).Magnitude if d<6.4 and (not pd or d<pd) then pick,pd=k,d end end end K.at,K.box=pick and inside or nil,pick if pick then local b=inside.box[pick] takeAt.CFrame=b.at*C(0,1.9,0) take.ObjectText=Cargo.KINDS[b.kind].name end if take.Enabled~=(pick~=nil) then take.Enabled=pick~=nil end
+            local show=e~=nil and (e.st=="open" or e.st=="off") and not (G.boot and G.boot.on) if gui.Enabled~=show then gui.Enabled=show end
+            if show then title.Text="NIGHT OWL FREIGHT" local left=e.back-clock() if e.st=="off" then right.Text="ПОЛИЦИЯ ЕДЕТ" right.TextColor3=rgb(RED) elseif left<20 then right.Text="ВОДИТЕЛЬ ИДЁТ" right.TextColor3=rgb(RED) else right.Text="ВОДИТЕЛЬ В КАФЕ" right.TextColor3=rgb(GREEN) end
+                local B=G.burglar low.Text=hands and "НЕСИТЕ ЯЩИК К СВОЕЙ МАШИНЕ" or "ЯЩИКОВ В КУЗОВЕ "..(e.left or 0).."   •   В БАГАЖНИКЕ "..(B and B.boot_ or 0).." ИЗ 8" end
+        end
+        -- in the trailer the camera stays between its walls
+        if inside and not street.scripted and not G.scene then local cam=workspace.CurrentCamera local head=at+V(0,1.6,0) local d=cam.CFrame.Position-head if d.Magnitude>1 then rp.FilterDescendantsInstances={inside.m} local hit=workspace:Raycast(head,d,rp) if hit then cam.CFrame=CFrame.new(head+d.Unit*max(.6,hit.Distance-.45))*cam.CFrame.Rotation end end end
+    end
+    G.cargo=K return K
+end
+return Cargo
 ]]></ProtectedString>
         </Properties>
       </Item>
@@ -36989,10 +37327,11 @@ R.dealers={
 R.bases={[4]="swat",[5]="plates"} -- R104: UNIT 9 (module Swat)
 R.plots={} -- R92: lawns with a house of its own, filled below
 R.fuel={[83]=true,[57]=true} -- R169: petrol stations (module Fuel)
-R.mouths={{-529,1054,-437,1087},{-627,983,-590,1041},{-2060,1923,-2025,2015}} -- where one drives in over the pavement: no lamp there
+R.cargo={[74]=true,[68]=true,[62]=true,[38]=true,[29]=true} -- R170: truck stops (module Cargo)
+R.mouths={{-529,1054,-437,1087},{-627,983,-590,1041},{-2060,1923,-2025,2015},{1557,1862,1603,1899},{2381,1053,2427,1088},{-1998,3874,-1959,3920},{998,4262,1044,4299},{-1282,4262,-1236,4299}} -- where one drives in over the pavement: no lamp there
 function R.mouth(p) local x,z=p.X-R.origin,p.Z for _,q in ipairs(R.mouths) do if x>q[1] and x<q[3] and z>q[2] and z<q[4] then return true end end return false end
 function R.greenUse(i)
-    local g=R.greens[i] if R.fuel[i] then return "fuel" end
+    local g=R.greens[i] if R.fuel[i] then return "fuel" elseif R.cargo[i] then return "cargo" end
     for _,d in ipairs(R.dealers) do if d.lot==i then return "dealer" end end
     if R.plots[i] then return "home" end if R.bases[i] then return "base" end
     local w,d=g[3]-g[1],g[4]-g[2]
@@ -48207,7 +48546,7 @@ function NY.build(G,R,folder,progress)
             P(folder,mid*C(0,-.1,0),w,.5,d,0x55703F,grass).CastShadow=false
             for _,q in ipairs({-1,1}) do P(folder,mid*C(0,.12,q*(d/2+.4)),w+1.6,.7,.8,0xB9B2A6,stone) P(folder,mid*C(q*(w/2+.4),.12,0),.8,.7,d,0xB9B2A6,stone) end
             local f=R.flatBy[R.plots[i]] for k,c in ipairs({{-52,-64},{-20,-66},{22,-66},{52,-64},{-53,-30},{53,-32},{-53,16}}) do local q=f.base*C(c[1],-.9,c[2]) local l=mid:PointToObjectSpace(q.Position) if math.abs(l.X)<w/2-3 and math.abs(l.Z)<d/2-3 then tree(C(q.X,.3,q.Z),22+(i*5+k*7)%9,i*13+k) end end
-        elseif use=="fuel" then -- R169: laid by module Fuel
+        elseif use=="fuel" or use=="cargo" then -- R169: laid by modules Fuel and Cargo
         elseif use=="dealer" or use=="base" then -- the dealership itself is built by module Estate: here only its square
             P(folder,mid*C(0,-.15,0),w,.6,d,0x8C8A86,M.Slate).CastShadow=false
         elseif use=="parking" then
@@ -56487,6 +56826,9 @@ do
         touch=function(p) local pr=profile[p] if pr then pr.rev=(pr.rev or 0)+1 dirty[p]=true end end,earn=function(p,sum,why) return Economy.add(p,sum,why) end,note=function(p,text) footRemote:FireClient(p,"note",text) end,
         event=function(p,kind) if Atelier.count then Atelier.count(p,kind) end if Atelier.career then pcall(Atelier.career.event,p,kind) end end}) end)
     if not ok then warn("[NYD] burglar: "..tostring(err)) end
+    ok,err=pcall(function() Atelier.cargo=require(store:WaitForChild("Cargo")).server({R=R,store=store,Rooms=require(store:WaitForChild("Rooms")),Burglar=Atelier.burglar,players=function() return Players:GetPlayers() end,rootOf=rootOf,carAt=carAt,wanted=function(p,n) Wanted.add(p,n,"burglary") end,
+        officer=function(p) return Atelier.swat~=nil and Atelier.swat.on[p]~=nil end,note=function(p,text) footRemote:FireClient(p,"note",text) end,event=function(p,kind) if Atelier.count then Atelier.count(p,kind) end if Atelier.career then pcall(Atelier.career.event,p,kind) end end}) end) -- R170
+    if not ok then warn("[NYD] cargo: "..tostring(err)) end
     ok,err=pcall(function() Atelier.aurora=require(store:WaitForChild("Aurora")).server({R=R,store=store,players=function() return Players:GetPlayers() end,spend=function(p,sum) return Economy.spend(p,sum,"aurora") end,note=function(p,text) footRemote:FireClient(p,"note",text) end,
         seat=function(cf,parent) local q=Instance.new("Seat") q.Name="AuroraSeat" q.Anchored=true q.CanCollide=false q.Transparency=1 q.Size=Vector3.new(2.4,.3,2.2) q.CFrame=cf q.Parent=parent end}) end)
     if not ok then warn("[NYD] aurora: "..tostring(err)) end
@@ -58075,7 +58417,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-18) versionTag.TextSize=9 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R169" versionTag.Parent=hud
+versionTag.Text="NYD R170" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -58940,7 +59282,7 @@ local function render(delta)
     if G.market then G.safe("market",G.market.tick,math.min(delta,.1)) end
     if G.cannon then G.safe("cannon",G.cannon.tick,math.min(delta,.1)) end
     G.around(walker,delta,false) if G.doors then G.safe("doors",G.doors.tick,math.min(delta,.1)) end if G.fuel then G.safe("fuel",G.fuel.tick,V(walker.x,walker.y,walker.z),math.min(delta,.1)) end if G.drifts then G.safe("drifts",G.drifts.step,V(walker.x,walker.y,walker.z),walker==v and not street.on and not garage and v or nil) end -- R167
-    if G.burglar then G.safe("burglar",G.burglar.tick,math.min(delta,.1)) end
+    if G.cargo then G.safe("cargo",G.cargo.tick,math.min(delta,.1)) end if G.burglar then G.safe("burglar",G.burglar.tick,math.min(delta,.1)) end
     if G.ride and not G.rideDone then G.safe("ride",G.ride.tick,math.min(delta,.1)) end G.rideDone=false
     G.safe("street",streetTick,math.min(delta,.06))
     if G.walkin then G.safe("walkin",G.walkin.tick,math.min(delta,.1)) end if G.garage then G.safe("garage",G.garage.tick,math.min(delta,.1)) end
@@ -59322,6 +59664,12 @@ do local ok,res=pcall(function() return module("Walkin").client({G=G,R=R,player=
 do local ok,res=pcall(function() return module("Garage").client({G=G,R=R,player=player,street=street,Motors=Motors,palette=palette,Walk=module("Walkin"),freeze=G.freeze,chime=function() mix:chime() end,net=function() return G.estateNet end,garage=function() return G.estate and G.estate.garage() or {} end,
     look=function(id) return G.estate and (G.estate.look(id)) or 1 end,mods=function(id) return G.works and G.works.mine(id) or nil end,veil=function(on,t) if G.estate then G.estate.veil(on,t) end end,beach=function() return G.estate and G.estate.beachBays() end,
     bay=function(f,k) local E=module("Estate") return E.room(f)*E.bay(k) end}) end) if ok then G.garage=res else warn("[NYD] garage: "..tostring(res)) end end -- R116
+do local ok,res=pcall(function() -- R170: trucks at their stops
+    return module("Cargo").client({G=G,R=R,player=player,street=street,store=root,Rooms=module("Rooms"),Park=module("LunaPark"),Peds=module("Peds"),Atlas=module("Atlas"),chime=function() mix:chime() end,car=function() return V(v.x,v.y or 0,v.z) end,
+        say=function(a,b,s,k) if street.on then arms.say(a,b,s,k) else ui:message(b and a.."  •  "..b or a,s or 3,now) end end}) end) if not ok then warn("[NYD] cargo: "..tostring(res)) end end
+do local ok,res=pcall(function() -- R170: the look out of the boot
+    return module("Boot").client({G=G,player=player,street=street,Rooms=module("Rooms"),Park=module("LunaPark"),freeze=G.freeze,camera=function() return camera end,
+        car=function() if player:GetAttribute("NoCar") or not rig or not rig.body or not rig.body.PrimaryPart or garage then return nil end return rig.body.Parent and rig.body,rig.body.PrimaryPart.CFrame,rig.skin and rig.skin.meta and rig.skin.meta.dims or {width=6.6,height=4.6,rear=7.4,front=-7.4},car end}) end) if not ok then warn("[NYD] boot: "..tostring(res)) end end
 do local ok,res=pcall(function() -- R169: the doors of the own car and of the cars of others
     local k=module("Doors").client({G=G,player=player,street=street,store=root,flow=flow,rig=function() return rig,v end,sound=function(on) if G.work and rig and rig.body then G.work(on and "open" or "shut",rig.body.PrimaryPart,.5) end end})
     if G.enterPrompt and G.enterPrompt.Parent then k.prompt(G.enterPrompt.Parent) end end) if not ok then warn("[NYD] doors: "..tostring(res)) end end
@@ -59626,6 +59974,11 @@ print("[NYD] Ready",#R.edges,"road segments",#Motors,"cars")
       </Item>
     </Item>
   </Item>
+
+
+
+
+
 
 
 

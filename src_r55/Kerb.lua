@@ -41,7 +41,7 @@ function Kerb.new(G,R)
         for _,s in ipairs(R.stores or {}) do way(s.frame,7) end for _,s in ipairs(R.boutiques or {}) do way(s.frame,7) end
         if R.aurora then way(R.aurora.door,7) end
         for _,s in ipairs(R.extra or {}) do if s.front then way(s.front,12) end end
-        for lot in pairs(R.fuel or {}) do local g=R.greens[lot] if g then t[#t+1]={g[1]-34,g[2]-4,g[3]+34,g[4]+30} end end
+        for _,q in ipairs(R.mouths or {}) do t[#t+1]={q[1]-4,q[2]-4,q[3]+4,q[4]+4} end
         for lot in pairs(R.bases or {}) do local g=R.greens[lot] if g then t[#t+1]={g[1],g[2],g[3]+52,g[4]} end end -- R147: the gates of the squad and of the plate office
         for _,d in ipairs(R.dealers or {}) do local g=R.greens[d.lot] if g then t[#t+1]={g[1]-24,g[2]-24,g[3]+24,g[4]+24} end end
         if R.extra then ways=t end return t
