@@ -5,4 +5,4 @@ print("PERF",os.date("!%d.%m %H:%M",e.t),"v",e.v,"fps",math.floor(e.fps or 0),"l
 local log=d:GetAsync("log") or {}
 for i=1,#log do local e=log[i] if e.v>=179 then print("ERRS",os.date("!%d.%m %H:%M",e.t),"v",e.v,e.side,"n",e.n,tostring(e.m):sub(1,400)) end end
 return "ok"
--- 1798809457
+-- 1798809508
