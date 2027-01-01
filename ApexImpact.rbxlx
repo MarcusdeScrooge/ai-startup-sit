@@ -226,6 +226,7 @@ function Life.spots(R)
     add("strip","park","ДРАГ 402 МЕТРА","Пять соперников по очереди: от $1,200 до $14,000. Встаньте на линию старта",V(X-4440,0,2975))
     add("liberty","airport","Аэропорт","LIBERTY FIELD  ·  Высадка у терминала",V(X+5600,0,2588))
     add("jetline","airport","JETLINE","Частные джеты, чартерные рейсы и билеты на остров CAYO SOLARA. Вход пешком",V(X+6560,0,2400))
+    add("solara","airport","CAYO SOLARA","Остров в открытом море: пляж, бунгало, бар, свой аэропорт. На джете, по билету JETLINE или на вертолёте",V(X+25040,0,1630)) add("solarabar","park","БАР НА ПЛЯЖЕ","CAYO SOLARA: кокосовый сок и шезлонги у воды",V(X+25118,0,1962)) add("solaraski","park","ПИРС SOLARA","Водный мотоцикл у конца пирса",V(X+25330,0,2355))
     add("skyline","heli","SKYLINE HELI","Салон вертолётов в аэропорту. Вход пешком",V(X+6415,0,3075))
     add("fence1","fence","ПОРТ • ПИРС 36","Скупка угнанных машин. Без розыска и лучше с новыми номерами",V(X+3010,0,1990),{pier=true})
     -- R115: the houses that can be burgled; far away one sign stands for all of them
@@ -385,6 +386,8 @@ function Life.client(c)
     local map
     local function open() return map~=nil end
     local function trace(x,z,tx,tz) -- the way along the streets, for the line on the map
+        local a,b=x-R.origin>14000,tx-R.origin>14000 -- R174: to the far island: by road to the jets, then over the water (dots)
+        if a or b then if a then return {{x,z},{tx,tz},tail=true} end local w=L.trace(x,z,R.origin+6560,2330) w=table.clone(w) w[#w+1]={tx,tz} w.tail=true return w end
         if street.way then local ok,w=pcall(street.way,x,z,tx,tz) if ok and w then return w end end
         local pts={{x,z}}
         for _=1,8 do
@@ -7899,7 +7902,7 @@ local DEED={
 local TOUR={ -- three places a day
     {"times","terminal","river"},{"broadway","park","port"},{"rink","empire","hudson"},{"cathedral","spire","bellevue"},{"bryant","p432","murray"},{"south","third","s34"},{"stage","madison","tanks"},
 }
-Career.NEWS=173 -- the last number of the page «НОВОЕ» in the phone (Phone.lua); whoever has not read it is told once
+Career.NEWS=174 -- the last number of the page «НОВОЕ» in the phone (Phone.lua); whoever has not read it is told once
 Career.ALL={cash=2500,xp=250,step=250,week=10000}
 local placeBy={} for i,p in ipairs(Career.places) do placeBy[p[1]]=i end
 Career.placeBy=placeBy
@@ -10606,7 +10609,11 @@ return Motion
           <string name="Name">Opening</string>
           <ProtectedString name="Source"><![CDATA[-- R55 (Claude, look): the first picture of the game. Manhattan at dusk, drawn with plain frames (nothing to download);
 -- the windows light up as the city is built, so the skyline itself is the progress bar. No technical texts.
+-- R174: over it pictures of the game itself (photographs of its owner), slowly moving, as soon as they have come. This module stands in ReplicatedFirst
+-- as well (.github/build-place.luau): the script First shows it in the first second, the game takes it over, and at the end the camera comes down from the sky.
 local Opening={}
+Opening.PICTURES={87780064181740,95648116018842,100366409984843,117821372146647,125802703969484}
+Opening.TIPS={"Сумки с добычей складывайте в багажник: помещается восемь","Круглый радар слева открывает карту всего города","На остров CAYO SOLARA летают джеты из аэропорта LIBERTY FIELD","Фура стоит без водителя? Вскройте замок и зайдите в кузов","На крышах у Центрального парка натянуты тросы: по ним можно съехать","Награда за день, задания и друзья живут в телефоне","Дом у Центрального парка можно купить вместе с гаражом на четыре машины"}
 function Opening.new(G,player)
     local gui=Instance.new("ScreenGui") gui.Name="NYDOpening" gui.IgnoreGuiInset=true gui.ResetOnSpawn=false gui.DisplayOrder=300 gui.ZIndexBehavior=Enum.ZIndexBehavior.Sibling
     local root=Instance.new("CanvasGroup") root.Size=UDim2.fromScale(1,1) root.BorderSizePixel=0 root.BackgroundColor3=Color3.new(1,1,1) root.Parent=gui
@@ -10655,31 +10662,76 @@ function Opening.new(G,player)
     local rail=box(root,.5,.95,.22,.004,rgb(255,255,255),8) rail.AnchorPoint=Vector2.new(.5,.5) rail.BackgroundTransparency=.82
     local fill=box(rail,0,0,0,1,rgb(255,214,142),9)
     for i=#windows,2,-1 do local j=rnd:NextInteger(1,i) windows[i],windows[j]=windows[j],windows[i] end
+    -- R174: the pictures: two holders that change places, each one drifting and growing a little; a shade below for the words
+    local show=Instance.new("Frame") show.Size=UDim2.fromScale(1,1) show.BackgroundTransparency=1 show.BorderSizePixel=0 show.ClipsDescendants=true show.ZIndex=20 show.Parent=root
+    local holders={} for i=1,2 do local p=Instance.new("ImageLabel") p.BackgroundTransparency=1 p.BorderSizePixel=0 p.AnchorPoint=Vector2.new(.5,.5) p.Position=UDim2.fromScale(.5,.5) p.ScaleType=Enum.ScaleType.Stretch p.ImageTransparency=1 p.ZIndex=20+i p.Parent=show holders[i]=p end
+    local shade=Instance.new("Frame") shade.Size=UDim2.fromScale(1,.46) shade.Position=UDim2.fromScale(0,.54) shade.BorderSizePixel=0 shade.BackgroundColor3=rgb(6,8,14) shade.BackgroundTransparency=1 shade.ZIndex=24 shade.Parent=root
+    local dusk=Instance.new("UIGradient") dusk.Rotation=90 dusk.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,1),NumberSequenceKeypoint.new(.6,.45),NumberSequenceKeypoint.new(1,.08)}) dusk.Parent=shade
+    local function line(y,h,size,font,msg) local t=text(y,h,msg,font,size) t.AnchorPoint=Vector2.new(0,.5) t.Position=UDim2.fromScale(.045,y) t.Size=UDim2.fromScale(.88,h) t.TextXAlignment=Enum.TextXAlignment.Left t.ZIndex=30 t.TextTransparency=1 return t end
+    local name=line(.8,.1,64,Enum.Font.GothamBlack,"NEW YORK: NO RULES") local tip=line(.872,.04,20,Enum.Font.GothamMedium,"") local word=line(.93,.03,14,Enum.Font.GothamMedium,status.Text)
+    local track=box(root,.5,.962,.91,.005,rgb(255,255,255),30) track.AnchorPoint=Vector2.new(.5,.5) track.BackgroundTransparency=1 local run_=box(track,0,0,0,1,rgb(255,196,92),31) run_.BackgroundTransparency=1
     gui.Parent=player:WaitForChild("PlayerGui")
-    local O={gui=gui}
-    function O.say(t) if not O.done then status.Text=t end end
-    local lit,at=0,0
+    local O={gui=gui,seen=0,born=os.clock()}
+    function O.say(t) if not O.done then status.Text=t word.Text=t end end
+    local provider=game:GetService("ContentProvider") local turn,front,since,ready=0,0,-99,{}
+    local order={} for i,id in ipairs(Opening.PICTURES) do order[i]=id end for i=#order,3,-1 do local j=rnd:NextInteger(2,i) order[i],order[j]=order[j],order[i] end
+    local tips={} do local r=Random.new() for i,t in ipairs(Opening.TIPS) do tips[i]=t end for i=#tips,2,-1 do local j=r:NextInteger(1,i) tips[i],tips[j]=tips[j],tips[i] end end
+    task.spawn(function() for _,id in ipairs(order) do if O.done then return end local probe=Instance.new("ImageLabel") probe.Image="rbxassetid://"..string.format("%.0f",id) local good=false
+        pcall(function() provider:PreloadAsync({probe},function(_,st) good=st==Enum.AssetFetchStatus.Success end) end) if good then ready[#ready+1]=probe.Image end end end)
+    local STAY,FADE=5.2,1.1 local shown=0
+    local frame=game:GetService("RunService").Heartbeat:Connect(function(dt)
+        local now=os.clock() local age=now-since
+        if #ready>0 and (front==0 or age>STAY and (#ready>1 or turn==0)) then front=front==1 and 2 or 1 turn+=1 O.seen=turn since=now age=0 local p=holders[front] p.Image=ready[(turn-1)%#ready+1] p.ZIndex=22 p.ImageTransparency=1 p:SetAttribute("Born",now) local q=holders[3-front] q.ZIndex=21 tip.Text=tips[(turn-1)%#tips+1] end
+        if front==0 then return end
+        local k=math.clamp(age/FADE,0,1) k=k*k*(3-2*k) holders[front].ImageTransparency=1-k if k>=1 then holders[3-front].ImageTransparency=1 end
+        if shown<1 then shown=math.min(1,shown+dt/FADE) shade.BackgroundTransparency=1-shown name.TextTransparency=1-shown word.TextTransparency=1-shown*.7 track.BackgroundTransparency=1-shown*.2 run_.BackgroundTransparency=1-shown end
+        tip.TextTransparency=1-math.clamp(age/.8,0,1)*.9
+        local w,h=root.AbsoluteSize.X,root.AbsoluteSize.Y local base=math.max(h,w/1.5) -- the pictures are 3 : 2, the screen is always full
+        for i,p in ipairs(holders) do if p.ImageTransparency<1 then local a=now-(p:GetAttribute("Born") or now) local z=1.03+a*.014 local side=i==1 and 1 or -1 p.Size=UDim2.fromOffset(base*1.5*z,base*z) p.Position=UDim2.new(.5,side*(a*.0016-.004)*w,.5,0) end end
+    end)
+    local lit,at,goal,from=0,0,0,0
+    -- what is drawn runs after what is known, and never stands quite still
+    local bar=game:GetService("RunService").Heartbeat:Connect(function(dt) at=math.min(goal>=1 and 1 or .985,math.max(at,at+(goal-at)*(1-math.exp(-dt*(goal>=1 and 14 or 3)))+(goal<1 and dt*.0035*(1-at) or 0))) fill.Size=UDim2.fromScale(at,1) run_.Size=UDim2.fromScale(at,1) end)
+    local song=Instance.new("Sound") song.Name="Song" song.SoundId="rbxassetid://130290909802551" song.Volume=0 song.Looped=true song.Parent=gui -- the theme of the drive from the films (module Voice, AMB.ride)
+    task.spawn(function() local t0=os.clock() while not song.IsLoaded and os.clock()-t0<20 and not O.done do task.wait(.1) end if not song.IsLoaded or O.done then return end
+        pcall(function() song.PlaybackRegionsEnabled=true song.PlaybackRegion=NumberRange.new(331.5,363.5) song.LoopRegion=NumberRange.new(331.5,363.5) song.TimePosition=331.5 end) song:Play()
+        while not O.done do song.Volume=math.min(.3,song.Volume+.02) task.wait(.1) end end)
+    O.song=song
+    function O.span(f) from=f end -- the part before the game's own scripts: the place itself is coming
+    function O.early(f) goal=math.max(goal,math.clamp(f,0,1)*from) end
     function O.progress(f)
         if O.done then return end
-        at=math.max(at,math.clamp(f,0,1))
-        fill.Size=UDim2.fromScale(at,1)
+        goal=math.max(goal,from+(1-from)*math.clamp(f,0,1)) local at=goal
         local n=math.floor(#windows*at)
         while lit<n do lit+=1 windows[lit].BackgroundTransparency=.08 end
         if f>=1 then
             O.done=true
             task.spawn(function()
-                task.wait(.35)
+                local loud=song.Volume task.wait(.25) bar:Disconnect() fill.Size=UDim2.fromScale(1,1) run_.Size=UDim2.fromScale(1,1)
                 local t0=os.clock()
-                repeat local k=math.clamp((os.clock()-t0)/1.1,0,1) root.GroupTransparency=k*k*(3-2*k) task.wait() until k>=1
-                gui:Destroy() if G.opening==O then G.opening=nil end
+                repeat local k=math.clamp((os.clock()-t0)/.8,0,1) root.GroupTransparency=k*k*(3-2*k) song.Volume=loud*(1-k) task.wait() until k>=1
+                frame:Disconnect() gui:Destroy() if O.G and O.G.opening==O then O.G.opening=nil end if G.opening==O then G.opening=nil end
             end)
         end
     end
     return O
 end
+-- R174: the last thing of loading: from high above the city down to the place where he stands. The camera of the game goes on working under it: before its turn
+-- it gets its own picture back, after its turn ours is laid over it, and at the end both are the same.
+function Opening.dive(len,indoor,after)
+    local run=game:GetService("RunService") local t0,own=os.clock(),nil len=len or 2.7 local P=Enum.RenderPriority.Camera.Value
+    local D={on=true} local function stop() if not D.on then return end D.on=false run:UnbindFromRenderStep("NYDDiveA") run:UnbindFromRenderStep("NYDDiveB") if own then workspace.CurrentCamera.CFrame=own end if after then after() end end D.stop=stop
+    function D.at(n,u) -- n: the camera of the game, u: 0 above the city ... 1 there
+        local e=u*u*u*(u*(u*6-15)+10) local back=n.LookVector*Vector3.new(1,0,1) back=back.Magnitude>.05 and back.Unit or Vector3.new(0,0,-1)
+        local r=1-e local p=n.Position-back*(250*r^3.2)+Vector3.new(0,390*r^1.7,0) local look=CFrame.lookAt(p,n.Position+back*(12+120*r)) return look:Lerp(n.Rotation+p,math.clamp((e-.55)/.45,0,1)^1.6)
+    end
+    run:BindToRenderStep("NYDDiveA",P-2,function() if own then workspace.CurrentCamera.CFrame=own end end)
+    run:BindToRenderStep("NYDDiveB",P+12,function() local c=workspace.CurrentCamera own=c.CFrame local u=(os.clock()-t0)/len if u>=(indoor and .8 or 1) then stop() return end local cf=D.at(own,u) c.CFrame=cf end)
+    return D
+end
 -- R135: what the player will see first is fetched before he is let in: the shapes and pictures around the given places, nearest first.
 -- Never longer than cap seconds: on a slow line the rest comes while he plays. said(share) is called as it goes.
-function Opening.warm(places,reach,cap,said)
+function Opening.warm(places,reach,cap,said,more) -- more: models from the shelf that he will meet at once (R174: the cars of the street, his own car, his weapons), fetched after what stands around him
     local t0=os.clock() local found,seen={},{}
     local function add(p,key,d) if key~="" and key~="|" then local o=seen[key] if not o then o={p=p,d=d} seen[key]=o found[#found+1]=o elseif d<o.d then o.p,o.d=p,d end end end
     local n=0
@@ -10694,6 +10746,7 @@ function Opening.warm(places,reach,cap,said)
     end
     table.sort(found,function(a,b) return a.d<b.d end)
     while #found>420 do table.remove(found) end
+    for i,m in ipairs(more or {}) do for _,p in ipairs(m:GetDescendants()) do if p:IsA("MeshPart") then local key=p.MeshId.."|"..p.TextureID if not seen[key] and #found<1100 then local o={p=p,d=1e6+i} seen[key]=o found[#found+1]=o end end end end
     local total,done,turn,open=#found,0,0,0 local provider=game:GetService("ContentProvider")
     for _=1,6 do open+=1 task.spawn(function()
         while turn<total and os.clock()-t0<cap do
@@ -10973,6 +11026,8 @@ function Phone.client(c)
     local function show(id) return function() K.close() local L=G.life local s=L and L.byId and L.byId[id] local who=id=="plates" and G.plates or id=="list" and G.port or id=="scrap" and G.scrap or id=="spray" and G.spray or id=="museum" and G.museum or id=="finds" and G.hamptons or (id=="caper" or id=="flight") and G.caper if who then local out={} who.pins(out) local q=out[id=="flight" and 2 or 1] s=q and {kind="story",icon="◆",name=q.name or "НОМЕРА",p=Vector3.new(q.x,0,q.z)} end if s then L.go(s,true) tell({kind="feed",title=s.name,text="отмечено на карте"}) end end end
     local function people(key) return function() page="people" sub.people=key draw() end end
     local NEWS={
+        {"CAYO SOLARA НА КАРТЕ","Остров появился на большой карте и на радаре: полоса, пляж, бунгало, пирс. Маршрут ведёт к джетам JETLINE, дальше пунктир над морем",0x2C7F92,"НА КАРТУ",show("solara")},
+        {"НОВАЯ ЗАГРУЗКА","Кадры города вместо серого экрана, всё важное приходит до входа, а камера спускается с неба прямо к вам",0xE0B26A},
         {"THE ALDEN HOUSE","Особняк из светлого камня на E 72 STREET за $5,200,000: салон с роялем, бассейн в саду за стеной, терраса с купелью на крыше, гараж на четыре машины прямо с улицы",0xDCCFB4,"НА КАРТУ",show("home_alden")},
         {"LARKIN HOUSE","Кирпичный дом музыканта на W 72 STREET за $1,250,000: костёр и гирлянды в саду, крыша с телескопом, гараж на четыре машины. Посмотреть можно до покупки",0xB4623F,"НА КАРТУ",show("home_larkin")},
         {"КРЫШИ UPPER WEST SIDE","Поднимитесь по лестнице сбоку дома. С крыши на крышу ездят по тросам, люк ведёт в дом мимо сигнализации. Голубиная почта: письма на время, подряд платят больше",0xF2A32C,"НА КАРТУ",show("pigeon")},
@@ -13119,7 +13174,12 @@ function Skies.new(G,player)
     S.FLAKE="rbxassetid://112322268855262"
     function S.hour() return day.hour end
     S.RING="rbxassetid://80530253580792" -- R93: drops that hit the road leave rings
+    -- R174: is there a roof over the camera (it snowed in the hall of the jets): something solid above, or one of the halls whose roof is only a picture
+    function S.over(camera) local now=os.clock() if now<(S.overAt or 0) then return S.roof_ end S.overAt=now+.25 local p=camera.CFrame.Position S.roof_=false
+        for _,r in ipairs(G.roofs or {}) do if p.X>r[1] and p.X<r[3] and p.Z>r[2] and p.Z<r[4] and p.Y>r[5]-4 and p.Y<r[6] then S.roof_=true return true end end
+        local rp=S.overRay if not rp then rp=RaycastParams.new() rp.RespectCanCollide=true S.overRay=rp end local hit=workspace:Raycast(p,Vector3.new(0,110,0),rp) if hit and hit.Instance:IsA("BasePart") and (hit.Instance.Size.X>7 and hit.Instance.Size.Z>7) then S.roof_=true end return S.roof_ end
     function S.rainTick(camera,covered,floor_)
+        covered=covered or ((S.rain or 0)>.02 or (S.snow or 0)>.02) and S.over(camera)
         sun.step(camera,covered) local at_=os.clock() local step_=math.clamp(at_-(S.seen or at_),.001,.1) S.seen=at_ if G.scene then G.scene(camera,step_) end if G.fuel then G.fuel.frame(camera,step_) end if G.watches then G.watches.frame(camera) end
         -- its sound: outside full, under a roof far away
         local loud=S.rain>.02 and not G.muted and S.rain*(covered and .07 or .3) or 0
@@ -17661,17 +17721,18 @@ if name=="field"then m.fly=nil m.a=nil m.b=nil m.c=nil end
 end
 return false
 end
-function m.tick(v,dt)
+function m.tick(v,dt,up) -- up: from the air it is seen from farther away (R174: it was an empty green field there)
 local x,z=v.x-X,v.z
 m.clock+=dt
 m.active=x>1700 or job~=nil -- R119: earlier than before, the building is spread over many frames
 if m.clock>=m.next or not m.active then
 m.next=m.clock+.25
-local island=x>2900 and z>500 and z<4530
+local island=x>2900 and x<7900 and z>500 and z<4530
+local seen=island or up and x>1700 and x<10200 and z>-1400 and z<6400
 local close=island and z>(m.zones.green and 1150 or 1300)-- seen from CORAL BAY its trees and lamps are dots
 local hall=island and(x-5600)^2+(z-2450)^2<850^2
 if not job and(zone("bridge",x>1700 and x<5100 and math.abs(z-2600)<1200)
-or zone("post",x>2500 and z>500 and z<4530)or zone("plaza",island)or zone("front",island)or zone("field",island)or zone("green",close)or zone("life",close and(G.quality or 2)>=2)or zone("hall",hall)or zone("heli",island and(x-6415)^2+(z-2960)^2<700^2))then m.next=0 end
+or zone("post",x>2500 and z>500 and z<4530)or zone("plaza",seen)or zone("front",seen)or zone("field",seen)or zone("green",close)or zone("life",close and(G.quality or 2)>=2)or zone("hall",hall)or zone("heli",island and(x-6415)^2+(z-2960)^2<700^2))then m.next=0 end
 end
 for _,q in ipairs(m.lot)do
 local on=(x-q.x)^2+(z-q.z)^2<((G.quality or 2)>=3 and 500 or 360)^2+(q.on and 5e4 or 0)
@@ -19786,7 +19847,7 @@ return Guards
 -- that opens like a drawer, a mark anywhere on the map. Used by the big map (module Life) and the small one (module Radar).
 local Atlas={}
 local U,V2=UDim2.fromOffset,Vector2.new
-local floor,ceil,min,max,clamp,sqrt=math.floor,math.ceil,math.min,math.max,math.clamp,math.sqrt
+local floor,ceil,min,max,clamp,sqrt,abs=math.floor,math.ceil,math.min,math.max,math.clamp,math.sqrt,math.abs
 local function id(n) return "rbxassetid://"..string.format("%.0f",n) end
 Atlas.X0,Atlas.Z0,Atlas.W,Atlas.H=-5000,-4800,12400,10400 -- what the picture shows, in studs from the city's zero point
 Atlas.WATER=0x173A52
@@ -19794,6 +19855,18 @@ Atlas.ICONS=95412304926220
 Atlas.ALL=135081041003802
 Atlas.TILES={["11"]=136121975033904,["12"]=133845071564939,["13"]=103315079142813,["14"]=140427937340538,["15"]=139270565220442,["21"]=114930290973998,["22"]=109514802014438,["23"]=132792125389767,["24"]=74315783844808,["25"]=120012928935441,["31"]=124325724682443,["32"]=104505823941163,["33"]=111843027592537,["34"]=135386368106888,["35"]=95973519431041,["41"]=125707960957188,["42"]=126658810136374,["43"]=88914467544967,["44"]=104760768787305,["45"]=125685495936319,["51"]=123701573196189,["52"]=77399415003737,["53"]=102548387394907,["54"]=86406212933356,["55"]=118874394747323,["62"]=130329004713651,["63"]=100306881516185,["64"]=78472411145269,["65"]=137869271617514}
 Atlas.COLS,Atlas.ROWS=6,5
+-- R174: CAYO SOLARA lies 25,000 studs out at sea. On the big map it stands in the empty water east of the city, a little smaller; on the small one it lies where it is.
+-- box: of the picture (tools/map/solara.py), studs from the middle of the island; x, z, k: where its middle stands on the big map and how large
+Atlas.EAST=2950 Atlas.ISLE={asset=99966343895959,at={25000,1700},box={-1280,-760,1280,840},x=8900,z=1500,k=.94}
+function Atlas.fold(x,z) local i=Atlas.ISLE if x>14000 then return i.x+(x-i.at[1])*i.k,i.z+(z-i.at[2])*i.k end return x,z end -- from the city's zero point to the big map
+function Atlas.unfold(x,z) local i=Atlas.ISLE if x>Atlas.X0+Atlas.W then return i.at[1]+(x-i.x)/i.k,i.at[2]+(z-i.z)/i.k end return x,z end
+Atlas.NAMES={{"ЦЕНТРАЛЬНЫЙ ПАРК",-500,-700},{"МИДТАУН",-240,1480},{"ВЕСТ-САЙД",-2380,1480},{"REDWATER",-3960,1960},{"MAPLE HILLS",380,-1980},{"SKYLINE DRIVE",-1000,-3080},{"CORAL BAY",4490,800},{"ИСТ-САЙД",2280,2230},{"ТАЙМС-СКВЕР",-1010,2230},{"ПЛЯЖ",3230,1090},{"LIBERTY FIELD",5600,3480},{"ИСТ-РИВЕР",3620,2350}}
+-- the name of the part of the city where one is, for the small map
+function Atlas.where(x,z)
+    if x>14000 then return "CAYO SOLARA" end if x>4250 and x<6950 and z>1450 and z<3750 then return "LIBERTY FIELD" end if x>7300 or x<-6000 or z>5600 or z<-5300 then return "ОТКРЫТОЕ МОРЕ" end
+    if x>2400 and x<3300 and z<-60 and z>-1560 or x>1290 and x<=2400 and z<-60 and z>-1560 then return "UPPER EAST SIDE" end if x<-1500 and x>-3100 and z<-60 and z>-1560 then return "UPPER WEST SIDE" end
+    local best,bd for _,n in ipairs(Atlas.NAMES) do local d=(n[2]-x)^2+(n[3]-z)^2 if n[1]~="LIBERTY FIELD" and (not bd or d<bd) then best,bd=n[1],d end end return best
+end
 local names="home dealer arms style bank market coffee burger gems pharmacy fuel bakery shop fence race radar drift jump fish taxi parcel airport heli frame patrol guest cash hide heist market2 mark mycar friend star police eye eyeoff plus minus locate close gear route skull laptop drill bag users lock unlock bomb mask van phone bolt clock check cart chevron down list yacht camera info"
 Atlas.CELL={} do local i=0 for n in names:gmatch("%S+") do Atlas.CELL[n]=i i+=1 end end
 local function rgb(h) return Color3.fromRGB(floor(h/65536)%256,floor(h/256)%256,h%256) end
@@ -19829,7 +19902,7 @@ end
 function Atlas.setIcon(i,name,color) local n=Atlas.CELL[name] or Atlas.CELL.star i.ImageRectOffset=V2(n%8*128,floor(n/8)*128) if color then i.ImageColor3=rgb(color) end end
 -- The picture on a sheet of K pixels a stud whose left upper corner is x0,z0. near(px a stud on the glass, x0,z0,x1,z1): what
 -- is seen now. From far away one picture is enough; near by only the tiles in sight are shown (and fetched).
-function Atlas.picture(sheet,K,x0,z0,z)
+function Atlas.picture(sheet,K,x0,z0,z,big)
     local P={tiles={}}
     local ox,oz=(Atlas.X0-x0)*K,(Atlas.Z0-z0)*K
     local function image(a,x,y,w,h,layer)
@@ -19837,6 +19910,8 @@ function Atlas.picture(sheet,K,x0,z0,z)
         i.Position=U(x,y) i.Size=U(w,h) i.ZIndex=layer i.Parent=sheet return i
     end
     P.all=image(Atlas.ALL,ox,oz,Atlas.W*K,Atlas.H*K,z or 1) P.all.Name="CityPicture"
+    do local i,q=Atlas.ISLE,Atlas.ISLE.box local k=big and i.k or 1 local cx,cz=i.at[1],i.at[2] if big then cx,cz=i.x,i.z end -- on the sheet of the big map, or at its true place
+        P.isle=image(i.asset,(cx+q[1]*k-x0)*K,(cz+q[2]*k-z0)*K,(q[3]-q[1])*k*K,(q[4]-q[2])*k*K,z or 1) P.isle.Name="IslePicture" end
     local tw,th=Atlas.W/Atlas.COLS,Atlas.H/Atlas.ROWS
     for key,a in pairs(Atlas.TILES) do
         local c,r=tonumber(key:sub(1,1))-1,tonumber(key:sub(2,2))-1
@@ -19881,19 +19956,19 @@ function Atlas.open(c)
     local pad=max(12,ceil(10/q))
     local touch=max(44,ceil(40/q))
     local big,small=max(17,ceil(15/q)),max(13,ceil(11.5/q))
-    local function px(x,z) return (x-R.origin-Atlas.X0)*K,(z-Atlas.Z0)*K end
+    local function px(x,z) local a,b=Atlas.fold(x-R.origin,z) return (a-Atlas.X0)*K,(b-Atlas.Z0)*K end
     local root=box(c.base,0,0,W,H,Atlas.WATER,0) root.Name="CityMap" root.Active=true root.ZIndex=5 M.root=root
     -- the picture fills the screen; in the upright position the legend lies under it
     local sideW=vert and W or max(300,min(ceil(262/q),floor(W*.36)))
     local viewH=vert and floor(H*.58) or H
     local seeW=vert and W or W-sideW-pad -- the part of the picture that no panel covers
     local view=box(root,0,0,W,viewH,Atlas.WATER,0) view.Name="MapView" view.ClipsDescendants=true view.Active=true
-    local sheet=box(view,0,0,Atlas.W*K,Atlas.H*K,Atlas.WATER,1) sheet.Name="MapSheet"
+    local sheet=box(view,0,0,(Atlas.W+Atlas.EAST)*K,Atlas.H*K,Atlas.WATER,1) sheet.Name="MapSheet"
     local zoomer=Instance.new("UIScale") zoomer.Parent=sheet
-    local pic=Atlas.picture(sheet,K,Atlas.X0,Atlas.Z0,1) pic.soft=G.quality<=2
+    local pic=Atlas.picture(sheet,K,Atlas.X0,Atlas.Z0,1,true) pic.soft=G.quality<=2
     -- names of the quarters, the same size at every zoom
     local quarters={}
-    for _,n in ipairs({{"ЦЕНТРАЛЬНЫЙ ПАРК",-500,-700},{"МИДТАУН",-240,1480},{"ВЕСТ-САЙД",-2380,1480},{"REDWATER",-3960,1960},{"MAPLE HILLS",380,-1980},{"SKYLINE DRIVE",-1000,-3080},{"CORAL BAY",4490,800},{"ИСТ-САЙД",2280,2230},{"ТАЙМС-СКВЕР",-1010,2230},{"ПЛЯЖ",3230,1090},{"LIBERTY FIELD",5600,3480},{"ИСТ-РИВЕР",3620,2350}}) do
+    for _,n in ipairs({{"CAYO SOLARA",Atlas.ISLE.x,Atlas.ISLE.z-Atlas.H*.072},table.unpack(Atlas.NAMES)}) do
         local a,b=(n[2]-Atlas.X0)*K,(n[3]-Atlas.Z0)*K
         local t=text(sheet,a,b,260,24,n[1],max(13,ceil(12/q)),0xEAF2F8,mid,black) t.AnchorPoint=V2(.5,.5) t.ZIndex=3 t.TextTransparency=.12 t.TextTruncate=Enum.TextTruncate.None
         local s=Instance.new("UIStroke") s.Color=rgb(0x16202B) s.Thickness=2 s.Transparency=.35 s.Parent=t
@@ -19906,13 +19981,13 @@ function Atlas.open(c)
     local zoom,ox,oy=1,0,0
     local goal -- {x,y,zoom}: the camera of the map glides there
     local fit=min(seeW/(6150*K),viewH/(6250*K))*.98
-    local west,north=Atlas.WEST,Atlas.NORTH local far=min(seeW/((Atlas.W+west)*K),viewH/((Atlas.H+north)*K))
-    fit=min(fit,far*2.4)
+    local west,north=Atlas.WEST,Atlas.NORTH local far=min(seeW/((Atlas.W+Atlas.EAST+west)*K),viewH/((Atlas.H+north)*K))
+    fit=min(fit,far*2.9)
     local least,most=far*.96,2.7
     local flat,lastZoom=nil,nil
     local function apply()
         zoom=clamp(zoom,least,most)
-        local w,h=Atlas.W*K*zoom,Atlas.H*K*zoom
+        local w,h=(Atlas.W+Atlas.EAST)*K*zoom,Atlas.H*K*zoom
         local m=40 local e=west*K*zoom
         ox=w+e<=seeW and (seeW-w-e)/2+e or clamp(ox,seeW-w-m,m+e) local e2=north*K*zoom oy=h+e2<=viewH and (viewH-h-e2)/2+e2 or clamp(oy,viewH-h-m,m+e2)
         zoomer.Scale=zoom sheet.Position=U(ox,oy)
@@ -20135,7 +20210,7 @@ function Atlas.open(c)
     local hint=text(view,pad,vert and pad or viewH-pad-30,ceil(330/q),30,"НАЖМИТЕ НА КАРТУ, ЧТОБЫ ПОСТАВИТЬ МЕТКУ",max(12,ceil(10.5/q)),0xD5E1EB,nil,Enum.Font.GothamBold) hint.Name="MapHint" hint.ZIndex=11 hint.TextTransparency=.15 hint.TextTruncate=Enum.TextTruncate.None
     local function spot(io) -- where on the map a finger is
         local p=c.input_at and c.input_at(io) or V2(io.Position.X,io.Position.Y)/c.scale.Scale
-        return p,(p.X-ox)/zoom/K+Atlas.X0+R.origin,(p.Y-oy)/zoom/K+Atlas.Z0
+        local a,b=Atlas.unfold((p.X-ox)/zoom/K+Atlas.X0,(p.Y-oy)/zoom/K+Atlas.Z0) return p,a+R.origin,b
     end
     function M.mark(x,z) -- a mark of one's own: the way leads there at once
         if L.job and L.job.phase=="ride" then L.say("СНАЧАЛА ЗАВЕРШИТЕ ИЛИ ОТМЕНИТЕ ПОЕЗДКУ  ×",3) return end
@@ -20182,7 +20257,7 @@ function Atlas.open(c)
     function M.tick()
         local now=os.clock() local dt=clamp(now-clock,0,.1) clock=now
         if M.tap and now>M.tap.t then local p=M.tap M.tap=nil
-            local X=p.x-R.origin if X>Atlas.X0-Atlas.WEST and X<Atlas.X0+Atlas.W and p.z>Atlas.Z0-Atlas.NORTH and p.z<Atlas.Z0+Atlas.H then M.mark(p.x,p.z) end
+            local X=p.x-R.origin local i=Atlas.ISLE if X>Atlas.X0-Atlas.WEST and X<Atlas.X0+Atlas.W and p.z>Atlas.Z0-Atlas.NORTH and p.z<Atlas.Z0+Atlas.H or abs(X-i.at[1])<1280 and abs(p.z-i.at[2])<800 then M.mark(p.x,p.z) end
         end
         if L.nav~=M.lastNav then M.lastNav=L.nav route() M.refresh() end
         if goal then
@@ -25871,7 +25946,10 @@ end
 local function set(s) local t={} for w in s:gmatch("%S+") do t[w]=true end return t end
 -- ------------------------------------------------------------------------------------------------ plain parts
 local Fort=require(script.Parent:WaitForChild("Fort")) -- R162: no palm grows through its guns
+-- R174: work that builds something large calls slice() once in its own thread: from then on it rests after every two thousandths of a second, whatever it makes
+local slices=setmetatable({},{__mode="k"}) local function slice() slices[coroutine.running()]=os.clock() end
 local function part(parent,cf,size,color,material,o)
+    do local co=coroutine.running() local t=slices[co] if t and os.clock()-t>.002 then task.wait() slices[co]=os.clock() end end
     local p=Instance.new(o and o.wedge and "WedgePart" or "Part")
     p.Anchored=true p.CanCollide=false p.CanTouch=false p.CanQuery=false p.CastShadow=o~=nil and o.shadow==true
     p.TopSurface=Enum.SurfaceType.Smooth p.BottomSurface=Enum.SurfaceType.Smooth
@@ -25885,7 +25963,7 @@ local function text(p,face,words,color,font,o)
     local l=Instance.new("TextLabel") l.Name="Words" l.BackgroundTransparency=1 l.Size=UDim2.fromScale(.94,.86) l.Position=UDim2.fromScale(.03,.07) l.Font=font or Enum.Font.GothamBlack l.TextScaled=true l.TextColor3=rgb(color) l.Text=words l.Parent=g
     return l
 end
-Park.raise,Park.part,Park.text,Park.set=raise,part,text,set -- R106: module CoralView builds with the same tools
+Park.raise,Park.part,Park.text,Park.set,Park.slice=raise,part,text,set,slice -- R106: module CoralView builds with the same tools
 local N=Enum.NormalId
 -- c: G,R,player,street,Peds,net,say(text,seconds),chime(),freeze(on),car() -> v,night() -> is it dark
 function Park.client(c)
@@ -26105,7 +26183,7 @@ function Park.client(c)
         local z=K.zones[name]
         if on and not z then
             local f=Instance.new("Folder") f.Name="NYDLuna_"..name K.zones[name]={f=f} f.Parent=top
-            task.spawn(function() local ok,err=pcall(BUILD[name],f) if not ok and f.Parent then warn("[NYD] luna "..name..": "..tostring(err)) end if K.zones[name] and K.zones[name].f==f then K.zones[name].done=true end end)
+            task.spawn(function() slice() local ok,err=pcall(BUILD[name],f) if not ok and f.Parent then warn("[NYD] luna "..name..": "..tostring(err)) end if K.zones[name] and K.zones[name].f==f then K.zones[name].done=true end end)
         elseif not on and z and z.done then
             z.f:Destroy() K.zones[name]=nil if name=="park" then K.boards=nil K.ducks=nil K.guests=nil K.music=nil elseif name=="south" then K.lamps=nil K.board=nil K.flame=nil end
         end
@@ -28609,7 +28687,7 @@ function View.client(c)
     local function zone(name,on)
         local z=K.zones[name]
         if on and not z then local f=Instance.new("Folder") f.Name="NYDCoral_"..name K.zones[name]={f=f} f.Parent=top
-            task.spawn(function() local ok,err=pcall(BUILD[name],f) if not ok and f.Parent then warn("[NYD] coral "..name..": "..tostring(err)) end if K.zones[name] and K.zones[name].f==f then K.zones[name].done=true end end)
+            task.spawn(function() if c.Park.slice then c.Park.slice() end local ok,err=pcall(BUILD[name],f) if not ok and f.Parent then warn("[NYD] coral "..name..": "..tostring(err)) end if K.zones[name] and K.zones[name].f==f then K.zones[name].done=true end end)
         elseif not on and z and z.done then G.raze(z.f) K.zones[name]=nil if name=="lot" then K.screen=nil end end
     end
     -- ===== the car meet
@@ -32543,7 +32621,7 @@ function View.client(c)
     local function thing(kind,cf,big) things[#things+1]={kind=kind,d=Data[kind],cf=O*cf,at=(O*cf).Position,big=big or 0} return things[#things] end
     for _,h in ipairs(Red.HOUSES) do thing(h.kind,h.cf,max(Red.SIZE[h.kind][1],Red.SIZE[h.kind][2])*.4) end
     for _,x in ipairs(Red.SPANS) do thing("el_span",C(x,0,Red.EL.z),20) end for _,s in ipairs(Red.STATIONS) do thing(s.kind,C(s.x,0,Red.EL.z),50) end
-    local function bodies() for _,t in ipairs(things) do local e=far["F"..t.d.far] if e then t.f=plate(e,t.cf,base) end local l=far["L"..t.d.far] if l then t.l=plate(l,t.cf,base) t.l.Color=rgb(0xD9A25C) t.l.Material=M.Neon t.l.Transparency=1 t.l.Name="Lit" end end end
+    local function bodies() for i,t in ipairs(things) do if i%6==0 then task.wait() end local e=far["F"..t.d.far] if e then t.f=plate(e,t.cf,base) end local l=far["L"..t.d.far] if l then t.l=plate(l,t.cf,base) t.l.Color=rgb(0xD9A25C) t.l.Material=M.Neon t.l.Transparency=1 t.l.Name="Lit" end end end
     local function dress(t)
         shelf=shelf or game:GetService("ReplicatedStorage"):FindFirstChild("NYDAssets") local src=shelf and shelf:FindFirstChild(t.d.model) if not src then return false end
         local m=Instance.new("Model") m.Name="Red_"..t.kind local t0=os.clock()
@@ -32667,7 +32745,7 @@ function View.client(c)
     local function zone(name,on)
         local z=K.zones[name]
         if on and not z then local f=Instance.new("Folder") f.Name="NYDRed_"..name K.zones[name]={f=f} f.Parent=top
-            task.spawn(function() local ok,err=pcall(BUILD[name],f) if not ok and f.Parent then K.errors+=1 K.last=err warn("[NYD] redwater "..name..": "..tostring(err)) end if K.zones[name] and K.zones[name].f==f then K.zones[name].done=true end end)
+            task.spawn(function() if c.Park.slice then c.Park.slice() end local ok,err=pcall(BUILD[name],f) if not ok and f.Parent then K.errors+=1 K.last=err warn("[NYD] redwater "..name..": "..tostring(err)) end if K.zones[name] and K.zones[name].f==f then K.zones[name].done=true end end)
         elseif not on and z and z.done then if G.raze then G.raze(z.f) else z.f:Destroy() end K.zones[name]=nil if name=="middle" then K.music=nil end end
     end
     -- ===== the trains
@@ -32739,7 +32817,7 @@ function View.client(c)
     function K.tick(at,dt)
         frame+=1 local x,z=at.X-X,at.Z local now=clock()
         local dx,dz=max(0,L[1]-x,x-L[3]),max(0,L[2]-z,z-L[4]) local far2=dx*dx+dz*dz K.active=far2<700^2
-        if not K.ready then if frame%30==0 and farKit() then K.ready=true bodies() end return end
+        if not K.ready then if frame%30==0 and not K.raising and farKit() then K.raising=true task.spawn(function() bodies() K.ready=true end) end return end
         if far2<1900^2 then for i=1,2 do train(i,now,at.X,at.Z,dt) end riders(now) end
         if frame%12==0 then
             if far2<900^2 or K.close then look(at.X,at.Z) end K.close=far2<900^2
@@ -37066,6 +37144,7 @@ function Jets.client(c,K,k)
         local shelf=game:GetService("ReplicatedStorage"):FindFirstChild("NYDAssets") local src=shelf and shelf:FindFirstChild("jet_hall") local d=c.Rooms.DATA.jet_hall if not src or not d then return false end local cf=C(X+Jets.HALL.X,.02,Jets.HALL.Z)*A(0,pi,0) local m=Instance.new("Model") m.Name="Hall" if c.Rooms.dress(m,src,cf)==0 then m:Destroy() return false end m.Parent=host
         for _,q in ipairs(d.solids) do local at=cf*(q.r and CFrame.new(q.p[1],q.p[2],q.p[3],table.unpack(q.r)) or C(q.p[1],q.p[2],q.p[3])) local p=part(m,at,V(q.s[1],q.s[2],q.s[3]),0x222222,nil,{alpha=1}) p.CanCollide=true p.CanQuery=true p.Name="Solid" if q.s[2]>2 and R.space then R.space.add(at,p.Size,N.Concrete,nil,nil,true) end end
         for _,l in ipairs(d.live or {}) do local p=part(m,cf*C(l.p[1],l.p[2],l.p[3]),V(.2,.2,.2),0,nil,{alpha=1}) local q=Instance.new("PointLight") q.Color=rgb(tonumber(l.c,16)) q.Range=l.r q.Brightness=l.b q.Shadows=false q.Enabled=false q.Parent=p game:GetService("CollectionService"):AddTag(q,"NYDNight") end
+        G.roofs=G.roofs or {} G.roofs[#G.roofs+1]={X+Jets.HALL.X-231,Jets.HALL.Z-71,X+Jets.HALL.X+231,Jets.HALL.Z+71,0,46}
         part(host,C(X+6560,-.28,2270),V(460,.7,330),0x8C9094,N.Concrete).CanCollide=true for _,w in ipairs(P.liberty.stands) do part(host,C(X+w[1],.09,w[2]+10),V(.7,.04,150),0xF2C14A) part(host,C(X+w[1],.09,w[2]-62),V(18,.04,.7),0xF2C14A) end
         desk("JetCall","Подать свой джет","JETLINE",C(X+6552,4,2468),"jetcall") desk("JetCharter","Взять чартерный рейс","Гости летят на CAYO SOLARA",C(X+6560,4,2468),"jetcharter") desk("JetTicket","Купить билет за $1,500","CAYO SOLARA",C(X+6568,4,2468),"jetticket",.5) return true
     end
@@ -37120,6 +37199,12 @@ Solara.BAR={118,262} Solara.TERMINAL={40,-48}
 Solara.SETS={{-480,392,.1},{-385,398,-.1},{-295,400,.15},{-205,402,0},{-115,402,-.12},{-20,400,.1},{60,352,.3},{150,360,-.2},{205,338,.1},{232,385,-.15}}
 Solara.STAGE={344,4.6,655,364,661,pi/2} -- as in Copter.stages: where one stands, where the jet ski waits, its nose
 function Solara.ground(x,z) return (Solara.soil(x,z)) end
+-- R174: where no grass may grow (its blades stood through the runway, the floors and the path): under the strip and the apron stone, under houses and paths bare earth
+function Solara.paved(x,z)
+    if abs(z-Solara.STRIP[3])<66 and abs(x)<1014 or abs(x-60)<230 and z>-206 and z<-74 then return M.Asphalt end
+    local t,b=Solara.TERMINAL,Solara.BAR if abs(x-t[1])<50 and abs(z-t[2])<34 or abs(x-40)<11 and z>-30 and z<330 or abs(x-185)<152 and abs(z-326)<10 or (x-b[1])^2+(z-b[2])^2<24^2 then return M.Ground end
+    for _,h in ipairs(Solara.HUTS) do if not h[4] and abs(x-h[1])<22 and abs(z-h[2]-4)<22 then return M.Ground end end
+end
 -- the palms: always the same ones. x, z, height, kind, turn
 function Solara.palms()
     if Solara.PALMS then return Solara.PALMS end local t={} local function busy(x,z)
@@ -37140,7 +37225,7 @@ function Solara.pour(X,breathe)
         if any then
             local base=max(LOW,floor(lo/4)*4-8) local top=max(ceil(hi/4)*4,-4) local ny=(top-base)/4 local mat,occ={},{}
             for i=1,n do local m1,o1={},{} for y=1,ny do m1[y],o1[y]=table.create(n,Air),table.create(n,0) end mat[i],occ[i]=m1,o1 local x=bx+i*4-2
-                for k=1,n do local h,d=H[i][k],D[i][k] local z=bz+k*4-2 local steep=i>1 and k>1 and max(abs(h-H[i-1][k]),abs(h-H[i][k-1])) or 0 local w=noise(x,z) local skin=steep>4.6 and M.Rock or d<118+w*40 and M.Sand or h>1 and steep>3.2 and w>.55 and M.Rock or M.Grass
+                for k=1,n do local h,d=H[i][k],D[i][k] local z=bz+k*4-2 local steep=i>1 and k>1 and max(abs(h-H[i-1][k]),abs(h-H[i][k-1])) or 0 local w=noise(x,z) local skin=Solara.paved(x,z) or steep>4.6 and M.Rock or d<118+w*40 and M.Sand or h>1 and steep>3.2 and w>.55 and M.Rock or M.Grass
                     local full=(h-base)/4 for y=1,min(ny,ceil(full)) do local o=full-y+1 m1[y][k]=skin o1[y][k]=o>1 and 1 or max(o,.004) end
                     if h<-6-Solara.SWELL then for y=max(1,ceil(full)+1),ny do local foot=base+(y-1)*4 if foot<-6 then m1[y][k]=Water o1[y][k]=min(1,(-6-foot)/4) end end end end end
             T:WriteVoxels(Region3.new(V(ox+bx,base,oz+bz),V(ox+bx+SIZE,top,oz+bz+SIZE)),4,mat,occ) end breathe() end end
@@ -37157,7 +37242,10 @@ end
 -- ===================================================================== on the device
 -- the wide sea between the city and the island: big plates, the colour of the water
 function Solara.sea(top,X,part,color)
-    local n=0 for x=8200,33000-1,2000 do for z=-8300,11700-1,2000 do local cx,cz=x+1000,z+1000 local ix,iz=cx-Solara.AT.X,cz-Solara.AT.Z if not (abs(ix)<1400 and abs(iz)<1000) then local p=part(top,C(X+cx,-7.3,cz),V(2000,2,2000),color,M.SmoothPlastic) p.Reflectance=.12 p.Name="Sea" n+=1 end end end return n
+    -- R174: all round the city, to the horizon (from a jet one saw the sky under the edge of the water), and a little under the rim of the real water, where a bright line stood
+    local Land=require(script.Parent:WaitForChild("Land")) local L,A_=Land.OCEAN,Solara.AT local W=Solara.WATER local holes={{L[1]+14,L[2]+14,L[3]-14,L[4]-14},{A_.X+W[1]+460,A_.Z+W[2]+380,A_.X+W[3]-460,A_.Z+W[4]-380}}
+    local n=0 local function plate(x0,z0,x1,z1,y,name) for x=x0,x1-1,2040 do for z=z0,z1-1,2040 do for _,r in ipairs(Land.minus({{x,z,min(x+2040,x1),min(z+2040,z1)}},holes)) do local w,d=r[3]-r[1],r[4]-r[2] if w>.5 and d>.5 then local p=part(top,C(X+(r[1]+r[3])/2,y,(r[2]+r[4])/2),V(w,2,d),color,M.SmoothPlastic) p.Reflectance=.12 p.Name=name n+=1 end end end end end
+    plate(-22600,-18400,36560,18320,-7.7,"Sea") return n
 end
 -- c: G,R,player,street,store,Rooms,Park,say(a,b,sec,color),chime(),jets() -> module Jets' table
 function Solara.client(c)
@@ -37389,6 +37477,233 @@ function Stoops.client(c)
     G.stoops=K return K
 end
 return Stoops
+]]></ProtectedString>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="NYD_Stock">
+        <Properties>
+          <string name="Name">Stock</string>
+          <ProtectedString name="Source"><![CDATA[-- R174. Every model of the game: the lists, how a model is made ready for the shelf, and the shelf itself. The shelf (ReplicatedStorage.NYDAssets)
+-- used to be filled by every server anew: 330 downloads while the first players were already in the game. Now it travels inside the place file
+-- (tools/shelf: the engine makes the models ready once, .github/build-place.luau puts them in), and a server fetches only what is newer than the file.
+local Stock={}
+-- VXR fails closed until the exact reviewed source upload ID is supplied by the integrator.
+local VXR_ASSET_ID=71720379915026 -- exact c56d9458 reviewed source; moderation Approved
+local CAR_ASSETS={ -- loaded in this order: player cars first, then the light traffic bodies
+    -- v3 bodies (tools/skin2.py): skinned lattice shells, skinned bumpers/hood/boot, hinged doors
+    {"civic_v3",82862205562321},{"e46_v3",112321609286530},{"challenger_v3",116080640027209},{"porsche911_v3",85252807530005},
+    {"gclass_v3",91623044413628},{"wraith_v3",133667030597481},
+    {"taxi_t3",106885601951009,76538950066650},{"corolla_t3",110781600757080},{"gourami_t3",108773174079810},{"gclass_t3",71737591111715},
+    {"r96_panes",114194178688054}, -- R96: thin slabs instead of the panes without thickness (Geometry kit3)
+    {"sprinter_t3",89368736876977},{"eurovan_t3",74704063704278},{"police_t3",102330280007088,124277218124135},
+    {"r63_sirocco_v3",85508825399474},{"r63_velaro_v3",94910244188112}, -- R64: original geometry, separate brake assemblies
+    -- R51: original fictional cars (DanielZhabotinsky, mmcworks, TimBorozdin)
+    {"coupe_v3",116432893882800},{"iron_v3",116642714159329},{"lt80_t3",122388115410516},{"sw80_t3",76960100584512},
+    {"urban_t3",100658772454668},{"lb85_t3",108991830147542},{"cq89_t3",75301856154489},
+    {"asti_v3",131159107768452},
+    {"canyon_v3",108605313459166},
+    {"phoenix_v3",113487691575890},
+    {"rod_v3",117950255861779},
+    {"saba_v3",120765398698151},
+    {"tozzo_v3",92949623586598},
+    {"zhiga_v3",85743566591654},
+    {"carter_t3",116643469162594},
+    {"chapman_t3",70504027396228},
+    {"illinois_t3",101484760155374},
+    {"kiri_t3",102941475789177},
+    {"lct_t3",117777501079158},
+    {"murphy_t3",71843190566749},
+    {"negot_t3",123425639811103},
+    {"police97_t3",121996684561384},
+    {"taxi90_t3",80135179598850},
+    {"travel_t3",138879300286997},
+    {"trinity_t3",115256508783002},
+    {"ace_t3",137199708812648},
+    {"alamo_t3",105975530190104},
+    {"ambul_t3",106487982449059},
+    {"kirir_v3",121849561342820},
+    {"sialia_t3",126072590388824},
+    {"vantor_v3",117793267087778},
+    {"kaveria_v3",77624891592646},
+    {"regent_v3",83704358779874},
+    {"maywald_v3",86630857656368},{"hai_v3",108089482077953},{"sonder_v3",99176009620482},{"kaban_v3",116432433960074},{"suprema_v3",77628996995264}, -- R57
+    {"spectra_v3",132545998687340},
+    {"aervelto_v3",71115197709801},
+    {"serafina_v3",133954658790542},
+    {"valor_v3",95349300600807},
+    {"torvane_v3",81590591234816},
+    -- Restore two previously uploaded, genuinely rigid LOW LOD bodies from the local
+    -- credited manifest. The existing Traffic.model legacy lookup/fallback is unchanged.
+    {"taxi_lod",100653356966329},{"gourami_lod",118850934722749},
+    -- R88: old cheap cars of the yard UNCLE MO, whole and light bodies
+    {"puck_v3",84645062368667},{"puck_t3",70998231222529},
+    {"kasten_v3",100771786350352},{"kasten_t3",118507241477369},
+    {"stamm_v3",126099077597107},{"stamm_t3",132530776949418},
+    {"lord_v3",75949447459073},{"lord_t3",134333636298854},
+    {"treff_v3",134132042869070},{"treff_t3",133793338969762},
+    {"funfer_v3",113503418837218},{"funfer_t3",72727572776793},
+    {"sek_v3",112311425013659},{"sek_t3",72488774990353},
+    {"evo30_v3",118981452664983},{"evo30_t3",128916967974115},
+    -- R89: the armoured car of the squad and the army, the carrier (its light body carries a fixed turret)
+    {"bastion_v3",104429350578300},{"bastion_t3",100206898831469},{"btr_v3",94746701368135},{"btr_t3",112963829106408},
+    {"cash_v3",103989945446275},{"cash_t3",103989945446275}, -- R145: the cash truck one can take away
+    -- R91: whole and light bodies
+    {"bolide_v3",84413552283449},{"bolide_t3",118621280822007},
+    {"ramp_v3",75685831042695},{"ramp_t3",128941276401834},
+    -- R101: whole and light bodies
+    {"agerra_v3",112724912992280},{"agerra_t3",72244457732872},
+    {"skyr_v3",101388030791998},{"skyr_t3",79496516532520},
+    {"flugel_v3",121738956683360},{"flugel_t3",77521810211784},
+    {"haul85_v3",98382241987481},{"haul85_t3",108073692607499},
+    {"bars_v3",112014709868842},{"bars_t3",85743556240881},
+    {"kyber_v3",114754070177888},{"kyber_t3",74183886314708},
+    {"carib_v3",72165763254332},{"carib_t3",128268532491180},
+    -- R150: whole and light bodies
+    {"spirit_v3",73649358876993},{"spirit_t3",99821871943809},
+    {"impera_v3",100693056407161},{"impera_t3",115504272735891},
+    {"wagon71_v3",104025153860212},{"wagon71_t3",125171366955288},
+    {"pico_v3",90708601603999},{"pico_t3",130514407735341},
+    {"falke_v3",81154922094320},{"falke_t3",87863262006906},
+    {"titan_v3",132240614646224},{"titan_t3",80386696130697},
+    -- R161: whole and light bodies
+    {"roadster_v3",136105979187281},{"roadster_t3",106212122178185},
+    {"nevara_v3",119975444122195},{"nevara_t3",82929085843887},
+    {"rivolto_v3",126683472960493},{"rivolto_t3",133652058212789},
+    {"uno_v3",110197722617065},{"uno_t3",80070864684347},
+    -- baton and chain saw (tools/gunprep.py); the weapons of R59 are in Guns.ASSETS
+    {"gun_baton",88602805043043},{"gun_chainsaw",82978143598373}}
+-- R55: interiors for the cockpit camera (tools_cabin/cabgen.py), one model per car; 0 = not uploaded yet
+local CABIN_ASSETS={
+    {"cab_hai",107095390712174},{"cab_kaban",80660952078214},{"cab_maywald",140693763028005},{"cab_sonder",77273146623242},{"cab_suprema",102630712020487},{"cab_kanzo",92145131054638},{"cab_ironvale",81086833361816},
+    {"cab_braunhof",82132736361804},{"cab_rampart",80099061750257},{"cab_miravo",81852106372965},{"cab_zuffen",134874937682043},{"cab_gelande",79428565087500},{"cab_sovereign",84095264557415},{"cab_vantor",131596442143230},
+    {"cab_regent",71225949679157},{"cab_serafina",136943183396565},{"cab_valor",122011599463660},{"cab_torvane",130920255101757},{"cab_kaveria",118844076051048},{"cab_aervelto",115156774491707},{"cab_spectra",136929408899622},
+    {"cab_taxi",140001348063114},{"cab_corolla",127139580081220},{"cab_sprinter",92896559420833},{"cab_eurovan",83424096442506},{"cab_gourami",129104825674976},{"cab_police",93973725033420},{"cab_lt80",98054237132968},
+    {"cab_sw80",116342543198599},{"cab_urban",117231627414468},{"cab_lb85",139407524184433},{"cab_cq89",96499182587575},{"cab_taxi90",133701872060480},{"cab_alamo",135141247728650},{"cab_carter",122046481481182},
+    {"cab_illinois",134761510307623},{"cab_murphy",113042586063871},{"cab_kiri",122629642785323},{"cab_sialia",110108499624276},{"cab_trinity",98003510568769},{"cab_negot",118311029735678},{"cab_chapman",80091906236598},
+    {"cab_ace",117717188400454},{"cab_ambul",94018149774780},{"cab_travel",97186480276457},{"cab_lct",101085981122711},{"cab_police97",91023901958949},{"cab_saba",132802444043856},{"cab_phoenix",102550042828597},
+    {"cab_asti",82696892522078},{"cab_tozzo",101665744889293},{"cab_kirir",129236999347188},{"cab_rod",129437962338681},{"cab_canyon",112899511802737},{"cab_bastion",100310749874872},{"cab_puck",94946794031702},{"cab_kasten",112042969162574},{"cab_stamm",112736892149945},{"cab_lord",96901247509524},{"cab_treff",117954197443720},{"cab_funfer",123170913039840},{"cab_sek",90330539896830},{"cab_evo30",133353168102389},
+    {"cab_bolide",87163132401822},
+    {"cab_agerra",136622841972391},{"cab_skyr",84204265517756},{"cab_flugel",118458312282103},{"cab_haul85",92099041213071},{"cab_bars",102219065268248},{"cab_kyber",75023811379189},{"cab_carib",85791889741027},
+    {"cab_spirit",139408413302781},{"cab_impera",92125032205973},{"cab_wagon71",136352493295208},{"cab_pico",71227455333061},{"cab_falke",96241525713624},{"cab_titan",127639260627432},
+    {"cab_roadster",70450813436196},{"cab_nevara",72910272367838},{"cab_rivolto",81733772417746},{"cab_uno",126885097339411},
+    {"cab_zhiga",125367391851866},
+}
+-- R86: the rooms with painted light stand before the cabins (Stock.lists)
+if VXR_ASSET_ID>0 then
+    for i,a in ipairs(CAR_ASSETS) do if a[1]=="r63_velaro_v3" then
+        table.insert(CAR_ASSETS,i+1,{"r64_vxr_v3",VXR_ASSET_ID}) break
+    end end
+end
+-- Load the optional high detail before the source base car becomes selectable. Traffic uses its old body only.
+local SIROCCO_ENGINE_ID=107009182757896 -- approved exact 2df5c4ea reviewed source GLB
+if SIROCCO_ENGINE_ID>0 then
+    for i,a in ipairs(CAR_ASSETS) do if a[1]=="r63_sirocco_v3" then
+        table.insert(CAR_ASSETS,i,{"r65_sirocco_engine_v1",SIROCCO_ENGINE_ID}) break
+    end end
+end
+local done
+-- every model in the order of importance; season: the winter trees and things, or the summer ones
+function Stock.lists(store,winter,all)
+    if done then return done.cars,done.cabins,done.fashion end
+    local function need(n) return require(store:WaitForChild(n)) end local function add(a) CAR_ASSETS[#CAR_ASSETS+1]=a end
+    for i,a in ipairs(need("Rooms").ASSETS) do table.insert(CABIN_ASSETS,i,a) end
+    for _,a in ipairs(need("Force").assets) do add(a) end
+    add({"r69_jet",136758512464517})
+    for _,a in ipairs(need("Kerb").ASSETS) do add(a) end -- R126
+    for _,a in ipairs(need("Luna").ASSETS) do add(a) end -- R97
+    for _,n in ipairs({"RedwaterData","ParkData","BoroughData","UptownData","EdgeData","FortData","CaperData","HamptonsData"}) do for _,d in pairs(need(n)) do if (d.asset or 0)>0 and not CAR_ASSETS[d.model] then CAR_ASSETS[d.model]=true add({d.model,d.asset}) end end end -- R149, R153, R158: a house used in two quarters is fetched once
+    add({"hills_roads",need("Hills").ROADS}) add({"house_far",need("Hills").FAR}) add({"land_mesh",need("Land").ASSET}) -- R107
+    for _,a in ipairs(need("Copter").assets) do add(a) end
+    for _,a in ipairs(need("Guns").ASSETS) do add(a) end
+    -- Keep the starting car first; the three small fashion models must not queue behind dozens of vehicles.
+    -- The catalogue fails closed until the real source meshes arrive, independently of the general Ready flag.
+    local Winter=need("Winter") for i,a in ipairs(Winter.assets(winter)) do table.insert(CAR_ASSETS,1+i,a) end
+    if all then local seen={} for _,a in ipairs(CAR_ASSETS) do seen[a[1]]=true end for _,a in ipairs(Winter.assets(not winter)) do if not seen[a[1]] then add(a) end end end
+    local fashion=0 for _,a in ipairs(need("Boutique").ASSETS) do if a[2]>0 then fashion+=1 table.insert(CAR_ASSETS,1+fashion,a) end end
+    done={cars=CAR_ASSETS,cabins=CABIN_ASSETS,fashion=fashion} return CAR_ASSETS,CABIN_ASSETS,fashion
+end
+local function bare(res,name) local inner=res:GetChildren() local model=res if #inner==1 and inner[1]:IsA("Model") then model=inner[1] model.Parent=nil res:Destroy() end model.Name=name return model end
+-- what the importer leaves behind and nobody reads: the first poses of every joint (103 of the 145 thousand things every player had to receive), joints between
+-- pieces that stand still anyway
+local function slim(model) for _,d in ipairs(model:GetDescendants()) do if d.Name=="InitialPoses" and d:IsA("Folder") or d:IsA("AnimationController") or d:IsA("Motor6D") then d:Destroy() end end return model end Stock.slim=slim
+local function still(d) d.Anchored=true d.CanCollide=false d.CanTouch=false d.CanQuery=false end
+-- a downloaded model becomes one of the shelf
+function Stock.car(res,name,id)
+    local model=slim(bare(res,name))
+    if name:match("_v3$") or name:match("_t3$") or name=="r65_sirocco_engine_v1" then
+        -- Keep only the joints each skinned part can use (its box plus one lattice cell); the rest would be
+        -- replicated to every client for nothing.
+        local ref for _,d in ipairs(model:GetDescendants()) do if d:IsA("BasePart") and d.Name:find("REF",1,true) then ref=d break end end
+        local margin=3.7/((ref and ref.Size.X>0) and .2/ref.Size.X or 1)
+        for _,part in ipairs(model:GetDescendants()) do
+            if part:IsA("MeshPart") and part.Name:match("^[SQO]") then
+                local half=part.Size/2+Vector3.new(margin,margin,margin)
+                for _,b in ipairs(part:GetDescendants()) do
+                    if b:IsA("Bone") and #b:GetChildren()==0 then
+                        local ok,rel=pcall(function() return part.CFrame:PointToObjectSpace(b.WorldPosition) end)
+                        if ok and (math.abs(rel.X)>half.X or math.abs(rel.Y)>half.Y or math.abs(rel.Z)>half.Z) then b:Destroy() end
+                    end
+                end
+            end
+        end
+    end
+    local bones,boned,meshes=0,0,0
+    for _,d in ipairs(model:GetDescendants()) do
+        if d:IsA("BasePart") then still(d) end
+        if d:IsA("MeshPart") then meshes+=1 local n=0 for _,b in ipairs(d:GetDescendants()) do if b:IsA("Bone") then n+=1 end end bones+=n if n>0 then boned+=1 end end
+    end
+    model:SetAttribute("Bones",bones) model:SetAttribute("BonedParts",boned) model:SetAttribute("MeshParts",meshes) model:SetAttribute("ImportedAssetId",id)
+    return model
+end
+function Stock.cabin(res,name,id)
+    local model=slim(bare(res,name)) model:SetAttribute("Parts",#model:GetDescendants()) model:SetAttribute("ImportedAssetId",id) -- the device waits until all of them have arrived
+    for _,d in ipairs(model:GetDescendants()) do if d:IsA("BasePart") then still(d) d.CastShadow=false end end
+    return model
+end
+local function load(id) local ok,res for try=1,3 do ok,res=pcall(function() return game:GetService("InsertService"):LoadAsset(id) end) if ok then return res end task.wait(try*1.5) end return nil,res end Stock.load=load
+-- the shelf of this server: what the file brought stays, the rest is fetched, six at a time
+function Stock.server(store)
+    local cars,cabins,fashion=Stock.lists(store,workspace:GetAttribute("NYDWinter")) local RS=game:GetService("ReplicatedStorage")
+    local shelf=RS:FindFirstChild("NYDAssets") local brought=0
+    if not shelf then shelf=Instance.new("Folder") shelf.Name="NYDAssets" end
+    local want={} for _,l in ipairs({cars,cabins}) do for _,a in ipairs(l) do if a[2]~=0 then want[a[1]]=a[2] end end end
+    for _,m in ipairs(shelf:GetChildren()) do if want[m.Name] and m:GetAttribute("ImportedAssetId")==want[m.Name] then want[m.Name]=false brought+=1 else m:Destroy() end end -- an older model, or one of the other season
+    local function first() for k=2,1+fashion do if want[cars[k][1]] then return false end end return true end
+    shelf:SetAttribute("FashionReady",first()) shelf.Parent=RS Stock.brought=brought
+    task.spawn(function()
+        local function fetch(list,make,width,after)
+            local at,open=0,0 for _=1,width do open+=1 task.spawn(function()
+                while at<#list do at+=1 local a=list[at] if want[a[1]] then
+                    local res,why=load(a[2]) if not res and type(a[3])=="number" then res,why=load(a[3]) end
+                    if res then local ok,m=pcall(make,res,a[1],a[2]) if ok then m.Parent=shelf want[a[1]]=false else warn("NYD asset",a[1],m) end else warn("NYD asset",a[1],a[2],why) want[a[1]]=false end
+                    if after then after() end end end open-=1 end) end
+            while open>0 do task.wait() end
+        end
+        fetch(cars,Stock.car,6,function() if not shelf:GetAttribute("FashionReady") and first() then shelf:SetAttribute("FashionReady",true) end end)
+        shelf:SetAttribute("FashionReady",true) shelf:SetAttribute("Ready",true)
+        -- the cabins come last: nobody waits for them, the cockpit view shows the body's own interior until its cabin is here
+        fetch(cabins,Stock.cabin,4) shelf:SetAttribute("All",true)
+        print("[NYD] shelf: with the file",brought,"all",#shelf:GetChildren())
+    end)
+    return shelf
+end
+return Stock
+]]></ProtectedString>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="NYD_First">
+        <Properties>
+          <string name="Name">First</string>
+          <ProtectedString name="Source"><![CDATA[-- R174: stands in ReplicatedFirst as a LocalScript (.github/build-place.luau): the first thing that runs on a device, before the city has come.
+-- The loading screen of the game itself (module Opening, a copy of it lies beside) instead of the grey one of the engine; the game takes it over (Client, G.opening).
+local first=game:GetService("ReplicatedFirst") local player=game:GetService("Players").LocalPlayer
+local ok,O=pcall(function() return require(script.Parent:WaitForChild("Opening",20)).new({},player) end)
+if ok then
+    first:RemoveDefaultLoadingScreen() shared.NYDOpening=O O.span(.22) O.say("ЕДЕМ В НЬЮ-ЙОРК") O.t0=os.clock()
+    while not game:IsLoaded() do O.early(1-math.exp(-(os.clock()-O.t0)/7)) task.wait(.1) end
+    O.came=os.clock()-O.t0
+    task.wait(100) if not O.done then O.progress(1) end -- whatever happened, nobody sits in front of pictures for ever
+else warn("[NYD] first: "..tostring(O)) end
 ]]></ProtectedString>
         </Properties>
       </Item>
@@ -47377,16 +47692,7 @@ function NY.build(G,R,folder,progress)
             end
         end
     end
-    for _,side in ipairs({-1,1}) do
-        for i=0,29 do
-            local away=side==1 and 3700 or 1800 -- R154: the far bank stands beyond the whole island
-            local f=C(X+side*(4360+away+130*sin(i*8)),0,-1460+202*i)
-            local h=90+(i*137+side*41)%327
-            local skyline=P(folder,f*C(0,h/2-9,0),164,h,161,0x647783,stone)
-            windows(skyline,{side==1 and N.Left or N.Right,N.Front,N.Back})
-            if i%3==0 then P(folder,f*C(0,h,0),100,70,102,0x758790,steel) end
-        end
-    end
+    -- R174: the two rows of grey towers in the sea (the "far bank") are gone: from a jet one saw that they stand in the water
     ground(0,-1447,1970,235,-.14,0x51673E,grass)
     -- R49: raised pavement over every block, from kerb to kerb (R.blocks), with a pale kerb stone along the streets.
     -- R149: the same slabs lay everywhere. Now every block between two avenues and two streets has a stuff of its own; pieces of one block share it.
@@ -54072,7 +54378,7 @@ function UI.create(G,player,input,R,palette,action)
                     local look=p.CFrame.LookVector
                     local eye=workspace.CurrentCamera.CFrame.LookVector
                     radarMap.turn(math.atan2(look.X,-look.Z),math.atan2(eye.X,-eye.Z))
-                    zoneName.Text=air and "В ВОЗДУХЕ" or "МИДТАУН"
+                    local y=p.Position.Y zoneName.Text=air and y>(p.Position.X-R.origin>14000 and 24 or 34) and "В ВОЗДУХЕ" or Atlas.where(p.Position.X-R.origin,p.Position.Z)
                     radar(p.Position.X,p.Position.Z,nil,nil,.05)
                 end
                 task.wait(.05)
@@ -55456,241 +55762,10 @@ local function join(player)
 end
 -- Imported car bodies (Open Cloud model uploads owned by the experience creator, see assets/manifest.json).
 task.spawn(function() require(store:WaitForChild("Midtown")).loadCityKit() end)
--- VXR fails closed until the exact reviewed source upload ID is supplied by the integrator.
-local VXR_ASSET_ID=71720379915026 -- exact c56d9458 reviewed source; moderation Approved
-local CAR_ASSETS={ -- loaded in this order: player cars first, then the light traffic bodies
-    -- v3 bodies (tools/skin2.py): skinned lattice shells, skinned bumpers/hood/boot, hinged doors
-    {"civic_v3",82862205562321},{"e46_v3",112321609286530},{"challenger_v3",116080640027209},{"porsche911_v3",85252807530005},
-    {"gclass_v3",91623044413628},{"wraith_v3",133667030597481},
-    {"taxi_t3",106885601951009,76538950066650},{"corolla_t3",110781600757080},{"gourami_t3",108773174079810},{"gclass_t3",71737591111715},
-    {"r96_panes",114194178688054}, -- R96: thin slabs instead of the panes without thickness (Geometry kit3)
-    {"sprinter_t3",89368736876977},{"eurovan_t3",74704063704278},{"police_t3",102330280007088,124277218124135},
-    {"r63_sirocco_v3",85508825399474},{"r63_velaro_v3",94910244188112}, -- R64: original geometry, separate brake assemblies
-    -- R51: original fictional cars (DanielZhabotinsky, mmcworks, TimBorozdin)
-    {"coupe_v3",116432893882800},{"iron_v3",116642714159329},{"lt80_t3",122388115410516},{"sw80_t3",76960100584512},
-    {"urban_t3",100658772454668},{"lb85_t3",108991830147542},{"cq89_t3",75301856154489},
-    {"asti_v3",131159107768452},
-    {"canyon_v3",108605313459166},
-    {"phoenix_v3",113487691575890},
-    {"rod_v3",117950255861779},
-    {"saba_v3",120765398698151},
-    {"tozzo_v3",92949623586598},
-    {"zhiga_v3",85743566591654},
-    {"carter_t3",116643469162594},
-    {"chapman_t3",70504027396228},
-    {"illinois_t3",101484760155374},
-    {"kiri_t3",102941475789177},
-    {"lct_t3",117777501079158},
-    {"murphy_t3",71843190566749},
-    {"negot_t3",123425639811103},
-    {"police97_t3",121996684561384},
-    {"taxi90_t3",80135179598850},
-    {"travel_t3",138879300286997},
-    {"trinity_t3",115256508783002},
-    {"ace_t3",137199708812648},
-    {"alamo_t3",105975530190104},
-    {"ambul_t3",106487982449059},
-    {"kirir_v3",121849561342820},
-    {"sialia_t3",126072590388824},
-    {"vantor_v3",117793267087778},
-    {"kaveria_v3",77624891592646},
-    {"regent_v3",83704358779874},
-    {"maywald_v3",86630857656368},{"hai_v3",108089482077953},{"sonder_v3",99176009620482},{"kaban_v3",116432433960074},{"suprema_v3",77628996995264}, -- R57
-    {"spectra_v3",132545998687340},
-    {"aervelto_v3",71115197709801},
-    {"serafina_v3",133954658790542},
-    {"valor_v3",95349300600807},
-    {"torvane_v3",81590591234816},
-    -- Restore two previously uploaded, genuinely rigid LOW LOD bodies from the local
-    -- credited manifest. The existing Traffic.model legacy lookup/fallback is unchanged.
-    {"taxi_lod",100653356966329},{"gourami_lod",118850934722749},
-    -- R88: old cheap cars of the yard UNCLE MO, whole and light bodies
-    {"puck_v3",84645062368667},{"puck_t3",70998231222529},
-    {"kasten_v3",100771786350352},{"kasten_t3",118507241477369},
-    {"stamm_v3",126099077597107},{"stamm_t3",132530776949418},
-    {"lord_v3",75949447459073},{"lord_t3",134333636298854},
-    {"treff_v3",134132042869070},{"treff_t3",133793338969762},
-    {"funfer_v3",113503418837218},{"funfer_t3",72727572776793},
-    {"sek_v3",112311425013659},{"sek_t3",72488774990353},
-    {"evo30_v3",118981452664983},{"evo30_t3",128916967974115},
-    -- R89: the armoured car of the squad and the army, the carrier (its light body carries a fixed turret)
-    {"bastion_v3",104429350578300},{"bastion_t3",100206898831469},{"btr_v3",94746701368135},{"btr_t3",112963829106408},
-    {"cash_v3",103989945446275},{"cash_t3",103989945446275}, -- R145: the cash truck one can take away
-    -- R91: whole and light bodies
-    {"bolide_v3",84413552283449},{"bolide_t3",118621280822007},
-    {"ramp_v3",75685831042695},{"ramp_t3",128941276401834},
-    -- R101: whole and light bodies
-    {"agerra_v3",112724912992280},{"agerra_t3",72244457732872},
-    {"skyr_v3",101388030791998},{"skyr_t3",79496516532520},
-    {"flugel_v3",121738956683360},{"flugel_t3",77521810211784},
-    {"haul85_v3",98382241987481},{"haul85_t3",108073692607499},
-    {"bars_v3",112014709868842},{"bars_t3",85743556240881},
-    {"kyber_v3",114754070177888},{"kyber_t3",74183886314708},
-    {"carib_v3",72165763254332},{"carib_t3",128268532491180},
-    -- R150: whole and light bodies
-    {"spirit_v3",73649358876993},{"spirit_t3",99821871943809},
-    {"impera_v3",100693056407161},{"impera_t3",115504272735891},
-    {"wagon71_v3",104025153860212},{"wagon71_t3",125171366955288},
-    {"pico_v3",90708601603999},{"pico_t3",130514407735341},
-    {"falke_v3",81154922094320},{"falke_t3",87863262006906},
-    {"titan_v3",132240614646224},{"titan_t3",80386696130697},
-    -- R161: whole and light bodies
-    {"roadster_v3",136105979187281},{"roadster_t3",106212122178185},
-    {"nevara_v3",119975444122195},{"nevara_t3",82929085843887},
-    {"rivolto_v3",126683472960493},{"rivolto_t3",133652058212789},
-    {"uno_v3",110197722617065},{"uno_t3",80070864684347},
-    -- baton and chain saw (tools/gunprep.py); the weapons of R59 are in Guns.ASSETS
-    {"gun_baton",88602805043043},{"gun_chainsaw",82978143598373}}
--- R55: interiors for the cockpit camera (tools_cabin/cabgen.py), one model per car; 0 = not uploaded yet
-local CABIN_ASSETS={
-    {"cab_hai",107095390712174},{"cab_kaban",80660952078214},{"cab_maywald",140693763028005},{"cab_sonder",77273146623242},{"cab_suprema",102630712020487},{"cab_kanzo",92145131054638},{"cab_ironvale",81086833361816},
-    {"cab_braunhof",82132736361804},{"cab_rampart",80099061750257},{"cab_miravo",81852106372965},{"cab_zuffen",134874937682043},{"cab_gelande",79428565087500},{"cab_sovereign",84095264557415},{"cab_vantor",131596442143230},
-    {"cab_regent",71225949679157},{"cab_serafina",136943183396565},{"cab_valor",122011599463660},{"cab_torvane",130920255101757},{"cab_kaveria",118844076051048},{"cab_aervelto",115156774491707},{"cab_spectra",136929408899622},
-    {"cab_taxi",140001348063114},{"cab_corolla",127139580081220},{"cab_sprinter",92896559420833},{"cab_eurovan",83424096442506},{"cab_gourami",129104825674976},{"cab_police",93973725033420},{"cab_lt80",98054237132968},
-    {"cab_sw80",116342543198599},{"cab_urban",117231627414468},{"cab_lb85",139407524184433},{"cab_cq89",96499182587575},{"cab_taxi90",133701872060480},{"cab_alamo",135141247728650},{"cab_carter",122046481481182},
-    {"cab_illinois",134761510307623},{"cab_murphy",113042586063871},{"cab_kiri",122629642785323},{"cab_sialia",110108499624276},{"cab_trinity",98003510568769},{"cab_negot",118311029735678},{"cab_chapman",80091906236598},
-    {"cab_ace",117717188400454},{"cab_ambul",94018149774780},{"cab_travel",97186480276457},{"cab_lct",101085981122711},{"cab_police97",91023901958949},{"cab_saba",132802444043856},{"cab_phoenix",102550042828597},
-    {"cab_asti",82696892522078},{"cab_tozzo",101665744889293},{"cab_kirir",129236999347188},{"cab_rod",129437962338681},{"cab_canyon",112899511802737},{"cab_bastion",100310749874872},{"cab_puck",94946794031702},{"cab_kasten",112042969162574},{"cab_stamm",112736892149945},{"cab_lord",96901247509524},{"cab_treff",117954197443720},{"cab_funfer",123170913039840},{"cab_sek",90330539896830},{"cab_evo30",133353168102389},
-    {"cab_bolide",87163132401822},
-    {"cab_agerra",136622841972391},{"cab_skyr",84204265517756},{"cab_flugel",118458312282103},{"cab_haul85",92099041213071},{"cab_bars",102219065268248},{"cab_kyber",75023811379189},{"cab_carib",85791889741027},
-    {"cab_spirit",139408413302781},{"cab_impera",92125032205973},{"cab_wagon71",136352493295208},{"cab_pico",71227455333061},{"cab_falke",96241525713624},{"cab_titan",127639260627432},
-    {"cab_roadster",70450813436196},{"cab_nevara",72910272367838},{"cab_rivolto",81733772417746},{"cab_uno",126885097339411},
-    {"cab_zhiga",125367391851866},
-}
-for i,a in ipairs(require(store:WaitForChild("Rooms")).ASSETS) do table.insert(CABIN_ASSETS,i,a) end -- R86: rooms with painted light
-if VXR_ASSET_ID>0 then
-    for i,a in ipairs(CAR_ASSETS) do if a[1]=="r63_velaro_v3" then
-        table.insert(CAR_ASSETS,i+1,{"r64_vxr_v3",VXR_ASSET_ID}) break
-    end end
-end
--- Load the optional high detail before the source base car becomes selectable. Traffic uses its old body only.
-local SIROCCO_ENGINE_ID=107009182757896 -- approved exact 2df5c4ea reviewed source GLB
-if SIROCCO_ENGINE_ID>0 then
-    for i,a in ipairs(CAR_ASSETS) do if a[1]=="r63_sirocco_v3" then
-        table.insert(CAR_ASSETS,i,{"r65_sirocco_engine_v1",SIROCCO_ENGINE_ID}) break
-    end end
-end
+-- R174: every model of the game (module Stock): most of them travel with the place file, the rest is fetched
 local Force=require(store:WaitForChild("Force"))
-for _,a in ipairs(Force.assets) do CAR_ASSETS[#CAR_ASSETS+1]=a end
-CAR_ASSETS[#CAR_ASSETS+1]={"r69_jet",136758512464517}
-for _,a in ipairs(require(store:WaitForChild("Kerb")).ASSETS) do CAR_ASSETS[#CAR_ASSETS+1]=a end -- R126
-for _,a in ipairs(require(store:WaitForChild("Luna")).ASSETS) do CAR_ASSETS[#CAR_ASSETS+1]=a end -- R97
-for _,n in ipairs({"RedwaterData","ParkData","BoroughData","UptownData","EdgeData","FortData","CaperData","HamptonsData"}) do for k,d in pairs(require(store:WaitForChild(n))) do if (d.asset or 0)>0 and not CAR_ASSETS[d.model] then CAR_ASSETS[d.model]=true CAR_ASSETS[#CAR_ASSETS+1]={d.model,d.asset} end end end -- R149, R153, R158: a house used in two quarters is fetched once
-CAR_ASSETS[#CAR_ASSETS+1]={"hills_roads",require(store:WaitForChild("Hills")).ROADS} CAR_ASSETS[#CAR_ASSETS+1]={"house_far",require(store:WaitForChild("Hills")).FAR} CAR_ASSETS[#CAR_ASSETS+1]={"land_mesh",require(store:WaitForChild("Land")).ASSET} -- R107
-for _,a in ipairs(require(store:WaitForChild("Copter")).assets) do CAR_ASSETS[#CAR_ASSETS+1]=a end
-for _,a in ipairs(require(store:WaitForChild("Guns")).ASSETS) do CAR_ASSETS[#CAR_ASSETS+1]=a end
--- Keep the starting car first; the three small fashion models must not queue behind dozens of vehicles.
--- The catalogue fails closed until the real source meshes arrive, independently of the general Ready flag.
 local Winter=require(store:WaitForChild("Winter")) if workspace:GetAttribute("NYDWinter")==nil then workspace:SetAttribute("NYDWinter",Winter.on()) end -- R93: one season for a server and everybody on it
-for i,a in ipairs(Winter.assets(workspace:GetAttribute("NYDWinter"))) do table.insert(CAR_ASSETS,1+i,a) end
-local fashionN=0
-for _,a in ipairs(Boutique.ASSETS) do if a[2]>0 then fashionN+=1 table.insert(CAR_ASSETS,1+fashionN,a) end end
-local shelf=Instance.new("Folder")
-shelf.Name="NYDAssets"
-shelf:SetAttribute("FashionReady",fashionN==0)
-shelf.Parent=game:GetService("ReplicatedStorage")
-task.spawn(function()
-    local insert=game:GetService("InsertService")
-    -- R52: more than fifty models: six are fetched at a time, the starting car first
-    local fetched,nextUp={},0
-    for _=1,6 do task.spawn(function()
-        while nextUp<#CAR_ASSETS do
-            nextUp+=1 local k=nextUp
-            local ok,res
-            for try=1,3 do
-                ok,res=pcall(function() return insert:LoadAsset(CAR_ASSETS[k][2]) end)
-                if ok then break end
-                task.wait(try*1.5)
-            end
-            local fallback=CAR_ASSETS[k][3]
-            if not ok and type(fallback)=="number" and (CAR_ASSETS[k][1]=="taxi_t3" or CAR_ASSETS[k][1]=="police_t3") then
-                ok,res=pcall(function() return insert:LoadAsset(fallback) end)
-                if ok then CAR_ASSETS[k][2]=fallback end
-            end
-            fetched[k]={ok,res}
-        end
-    end) end
-    for k,entry in ipairs(CAR_ASSETS) do
-        local name,id=entry[1],entry[2]
-        while not fetched[k] do task.wait() end
-        id=entry[2]
-        local ok,res=fetched[k][1],fetched[k][2]
-        fetched[k]={}
-        if ok and res then
-            local model=res
-            local inner=res:GetChildren()
-            if #inner==1 and inner[1]:IsA("Model") then model=inner[1] model.Parent=nil res:Destroy() end
-            model.Name=name
-            if name:match("_v3$") or name:match("_t3$") or name=="r65_sirocco_engine_v1" then
-                -- Keep only the joints each skinned part can use (its box plus one lattice cell); the rest would be
-                -- replicated to every client for nothing.
-                local ref
-                for _,d in ipairs(model:GetDescendants()) do if d:IsA("BasePart") and d.Name:find("REF",1,true) then ref=d break end end
-                local k=(ref and ref.Size.X>0) and .2/ref.Size.X or 1
-                local margin=3.7/k
-                for _,part in ipairs(model:GetDescendants()) do
-                    if part:IsA("MeshPart") and part.Name:match("^[SQO]") then
-                        local half=part.Size/2+Vector3.new(margin,margin,margin)
-                        for _,b in ipairs(part:GetDescendants()) do
-                            if b:IsA("Bone") and #b:GetChildren()==0 then
-                                local ok,rel=pcall(function() return part.CFrame:PointToObjectSpace(b.WorldPosition) end)
-                                if ok and (math.abs(rel.X)>half.X or math.abs(rel.Y)>half.Y or math.abs(rel.Z)>half.Z) then b:Destroy() end
-                            end
-                        end
-                    end
-                end
-            end
-            local bones,boned,meshes=0,0,0
-            for _,d in ipairs(model:GetDescendants()) do
-                if d:IsA("BasePart") then d.Anchored=true d.CanCollide=false d.CanTouch=false d.CanQuery=false end
-                if d:IsA("MeshPart") then
-                    -- R48: player cars and guns keep their full mesh at any distance (import leaves them Automatic,
-                    -- which swaps in a coarse LOD a few car lengths away: the "soapy", cut-looking bodies)
-                    if not name:match("_t3$") and not name:match("^r6[89]_") and not name:match("^r7%d_") then pcall(function() d.RenderFidelity=Enum.RenderFidelity.Precise end) end
-                    meshes=meshes+1
-                    local n=0
-                    for _,b in ipairs(d:GetDescendants()) do if b:IsA("Bone") then n=n+1 end end
-                    bones=bones+n
-                    if n>0 then boned=boned+1 end
-                end
-            end
-            model:SetAttribute("Bones",bones) model:SetAttribute("BonedParts",boned) model:SetAttribute("MeshParts",meshes) model:SetAttribute("ImportedAssetId",id)
-            if name:match("_v3$") or name:match("_t3$") or name=="r65_sirocco_engine_v1" then print("[NYD] asset",name,"meshes",meshes,"boned",boned,"bones",bones) end
-            model.Parent=shelf
-        else
-            warn("NYD asset",name,id,res)
-        end
-        if fashionN>0 and k==1+fashionN then
-            shelf:SetAttribute("FashionReady",true)
-            print("[NYD] fashion queue completed")
-        end
-    end
-    shelf:SetAttribute("Ready",true)
-    -- the cabins come last: nobody waits for them, the cockpit view shows the body's own interior until its cabin is here
-    -- R82: four at a time: every car has its cabin now, fifty-five of them
-    local nextCabin=0
-    for _=1,4 do task.spawn(function()
-        while nextCabin<#CABIN_ASSETS do
-            nextCabin+=1 local entry=CABIN_ASSETS[nextCabin]
-            if entry[2]~=0 then
-                local ok,res
-                for try=1,3 do ok,res=pcall(function() return insert:LoadAsset(entry[2]) end) if ok then break end task.wait(try*2) end
-                if ok and res then
-                    local model=res
-                    local inner=res:GetChildren()
-                    if #inner==1 and inner[1]:IsA("Model") then model=inner[1] model.Parent=nil res:Destroy() end
-                    model.Name=entry[1]
-                    model:SetAttribute("Parts",#model:GetDescendants()) -- the device waits until all of them have arrived
-                    for _,d in ipairs(model:GetDescendants()) do
-                        if d:IsA("BasePart") then d.Anchored=true d.CanCollide=false d.CanTouch=false d.CanQuery=false d.CastShadow=false end
-                        if d:IsA("MeshPart") then pcall(function() d.RenderFidelity=Enum.RenderFidelity.Precise end) end
-                    end
-                    model.Parent=shelf
-                else warn("NYD cabin",entry[1],res) end
-            end
-        end
-    end) end
-end)
+local shelf=require(store:WaitForChild("Stock")).server(store)
 -- ===== Economy: wallet and owned cars, saved per player. Server is the only authority on money. =====
 -- Other server scripts: ServerStorage.NYD_Economy:Invoke("add", player, amount, reason) / ("get", player) / ("spend", player, amount, reason)
 local HttpService=game:GetService("HttpService")
@@ -56127,7 +56202,7 @@ net.OnServerEvent:Connect(function(p,x,y,z,b,g,index,paint,damage,tilt)
         if type(y)=="table" and #perfQueue<200 then
             local function num(k) return type(y[k])=="number" and math.clamp(y[k],0,100000) or 0 end
             table.insert(perfQueue,{t=os.time(),v=game.PlaceVersion,fps=num("fps"),low=num("low"),mem=num("mem"),q=num("q"),
-                touch=y.touch==true,h=num("h"),car=type(y.car)=="string" and y.car:sub(1,20) or "",foot=y.foot==true,x=type(y.x)=="number" and y.x==y.x and math.clamp(y.x,-20000,20000) or 0,z=type(y.z)=="number" and y.z==y.z and math.clamp(y.z,-20000,20000) or 0,slow=type(y.slow)=="string" and y.slow:sub(1,90) or nil,n=#Players:GetPlayers(),sv=math.floor(serverPace*10)/10,part=(function() local o={} if type(y.part)=="table" then for _,k in ipairs({"tex","mesh","inst","lua","snd","phy","script","gui","ping","kin","kout","cpu","gpu","draw","shad","tri","beat","long","lua1","luaw","star"}) do local w=y.part[k] if type(w)=="number" and w==w then o[k]=math.floor(math.clamp(w,0,100000)) end end end return o end)()})
+                touch=y.touch==true,h=num("h"),car=type(y.car)=="string" and y.car:sub(1,20) or "",foot=y.foot==true,x=type(y.x)=="number" and y.x==y.x and math.clamp(y.x,-60000,60000) or 0,z=type(y.z)=="number" and y.z==y.z and math.clamp(y.z,-20000,20000) or 0,slow=type(y.slow)=="string" and y.slow:sub(1,260) or nil,n=#Players:GetPlayers(),sv=math.floor(serverPace*10)/10,part=(function() local o={} if type(y.part)=="table" then for _,k in ipairs({"tex","mesh","inst","lua","snd","phy","script","gui","ping","kin","kout","cpu","gpu","draw","shad","tri","beat","long","lua1","luaw","star","halts","load","first","came","heap"}) do local w=y.part[k] if type(w)=="number" and w==w then o[k]=math.floor(math.clamp(w,0,100000)) end end end return o end)()})
         end
         return
     end
@@ -57914,7 +57989,7 @@ local ready=false
 local command
 local ui=UI.create(G,player,input,R,palette,function(k) if ready then command(k) end end)
 ui:layout(camera.ViewportSize.X,camera.ViewportSize.Y)
-G.opening=module("Opening").new(G,player)
+G.opening=shared.NYDOpening if G.opening and not G.opening.done then G.opening.G=G else G.opening=module("Opening").new(G,player) end -- R174: it has been standing there since the first second (module First)
 ui:progress(.02)
 task.spawn(function()
     local mod=player:WaitForChild("PlayerScripts"):WaitForChild("PlayerModule",12)
@@ -59049,7 +59124,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-18) versionTag.TextSize=9 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R173" versionTag.Parent=hud
+versionTag.Text="NYD R174" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -59842,7 +59917,7 @@ function G.around(walker,delta,up)
     if G.snow then G.safe("winter",G.snow.tick,math.min(delta,.1)) end if G.newyear then G.safe("newyear",G.newyear.tick,math.min(delta,.1)) end
     if G.yard then G.safe("yard",G.yard.frame,os.clock(),camera.CFrame.Position) end
     if G.convoy then G.safe("convoy",G.convoy.tick,math.min(delta,.12),walker,garage or trial.active or G.story and G.story.on) end
-    if not up and (walker.x>R.origin+1700 or G.airport.active) then G.safe("airport",G.airport.tick,walker,math.min(delta,.12)) if G.liberty then G.safe("airport gates",G.liberty.tick,walker.x-R.origin,walker.z,math.min(delta,.1)) end end
+    if walker.x>R.origin+1700 and walker.x<R.origin+11000 or G.airport.active then G.safe("airport",G.airport.tick,walker,math.min(delta,.12),up) if G.liberty and not up then G.safe("airport gates",G.liberty.tick,walker.x-R.origin,walker.z,math.min(delta,.1)) end end
     if G.luna then G.safe("luna",G.luna.tick,camera.CFrame.Position,math.min(delta,.1)) end if G.red then G.safe("redwater",G.red.tick,camera.CFrame.Position,math.min(delta,.1)) end
     if G.parkside then G.safe("parkside",G.parkside.tick,camera.CFrame.Position) end
     if G.coral then G.safe("coral",G.coral.tick,camera.CFrame.Position,math.min(delta,.1)) end
@@ -60218,7 +60293,7 @@ function G.photoFrame(dt) -- the city goes on around the player who takes pictur
     if G.story and G.story.at then here=setmetatable({x=G.story.at.X,z=G.story.at.Z,speed=0},{__index=v})
     elseif G.rise and G.rise.at then here=setmetatable({x=G.rise.at.X,z=G.rise.at.Z,speed=0},{__index=v}) end
     crowds(here,dt,true)
-    if here.x>R.origin+1700 or G.airport.active then G.safe("airport",G.airport.tick,here,dt) end
+    if here.x>R.origin+1700 and here.x<R.origin+11000 or G.airport.active then G.safe("airport",G.airport.tick,here,dt) end
     flow.footMode=true flow.realCar=G.story and G.story.car or v
     flow:update(here,dt,false,D,index,palette[paint])
     flow.footMode=false flow.realCar=nil
@@ -60493,10 +60568,13 @@ task.spawn(function()
         local _,hrp=character() local places={} local film=player:GetAttribute("StartFilm")==true
         if street.on and hrp then places[1]=hrp.Position elseif not garage and v then places[1]=Vector3.new(v.x,v.y or 0,v.z) end
         if film and G.story then places[#places+1]=Vector3.new(R.origin+3300,20,1500) end
-        if #places>0 then G.safe("warm",module("Opening").warm,places,street.on and not film and 170 or 300,8,function(k) ui:progress(.7+.29*k) say("ЗАГРУЖАЕМ УЛИЦЫ И МАШИНЫ   "..math.floor(k*100).." %") end) end
+        local more={} do local shelf=root.Parent:FindFirstChild("NYDAssets") local own=Motors[index] if shelf then for _,n in ipairs({own and own.asset and own.asset.."_v3" or "","gun_pistol","r126_street"}) do more[#more+1]=shelf:FindFirstChild(n) end local n=0 for _,m in ipairs(shelf:GetChildren()) do if m.Name:match("_t3$") and n<26 then n+=1 more[#more+1]=m end end end end
+        if #places>0 then G.safe("warm",module("Opening").warm,places,street.on and not film and 170 or 300,9,function(k) ui:progress(.7+.29*k) say("УЛИЦЫ И МАШИНЫ   "..math.floor(k*100).." %") end,more) end
         if film and G.start then G.start.film() end
+        -- R174: down from the sky to the place where he stands (not before a film, nor in a race or a car of somebody)
+        if not film and not garage and #places>0 and not G.ride and not (G.story and G.story.on) then G.dive=module("Opening").dive(2.9,player:GetAttribute("InApartment")~=false and player:GetAttribute("InApartment")~=nil,function() G.dive=nil end) end
     end
-    ui:progress(1)
+    G.loadTook=os.clock()-G.bornAt ui:progress(1)
     if street.on and not (G.career and G.career.guiding()) then
         for _,tip in ipairs({{1,"ДОБРО ПОЖАЛОВАТЬ ДОМОЙ"},{5,"ЛИФТ ВНИЗ   •   ТАМ ВАШ ПАРКИНГ С МАШИНАМИ"},{40,"КАРТА ГОРОДА — НАЖМИТЕ НА КРУГЛЫЙ РАДАР"}}) do
             task.wait(tip[1])
@@ -60508,7 +60586,11 @@ end)
 -- device class go to the server's log, so weak phones can be tuned from real numbers. No personal data.
 task.spawn(function()
     local frames={}
-    local conn=run.RenderStepped:Connect(function(dt) frames[#frames+1]=dt end)
+    -- R174: the halts: what the game itself did in that frame, what came into the world, where it was; the five longest of a minute go along
+    local halts,things,lua0={},0,0 local stats=game:GetService("Stats") local function count() local ok,n=pcall(function() return stats.InstanceCount end) return ok and n or 0 end
+    local conn=run.RenderStepped:Connect(function(dt) frames[#frames+1]=dt
+        local spent=(G.frameCost or 0)-lua0 lua0=G.frameCost or 0 if #frames%15==0 and dt<=.045 then things=count() end
+        if dt>.045 and not G.opening and #halts<40 then local n=count() local c=camera.CFrame.Position halts[#halts+1]={dt,string.format("%d/%d%+d@%d,%d%s",dt*1000,spent*1000,n-things,(c.X-R.origin)/10,c.Z/10,G.lastBuilt and os.clock()-G.lastBuilt[2]<.4 and G.lastBuilt[1] or "")} things=n end end)
     while true do
         task.wait(60)
         local n=#frames
@@ -60528,8 +60610,9 @@ task.spawn(function()
             for k,q in pairs({kin={"DataReceiveKbps",1},kout={"DataSendKbps",1},cpu={"RenderCPUFrameTime",10000},gpu={"RenderGPUFrameTime",10000},draw={"SceneDrawcallCount",1},shad={"ShadowsDrawcallCount",1},tri={"SceneTriangleCount",.001},beat={"HeartbeatTime",10000}}) do
                 pcall(function() local x=stats[q[1]] if type(x)=="number" and x==x then part[k]=math.floor(x*q[2]) end end)
             end
+            table.sort(halts,function(a,b) return a[1]>b[1] end) local halt={} for i=1,math.min(5,#halts) do halt[i]=halts[i][2] end part.halts=#halts table.clear(halts) if G.loadTook then part.load=math.floor(G.loadTook) part.first=shared.NYDOpening and math.floor(os.clock()-shared.NYDOpening.born) or 0 part.came=shared.NYDOpening and math.floor((shared.NYDOpening.G and shared.NYDOpening.G.bornAt or 0)-shared.NYDOpening.born) or 0 G.loadTook=nil end part.heap=math.floor(gcinfo()/1024)
             local rows,words={},{} for name,h in pairs(G.heavy) do rows[#rows+1]={name,h[1]/n*1000,h[2]*1000} end table.sort(rows,function(a,b) return a[2]+a[3]*.05>b[2]+b[3]*.05 end)
-            for i=1,math.min(4,#rows) do words[i]=string.format("%s %.1f/%.0f",rows[i][1],rows[i][2],rows[i][3]) end table.clear(G.heavy)
+            for i=1,math.min(4,#rows) do words[i]=string.format("%s %.1f/%.0f",rows[i][1],rows[i][2],rows[i][3]) end if #halt>0 then words[#words+1]="| "..table.concat(halt," ") end table.clear(G.heavy)
             pcall(function()
                 channel:FireServer("perf",{slow=table.concat(words,", "),fps=math.floor(n/sum+.5),low=math.floor(1/math.max(slow,1e-3)+.5),mem=math.floor(mem),
                     q=G.quality,touch=input.TouchEnabled,h=cam and math.floor(cam.ViewportSize.Y) or 0,car=spec and spec.asset or "",
@@ -60613,6 +60696,11 @@ print("[NYD] Ready",#R.edges,"road segments",#Motors,"cars")
       </Item>
     </Item>
   </Item>
+
+
+
+
+
 
 
 

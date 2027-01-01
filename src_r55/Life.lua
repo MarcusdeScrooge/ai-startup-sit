@@ -124,6 +124,7 @@ function Life.spots(R)
     add("strip","park","ДРАГ 402 МЕТРА","Пять соперников по очереди: от $1,200 до $14,000. Встаньте на линию старта",V(X-4440,0,2975))
     add("liberty","airport","Аэропорт","LIBERTY FIELD  ·  Высадка у терминала",V(X+5600,0,2588))
     add("jetline","airport","JETLINE","Частные джеты, чартерные рейсы и билеты на остров CAYO SOLARA. Вход пешком",V(X+6560,0,2400))
+    add("solara","airport","CAYO SOLARA","Остров в открытом море: пляж, бунгало, бар, свой аэропорт. На джете, по билету JETLINE или на вертолёте",V(X+25040,0,1630)) add("solarabar","park","БАР НА ПЛЯЖЕ","CAYO SOLARA: кокосовый сок и шезлонги у воды",V(X+25118,0,1962)) add("solaraski","park","ПИРС SOLARA","Водный мотоцикл у конца пирса",V(X+25330,0,2355))
     add("skyline","heli","SKYLINE HELI","Салон вертолётов в аэропорту. Вход пешком",V(X+6415,0,3075))
     add("fence1","fence","ПОРТ • ПИРС 36","Скупка угнанных машин. Без розыска и лучше с новыми номерами",V(X+3010,0,1990),{pier=true})
     -- R115: the houses that can be burgled; far away one sign stands for all of them
@@ -283,6 +284,8 @@ function Life.client(c)
     local map
     local function open() return map~=nil end
     local function trace(x,z,tx,tz) -- the way along the streets, for the line on the map
+        local a,b=x-R.origin>14000,tx-R.origin>14000 -- R174: to the far island: by road to the jets, then over the water (dots)
+        if a or b then if a then return {{x,z},{tx,tz},tail=true} end local w=L.trace(x,z,R.origin+6560,2330) w=table.clone(w) w[#w+1]={tx,tz} w.tail=true return w end
         if street.way then local ok,w=pcall(street.way,x,z,tx,tz) if ok and w then return w end end
         local pts={{x,z}}
         for _=1,8 do

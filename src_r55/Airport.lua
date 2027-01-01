@@ -485,17 +485,18 @@ if name=="field"then m.fly=nil m.a=nil m.b=nil m.c=nil end
 end
 return false
 end
-function m.tick(v,dt)
+function m.tick(v,dt,up) -- up: from the air it is seen from farther away (R174: it was an empty green field there)
 local x,z=v.x-X,v.z
 m.clock+=dt
 m.active=x>1700 or job~=nil -- R119: earlier than before, the building is spread over many frames
 if m.clock>=m.next or not m.active then
 m.next=m.clock+.25
-local island=x>2900 and z>500 and z<4530
+local island=x>2900 and x<7900 and z>500 and z<4530
+local seen=island or up and x>1700 and x<10200 and z>-1400 and z<6400
 local close=island and z>(m.zones.green and 1150 or 1300)-- seen from CORAL BAY its trees and lamps are dots
 local hall=island and(x-5600)^2+(z-2450)^2<850^2
 if not job and(zone("bridge",x>1700 and x<5100 and math.abs(z-2600)<1200)
-or zone("post",x>2500 and z>500 and z<4530)or zone("plaza",island)or zone("front",island)or zone("field",island)or zone("green",close)or zone("life",close and(G.quality or 2)>=2)or zone("hall",hall)or zone("heli",island and(x-6415)^2+(z-2960)^2<700^2))then m.next=0 end
+or zone("post",x>2500 and z>500 and z<4530)or zone("plaza",seen)or zone("front",seen)or zone("field",seen)or zone("green",close)or zone("life",close and(G.quality or 2)>=2)or zone("hall",hall)or zone("heli",island and(x-6415)^2+(z-2960)^2<700^2))then m.next=0 end
 end
 for _,q in ipairs(m.lot)do
 local on=(x-q.x)^2+(z-q.z)^2<((G.quality or 2)>=3 and 500 or 360)^2+(q.on and 5e4 or 0)

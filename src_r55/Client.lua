@@ -93,7 +93,7 @@ local ready=false
 local command
 local ui=UI.create(G,player,input,R,palette,function(k) if ready then command(k) end end)
 ui:layout(camera.ViewportSize.X,camera.ViewportSize.Y)
-G.opening=module("Opening").new(G,player)
+G.opening=shared.NYDOpening if G.opening and not G.opening.done then G.opening.G=G else G.opening=module("Opening").new(G,player) end -- R174: it has been standing there since the first second (module First)
 ui:progress(.02)
 task.spawn(function()
     local mod=player:WaitForChild("PlayerScripts"):WaitForChild("PlayerModule",12)
@@ -1228,7 +1228,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-18) versionTag.TextSize=9 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R173" versionTag.Parent=hud
+versionTag.Text="NYD R174" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -2021,7 +2021,7 @@ function G.around(walker,delta,up)
     if G.snow then G.safe("winter",G.snow.tick,math.min(delta,.1)) end if G.newyear then G.safe("newyear",G.newyear.tick,math.min(delta,.1)) end
     if G.yard then G.safe("yard",G.yard.frame,os.clock(),camera.CFrame.Position) end
     if G.convoy then G.safe("convoy",G.convoy.tick,math.min(delta,.12),walker,garage or trial.active or G.story and G.story.on) end
-    if not up and (walker.x>R.origin+1700 or G.airport.active) then G.safe("airport",G.airport.tick,walker,math.min(delta,.12)) if G.liberty then G.safe("airport gates",G.liberty.tick,walker.x-R.origin,walker.z,math.min(delta,.1)) end end
+    if walker.x>R.origin+1700 and walker.x<R.origin+11000 or G.airport.active then G.safe("airport",G.airport.tick,walker,math.min(delta,.12),up) if G.liberty and not up then G.safe("airport gates",G.liberty.tick,walker.x-R.origin,walker.z,math.min(delta,.1)) end end
     if G.luna then G.safe("luna",G.luna.tick,camera.CFrame.Position,math.min(delta,.1)) end if G.red then G.safe("redwater",G.red.tick,camera.CFrame.Position,math.min(delta,.1)) end
     if G.parkside then G.safe("parkside",G.parkside.tick,camera.CFrame.Position) end
     if G.coral then G.safe("coral",G.coral.tick,camera.CFrame.Position,math.min(delta,.1)) end
@@ -2397,7 +2397,7 @@ function G.photoFrame(dt) -- the city goes on around the player who takes pictur
     if G.story and G.story.at then here=setmetatable({x=G.story.at.X,z=G.story.at.Z,speed=0},{__index=v})
     elseif G.rise and G.rise.at then here=setmetatable({x=G.rise.at.X,z=G.rise.at.Z,speed=0},{__index=v}) end
     crowds(here,dt,true)
-    if here.x>R.origin+1700 or G.airport.active then G.safe("airport",G.airport.tick,here,dt) end
+    if here.x>R.origin+1700 and here.x<R.origin+11000 or G.airport.active then G.safe("airport",G.airport.tick,here,dt) end
     flow.footMode=true flow.realCar=G.story and G.story.car or v
     flow:update(here,dt,false,D,index,palette[paint])
     flow.footMode=false flow.realCar=nil
@@ -2672,10 +2672,13 @@ task.spawn(function()
         local _,hrp=character() local places={} local film=player:GetAttribute("StartFilm")==true
         if street.on and hrp then places[1]=hrp.Position elseif not garage and v then places[1]=Vector3.new(v.x,v.y or 0,v.z) end
         if film and G.story then places[#places+1]=Vector3.new(R.origin+3300,20,1500) end
-        if #places>0 then G.safe("warm",module("Opening").warm,places,street.on and not film and 170 or 300,8,function(k) ui:progress(.7+.29*k) say("ЗАГРУЖАЕМ УЛИЦЫ И МАШИНЫ   "..math.floor(k*100).." %") end) end
+        local more={} do local shelf=root.Parent:FindFirstChild("NYDAssets") local own=Motors[index] if shelf then for _,n in ipairs({own and own.asset and own.asset.."_v3" or "","gun_pistol","r126_street"}) do more[#more+1]=shelf:FindFirstChild(n) end local n=0 for _,m in ipairs(shelf:GetChildren()) do if m.Name:match("_t3$") and n<26 then n+=1 more[#more+1]=m end end end end
+        if #places>0 then G.safe("warm",module("Opening").warm,places,street.on and not film and 170 or 300,9,function(k) ui:progress(.7+.29*k) say("УЛИЦЫ И МАШИНЫ   "..math.floor(k*100).." %") end,more) end
         if film and G.start then G.start.film() end
+        -- R174: down from the sky to the place where he stands (not before a film, nor in a race or a car of somebody)
+        if not film and not garage and #places>0 and not G.ride and not (G.story and G.story.on) then G.dive=module("Opening").dive(2.9,player:GetAttribute("InApartment")~=false and player:GetAttribute("InApartment")~=nil,function() G.dive=nil end) end
     end
-    ui:progress(1)
+    G.loadTook=os.clock()-G.bornAt ui:progress(1)
     if street.on and not (G.career and G.career.guiding()) then
         for _,tip in ipairs({{1,"ДОБРО ПОЖАЛОВАТЬ ДОМОЙ"},{5,"ЛИФТ ВНИЗ   •   ТАМ ВАШ ПАРКИНГ С МАШИНАМИ"},{40,"КАРТА ГОРОДА — НАЖМИТЕ НА КРУГЛЫЙ РАДАР"}}) do
             task.wait(tip[1])
@@ -2687,7 +2690,11 @@ end)
 -- device class go to the server's log, so weak phones can be tuned from real numbers. No personal data.
 task.spawn(function()
     local frames={}
-    local conn=run.RenderStepped:Connect(function(dt) frames[#frames+1]=dt end)
+    -- R174: the halts: what the game itself did in that frame, what came into the world, where it was; the five longest of a minute go along
+    local halts,things,lua0={},0,0 local stats=game:GetService("Stats") local function count() local ok,n=pcall(function() return stats.InstanceCount end) return ok and n or 0 end
+    local conn=run.RenderStepped:Connect(function(dt) frames[#frames+1]=dt
+        local spent=(G.frameCost or 0)-lua0 lua0=G.frameCost or 0 if #frames%15==0 and dt<=.045 then things=count() end
+        if dt>.045 and not G.opening and #halts<40 then local n=count() local c=camera.CFrame.Position halts[#halts+1]={dt,string.format("%d/%d%+d@%d,%d%s",dt*1000,spent*1000,n-things,(c.X-R.origin)/10,c.Z/10,G.lastBuilt and os.clock()-G.lastBuilt[2]<.4 and G.lastBuilt[1] or "")} things=n end end)
     while true do
         task.wait(60)
         local n=#frames
@@ -2707,8 +2714,9 @@ task.spawn(function()
             for k,q in pairs({kin={"DataReceiveKbps",1},kout={"DataSendKbps",1},cpu={"RenderCPUFrameTime",10000},gpu={"RenderGPUFrameTime",10000},draw={"SceneDrawcallCount",1},shad={"ShadowsDrawcallCount",1},tri={"SceneTriangleCount",.001},beat={"HeartbeatTime",10000}}) do
                 pcall(function() local x=stats[q[1]] if type(x)=="number" and x==x then part[k]=math.floor(x*q[2]) end end)
             end
+            table.sort(halts,function(a,b) return a[1]>b[1] end) local halt={} for i=1,math.min(5,#halts) do halt[i]=halts[i][2] end part.halts=#halts table.clear(halts) if G.loadTook then part.load=math.floor(G.loadTook) part.first=shared.NYDOpening and math.floor(os.clock()-shared.NYDOpening.born) or 0 part.came=shared.NYDOpening and math.floor((shared.NYDOpening.G and shared.NYDOpening.G.bornAt or 0)-shared.NYDOpening.born) or 0 G.loadTook=nil end part.heap=math.floor(gcinfo()/1024)
             local rows,words={},{} for name,h in pairs(G.heavy) do rows[#rows+1]={name,h[1]/n*1000,h[2]*1000} end table.sort(rows,function(a,b) return a[2]+a[3]*.05>b[2]+b[3]*.05 end)
-            for i=1,math.min(4,#rows) do words[i]=string.format("%s %.1f/%.0f",rows[i][1],rows[i][2],rows[i][3]) end table.clear(G.heavy)
+            for i=1,math.min(4,#rows) do words[i]=string.format("%s %.1f/%.0f",rows[i][1],rows[i][2],rows[i][3]) end if #halt>0 then words[#words+1]="| "..table.concat(halt," ") end table.clear(G.heavy)
             pcall(function()
                 channel:FireServer("perf",{slow=table.concat(words,", "),fps=math.floor(n/sum+.5),low=math.floor(1/math.max(slow,1e-3)+.5),mem=math.floor(mem),
                     q=G.quality,touch=input.TouchEnabled,h=cam and math.floor(cam.ViewportSize.Y) or 0,car=spec and spec.asset or "",

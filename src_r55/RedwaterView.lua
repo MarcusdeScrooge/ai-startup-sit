@@ -38,7 +38,7 @@ function View.client(c)
     local function thing(kind,cf,big) things[#things+1]={kind=kind,d=Data[kind],cf=O*cf,at=(O*cf).Position,big=big or 0} return things[#things] end
     for _,h in ipairs(Red.HOUSES) do thing(h.kind,h.cf,max(Red.SIZE[h.kind][1],Red.SIZE[h.kind][2])*.4) end
     for _,x in ipairs(Red.SPANS) do thing("el_span",C(x,0,Red.EL.z),20) end for _,s in ipairs(Red.STATIONS) do thing(s.kind,C(s.x,0,Red.EL.z),50) end
-    local function bodies() for _,t in ipairs(things) do local e=far["F"..t.d.far] if e then t.f=plate(e,t.cf,base) end local l=far["L"..t.d.far] if l then t.l=plate(l,t.cf,base) t.l.Color=rgb(0xD9A25C) t.l.Material=M.Neon t.l.Transparency=1 t.l.Name="Lit" end end end
+    local function bodies() for i,t in ipairs(things) do if i%6==0 then task.wait() end local e=far["F"..t.d.far] if e then t.f=plate(e,t.cf,base) end local l=far["L"..t.d.far] if l then t.l=plate(l,t.cf,base) t.l.Color=rgb(0xD9A25C) t.l.Material=M.Neon t.l.Transparency=1 t.l.Name="Lit" end end end
     local function dress(t)
         shelf=shelf or game:GetService("ReplicatedStorage"):FindFirstChild("NYDAssets") local src=shelf and shelf:FindFirstChild(t.d.model) if not src then return false end
         local m=Instance.new("Model") m.Name="Red_"..t.kind local t0=os.clock()
@@ -162,7 +162,7 @@ function View.client(c)
     local function zone(name,on)
         local z=K.zones[name]
         if on and not z then local f=Instance.new("Folder") f.Name="NYDRed_"..name K.zones[name]={f=f} f.Parent=top
-            task.spawn(function() local ok,err=pcall(BUILD[name],f) if not ok and f.Parent then K.errors+=1 K.last=err warn("[NYD] redwater "..name..": "..tostring(err)) end if K.zones[name] and K.zones[name].f==f then K.zones[name].done=true end end)
+            task.spawn(function() if c.Park.slice then c.Park.slice() end local ok,err=pcall(BUILD[name],f) if not ok and f.Parent then K.errors+=1 K.last=err warn("[NYD] redwater "..name..": "..tostring(err)) end if K.zones[name] and K.zones[name].f==f then K.zones[name].done=true end end)
         elseif not on and z and z.done then if G.raze then G.raze(z.f) else z.f:Destroy() end K.zones[name]=nil if name=="middle" then K.music=nil end end
     end
     -- ===== the trains
@@ -234,7 +234,7 @@ function View.client(c)
     function K.tick(at,dt)
         frame+=1 local x,z=at.X-X,at.Z local now=clock()
         local dx,dz=max(0,L[1]-x,x-L[3]),max(0,L[2]-z,z-L[4]) local far2=dx*dx+dz*dz K.active=far2<700^2
-        if not K.ready then if frame%30==0 and farKit() then K.ready=true bodies() end return end
+        if not K.ready then if frame%30==0 and not K.raising and farKit() then K.raising=true task.spawn(function() bodies() K.ready=true end) end return end
         if far2<1900^2 then for i=1,2 do train(i,now,at.X,at.Z,dt) end riders(now) end
         if frame%12==0 then
             if far2<900^2 or K.close then look(at.X,at.Z) end K.close=far2<900^2

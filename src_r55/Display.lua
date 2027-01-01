@@ -559,7 +559,7 @@ function UI.create(G,player,input,R,palette,action)
                     local look=p.CFrame.LookVector
                     local eye=workspace.CurrentCamera.CFrame.LookVector
                     radarMap.turn(math.atan2(look.X,-look.Z),math.atan2(eye.X,-eye.Z))
-                    zoneName.Text=air and "В ВОЗДУХЕ" or "МИДТАУН"
+                    local y=p.Position.Y zoneName.Text=air and y>(p.Position.X-R.origin>14000 and 24 or 34) and "В ВОЗДУХЕ" or Atlas.where(p.Position.X-R.origin,p.Position.Z)
                     radar(p.Position.X,p.Position.Z,nil,nil,.05)
                 end
                 task.wait(.05)

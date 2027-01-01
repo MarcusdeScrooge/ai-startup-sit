@@ -30,6 +30,12 @@ Solara.BAR={118,262} Solara.TERMINAL={40,-48}
 Solara.SETS={{-480,392,.1},{-385,398,-.1},{-295,400,.15},{-205,402,0},{-115,402,-.12},{-20,400,.1},{60,352,.3},{150,360,-.2},{205,338,.1},{232,385,-.15}}
 Solara.STAGE={344,4.6,655,364,661,pi/2} -- as in Copter.stages: where one stands, where the jet ski waits, its nose
 function Solara.ground(x,z) return (Solara.soil(x,z)) end
+-- R174: where no grass may grow (its blades stood through the runway, the floors and the path): under the strip and the apron stone, under houses and paths bare earth
+function Solara.paved(x,z)
+    if abs(z-Solara.STRIP[3])<66 and abs(x)<1014 or abs(x-60)<230 and z>-206 and z<-74 then return M.Asphalt end
+    local t,b=Solara.TERMINAL,Solara.BAR if abs(x-t[1])<50 and abs(z-t[2])<34 or abs(x-40)<11 and z>-30 and z<330 or abs(x-185)<152 and abs(z-326)<10 or (x-b[1])^2+(z-b[2])^2<24^2 then return M.Ground end
+    for _,h in ipairs(Solara.HUTS) do if not h[4] and abs(x-h[1])<22 and abs(z-h[2]-4)<22 then return M.Ground end end
+end
 -- the palms: always the same ones. x, z, height, kind, turn
 function Solara.palms()
     if Solara.PALMS then return Solara.PALMS end local t={} local function busy(x,z)
@@ -50,7 +56,7 @@ function Solara.pour(X,breathe)
         if any then
             local base=max(LOW,floor(lo/4)*4-8) local top=max(ceil(hi/4)*4,-4) local ny=(top-base)/4 local mat,occ={},{}
             for i=1,n do local m1,o1={},{} for y=1,ny do m1[y],o1[y]=table.create(n,Air),table.create(n,0) end mat[i],occ[i]=m1,o1 local x=bx+i*4-2
-                for k=1,n do local h,d=H[i][k],D[i][k] local z=bz+k*4-2 local steep=i>1 and k>1 and max(abs(h-H[i-1][k]),abs(h-H[i][k-1])) or 0 local w=noise(x,z) local skin=steep>4.6 and M.Rock or d<118+w*40 and M.Sand or h>1 and steep>3.2 and w>.55 and M.Rock or M.Grass
+                for k=1,n do local h,d=H[i][k],D[i][k] local z=bz+k*4-2 local steep=i>1 and k>1 and max(abs(h-H[i-1][k]),abs(h-H[i][k-1])) or 0 local w=noise(x,z) local skin=Solara.paved(x,z) or steep>4.6 and M.Rock or d<118+w*40 and M.Sand or h>1 and steep>3.2 and w>.55 and M.Rock or M.Grass
                     local full=(h-base)/4 for y=1,min(ny,ceil(full)) do local o=full-y+1 m1[y][k]=skin o1[y][k]=o>1 and 1 or max(o,.004) end
                     if h<-6-Solara.SWELL then for y=max(1,ceil(full)+1),ny do local foot=base+(y-1)*4 if foot<-6 then m1[y][k]=Water o1[y][k]=min(1,(-6-foot)/4) end end end end end
             T:WriteVoxels(Region3.new(V(ox+bx,base,oz+bz),V(ox+bx+SIZE,top,oz+bz+SIZE)),4,mat,occ) end breathe() end end
@@ -67,7 +73,10 @@ end
 -- ===================================================================== on the device
 -- the wide sea between the city and the island: big plates, the colour of the water
 function Solara.sea(top,X,part,color)
-    local n=0 for x=8200,33000-1,2000 do for z=-8300,11700-1,2000 do local cx,cz=x+1000,z+1000 local ix,iz=cx-Solara.AT.X,cz-Solara.AT.Z if not (abs(ix)<1400 and abs(iz)<1000) then local p=part(top,C(X+cx,-7.3,cz),V(2000,2,2000),color,M.SmoothPlastic) p.Reflectance=.12 p.Name="Sea" n+=1 end end end return n
+    -- R174: all round the city, to the horizon (from a jet one saw the sky under the edge of the water), and a little under the rim of the real water, where a bright line stood
+    local Land=require(script.Parent:WaitForChild("Land")) local L,A_=Land.OCEAN,Solara.AT local W=Solara.WATER local holes={{L[1]+14,L[2]+14,L[3]-14,L[4]-14},{A_.X+W[1]+460,A_.Z+W[2]+380,A_.X+W[3]-460,A_.Z+W[4]-380}}
+    local n=0 local function plate(x0,z0,x1,z1,y,name) for x=x0,x1-1,2040 do for z=z0,z1-1,2040 do for _,r in ipairs(Land.minus({{x,z,min(x+2040,x1),min(z+2040,z1)}},holes)) do local w,d=r[3]-r[1],r[4]-r[2] if w>.5 and d>.5 then local p=part(top,C(X+(r[1]+r[3])/2,y,(r[2]+r[4])/2),V(w,2,d),color,M.SmoothPlastic) p.Reflectance=.12 p.Name=name n+=1 end end end end end
+    plate(-22600,-18400,36560,18320,-7.7,"Sea") return n
 end
 -- c: G,R,player,street,store,Rooms,Park,say(a,b,sec,color),chime(),jets() -> module Jets' table
 function Solara.client(c)

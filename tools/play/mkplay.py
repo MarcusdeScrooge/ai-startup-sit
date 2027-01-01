@@ -27,14 +27,15 @@ def only(t):  # tests that are not asked for are left out of the script
         if not skip: o.append(l)
         if skip and re0.match(r'  end\)\s*$',l): skip=False
     return '\n'.join(o)
-MODS=['Kerb','Sun','Drifts','Watches','RoomsMore','Hands','Fuel','Doors','Boot','Cargo','Jets','Solara','Stoops','Bodykit','RedwaterData','Quarter','ParkData','Parkside','Land','LandView','BoroughData','Riverdale','Port','Queens','Scrap','Spray','UptownData','Uptown','Museum','FortData','Fort','CaperData','Crew','Scenes','Flight','Caper','HamptonsData','Hamptons','EdgeData','Edge','Green','Redwater','RedwaterView','Aboard','Fight','Tags','Loan','Party','Ten','Atm','Pay','Cast','Night','Voice','Airport','Copter','Guards','Convoy','Atlas','Heist','Showroom','Yard','Market','Gang','Perks','Aurora','Winter','Newyear','Season','Garage','Luna','LunaPark','LunaData','Shells','Bodies','Panels','Swat','Jail','Gold','Start','Coral','CoralView','Hills','HillsView','Burglar','Walkin','Trade','Armour','Liberty','Story','Motors','Region','Dynamics','Geometry','Coachwork','CoachMesh','Peds','Venues','Midtown','Shell','Wreck','Scenery','Traffic','Mix','Display','Force','Cops','Teller','Life','Hustle','Shine','Villa','Estate','Radio','Guns','Boom','Lamps','Roll','Posts','Dents','Lock','Ride','Boutique','Arms','Skies','Motion','Photo','Opening','Moments','Water','Prompts','Radar','CabinData','Cabin','Chase','Rivals','Career','Phone','Rise','Works','Auction','RoomsData','Rooms']
+MODS=['Stock','Kerb','Sun','Drifts','Watches','RoomsMore','Hands','Fuel','Doors','Boot','Cargo','Jets','Solara','Stoops','Bodykit','RedwaterData','Quarter','ParkData','Parkside','Land','LandView','BoroughData','Riverdale','Port','Queens','Scrap','Spray','UptownData','Uptown','Museum','FortData','Fort','CaperData','Crew','Scenes','Flight','Caper','HamptonsData','Hamptons','EdgeData','Edge','Green','Redwater','RedwaterView','Aboard','Fight','Tags','Loan','Party','Ten','Atm','Pay','Cast','Night','Voice','Airport','Copter','Guards','Convoy','Atlas','Heist','Showroom','Yard','Market','Gang','Perks','Aurora','Winter','Newyear','Season','Garage','Luna','LunaPark','LunaData','Shells','Bodies','Panels','Swat','Jail','Gold','Start','Coral','CoralView','Hills','HillsView','Burglar','Walkin','Trade','Armour','Liberty','Story','Motors','Region','Dynamics','Geometry','Coachwork','CoachMesh','Peds','Venues','Midtown','Shell','Wreck','Scenery','Traffic','Mix','Display','Force','Cops','Teller','Life','Hustle','Shine','Villa','Estate','Radio','Guns','Boom','Lamps','Roll','Posts','Dents','Lock','Ride','Boutique','Arms','Skies','Motion','Photo','Opening','Moments','Water','Prompts','Radar','CabinData','Cabin','Chase','Rivals','Career','Phone','Rise','Works','Auction','RoomsData','Rooms']
 def modules(big={}):
     # the modules travel packed (zstd + base64) and become real ModuleScripts in the engine: a script may have 1 MB at most
     import subprocess,json,tempfile
     src={};delta={}
     # R148: the engine runs inside the published place, and the sources of its modules are there to be read. So a module travels as what is
     # different from the last release (origin/main): a test script is a quarter of its old size. New modules travel whole.
-    whole=lambda m,read: f'''return function(game,script,require,typeof,_G,SRV,FIRE,FIREALL,TRIG,BIND,BRIDGE,invokes) return (function()\n{bridge(read(m)).replace("workspace.CurrentCamera","_G.NYDCAM()") if m in ("Sun","Drifts","Watches","Hands","Fuel","Doors","Boot","Cargo","Jets","Solara","Stoops","Port","Riverdale","Queens","Scrap","Spray","Museum","Fort","Crew","Scenes","Flight","Caper","Hamptons","LandView","Aboard","Bodykit","Redwater","RedwaterView","Fight","Tags","Loan","Party","Ten","Atm","Pay","Cast","Night","Aurora","Luna","LunaPark","Coral","CoralView","Hills","HillsView","Burglar","Walkin","Winter","Newyear","Season","Garage","Perks","Copter","Guards","Convoy","Ride","Heist","Showroom","Liberty","Force","Cops","Teller","Peds","Hustle","Estate","Radio","Villa","Career","Works","Boutique","Auction","Market","Gang","Trade","Swat","Jail","Gold","Start") else read(m).replace("workspace.CurrentCamera","_G.NYDCAM()") if m in ("Chase","Life","Shine","Skies","Motion","Photo","Opening","Moments","Prompts","Phone","Rise","Lock") else read(m)}\nend)() end'''
+    SLICE='local task=_G.NYDTASK or task ' if os.environ.get('NYD_TASK') else '' # R174: every piece of work between two waits is timed (guard hitch174)
+    whole=lambda m,read: f'''return function(game,script,require,typeof,_G,SRV,FIRE,FIREALL,TRIG,BIND,BRIDGE,invokes) {SLICE}return (function()\n{bridge(read(m)).replace("workspace.CurrentCamera","_G.NYDCAM()") if m in ("Sun","Drifts","Watches","Hands","Fuel","Doors","Boot","Cargo","Jets","Solara","Stoops","Port","Riverdale","Queens","Scrap","Spray","Museum","Fort","Crew","Scenes","Flight","Caper","Hamptons","LandView","Aboard","Bodykit","Redwater","RedwaterView","Fight","Tags","Loan","Party","Ten","Atm","Pay","Cast","Night","Aurora","Luna","LunaPark","Coral","CoralView","Hills","HillsView","Burglar","Walkin","Winter","Newyear","Season","Garage","Perks","Copter","Guards","Convoy","Ride","Heist","Showroom","Liberty","Force","Cops","Teller","Peds","Hustle","Estate","Radio","Villa","Career","Works","Boutique","Auction","Market","Gang","Trade","Swat","Jail","Gold","Start") else read(m).replace("workspace.CurrentCamera","_G.NYDCAM()") if m in ("Chase","Life","Shine","Skies","Motion","Photo","Opening","Moments","Prompts","Phone","Rise","Lock") else read(m)}\nend)() end'''
     plain=lambda m:instrument(m,open(R+m+".lua").read(),PARTS_)
     import difflib
     def last(m):
@@ -119,11 +120,13 @@ if PARTS_ and 'ab68' in PARTS_:
     test=test.replace('R68_PAIR()',squeeze(ab.replace("workspace.CurrentCamera","CAM()")))
 if "BIND(wantedHook" not in srv: srv=srv.replace('local f=Wanted[op]','if type(p)=="table" then p=me end local f=Wanted[op]',1) # the stand-in player loses its metatable on the way through a BindableFunction
 TB='function(e) return debug.traceback(tostring(e),2) end'
+TASK='local task=_G.NYDTASK or task' if os.environ.get('NYD_TASK') else ''
 def scope(game,script,body,ok,err):
     # game/script are plain upvalues, so the script keeps all of its own 200 local registers
-    return f'local {ok},{err}\ndo local game,script,require={game},{script},requirer({game})\n{ok},{err}=xpcall(function()\n{body}\nend,{TB}) end\n'
+    return f'local {ok},{err}\ndo local game,script,require={game},{script},requirer({game}) {TASK}\n{ok},{err}=xpcall(function()\n{body}\nend,{TB}) end\n'
 # R98: the server and the client travel packed too, as two big modules; what they borrow from the frame comes as arguments
 frame=rd(D+'prelude.luau')+rd(D+'player.luau')
+if TASK: frame+=rd(D+'slices.luau')
 def lent(pre,body):
     names={'PART','CAM'}
     for l in pre.split('\n'):
@@ -134,7 +137,7 @@ def lent(pre,body):
     return sorted(n for n in names-{'phase','script','game','require'} if (len(n)>1 or n=='H') and re.search(r'(?<![\w.:"])'+n+r'\b',body))
 def boxed(name,pre,script,body,ok,err):
     if len(body.encode())>197500: return scope('ClientGame' if name=='BIGcli' else 'ServerGame',script,body.replace('PHASE(name)','phase=name'),ok,err) # too long for a module: it goes as it is
-    a=lent(pre,body); big[name]='return function(game,script,require,_G,PHASE,'+','.join(a)+') return (function()\n'+body+'\nend)() end'
+    a=lent(pre,body); big[name]='return function(game,script,require,_G,PHASE,'+','.join(a)+') '+TASK+' return (function()\n'+body+'\nend)() end'
     return f'local {ok},{err}=xpcall(function() MODS.{name}(ServerGame,{script},requirer(ServerGame),_G,function(n) phase=n end,{",".join(a)}) end,{TB})\n'.replace('ServerGame','ClientGame' if name=='BIGcli' else 'ServerGame')
 big={}
 test=test.replace('phase=name','PHASE(name)')
@@ -143,6 +146,9 @@ test=seen(test); midway=seen(rd(D+'mid.luau'))
 one=boxed('BIGsrv',frame,'REAL:GetService("ServerScriptService").Apex.Server',srv+'\nHOOK({list=Atelier.list,scrap=Atelier.scrap,spray=Atelier.spray,museum=Atelier.museum,fort=Atelier.fort,caper=Atelier.caper,finds=Atelier.finds,setStars=setStars,redwater=Atelier.redwater,copter=Atelier.copter,liberty=Atelier.liberty,convoy=Atelier.convoy,heist=Atelier.heist,guards=Atelier.guards,pick=Atelier.pick,force=Force,giveWeapon=giveWeapon,profile=profile,WEAPONS=WEAPONS,loadWallet=loadWallet,saveWallet=saveWallet,dirty=dirty,job=game.JobId,career=Atelier.career,auction=Atelier.auction,economy=Economy,boutique=Boutique,estate=Atelier.estate,atelier=Atelier,wanted=Wanted,carAt=carAt})','serverOK','serverErr')
 two=boxed('BIGcli',frame+'\n'+midway,'REAL:GetService("StarterPlayer").StarterPlayerScripts.Client',cli+'\n'+test,'clientOK','clientErr')
 part=sys.argv[2] if len(sys.argv)>2 else ''
+if part.startswith('bake'): # R174: tools/shelf/bake.sh: models ready for the shelf of the place file, part k of n
+    k,n=map(int,part[4:].split('_'))
+    out='local PART={}\n'+frame+modules({})+f'local K,N={k},{n}\n'+open(os.path.join(D,'../shelf/bake.luau')).read(); open(sys.argv[1],'w').write(out); print(len(out)); sys.exit()
 out='local PART='+('{'+','.join(x+'=true' for x in part.split(','))+'}' if part else 'nil')+'\n'+frame+modules(big)+'phase="server"\n'
 out+=one+'print("SERVER",serverOK,serverErr and tostring(serverErr):sub(1,500),string.format("%.1fs",os.clock()-T0))\nphase="midtownservice"\n'
 out+=scope('ServerGame','REAL:GetService("ServerScriptService").Apex.MidtownService',mid,'mOK','mErr')

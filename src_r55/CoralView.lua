@@ -102,7 +102,7 @@ function View.client(c)
     local function zone(name,on)
         local z=K.zones[name]
         if on and not z then local f=Instance.new("Folder") f.Name="NYDCoral_"..name K.zones[name]={f=f} f.Parent=top
-            task.spawn(function() local ok,err=pcall(BUILD[name],f) if not ok and f.Parent then warn("[NYD] coral "..name..": "..tostring(err)) end if K.zones[name] and K.zones[name].f==f then K.zones[name].done=true end end)
+            task.spawn(function() if c.Park.slice then c.Park.slice() end local ok,err=pcall(BUILD[name],f) if not ok and f.Parent then warn("[NYD] coral "..name..": "..tostring(err)) end if K.zones[name] and K.zones[name].f==f then K.zones[name].done=true end end)
         elseif not on and z and z.done then G.raze(z.f) K.zones[name]=nil if name=="lot" then K.screen=nil end end
     end
     -- ===== the car meet

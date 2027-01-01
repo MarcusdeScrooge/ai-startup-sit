@@ -2,7 +2,7 @@
 -- that opens like a drawer, a mark anywhere on the map. Used by the big map (module Life) and the small one (module Radar).
 local Atlas={}
 local U,V2=UDim2.fromOffset,Vector2.new
-local floor,ceil,min,max,clamp,sqrt=math.floor,math.ceil,math.min,math.max,math.clamp,math.sqrt
+local floor,ceil,min,max,clamp,sqrt,abs=math.floor,math.ceil,math.min,math.max,math.clamp,math.sqrt,math.abs
 local function id(n) return "rbxassetid://"..string.format("%.0f",n) end
 Atlas.X0,Atlas.Z0,Atlas.W,Atlas.H=-5000,-4800,12400,10400 -- what the picture shows, in studs from the city's zero point
 Atlas.WATER=0x173A52
@@ -10,6 +10,18 @@ Atlas.ICONS=95412304926220
 Atlas.ALL=135081041003802
 Atlas.TILES={["11"]=136121975033904,["12"]=133845071564939,["13"]=103315079142813,["14"]=140427937340538,["15"]=139270565220442,["21"]=114930290973998,["22"]=109514802014438,["23"]=132792125389767,["24"]=74315783844808,["25"]=120012928935441,["31"]=124325724682443,["32"]=104505823941163,["33"]=111843027592537,["34"]=135386368106888,["35"]=95973519431041,["41"]=125707960957188,["42"]=126658810136374,["43"]=88914467544967,["44"]=104760768787305,["45"]=125685495936319,["51"]=123701573196189,["52"]=77399415003737,["53"]=102548387394907,["54"]=86406212933356,["55"]=118874394747323,["62"]=130329004713651,["63"]=100306881516185,["64"]=78472411145269,["65"]=137869271617514}
 Atlas.COLS,Atlas.ROWS=6,5
+-- R174: CAYO SOLARA lies 25,000 studs out at sea. On the big map it stands in the empty water east of the city, a little smaller; on the small one it lies where it is.
+-- box: of the picture (tools/map/solara.py), studs from the middle of the island; x, z, k: where its middle stands on the big map and how large
+Atlas.EAST=2950 Atlas.ISLE={asset=99966343895959,at={25000,1700},box={-1280,-760,1280,840},x=8900,z=1500,k=.94}
+function Atlas.fold(x,z) local i=Atlas.ISLE if x>14000 then return i.x+(x-i.at[1])*i.k,i.z+(z-i.at[2])*i.k end return x,z end -- from the city's zero point to the big map
+function Atlas.unfold(x,z) local i=Atlas.ISLE if x>Atlas.X0+Atlas.W then return i.at[1]+(x-i.x)/i.k,i.at[2]+(z-i.z)/i.k end return x,z end
+Atlas.NAMES={{"ЦЕНТРАЛЬНЫЙ ПАРК",-500,-700},{"МИДТАУН",-240,1480},{"ВЕСТ-САЙД",-2380,1480},{"REDWATER",-3960,1960},{"MAPLE HILLS",380,-1980},{"SKYLINE DRIVE",-1000,-3080},{"CORAL BAY",4490,800},{"ИСТ-САЙД",2280,2230},{"ТАЙМС-СКВЕР",-1010,2230},{"ПЛЯЖ",3230,1090},{"LIBERTY FIELD",5600,3480},{"ИСТ-РИВЕР",3620,2350}}
+-- the name of the part of the city where one is, for the small map
+function Atlas.where(x,z)
+    if x>14000 then return "CAYO SOLARA" end if x>4250 and x<6950 and z>1450 and z<3750 then return "LIBERTY FIELD" end if x>7300 or x<-6000 or z>5600 or z<-5300 then return "ОТКРЫТОЕ МОРЕ" end
+    if x>2400 and x<3300 and z<-60 and z>-1560 or x>1290 and x<=2400 and z<-60 and z>-1560 then return "UPPER EAST SIDE" end if x<-1500 and x>-3100 and z<-60 and z>-1560 then return "UPPER WEST SIDE" end
+    local best,bd for _,n in ipairs(Atlas.NAMES) do local d=(n[2]-x)^2+(n[3]-z)^2 if n[1]~="LIBERTY FIELD" and (not bd or d<bd) then best,bd=n[1],d end end return best
+end
 local names="home dealer arms style bank market coffee burger gems pharmacy fuel bakery shop fence race radar drift jump fish taxi parcel airport heli frame patrol guest cash hide heist market2 mark mycar friend star police eye eyeoff plus minus locate close gear route skull laptop drill bag users lock unlock bomb mask van phone bolt clock check cart chevron down list yacht camera info"
 Atlas.CELL={} do local i=0 for n in names:gmatch("%S+") do Atlas.CELL[n]=i i+=1 end end
 local function rgb(h) return Color3.fromRGB(floor(h/65536)%256,floor(h/256)%256,h%256) end
@@ -45,7 +57,7 @@ end
 function Atlas.setIcon(i,name,color) local n=Atlas.CELL[name] or Atlas.CELL.star i.ImageRectOffset=V2(n%8*128,floor(n/8)*128) if color then i.ImageColor3=rgb(color) end end
 -- The picture on a sheet of K pixels a stud whose left upper corner is x0,z0. near(px a stud on the glass, x0,z0,x1,z1): what
 -- is seen now. From far away one picture is enough; near by only the tiles in sight are shown (and fetched).
-function Atlas.picture(sheet,K,x0,z0,z)
+function Atlas.picture(sheet,K,x0,z0,z,big)
     local P={tiles={}}
     local ox,oz=(Atlas.X0-x0)*K,(Atlas.Z0-z0)*K
     local function image(a,x,y,w,h,layer)
@@ -53,6 +65,8 @@ function Atlas.picture(sheet,K,x0,z0,z)
         i.Position=U(x,y) i.Size=U(w,h) i.ZIndex=layer i.Parent=sheet return i
     end
     P.all=image(Atlas.ALL,ox,oz,Atlas.W*K,Atlas.H*K,z or 1) P.all.Name="CityPicture"
+    do local i,q=Atlas.ISLE,Atlas.ISLE.box local k=big and i.k or 1 local cx,cz=i.at[1],i.at[2] if big then cx,cz=i.x,i.z end -- on the sheet of the big map, or at its true place
+        P.isle=image(i.asset,(cx+q[1]*k-x0)*K,(cz+q[2]*k-z0)*K,(q[3]-q[1])*k*K,(q[4]-q[2])*k*K,z or 1) P.isle.Name="IslePicture" end
     local tw,th=Atlas.W/Atlas.COLS,Atlas.H/Atlas.ROWS
     for key,a in pairs(Atlas.TILES) do
         local c,r=tonumber(key:sub(1,1))-1,tonumber(key:sub(2,2))-1
@@ -97,19 +111,19 @@ function Atlas.open(c)
     local pad=max(12,ceil(10/q))
     local touch=max(44,ceil(40/q))
     local big,small=max(17,ceil(15/q)),max(13,ceil(11.5/q))
-    local function px(x,z) return (x-R.origin-Atlas.X0)*K,(z-Atlas.Z0)*K end
+    local function px(x,z) local a,b=Atlas.fold(x-R.origin,z) return (a-Atlas.X0)*K,(b-Atlas.Z0)*K end
     local root=box(c.base,0,0,W,H,Atlas.WATER,0) root.Name="CityMap" root.Active=true root.ZIndex=5 M.root=root
     -- the picture fills the screen; in the upright position the legend lies under it
     local sideW=vert and W or max(300,min(ceil(262/q),floor(W*.36)))
     local viewH=vert and floor(H*.58) or H
     local seeW=vert and W or W-sideW-pad -- the part of the picture that no panel covers
     local view=box(root,0,0,W,viewH,Atlas.WATER,0) view.Name="MapView" view.ClipsDescendants=true view.Active=true
-    local sheet=box(view,0,0,Atlas.W*K,Atlas.H*K,Atlas.WATER,1) sheet.Name="MapSheet"
+    local sheet=box(view,0,0,(Atlas.W+Atlas.EAST)*K,Atlas.H*K,Atlas.WATER,1) sheet.Name="MapSheet"
     local zoomer=Instance.new("UIScale") zoomer.Parent=sheet
-    local pic=Atlas.picture(sheet,K,Atlas.X0,Atlas.Z0,1) pic.soft=G.quality<=2
+    local pic=Atlas.picture(sheet,K,Atlas.X0,Atlas.Z0,1,true) pic.soft=G.quality<=2
     -- names of the quarters, the same size at every zoom
     local quarters={}
-    for _,n in ipairs({{"ЦЕНТРАЛЬНЫЙ ПАРК",-500,-700},{"МИДТАУН",-240,1480},{"ВЕСТ-САЙД",-2380,1480},{"REDWATER",-3960,1960},{"MAPLE HILLS",380,-1980},{"SKYLINE DRIVE",-1000,-3080},{"CORAL BAY",4490,800},{"ИСТ-САЙД",2280,2230},{"ТАЙМС-СКВЕР",-1010,2230},{"ПЛЯЖ",3230,1090},{"LIBERTY FIELD",5600,3480},{"ИСТ-РИВЕР",3620,2350}}) do
+    for _,n in ipairs({{"CAYO SOLARA",Atlas.ISLE.x,Atlas.ISLE.z-Atlas.H*.072},table.unpack(Atlas.NAMES)}) do
         local a,b=(n[2]-Atlas.X0)*K,(n[3]-Atlas.Z0)*K
         local t=text(sheet,a,b,260,24,n[1],max(13,ceil(12/q)),0xEAF2F8,mid,black) t.AnchorPoint=V2(.5,.5) t.ZIndex=3 t.TextTransparency=.12 t.TextTruncate=Enum.TextTruncate.None
         local s=Instance.new("UIStroke") s.Color=rgb(0x16202B) s.Thickness=2 s.Transparency=.35 s.Parent=t
@@ -122,13 +136,13 @@ function Atlas.open(c)
     local zoom,ox,oy=1,0,0
     local goal -- {x,y,zoom}: the camera of the map glides there
     local fit=min(seeW/(6150*K),viewH/(6250*K))*.98
-    local west,north=Atlas.WEST,Atlas.NORTH local far=min(seeW/((Atlas.W+west)*K),viewH/((Atlas.H+north)*K))
-    fit=min(fit,far*2.4)
+    local west,north=Atlas.WEST,Atlas.NORTH local far=min(seeW/((Atlas.W+Atlas.EAST+west)*K),viewH/((Atlas.H+north)*K))
+    fit=min(fit,far*2.9)
     local least,most=far*.96,2.7
     local flat,lastZoom=nil,nil
     local function apply()
         zoom=clamp(zoom,least,most)
-        local w,h=Atlas.W*K*zoom,Atlas.H*K*zoom
+        local w,h=(Atlas.W+Atlas.EAST)*K*zoom,Atlas.H*K*zoom
         local m=40 local e=west*K*zoom
         ox=w+e<=seeW and (seeW-w-e)/2+e or clamp(ox,seeW-w-m,m+e) local e2=north*K*zoom oy=h+e2<=viewH and (viewH-h-e2)/2+e2 or clamp(oy,viewH-h-m,m+e2)
         zoomer.Scale=zoom sheet.Position=U(ox,oy)
@@ -351,7 +365,7 @@ function Atlas.open(c)
     local hint=text(view,pad,vert and pad or viewH-pad-30,ceil(330/q),30,"НАЖМИТЕ НА КАРТУ, ЧТОБЫ ПОСТАВИТЬ МЕТКУ",max(12,ceil(10.5/q)),0xD5E1EB,nil,Enum.Font.GothamBold) hint.Name="MapHint" hint.ZIndex=11 hint.TextTransparency=.15 hint.TextTruncate=Enum.TextTruncate.None
     local function spot(io) -- where on the map a finger is
         local p=c.input_at and c.input_at(io) or V2(io.Position.X,io.Position.Y)/c.scale.Scale
-        return p,(p.X-ox)/zoom/K+Atlas.X0+R.origin,(p.Y-oy)/zoom/K+Atlas.Z0
+        local a,b=Atlas.unfold((p.X-ox)/zoom/K+Atlas.X0,(p.Y-oy)/zoom/K+Atlas.Z0) return p,a+R.origin,b
     end
     function M.mark(x,z) -- a mark of one's own: the way leads there at once
         if L.job and L.job.phase=="ride" then L.say("СНАЧАЛА ЗАВЕРШИТЕ ИЛИ ОТМЕНИТЕ ПОЕЗДКУ  ×",3) return end
@@ -398,7 +412,7 @@ function Atlas.open(c)
     function M.tick()
         local now=os.clock() local dt=clamp(now-clock,0,.1) clock=now
         if M.tap and now>M.tap.t then local p=M.tap M.tap=nil
-            local X=p.x-R.origin if X>Atlas.X0-Atlas.WEST and X<Atlas.X0+Atlas.W and p.z>Atlas.Z0-Atlas.NORTH and p.z<Atlas.Z0+Atlas.H then M.mark(p.x,p.z) end
+            local X=p.x-R.origin local i=Atlas.ISLE if X>Atlas.X0-Atlas.WEST and X<Atlas.X0+Atlas.W and p.z>Atlas.Z0-Atlas.NORTH and p.z<Atlas.Z0+Atlas.H or abs(X-i.at[1])<1280 and abs(p.z-i.at[2])<800 then M.mark(p.x,p.z) end
         end
         if L.nav~=M.lastNav then M.lastNav=L.nav route() M.refresh() end
         if goal then

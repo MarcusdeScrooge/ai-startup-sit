@@ -25,7 +25,7 @@ local function verify(data, binary)
             count += 1
         end
     end
-    assert(count == 177, "Incomplete game scripts")
+    assert(count == (binary and 180 or 179), "Incomplete game scripts "..count)
     -- R57: the car materials must travel in the file: a running game may not write their maps
     local shelf=place:GetService("MaterialService")
     for _,n in ipairs({"NYDCarPaint","NYDChrome","NYDRim","NYDRubber","NYDTrim","NYDForged","NYDTwill"}) do
@@ -287,6 +287,12 @@ for _,p in ipairs(exhibit:GetDescendants()) do
             roblox.Enum.FontWeight.Bold, roblox.Enum.FontStyle.Normal)
     end
 end
+-- R174: the loading screen stands in ReplicatedFirst: it runs before the city has come
+do local first=place:GetService("ReplicatedFirst") for _,o in ipairs(first:GetChildren()) do o:Destroy() end local apex=place.ReplicatedStorage.Apex
+    local m=roblox.Instance.new("ModuleScript") m.Name="Opening" m.Source=apex.Opening.Source m.Parent=first
+    local l=roblox.Instance.new("LocalScript") l.Name="First" l.Source=apex.First.Source l.Parent=first apex.First:Destroy() end
+-- R174: the models of the game travel inside the file (tools/shelf); a server used to fetch all of them while the first players were already playing
+do local box=roblox.deserializeModel(fs.readFile("assets/shelf.rbxm"))[1] assert(box.Name=="NYDAssets" and #box:GetChildren()>400,"The shelf of models") box.Parent=place.ReplicatedStorage end
 local packed = roblox.serializePlace(place)
 verify(roblox.deserializePlace(packed),true)
 fs.writeFile("ApexImpact.rbxl", packed)

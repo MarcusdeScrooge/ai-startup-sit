@@ -675,16 +675,7 @@ function NY.build(G,R,folder,progress)
             end
         end
     end
-    for _,side in ipairs({-1,1}) do
-        for i=0,29 do
-            local away=side==1 and 3700 or 1800 -- R154: the far bank stands beyond the whole island
-            local f=C(X+side*(4360+away+130*sin(i*8)),0,-1460+202*i)
-            local h=90+(i*137+side*41)%327
-            local skyline=P(folder,f*C(0,h/2-9,0),164,h,161,0x647783,stone)
-            windows(skyline,{side==1 and N.Left or N.Right,N.Front,N.Back})
-            if i%3==0 then P(folder,f*C(0,h,0),100,70,102,0x758790,steel) end
-        end
-    end
+    -- R174: the two rows of grey towers in the sea (the "far bank") are gone: from a jet one saw that they stand in the water
     ground(0,-1447,1970,235,-.14,0x51673E,grass)
     -- R49: raised pavement over every block, from kerb to kerb (R.blocks), with a pale kerb stone along the streets.
     -- R149: the same slabs lay everywhere. Now every block between two avenues and two streets has a stuff of its own; pieces of one block share it.

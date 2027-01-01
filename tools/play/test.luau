@@ -8816,6 +8816,55 @@ local flat=0
       report("CARPARTS",a.obj.Name,tostring(a.asset),"kind",tostring(a.kind),"in sight",nu,"put below",nd,"small",small,"cast",cast,"bones",bones,"| UP",words(up),"| BELOW",words(down)) end end
     G.automatic=true
   end)
+  guard("opening174",function() -- R174: the loading screen: its pictures, the bar that never runs back, the hand-over; the flight down ends where the camera of the game is; models without leftovers
+    local Op=module("Opening") local had=G.opening local O=Op.new({},player) O.span(.22) local bar for _,d in ipairs(O.gui:GetDescendants()) do if d:IsA("Frame") and d.ZIndex==31 then bar=d end end assert(bar,"no bar")
+    local last=0 local function step(n) for i=1,n do task.wait() local w=bar.Size.X.Scale assert(w>=last-1e-6,"the bar runs back") last=w end end
+    O.early(.5) step(50) local a=last O.early(1) step(50) local b=last O.progress(.5) step(70) local c_=last report("OPENING174 bar",string.format("%.3f %.3f %.3f",a,b,c_),"pictures shown",O.seen) assert(a>.04 and a<.2 and b>a and b<.3 and c_>.45 and c_<.75,"the bar")
+    O.progress(1) local t0=os.clock() while O.gui.Parent and os.clock()-t0<4 do task.wait() end assert(not O.gui.Parent,"the screen stays") report("OPENING174 gone after",string.format("%.1f",os.clock()-t0))
+    G.opening=had
+    -- the flight
+    local cam=CAM() local n=CFrame.lookAt(Vector3.new(R.origin-300,9,1200),Vector3.new(R.origin-300,6,1160)) local ended=false local D=Op.dive(1,false,function() ended=true end) local top=D.at(n,0) local lowest=1e9 local prev
+    for i=0,50 do local p=D.at(n,i/50) if prev then assert((p.Position-prev.Position).Magnitude<60,"a jump") end prev=p lowest=math.min(lowest,p.Position.Y) end local e=D.at(n,1) report("OPENING174 flight from",tostring(top.Position-n.Position),"lowest",string.format("%.1f",lowest),"end off",(e.Position-n.Position).Magnitude,(e.LookVector-n.LookVector).Magnitude) assert((e.Position-n.Position).Magnitude<.01 and (e.LookVector-n.LookVector).Magnitude<.01 and lowest>=8.9 and top.Position.Y>300) D.stop() assert(ended)
+    -- the shelf
+    local shelf=REAL:GetService("ReplicatedStorage").NYDAssets local t0=os.clock() while not shelf:GetAttribute("All") and os.clock()-t0<60 do task.wait(.5) end local bad,parts,all=0,0,0 for _,d in ipairs(shelf:GetDescendants()) do all+=1 if d:IsA("Motor6D") or d:IsA("CFrameValue") then bad+=1 end if d:IsA("MeshPart") then parts+=1 end end local Stock=H.stock
+    report("OPENING174 shelf models",#shelf:GetChildren(),"things",all,"meshes",parts,"leftovers",bad) assert(bad==0 and #shelf:GetChildren()>455 and all<40000,"the shelf")
+    report("OPENING174 PASS")
+  end)
+  guard("far174",function()
+    local X=R.origin local by={} local lo={} for _,p in ipairs(workspace:GetDescendants()) do if p:IsA("BasePart") and p.Transparency<1 then local x,z=p.Position.X-X,p.Position.Z if x>6950 and x<8190 and z>-9000 and z<9000 and p.Size.X<1000 then local k=p:GetFullName():gsub("%d+","#"):sub(-70) local b=by[k] or {0,1e9,-1e9,1e9,-1e9,0} by[k]=b b[1]+=1 b[2]=math.min(b[2],x) b[3]=math.max(b[3],x) b[4]=math.min(b[4],z) b[5]=math.max(b[5],z) b[6]=math.max(b[6],p.Size.Y) end end end
+    for k,b in pairs(by) do report("FAR174",k,b[1],string.format("x %.0f..%.0f z %.0f..%.0f h %.0f",b[2],b[3],b[4],b[5],b[6])) end
+  end)
+  guard("isle174",function() -- R174: the island on the maps, names of places, the runway without grass, the sea without holes, no towers in the water, the airport from the air, no snow under a roof
+    local At=module("Atlas") local S=module("Solara") local X=R.origin assert(At.ISLE.at[1]==S.AT.X and At.ISLE.at[2]==S.AT.Z,"the island lies elsewhere on the map")
+    for _,q in ipairs({{25040,1630},{25330,2355},{24480,2018}}) do local a,b=At.fold(q[1],q[2]) local x,z=At.unfold(a,b) assert(math.abs(x-q[1])<.01 and math.abs(z-q[2])<.01 and a>At.X0+At.W and a<At.X0+At.W+At.EAST and b>At.Z0 and b<At.Z0+At.H,"fold") end
+    for _,q in ipairs({{25000,1700,"CAYO SOLARA"},{5600,2600,"LIBERTY FIELD"},{6560,2400,"LIBERTY FIELD"},{-240,1500,"МИДТАУН"},{2500,-400,"UPPER EAST SIDE"},{9000,1000,"ОТКРЫТОЕ МОРЕ"}}) do local n=At.where(q[1],q[2]) report("ISLE174 place",q[1],q[2],n) assert(n==q[3],n) end
+    for _,q in ipairs({{0,-250},{900,-210},{60,-140},{40,-48},{40,150},{-430,328}}) do assert(S.paved(q[1],q[2]),"grass at "..q[1].." "..q[2]) end assert(not S.paved(-600,100))
+    -- the sea: a grid of points between and around, something lies under every one of them
+    local top=workspace.NYDSolara local plates={} for _,p in ipairs(top:GetChildren()) do if p.Name=="Sea" then plates[#plates+1]=p end end local L=module("Land").OCEAN local holes=0
+    for x=-22000,36000,730 do for z=-18000,18000,610 do local inside=x>L[1] and x<L[3] and z>L[2] and z<L[4] or math.abs(x-25000)<2000 and math.abs(z-1700)<1500 if not inside then local ok=false for _,p in ipairs(plates) do if math.abs(p.Position.X-X-x)<=p.Size.X/2 and math.abs(p.Position.Z-z)<=p.Size.Z/2 then ok=true break end end if not ok then holes+=1 end end end end report("ISLE174 sea plates",#plates,"holes",holes) assert(holes==0 and #plates<700)
+    local far=0 for _,p in ipairs(workspace.ApexWorld:GetDescendants()) do if p:IsA("BasePart") and p.Transparency<1 and p.Size.Y>60 then local x=p.Position.X-X if x>7300 or x<-5600 then far+=1 end end end report("ISLE174 towers in the sea",far) assert(far==0)
+    -- the airport from the air
+    G.limbo=false player:SetAttribute("InApartment",false) local w=setmetatable({x=X+3000,y=900,z=-300,speed=0},{__index=v}) for i=1,900 do G.safe("airport",G.airport.tick,w,1/20,true) if i%4==0 then task.wait() end if G.airport.zones.field and G.airport.zones.front then break end end report("ISLE174 from the air field",G.airport.zones.field~=nil,"front",G.airport.zones.front~=nil) assert(G.airport.zones.field)
+    for i=1,200 do G.safe("airport",G.airport.tick,setmetatable({x=X+15000,y=900,z=1700,speed=0},{__index=v}),1/20,true) if i%4==0 then task.wait() end end report("ISLE174 far away field",G.airport.zones.field~=nil) assert(not G.airport.zones.field,"it stays for ever")
+    -- the way on the map
+    local w=G.life.trace(X,1500,X+25040,1630) report("ISLE174 way points",#w,"last",w[#w][1]-X) assert(w.tail and #w>2) local w2=G.life.trace(X+25000,1700,X,1500) assert(#w2==2)
+    report("ISLE174 PASS")
+  end)
+  guard("hitch174",function() -- R174: the worst single step of everything, all over the map (the camera flies with the player)
+    G.limbo=false index=1 spawn() for k_,q_ in pairs({OnFoot=false,NoCar=false,InApartment=false,InStore=false,InParking=false,Wanted=0}) do player:SetAttribute(k_,q_) end flow.enabled=true G.automatic=false G.quality=4 flow.quality=4
+    report("HITCH174 heap kb",math.floor(gcinfo()))
+    for _,e in ipairs(G.heapLog or {}) do report("HITCH174 heap",e[1],e[2]) end
+    local real=G.safe local worst={} local at="" G.safe=function(name,f,...) local t=os.clock() local r=table.pack(real(name,f,...)) local d=(os.clock()-t)*1000 if d>6 then worst[#worst+1]={name,d,at} end return table.unpack(r,1,r.n) end
+    local mine,last,gaps=0,os.clock(),{} local hb=REAL:GetService("RunService").Heartbeat:Connect(function() local t=os.clock() local d=(t-last-mine)*1000 if d>45 then gaps[#gaps+1]={d,at} end last=t mine=0 end)
+    local X=R.origin local list={} for _,p in ipairs(R.places or {}) do list[#list+1]={p.title or p.name or "?",p.x or p.p and p.p.X or X,p.z or p.p and p.p.Z or 0} end
+    for _,q in ipairs({{"home",-300,1200},{"midtown",100,1500},{"north",100,300},{"park e",2400,-400},{"park w",-2500,-400},{"west",-3400,1600},{"queens",3400,1500},{"airport",5900,2600},{"airport hangar",6600,2400},{"redwater",400,4200},{"redwater2",1500,4300},{"coral",5900,3900},{"luna",-4600,4200},{"port",-3300,3400},{"hamptons",9400,0},{"hills",-2000,3900},{"solara",20000,1900},{"fort",-9000,0},{"back",0,1500}}) do list[#list+1]={q[1],X+q[2],q[3]} end
+    for _,q in ipairs(list) do if type(q[2])=="number" and type(q[3])=="number" then at=q[1] _G.NYDAT=at place({x=q[2],y=0,z=q[3],yaw=0}) v.failed=false v.crashComplete=false
+      for i=1,100 do local t=os.clock() v.speed=20 pcall(frames,1,1/45) mine+=os.clock()-t if i%2==0 then task.wait() end end end end
+    hb:Disconnect() G.safe=real table.sort(worst,function(a,b) return a[2]>b[2] end) table.sort(gaps,function(a,b) return a[1]>b[1] end)
+    for i=1,math.min(45,#worst) do report("HITCH174 step",worst[i][1],string.format("%.0f ms",worst[i][2]),worst[i][3]) end for i=1,math.min(40,#gaps) do report("HITCH174 gap",string.format("%.0f ms",gaps[i][1]),gaps[i][2]) end
+    local sl=_G.NYDSLICES if sl then local by={} for _,e in ipairs(sl) do local k=e[1].." > "..e[2] local b=by[k] or {0,0,e[4]} by[k]=b b[1]+=1 if e[3]>b[2] then b[2]=e[3] b[3]=e[4] end end local l={} for k,b in pairs(by) do l[#l+1]={k,b} end table.sort(l,function(a,b) return a[2][2]>b[2][2] end) for i=1,math.min(60,#l) do report("HITCH174 slice",l[i][1],string.format("%.0f ms, %d times, %s",l[i][2][2],l[i][2][1],tostring(l[i][2][3]))) end end
+    report("HITCH174 heap end",math.floor(gcinfo())) report("HITCH174 PASS")
+  end)
   guard("frame138",function() -- R138: what one frame of a phone is spent on: driving, standing on foot, a chase
     G.autoTop=3 G.quality=2 flow.quality=2 G.automatic=false prefs() G.limbo=false index=1 spawn() for k_,q_ in pairs({OnFoot=false,NoCar=false,InApartment=false,InStore=false,InParking=false,Wanted=0}) do player:SetAttribute(k_,q_) end flow.enabled=true
     local real={safe=G.safe} local cost={} G.safe=function(name,f,...) local t=os.clock() local r=table.pack(real.safe(name,f,...)) local d=os.clock()-t local c=cost[name] if not c then c={0,0} cost[name]=c end c[1]+=d c[2]=math.max(c[2],d) return table.unpack(r,1,r.n) end

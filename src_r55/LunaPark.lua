@@ -39,7 +39,10 @@ end
 local function set(s) local t={} for w in s:gmatch("%S+") do t[w]=true end return t end
 -- ------------------------------------------------------------------------------------------------ plain parts
 local Fort=require(script.Parent:WaitForChild("Fort")) -- R162: no palm grows through its guns
+-- R174: work that builds something large calls slice() once in its own thread: from then on it rests after every two thousandths of a second, whatever it makes
+local slices=setmetatable({},{__mode="k"}) local function slice() slices[coroutine.running()]=os.clock() end
 local function part(parent,cf,size,color,material,o)
+    do local co=coroutine.running() local t=slices[co] if t and os.clock()-t>.002 then task.wait() slices[co]=os.clock() end end
     local p=Instance.new(o and o.wedge and "WedgePart" or "Part")
     p.Anchored=true p.CanCollide=false p.CanTouch=false p.CanQuery=false p.CastShadow=o~=nil and o.shadow==true
     p.TopSurface=Enum.SurfaceType.Smooth p.BottomSurface=Enum.SurfaceType.Smooth
@@ -53,7 +56,7 @@ local function text(p,face,words,color,font,o)
     local l=Instance.new("TextLabel") l.Name="Words" l.BackgroundTransparency=1 l.Size=UDim2.fromScale(.94,.86) l.Position=UDim2.fromScale(.03,.07) l.Font=font or Enum.Font.GothamBlack l.TextScaled=true l.TextColor3=rgb(color) l.Text=words l.Parent=g
     return l
 end
-Park.raise,Park.part,Park.text,Park.set=raise,part,text,set -- R106: module CoralView builds with the same tools
+Park.raise,Park.part,Park.text,Park.set,Park.slice=raise,part,text,set,slice -- R106: module CoralView builds with the same tools
 local N=Enum.NormalId
 -- c: G,R,player,street,Peds,net,say(text,seconds),chime(),freeze(on),car() -> v,night() -> is it dark
 function Park.client(c)
@@ -273,7 +276,7 @@ function Park.client(c)
         local z=K.zones[name]
         if on and not z then
             local f=Instance.new("Folder") f.Name="NYDLuna_"..name K.zones[name]={f=f} f.Parent=top
-            task.spawn(function() local ok,err=pcall(BUILD[name],f) if not ok and f.Parent then warn("[NYD] luna "..name..": "..tostring(err)) end if K.zones[name] and K.zones[name].f==f then K.zones[name].done=true end end)
+            task.spawn(function() slice() local ok,err=pcall(BUILD[name],f) if not ok and f.Parent then warn("[NYD] luna "..name..": "..tostring(err)) end if K.zones[name] and K.zones[name].f==f then K.zones[name].done=true end end)
         elseif not on and z and z.done then
             z.f:Destroy() K.zones[name]=nil if name=="park" then K.boards=nil K.ducks=nil K.guests=nil K.music=nil elseif name=="south" then K.lamps=nil K.board=nil K.flame=nil end
         end
