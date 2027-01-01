@@ -1,4 +1,4 @@
-local PART={start=true,frame138=true}
+local PART={start=true,pic169=true}
 
 local REAL=game
 local T0=os.clock()
@@ -3053,21 +3053,6 @@ if way>.02 then local dir=d.Unit local hit=workspace:Blockcast(CFrame.new(at),Ve
 local f=r:FindFirstChildOfClass("AlignOrientation")local look=f and f.Enabled and f.CFrame.LookVector or d.Magnitude>.2 and d.Unit or r.CFrame.LookVector
 m:PivotTo(CFrame.lookAt(at,at+Vector3.new(look.X,0,look.Z)))end end end
 end
-guard("frame138",function() 
-G.autoTop=3 G.quality=2 flow.quality=2 G.automatic=false prefs()G.limbo=false index=1 spawn()for k_,q_ in pairs({OnFoot=false,NoCar=false,InApartment=false,InStore=false,InParking=false,Wanted=0})do player:SetAttribute(k_,q_)end flow.enabled=true
-local real={safe=G.safe}local cost={}G.safe=function(name,f,...)local t=os.clock()local r=table.pack(real.safe(name,f,...))local d=os.clock()-t local c=cost[name]if not c then c={0,0}cost[name]=c end c[1]+=d c[2]=math.max(c[2],d)return table.unpack(r,1,r.n)end
-local function sample(title,n,step)table.clear(cost)table.clear(G.heavy)local total,worst,over=0,0,0 local list={}for i=1,n do step(i)local t=os.clock()frames(1,1/45)local d=(os.clock()-t)*1000 total+=d worst=math.max(worst,d)if d>8 then over+=1 end list[i]=d if i%2==0 then task.wait()end end table.sort(list)
-local rows={}for k,c in pairs(G.heavy)do rows[#rows+1]={k,c[1]/n*1000,c[2]*1000}end for k,c in pairs(cost)do if not G.heavy[k]then rows[#rows+1]={k,c[1]/n*1000,c[2]*1000}end end table.sort(rows,function(a,b)return a[2]>b[2]end)local w,known="",0 for i,r in ipairs(rows)do known+=r[2]if i<=26 then w..=string.format(" %s %.2f/%.0f",r[1],r[2],r[3])end end
-report("FRAME138",title,string.format("mean %.2f median %.2f p95 %.2f worst %.0f ms, over 8 ms: %d of %d, named %.2f",total/n,list[n//2],list[math.floor(n*.95)],worst,over,n,known),"|",w)end
-local function w_(name,f)return function(...)local t=os.clock()local r=table.pack(f(...))local d=os.clock()-t local c=G.heavy[name]if not c then c={0,0}G.heavy[name]=c end c[1]+=d c[2]=math.max(c[2],d)return table.unpack(r,1,r.n)end end
-flow:profile(w_)for _,k in ipairs({"glide","glideAll","rollWheels","blinker","farCars","rollSpeed"})do if G[k]then G[k]=w_("t."..k,G[k])end end if G.driverPool then for _,k in ipairs({"pose","tick"})do local f=G.driverPool[k]G.driverPool[k]=w_("t.driver "..k,f)end end
-if rig.pose then rig.pose=w_("own rig",rig.pose)end D.step=w_("own physics",D.step)if ui.update then ui.update=w_("hud",ui.update)end if effects and effects.update then effects.update=w_("effects",effects.update)end if mix.update then mix.update=w_("mix",mix.update)end if show then show=w_("tiles",show)end
-place({x=R.origin-640+13,y=0,z=2600,yaw=0})for i=1,240 do v.speed=60 frames(1,1/45)if i%2==0 then task.wait()end end
-sample("driving",600,function()v.speed=60 if v.z<700 then v.z=2600 end v.failed=false v.crashComplete=false end)
-player:SetAttribute("Wanted",4)sample("chase",1500,function()v.speed=70 if v.z<700 then v.z=2600 end v.failed=false v.crashComplete=false flow.protect=flow.time+9 player:SetAttribute("CarHealth",100)end)
-player:SetAttribute("Wanted",0)chase.clear()onFoot(Vector3.new(R.origin-500,3,1200))sample("on foot",600,function()end)
-G.safe=real.safe G.automatic=true report("FRAME138 PASS")
-end)
 WALK109=function(only) 
 local V=Vector3.new local X=R.origin local Walk=module("Walkin")local K=G.walkin assert(K,"no module")local pr=H.profile[me]local cash0=pr.cash flow.enabled=false local ch=player.Character local root=ch.HumanoidRootPart
 local function live_(t)local t1=os.clock()repeat frames(1)task.wait()until os.clock()-t1>t end local function till(f,sec)for i=1,(sec or 8)*20 do if f()then return true end live_(.05)end return f()end
@@ -3116,6 +3101,15 @@ end
 pr.cash=cash0 flow.enabled=true if not only then report("WALK109 PASS")end
 end
 guard("walk109",function()WALK109()end)
+guard("pic169",function() 
+local V=Vector3.new local F=module("Fuel")local K=G.fuel G.quality=3 local function live_(t)local t1=os.clock()repeat frames(1)task.wait()until os.clock()-t1>t end
+local function num(x)return string.format("%.3f",x)end local function cfs(c)local t={}for i,x in ipairs({c:GetComponents()})do t[i]=num(x)end return table.concat(t,",")end
+player:SetAttribute("OnFoot",false)player:SetAttribute("NoCar",false)street.on=false for i,m in ipairs(Motors)do if m.asset=="porsche911"then index=i end end spawn()local f=F.frame(R,F.LOTS[1])local at=(f*CFrame.new(-45,0,16.5)).Position place({x=at.X,y=.3,z=at.Z,yaw=math.pi/2})v.speed=0 live_(1)K.start(K.near)
+local function dump(name)local s=K.scene()if not s then return end local inv=f:Inverse()local cam=workspace.CurrentCamera report("PIC169",name,"cam",cfs(inv*cam.CFrame))report("PIC169",name,"car",cfs(inv*rig.body.PrimaryPart.CFrame))
+for _,p in ipairs(s.f:GetDescendants())do if p:IsA("BasePart")and p.Position.Y>-50 then report("PIC169",name,"part",p.Shape.Name,num(p.Size.X)..","..num(p.Size.Y)..","..num(p.Size.Z),cfs(inv*p.CFrame),string.format("%02x%02x%02x",p.Color.R*255,p.Color.G*255,p.Color.B*255))end end
+for side,a in pairs(G.hands.arms)do for i,p in ipairs(a.r.parts)do report("PIC169",name,"hand",a.r.parts[i].Name,side,num(p.Size.X)..","..num(p.Size.Y)..","..num(p.Size.Z),cfs(inv*p.CFrame))end report("PIC169",name,"grip",side,cfs(inv*a.cf))end end
+live_(.9)dump("choose")K.choose(93)local want={press=.3,carry=.6,open=.6}local done={}local t1=os.clock()while K.scene()and os.clock()-t1<14 do local s=K.scene()local p=s.phase if want[p]and not done[p]and os.clock()-s.t0>want[p]then done[p]=true dump(p)end if p=="pour"and not done.pour then done.pour=true live_(.6)dump("pour")K.stop()break end live_(.03)end report("PIC169 end")
+end)
 local qaEngineRoles={SE11_ffffff_bay=true,SE12_ffffff_rails=true,SE13_ffffff_bankl=true,SE14_ffffff_bankr=true,SE15_ffffff_ducts=true,SE16_ffffff_housing=true,SE17_ffffff_ribs=true,SE18_ffffff_fittings=true}
 local qaEngineID=107009182757896 
 local function qa65matrix(q)
@@ -3352,4 +3346,4 @@ for i,k in ipairs(order) do if i<=45 then print(string.format("ERR x%d [%s] %s",
 local parts=0 for _,d in ipairs(workspace:GetDescendants()) do if d:IsA("BasePart") then parts+=1 end end
 print("workspace parts",parts,string.format("total %.0fs",os.clock()-T0))
 return _G.DUMP or "ok"
--- 1798769167
+-- 1798769269
