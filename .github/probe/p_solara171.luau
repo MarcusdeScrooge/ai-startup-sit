@@ -3114,6 +3114,7 @@ guard("walk109",function()WALK109()end)
 guard("solara171",function() 
 local V=Vector3.new local X=R.origin local So=module("Solara")local S=H.atelier.solara local K=G.solara assert(S and K,"no island")local O=V(X+So.AT.X,0,So.AT.Z)local t0=os.clock()while not workspace:GetAttribute("NYDSolara")and os.clock()-t0<90 do wait_(.5)end report("SOLARA171 poured after",string.format("%.1f s",os.clock()-t0))assert(workspace:GetAttribute("NYDSolara"),"not poured")
 local shelf=REAL:GetService("ReplicatedStorage"):WaitForChild("NYDAssets")while not(shelf:FindFirstChild("r171_palm")and shelf:FindFirstChild("solara_hut")and shelf:FindFirstChild("solara_terminal")and shelf:FindFirstChild("solara_bar")and shelf:FindFirstChild("solara_set"))and os.clock()-t0<120 do wait_(.5)end
+for _,n_ in ipairs({"r171_palm","solara_hut","solara_bar","solara_terminal","solara_set","jet_hall"})do local s_=shelf:FindFirstChild(n_)local l={}if s_ then for _,p in ipairs(s_:GetDescendants())do l[#l+1]=p.ClassName..":"..p.Name end end report("SOLARA171 shelf",n_,s_~=nil,table.concat(l," ",1,math.min(#l,9)),"same shelf",game:GetService("ReplicatedStorage"):FindFirstChild("NYDAssets")==shelf)end
 local rp=RaycastParams.new()rp.FilterType=Enum.RaycastFilterType.Include rp.FilterDescendantsInstances={workspace.Terrain}local function ground(x,z)local r=workspace:Raycast(O+V(x,400,z),V(0,-600,0),rp)return r and r.Position.Y or -99,r and r.Material.Name end
 local worst,sea,n=0,0,0 for x=-1100,1100,37 do for z=-420,420,29 do local y=So.soil(x,z)local g,mat=ground(x,z)if y>-4 then n+=1 worst=math.max(worst,math.abs(g-y))if mat=="Water"then sea+=1 end end end end report("SOLARA171 ground: points",n,"farthest from the formula",string.format("%.2f",worst),"land under water",sea)assert(n>800 and sea==0)
 local hi=-99 for x=-1000,1000,10 do for z=-300,-200,10 do hi=math.max(hi,(ground(x,z)))end end report("SOLARA171 the strip: highest ground",string.format("%.2f",hi))assert(hi<.25,"grass on the strip")assert(select(2,ground(-1500,0))=="Water"or So.depth(-1500,0)>0)
@@ -3365,4 +3366,4 @@ for i,k in ipairs(order) do if i<=45 then print(string.format("ERR x%d [%s] %s",
 local parts=0 for _,d in ipairs(workspace:GetDescendants()) do if d:IsA("BasePart") then parts+=1 end end
 print("workspace parts",parts,string.format("total %.0fs",os.clock()-T0))
 return _G.DUMP or "ok"
--- 1798774425
+-- 1798774551
