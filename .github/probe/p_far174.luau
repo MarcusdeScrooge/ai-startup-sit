@@ -1,4 +1,4 @@
-local PART={opening174=true}
+local PART={far174=true}
 
 local REAL=game
 local T0=os.clock()
@@ -3071,17 +3071,9 @@ if way>.02 then local dir=d.Unit local hit=workspace:Blockcast(CFrame.new(at),Ve
 local f=r:FindFirstChildOfClass("AlignOrientation")local look=f and f.Enabled and f.CFrame.LookVector or d.Magnitude>.2 and d.Unit or r.CFrame.LookVector
 m:PivotTo(CFrame.lookAt(at,at+Vector3.new(look.X,0,look.Z)))end end end
 end
-guard("opening174",function() 
-local Op=module("Opening")local had=G.opening local O=Op.new({},player)O.span(.22)local bar for _,d in ipairs(O.gui:GetDescendants())do if d:IsA("Frame")and d.ZIndex==31 then bar=d end end assert(bar,"no bar")
-local last=0 local function step(n)for i=1,n do task.wait()local w=bar.Size.X.Scale assert(w>=last-1e-6,"the bar runs back")last=w end end
-O.early(.5)step(50)local a=last O.early(1)step(50)local b=last O.progress(.5)step(70)local c_=last report("OPENING174 bar",string.format("%.3f %.3f %.3f",a,b,c_),"pictures shown",O.seen)assert(a>.04 and a<.2 and b>a and b<.3 and c_>.45 and c_<.75,"the bar")
-O.progress(1)local t0=os.clock()while O.gui.Parent and os.clock()-t0<4 do task.wait()end assert(not O.gui.Parent,"the screen stays")report("OPENING174 gone after",string.format("%.1f",os.clock()-t0))
-G.opening=had
-local cam=CAM()local n=CFrame.lookAt(Vector3.new(R.origin-300,9,1200),Vector3.new(R.origin-300,6,1160))local ended=false local D=Op.dive(1,false,function()ended=true end)local top=D.at(n,0)local lowest=1e9 local prev
-for i=0,50 do local p=D.at(n,i/50)if prev then assert((p.Position-prev.Position).Magnitude<60,"a jump")end prev=p lowest=math.min(lowest,p.Position.Y)end local e=D.at(n,1)report("OPENING174 flight from",tostring(top.Position-n.Position),"lowest",string.format("%.1f",lowest),"end off",(e.Position-n.Position).Magnitude,(e.LookVector-n.LookVector).Magnitude)assert((e.Position-n.Position).Magnitude<.01 and(e.LookVector-n.LookVector).Magnitude<.01 and lowest>=8.9 and top.Position.Y>300)D.stop()assert(ended)
-local shelf=REAL:GetService("ReplicatedStorage").NYDAssets local t0=os.clock()while not shelf:GetAttribute("All")and os.clock()-t0<60 do task.wait(.5)end local bad,parts,all=0,0,0 for _,d in ipairs(shelf:GetDescendants())do all+=1 if d:IsA("Motor6D")or d:IsA("CFrameValue")then bad+=1 end if d:IsA("MeshPart")then parts+=1 end end local Stock=H.stock
-report("OPENING174 shelf models",#shelf:GetChildren(),"things",all,"meshes",parts,"leftovers",bad)assert(bad==0 and#shelf:GetChildren()>455 and all<40000,"the shelf")
-report("OPENING174 PASS")
+guard("far174",function()
+local X=R.origin local by={}local lo={}for _,p in ipairs(workspace:GetDescendants())do if p:IsA("BasePart")and p.Transparency<1 then local x,z=p.Position.X-X,p.Position.Z if x>6950 and x<8190 and z>-9000 and z<9000 and p.Size.X<1000 then local k=p:GetFullName():gsub("%d+","#"):sub(-70)local b=by[k]or{0,1e9,-1e9,1e9,-1e9,0}by[k]=b b[1]+=1 b[2]=math.min(b[2],x)b[3]=math.max(b[3],x)b[4]=math.min(b[4],z)b[5]=math.max(b[5],z)b[6]=math.max(b[6],p.Size.Y)end end end
+for k,b in pairs(by)do report("FAR174",k,b[1],string.format("x %.0f..%.0f z %.0f..%.0f h %.0f",b[2],b[3],b[4],b[5],b[6]))end
 end)
 WALK109=function(only) 
 local V=Vector3.new local X=R.origin local Walk=module("Walkin")local K=G.walkin assert(K,"no module")local pr=H.profile[me]local cash0=pr.cash flow.enabled=false local ch=player.Character local root=ch.HumanoidRootPart
@@ -3368,4 +3360,4 @@ for i,k in ipairs(order) do if i<=45 then print(string.format("ERR x%d [%s] %s",
 local parts=0 for _,d in ipairs(workspace:GetDescendants()) do if d:IsA("BasePart") then parts+=1 end end
 print("workspace parts",parts,string.format("total %.0fs",os.clock()-T0))
 return _G.DUMP or "ok"
--- 1798793044
+-- 1798793157
