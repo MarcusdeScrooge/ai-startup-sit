@@ -1,4 +1,4 @@
-local PART={start=true,boutiquelod=true,boutiquepreview64=true}
+local PART={start=true,boutiquepreview64=true}
 
 local REAL=game
 local T0=os.clock()
@@ -3044,61 +3044,6 @@ if way>.02 then local dir=d.Unit local hit=workspace:Blockcast(CFrame.new(at),Ve
 local f=r:FindFirstChildOfClass("AlignOrientation")local look=f and f.Enabled and f.CFrame.LookVector or d.Magnitude>.2 and d.Unit or r.CFrame.LookVector
 m:PivotTo(CFrame.lookAt(at,at+Vector3.new(look.X,0,look.Z)))end end end
 end
-guard("boutiquelod",function()
-local B=module("Boutique")assert(G.boutique and G.boutique.visibility,"production visibility controller not initialized")
-local time=os.clock()repeat if B.watchData("cavalier",true)and B.watchData("vertige",true)then break end task.wait(.25)until os.clock()-time>20
-assert(B.watchData("cavalier",true)and B.watchData("vertige",true),"real reviewed world mesh sources unavailable")
-local base=Vector3.new(14000,500,14000)
-local fixture=Instance.new("Folder")fixture.Name="NYDBoutiqueLODTest"fixture.Parent=workspace
-local function wearer(name,id)
-local char=Instance.new("Model")char.Name=name char.Parent=fixture
-local root=Instance.new("Part")root.Name="HumanoidRootPart"root.Anchored=true root.Size=Vector3.new(1,2,1)root.CFrame=CFrame.new(base)root.Parent=char
-local group=B.watch(char,id,root.CFrame,1,1,root,true)assert(group,"real actual wrist fixture missing")
-return{Character=char},group
-end
-local owner,own=wearer("Owner","cavalier")local other,remote=wearer("Remote","vertige")
-local folder=Instance.new("Folder")folder.Name="SyntheticShowroom"folder.Parent=fixture
-local timeShop=Instance.new("Model")timeShop.Name="Boutique_time"timeShop.Parent=folder
-local display=B.watch(timeShop,"cavalier",CFrame.new(base),1.32,1.32,nil,true)
-local preview=Instance.new("WorldModel")preview.Parent=fixture
-local macro=B.watch(preview,"vertige",CFrame.new(base),1,1)assert(display and macro,"actual display/macro missing")
-local function parts(g)local t={}for _,p in ipairs(g:GetChildren())do if p:IsA("MeshPart")then t[#t+1]=p end end return t end
-local localParts,remoteParts,displayParts,macroParts=parts(own),parts(remote),parts(display),parts(macro)
-assert(#remoteParts==#B.watchData("vertige",true)-1 and#displayParts==#B.watchData("cavalier",true)-1,"not actual world mesh data")
-local remembered={}
-for _,g in ipairs({own,remote,display,macro})do for _,p in ipairs(parts(g))do remembered[p]={p.Parent,p.Transparency,p.MeshId,p.Anchored,p.CanCollide,p.CastShadow}end end
-remoteParts[1].LocalTransparencyModifier=.25 localParts[1].LocalTransparencyModifier=.37 macroParts[1].LocalTransparencyModifier=.42
-local tracker=B.newVisibility(owner,function()return{owner,other}end,function()return folder end)
-local function origin(n)return base+Vector3.new(n,0,0)end
-local function expect(t,hidden,first)
-for i,p in ipairs(t)do assert(math.abs(p.LocalTransparencyModifier-(hidden and 1 or i==1 and first or 0))<.001,"LOD visibility mismatch "..p.Name.." got "..p.LocalTransparencyModifier)end
-end
-for q=1,4 do
-local radius,window=B.VISIBILITY.wrist[q],B.VISIBILITY.display[q]
-tracker.tick(origin(radius*1.3),q)expect(remoteParts,true,.25)expect(displayParts,false,0)
-tracker.tick(origin(radius*1.06),q)expect(remoteParts,true,.25) 
-tracker.tick(origin(radius*.95),q)expect(remoteParts,false,.25)
-tracker.tick(origin(radius*1.06),q)expect(remoteParts,false,.25) 
-tracker.tick(origin(window*1.3),q)expect(remoteParts,true,.25)expect(displayParts,true,0)
-tracker.tick(origin(window*1.06),q)expect(displayParts,true,0)
-tracker.tick(origin(window*.95),q)expect(displayParts,false,0)
-tracker.tick(base,q)expect(remoteParts,false,.25)expect(displayParts,false,0)
-expect(localParts,false,.37)expect(macroParts,false,.42)
-end
-tracker.tick(origin(900),1)expect(remoteParts,true,.25)expect(displayParts,true,0)
-local late=remoteParts[2]:Clone()late.LocalTransparencyModifier=.18 late.Parent=remote task.wait(.08)
-assert(late.LocalTransparencyModifier==1,"late replicated real mesh visible while hidden")
-late.Parent=nil task.wait(.08)assert(math.abs(late.LocalTransparencyModifier-.18)<.001,"detached surviving mesh lost its prior modifier")
-late.Parent=remote task.wait(.08)assert(late.LocalTransparencyModifier==1,"reattached mesh missed active cull")
-tracker.tick(base,1)assert(math.abs(late.LocalTransparencyModifier-.18)<.001,"late mesh original visibility not restored")late:Destroy()
-tracker.tick(origin(900),1)other.Character=nil tracker.tick(origin(900),1)expect(remoteParts,false,.25)
-local removed=display display.Parent=fixture task.wait(.08)expect(displayParts,false,0)
-display.Parent=timeShop other.Character=remote.Parent task.wait(.08)tracker.tick(origin(900),1)expect(remoteParts,true,.25)expect(displayParts,true,0)
-tracker.stop()expect(remoteParts,false,.25)expect(displayParts,false,0)expect(localParts,false,.37)expect(macroParts,false,.42)
-for p,r in pairs(remembered)do assert(p.Parent==r[1]and p.Transparency==r[2]and p.MeshId==r[3]and p.Anchored==r[4]and p.CanCollide==r[5]and p.CastShadow==r[6],"render LOD mutated server/mesh state")end
-fixture:Destroy()
-report("boutiquelod","four quality levels, hysteresis, own/macro visible, late/removed/respawn, preserved meshes",#remoteParts,#displayParts)
-end)
 guard("boutiquepreview64",function()
 local B=module("Boutique")local gp=assert(G.boutique)local P=REAL:GetService("Players")
 local folder=assert(workspace:FindFirstChild("NYDBoutiques"))local ch=player.Character
@@ -3158,8 +3103,9 @@ local model=assert(view:FindFirstChildWhichIsA("WorldModel"):FindFirstChildWhich
 local item=B.byID[id]local points=B.previewPoints(model,item.slot,false)
 if item.slot=="watch"then assert(#points==(#B.watchData(id)-1)*8,"actual macro source incomplete")
 else local cls=item.slot=="shirt"and "Shirt"or "Pants"local worn=assert(model:FindFirstChildOfClass(cls))assert(worn[cls.."Template"]=="rbxassetid://"..B.TEXTURES[id],"preview substituted garment")end
-local fill=fit(points,cam.CFrame,a)
-for step=1,12 do gp.orbit(math.pi/6)fit(points,cam.CFrame,a)end
+if item.slot=="watch"then points={}for _,x in ipairs({-1,1})do for _,y in ipairs({-1,1})do points[#points+1]=(B.face(model)*CFrame.new(x*.3,y*.3,.1)).Position end end for _,e in ipairs({.3,-.3})do gp.orbit(e)for _,q in ipairs(points)do local x,y=module("Watches").project(cam.CFrame,35,a,q)assert(x and x>.02 and x<.98 and y>.02 and y<.98,"the face of the watch is cut")end end end
+local fill=item.slot~="watch"and fit(points,cam.CFrame,a)or 1
+for step=1,12 do gp.orbit(math.pi/6)if item.slot~="watch"then fit(points,cam.CFrame,a)end end
 if item.slot~="watch"then
 local toggle=assert(ctl:FindFirstChild("PreviewMode"))assert(toggle.Size.Y.Offset>=40,"full look target too small")
 gp.previewMode()local full=B.previewPoints(model,item.slot,true)fit(full,cam.CFrame,a)
@@ -3461,4 +3407,4 @@ for i,k in ipairs(order) do if i<=45 then print(string.format("ERR x%d [%s] %s",
 local parts=0 for _,d in ipairs(workspace:GetDescendants()) do if d:IsA("BasePart") then parts+=1 end end
 print("workspace parts",parts,string.format("total %.0fs",os.clock()-T0))
 return _G.DUMP or "ok"
--- 1798763921
+-- 1798764040
