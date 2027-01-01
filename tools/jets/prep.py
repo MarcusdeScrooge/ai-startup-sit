@@ -22,7 +22,7 @@ def soup(name, role):
 def honda(m, n, T, col): return 'Paint' if m.startswith('wire') else 'Glass' if m.startswith('textura') else 'Dark' if m in ('VCXVXC', 'xcxz') else 'Metal'
 def g650(m, n, T, col): return {'Material.003': 'Paint', 'Material.001': 'Paint', 'Material.002': 'Glass', 'Material.004': 'Dark', 'Material.005': 'Metal'}.get(m, 'Metal')
 def global7(m, n, T, col):
-    if m == 'hull': c = col(); hi, lo = c.max(1), c.min(1); dark = hi < .30; acc = (hi-lo > .18) & ~dark; return {'Dark': dark, 'Accent': acc, 'Paint': ~dark & ~acc}
+    if m == 'hull': c = col(); hi, lo = c.max(1), c.min(1); dark = hi < .30; acc = (hi-lo > .18) & ~dark; return {'Dark': dark, 'Paint': ~dark} # R178: its stripe of picture cells had torn edges: ours is cut into the body (band)
     return 'Glass' if 'Glass' in m else 'Dark' if m in ('Polybutadiene_Rubber', 'black') else 'Metal'
 def phenom(m, n, T, col):
     q = T.reshape(-1, 3); lo, hi = q.min(0), q.max(0)
@@ -33,7 +33,7 @@ def phenom(m, n, T, col):
     if m in ('Color_008', 'Color_005', 'Color_I03'): return 'Glass' if lo[1] > 3.2 else 'Dark'
     return 'Metal' if m in ('Silver', 'Color_003', 'Color_002', 'Color_0021', 'Color_M03', 'Metal_Corrogated_Shiny', 'Aluminum') else 'Dark'
 # role, length in studs, budget, share of the height where the line of the second colour runs (None: the model has its own)
-SPEC = {'honda': (honda, 50, 24000, .47), 'phenom': (phenom, 60, 30000, None), 'g650': (g650, 104, 30000, .50), 'global7': (global7, 116, 30000, None)}
+SPEC = {'honda': (honda, 50, 24000, .47), 'phenom': (phenom, 60, 30000, None), 'g650': (g650, 104, 30000, .50), 'global7': (global7, 116, 30000, .5)}
 def frame(G, L): # the tail is the highest thing: it goes to +Z
     V = np.concatenate([t.reshape(-1, 3) for t in G.values()]); lo, hi = V.min(0), V.max(0); V0 = (lo+hi)/2; top = V[V[:, 1] > hi[1]-.08*(hi[1]-lo[1])].mean(0)-V0; ax = 0 if abs(top[0]) > abs(top[2]) else 2; s = np.sign(top[ax])
     R = np.array([[0, 0, -s], [0, 1, 0], [s, 0, 0]]) if ax == 0 else np.diag([s, 1, s]); G = {k: (t-[V0[0], lo[1], V0[2]])@R.T for k, t in G.items()}; V = np.concatenate([t.reshape(-1, 3) for t in G.values()]); k = L/np.ptp(V[:, 2]); return {n: t*k for n, t in G.items()}
@@ -49,7 +49,7 @@ def gear(G, name): # wheels for the one that came without: struts and tyres
         metal.append(cyl((x, r, z), (x, up+2.6, z), .32)); metal.append(cyl((x-1., r, z), (x+1., r, z), .3)); dark += [cyl((x+s*.95-.38, r, z), (x+s*.95+.38, r, z), r, 24) for s in (-1, 1)]
     G['Dark'] = np.concatenate([G['Dark']]+dark); G['Metal'] = np.concatenate([G['Metal']]+metal); return G
 def band(G, share, name): # a stripe along the fuselage, a darker belly under it on the big one
-    V = G['Paint'].reshape(-1, 3); H = np.concatenate([t.reshape(-1, 3) for t in G.values()])[:, 1].max(); core = V[(np.abs(V[:, 2]) < .12*np.ptp(V[:, 2]))]; w = {'honda': 3.3, 'g650': 5.2}[name]; N = np.zeros_like(G['Paint']); y0 = {'honda': 6.15, 'g650': 9.9}[name]; th = {'honda': .62, 'g650': .8}[name]; rise = .012
+    V = G['Paint'].reshape(-1, 3); H = np.concatenate([t.reshape(-1, 3) for t in G.values()])[:, 1].max(); core = V[(np.abs(V[:, 2]) < .12*np.ptp(V[:, 2]))]; w = {'honda': 3.3, 'g650': 5.2, 'global7': 5.7}[name]; G.setdefault('Accent', np.zeros((0, 3, 3))); N = np.zeros_like(G['Paint']); y0 = {'honda': 6.15, 'g650': 9.9, 'global7': 9.7}[name]; th = {'honda': .62, 'g650': .8, 'global7': .62}[name]; rise = .012
     near = (np.abs(G['Paint'][:, :, 0]).max(1) < w); T, R_ = G['Paint'][near], G['Paint'][~near]; n = np.zeros_like(T); up, low = clip(T, n, lambda t: t[:, 1]-(y0+rise*t[:, 2])); mid, low = clip(*low, lambda t: t[:, 1]-(y0-th+rise*t[:, 2])); G['Paint'] = np.concatenate([R_, up[0], low[0]]); G['Accent'] = mid[0]
     P = G['Paint']; tip = np.abs(P[:, :, 0]).min(1) > .5*np.ptp(V[:, 0])*.955; fin = (P[:, :, 1].min(1) > H*.80) & (np.abs(P[:, :, 0]).max(1) < 2.2); m = tip | fin; G['Accent'] = np.concatenate([G['Accent'], P[m]]); G['Paint'] = P[~m]; return G
 def build(name):
@@ -68,7 +68,7 @@ def build(name):
             q = G[k][G[k][:, :, 0].mean(1) > 1.]; n = np.zeros_like(q)
             for d in box: (q, n), _ = clip(q, n, d)
             if len(q): G[k] = np.concatenate([G[k], q[:, ::-1]*[-1, 1, 1]])
-    if name == 'global7': # what was left of the lettering on the fin
+    if name == 'global7' and 'Accent' in G: # what was left of the lettering on the fin
         A = G['Accent']; m = (np.abs(A[:, :, 0]).max(1) < 2.4) & (A[:, :, 2].min(1) > 34) & (A[:, :, 1].max(1) < 26.4); G['Paint'] = np.concatenate([G['Paint'], A[m]]); G['Accent'] = A[~m]
     if line: G = band(G, line, name)
     R = {}
@@ -77,7 +77,12 @@ def build(name):
     return R
 COL = dict(Paint='E9EDF0', Accent='16457E', Belly='8A9098', Glass='10161C', Dark='1A1C1F', Metal='9AA1A8', Seat='7A4A2A'); TY = dict(Paint=1, Accent=1, Belly=1, Glass=3, Dark=7, Metal=2, Seat=0); ims = []
 for n in SPEC:
-    G = build(n); export({k: (T, N) for k, (T, N) in G.items()}, f'{OUT}/r171_jet_{n}.glb'); A = np.concatenate([T.reshape(-1, 3) for T, _ in G.values()]); print(n, {k: len(T) for k, (T, _) in G.items()}, 'lo', A.min(0).round(1), 'hi', A.max(0).round(1))
+    G = build(n); export({k: (T, N) for k, (T, N) in G.items()}, f'{OUT}/r171_jet_{n}.glb')
+    lim = {'honda': 4.85, 'phenom': 5.15, 'g650': 6.05, 'global7': 6.35}[n]; wing = {} # R178: what one sees through the windows of the cabin: wings and engines beyond the wall
+    for k, (T, N) in G.items():
+        q = [clip(T, N, lambda t, s=s: s*t[:, 0]-lim)[0] for s in (-1, 1)]; t_, n_ = np.concatenate([a[0].reshape(-1, 3, 3) for a in q]), np.concatenate([a[1].reshape(-1, 3, 3) for a in q])
+        if len(t_): wing[k] = (t_, n_)
+    export(wing, f'{OUT}/r178_wing_{n}.glb'); print('   wing', {k: len(t) for k, (t, _) in wing.items()}); A = np.concatenate([T.reshape(-1, 3) for T, _ in G.values()]); print(n, {k: len(T) for k, (T, _) in G.items()}, 'lo', A.min(0).round(1), 'hi', A.max(0).round(1))
     glass = G['Glass'][0].reshape(-1, 3); ck = glass[glass[:, 2] < glass[:, 2].min()+.16*np.ptp(glass[:, 2])]; print('   cockpit glass', ck.min(0).round(1), ck.max(0).round(1))
     c = {'phenom': 'E9EDF0', 'honda': 'C4161C', 'g650': '121417', 'global7': 'F2F1EC'}[n]; r = np.concatenate([look.pack(T, N, None, look.lin(look.rgb(c if k == 'Paint' else {'honda': 'F0F2F4', 'g650': 'C9A052', 'global7': 'B08D4F', 'phenom': '16457E'}[n] if k == 'Accent' else COL[k])), TY[k], -1) for k, (T, N) in G.items()]); r2 = r.copy(); r2['p'] = r['p'].reshape(-1, 3, 3)[:, ::-1].reshape(-1, 9); r2['n'] = -r['n'].reshape(-1, 3, 3)[:, ::-1].reshape(-1, 9); r = np.concatenate([r, r2]); L = SPEC[n][1]/60
     for cam in ((-34, 13, -42), (40, 16, 36), (-58, 9, 0)): ims.append(look.shot((r, []), np.array(cam)*L, (0, 5*L, 0), fov=52, W=640, H=380))

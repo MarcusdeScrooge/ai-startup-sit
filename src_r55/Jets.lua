@@ -13,7 +13,7 @@ Jets.models={
         text="Салон с креслами друг напротив друга и большими окнами"},
     {id="gulf",asset="r171_jet_g650",title="GULFSTORM G65",price=9800000,seats=14,top=580,lift=150,push=60,turn=.44,radius=5.6,body=5,span=105,tall=27.4,length=104,low=7,eye=V(-1.5,13,-40),out=V(-12,0,-30),color=2,
         text="Чёрный, с золотой полосой. На таких прилетают те, кого встречают"},
-    {id="globe",asset="r171_jet_global7",title="BOMBARDO GLOBE 75",price=14500000,seats=17,top=650,lift=156,push=64,turn=.40,radius=6,body=5.4,span=111,tall=28.7,length=116,low=5.6,eye=V(-1.6,12.9,-46),out=V(-13,0,-34),color=1,
+    {id="globe",asset="r178_jet_global7",title="BOMBARDO GLOBE 75",price=14500000,seats=17,top=650,lift=156,push=64,turn=.40,radius=6,body=5.4,span=111,tall=28.7,length=116,low=5.6,eye=V(-1.6,12.9,-46),out=V(-13,0,-34),color=1,
         text="Самый большой и самый быстрый. До острова меньше минуты"},
 }
 Jets.byId={} for i,m in ipairs(Jets.models) do m.jet=true m.index=i m.climb=m.top*.5 m.grip=1 m.spool=3 Jets.byId[m.id]=m end
@@ -92,6 +92,7 @@ function Jets.server(c,S,h)
     end
     function J.landed(p,f) local q=J.charter[p] if not q or not f.m.jet then return end local port=Jets.at(R,f.x,f.z,0) if not port or port.id~=q.to then return end J.charter[p]=nil J.paid[p]=os.clock() p:SetAttribute("Charter",nil) local sum=Jets.PAY[f.id] or 4000 c.Economy.add(p,sum,"charter") h.tell(p,"jet","paid",sum) return sum end
     function J.gone(p) J.charter[p]=nil J.paid[p]=nil end players.PlayerRemoving:Connect(J.gone)
+    J.cabin=require(script.Parent:WaitForChild("JetCabin")).server(c,S,h,J,Jets) -- R178: the cabin and the friends in it
     return J
 end
 -- ===================================================================== on the device: called by Copter.client
@@ -110,21 +111,21 @@ function Jets.client(c,K,k)
     function J.start(f) local s=f.s s.ground,s.speed,s.gas,s.pitch,s.roll=true,0,0,0,0 gui.Enabled=true J.layout() dark.BackgroundTransparency=1 K.say(input.TouchEnabled and "ЖМИТЕ «АВТОПИЛОТ» ИЛИ ВЫЕЗЖАЙТЕ НА ПОЛОСУ САМИ: ▲ ГАЗ, ▼ ТОРМОЗ" or "P АВТОПИЛОТ   •   L НА ПОЛОСУ   •   ПРОБЕЛ ГАЗ, CTRL ТОРМОЗ, W НОС ВВЕРХ",6) end
     function J.finish() gui.Enabled=false dark.BackgroundTransparency=1 if J.film_ then J.film_=nil end end
     function J.auto() -- by hand <-> by itself; from a stand it first goes to the strip
-        local f=K.flying if not f or not f.m.jet or f.fade or f.sent then return end
+        local f=K.flying if not f or not f.m.jet or f.fade or f.sent or J.cabin and J.cabin.on then return end
         if f.auto then if f.auto.u and f.auto.u>f.auto.q.far or f.s.ground then return end f.auto=nil f.s.gas=clamp((f.s.speed/f.m.top-.3)/.7,.2,1) K.say("УПРАВЛЕНИЕ ВАШЕ",2.5) return true end
         if f.s.ground then f.want="auto" fade(f,function() k.net():FireServer("jetput","line") end) return true end
         K.say("АВТОПИЛОТ ВКЛЮЧАЕТСЯ НА ЗЕМЛЕ",2.5)
     end
     function J.place() local f=K.flying if not f or not f.m.jet or f.fade or f.sent then return end if f.auto then if f.auto.u and f.auto.u>900 and os.clock()-f.auto.t0>7 and not player:GetAttribute("Charter") then fade(f,function() k.net():FireServer("jetskip") end) return true end return end if not f.s.ground or f.s.speed>70 then K.say("СНАЧАЛА ОСТАНОВИТЕСЬ",2) return end local port=Jets.at(R,f.s.x,f.s.z,300) if not port then return end f.want=nil local x,z=Jets.line(port,f.m) local lined=abs(f.s.x-X-x)<30 and abs(f.s.z-z)<20 fade(f,function() k.net():FireServer("jetput",lined and "stand" or "line") end) return true end
-    auto.Activated:Connect(J.auto) place.Activated:Connect(J.place) input.InputBegan:Connect(function(io,used) if used or not K.flying or not K.flying.m.jet then return end if io.KeyCode==Enum.KeyCode.P then J.auto() elseif io.KeyCode==Enum.KeyCode.L then J.place() end end)
+    auto.Activated:Connect(J.auto) place.Activated:Connect(J.place) input.InputBegan:Connect(function(io,used) if used or not K.flying or not K.flying.m.jet or J.cabin and J.cabin.on then return end if io.KeyCode==Enum.KeyCode.P then J.auto() elseif io.KeyCode==Enum.KeyCode.L then J.place() end end)
     function J.put(what,x,y,z,yaw) -- the server has set the jet down somewhere
         local f=K.flying if not f or not f.m.jet then return end local s=f.s s.x,s.y,s.z,s.yaw=x,y,z,yaw s.ground,s.speed,s.gas,s.pitch,s.roll,s.vy=true,0,0,0,0,0 f.camYaw=yaw f.auto=nil if f.fade then f.fade.back=true end
-        if what=="line" and f.want=="auto" then local port=Jets.at(R,x,z,300) if port then f.auto={q=Jets.route(R,f.m,port),u=0,v=0,t0=os.clock()} K.say("КУРС НА "..port.other.name,3) end elseif what=="line" then K.say("ПОЛОСА ВАША. ДЕРЖИТЕ ▲ И ПОДНИМАЙТЕ НОС",3.5) elseif what=="stand" then K.say("СТОЯНКА. МОЖНО ВЫХОДИТЬ",3) if f.arrived then f.arrived=nil task.delay(.9,function() if K.flying==f and not f.sent then K.leave() end end) end end f.want=nil
+        if what=="line" and f.want=="auto" then local port=Jets.at(R,x,z,300) if port then f.auto={q=Jets.route(R,f.m,port),u=0,v=0,t0=os.clock()} K.say("КУРС НА "..port.other.name,3) end elseif what=="line" then K.say("ПОЛОСА ВАША. ДЕРЖИТЕ ▲ И ПОДНИМАЙТЕ НОС",3.5) elseif what=="stand" then K.say("СТОЯНКА. МОЖНО ВЫХОДИТЬ",3) if f.arrived then f.arrived=nil task.delay(.9,function() if K.flying==f and not f.sent and not (J.cabin and J.cabin.on) then K.leave() end end) end end f.want=nil
     end
     local function smoke(s,m) if G.puff then pcall(G.puff,V(s.x,s.y+.6,s.z)) end end
     -- one frame of the own flight
     function J.frame(f,dt)
-        local s,m,o=f.s,f.m,f.o local x,y,l=k.controls() if f.sent or f.fade then x,y,l=0,0,-1 end
+        local s,m,o=f.s,f.m,f.o local x,y,l=k.controls() if f.sent or f.fade or J.cabin and J.cabin.on then x,y,l=0,0,-1 end
         if f.fade then local q=f.fade q.t+=dt if not q.did and q.t>.32 then q.did=true q.act() end if q.did and (q.back or q.t>3) then q.out=(q.out or 0)+dt dark.BackgroundTransparency=clamp(q.out/.45,0,1) if q.out>.45 then f.fade=nil end else dark.BackgroundTransparency=1-clamp(q.t/.3,0,1) end end
         if f.down and not f.sent then s.pitch,s.roll=-.45,(s.roll or 0)+dt*1.2 s.speed=max(150,s.speed) s.y-=s.speed*.45*dt s.x+=sin(s.yaw)*s.speed*.8*dt s.z-=cos(s.yaw)*s.speed*.8*dt local fl=k.W.floor(s.x,s.y+4,s.z) if s.y<=fl+1 then s.y=fl K.crash() end
         elseif f.auto and not f.sent then local a=f.auto local q=a.q local left=dt while left>0 do local d=min(left,1/30) left-=d local _,_,top=q.at(a.u) a.v=a.v<top and min(top,a.v+m.push*(a.v>m.lift and .8 or 1)*d) or max(top,a.v-90*d) if a.u<q.far then a.v=max(a.v,14) end a.u=min(q.all,a.u+a.v*d) end
@@ -181,13 +182,15 @@ function Jets.client(c,K,k)
     end
     local frame=0
     function J.tick(dt) -- the hall comes and goes with the one who is near
+        if J.cabin then J.cabin.tick(dt) end
         frame+=1 if frame%20~=1 then return end local ch=player.Character local hrp=ch and ch:FindFirstChild("HumanoidRootPart") local at=c.street and c.street.on and hrp and hrp.Position or c.where and c.where() or hrp and hrp.Position if not at then return end
         local d=((at-V(X+Jets.HALL.X,at.Y,Jets.HALL.Z))*V(1,0,1)).Magnitude if d<1500 and not built then built=build() end
         local here=d<430 and at.Y<300 if here then for i,m in ipairs(Jets.models) do if not stands[i] then local u=k.visual(m,hall.tone(i)) if u then stands[i]=u u.hull.CanCollide=true u.pose(base*hall.items[i].at) end break end end elseif next(stands) then for i,u in pairs(stands) do u.model:Destroy() end table.clear(stands) J.close() end
     end
     function J.on(op,a,b,d,e,f,g) -- what the server says
-        if op=="put" then J.put(a,b,d,e,f) elseif op=="here" then K.say(Jets.byId[a].title.." НА СТОЯНКЕ",4) elseif op=="charter" then K.say("ГОСТИ НА БОРТУ: ЛЕТИМ В "..P[a].name..". ОПЛАТА $"..b,6) elseif op=="paid" then K.say("РЕЙС ВЫПОЛНЕН   +$"..a,5) end
+        if (op=="ask" or op=="guest" or op=="crew") and J.cabin then J.cabin.say(op,a,b) elseif op=="put" then J.put(a,b,d,e,f) elseif op=="here" then K.say(Jets.byId[a].title.." НА СТОЯНКЕ",4) elseif op=="charter" then K.say("ГОСТИ НА БОРТУ: ЛЕТИМ В "..P[a].name..". ОПЛАТА $"..b,6) elseif op=="paid" then K.say("РЕЙС ВЫПОЛНЕН   +$"..a,5) end
     end
+    do local ok,res=pcall(require(script.Parent:WaitForChild("JetCabin")).client,c,K,J,k,Jets) if ok then J.cabin=res else warn("[NYD] jet cabin: "..tostring(res)) end end -- R178
     G.jets=J return J
 end
 function Jets.read(s) local id,color,x,y,z,yaw=string.match(type(s)=="string" and s or "","^(%a+);(%d+);(%-?[%d%.]+);(%-?[%d%.]+);(%-?[%d%.]+);(%-?[%d%.]+)$") local m=id and Jets.byId[id] return x and {id=id,m=m or {},x=tonumber(x),y=tonumber(y),z=tonumber(z)} or nil end

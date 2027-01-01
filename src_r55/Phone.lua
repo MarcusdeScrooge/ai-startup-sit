@@ -258,6 +258,8 @@ function Phone.client(c)
     local function show(id) return function() K.close() local L=G.life local s=L and L.byId and L.byId[id] local who=id=="plates" and G.plates or id=="list" and G.port or id=="scrap" and G.scrap or id=="spray" and G.spray or id=="museum" and G.museum or id=="finds" and G.hamptons or (id=="caper" or id=="flight") and G.caper if who then local out={} who.pins(out) local q=out[id=="flight" and 2 or 1] s=q and {kind="story",icon="◆",name=q.name or "НОМЕРА",p=Vector3.new(q.x,0,q.z)} end if s then L.go(s,true) tell({kind="feed",title=s.name,text="отмечено на карте"}) end end end
     local function people(key) return function() page="people" sub.people=key draw() end end
     local NEWS={
+        {"САЛОН ДЖЕТА","Включите автопилот и нажмите «В САЛОН»: джет летит сам, а вы ходите по салону, садитесь в любое кресло и смотрите в окно. У каждого из четырёх джетов свой салон, у больших есть диван, экран и спальня",0xC9A860},
+        {"ДРУЗЬЯ НА БОРТУ","Друг подходит к вашему джету и жмёт «Войти в джет». Друзья из Roblox проходят сразу, остальных пускаете вы. Летите вместе на CAYO SOLARA",0x3FA7D6,"НА КАРТУ",show("jetline")},
         {"ОГОНЬ ИЗ СВОИХ ТРУБ","Хлопки и пламя вылетают точно из выхлопа каждой машины: сбоку, по центру, из четырёх труб сразу. У машин без видимой трубы она появилась",0xFF8A3A},
         {"ДВА НОВЫХ АВТО","LAMBERTI TEMPESTA SJ: V12, 352 км/ч, двери вверх, $860,000 в MERIDIAN. DORRIS-DOYCE KOHINOOR: роскошный внедорожник V12, $620,000 в ALDERMONT",0xC9D82A},
         {"HARBOR EXPRESSWAY","Хайвей вокруг всего острова: по четыре полосы в каждую сторону, плотный поток и подвесной мост. Семь въездов и ни одного светофора",0xF0A04E,"НА КАРТУ",show("highway")},

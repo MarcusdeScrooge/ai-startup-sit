@@ -21,7 +21,7 @@ Copter.BIKE={id="skybee",asset="r91_scooter",bike=true,about=true,title="SKYBEE"
 Copter.SKI={id="bayski",asset="bay_ski",bike=true,ski=true,title="BAY 9",price=0,seats=1,top=126,fast=1.42,climb=0,turn=2.6,grip=1.2,radius=2.6,tall=4,length=12,eye=V(0,5,.4),color=1,spool=.6,text="Гидроцикл"}
 Copter.SEA=-6
 Copter.stages={{4470,3.6,1292,4470,1316,pi},{3960,3.6,452,3951,440,0}} -- where one stands, where the machine waits, its nose
-Copter.assets={{"r91_scooter",86576433161173},{"r72_light",97247192153531},{"r72_mid",102796490621446},{"r72_big",132748759853928},{"r171_jet_honda",96072603107363},{"r171_jet_phenom",129188349275786},{"r171_jet_g650",106572070973179},{"r171_jet_global7",80350528703454},{"r171_palm",72134465751147}}
+Copter.assets={{"r91_scooter",86576433161173},{"r72_light",97247192153531},{"r72_mid",102796490621446},{"r72_big",132748759853928},{"r171_jet_honda",96072603107363},{"r171_jet_phenom",129188349275786},{"r171_jet_g650",106572070973179},{"r178_jet_global7",81267661429701},{"r178_wing_honda",76843924907457},{"r178_wing_phenom",83708679996872},{"r178_wing_g650",113144668137589},{"r178_wing_global7",95891642257002},{"r171_palm",72134465751147}}
 Copter.colors={{"БЕЛЫЙ",0xE9EDF0},{"ЧЁРНЫЙ",0x121417},{"ГРАФИТ",0x4A5058},{"СИНИЙ",0x16457E},{"БОРДОВЫЙ",0x6E1420},{"ЗЕЛЁНЫЙ",0x1D4A38},{"ПЕСОЧНЫЙ",0xC2A878},{"ОРАНЖЕВЫЙ",0xD9691E}}
 -- the second colour: stripe and nose, by the number of the first
 Copter.second={0x3A4048,0xB08D4F,0xE4E8EB,0xF0F2F4,0xD8C49A,0xD8C49A,0x4A3A2A,0x1A1C1F}
@@ -217,10 +217,11 @@ function Copter.server(c)
             if f.bad>=6 then f.bad=0 f.t=t tell(p,"back",f.x,f.y,f.z,f.yaw) end
             return
         end
+        if f.m.jet then f.v=(V(x,y,z)-V(f.x,f.y,f.z)).Magnitude/max(dt,.05) f.pitch,f.roll=pitch,roll end
         f.bad=max(0,f.bad-1) f.x,f.y,f.z,f.yaw,f.t=x,y,z,yaw,t
         local root,hum=c.rootOf(p)
         if not root or not hum or hum.Health<=0 then S.cancel(p) return end
-        root.CFrame=C(x,y+4,z)*A(0,-yaw,0)
+        root.CFrame=C(x,y+4,z)*A(0,-yaw,0) if f.m.jet and S.cabin then S.cabin.carry(p) end
         for _,q in ipairs(players:GetPlayers()) do if q~=p then
             local r=c.rootOf(q)
             if r and (r.Position.X-x)^2+(r.Position.Z-z)^2<2600^2 then wire:FireClient(q,p.UserId,x,y,z,yaw,pitch,roll) end
@@ -233,7 +234,7 @@ function Copter.server(c)
         if (V(x,y,z)-V(f.x,f.y,f.z)).Magnitude>30 then tell(p,"back",f.x,f.y,f.z,f.yaw) return end
         local h=shelf(p)
         if h then h.on=f.id h.at={x-X,y,z,yaw%(2*pi)} touch(p) end
-        show(p) if f.m.jet then S.jets.landed(p,f) end
+        show(p) if f.m.jet then S.jets.landed(p,f) if S.cabin and S.cabin.of[p] then S.cabin.drop(p) end end
         release(p,C(x,y+3.4,z)*A(0,-yaw,0)*(f.m.out and C(f.m.out) or C(-f.m.radius-3.5,0,-4)))
         if c.landed then c.landed(p,x-X,y,z) end
     end
@@ -253,7 +254,7 @@ function Copter.server(c)
     function S.cancel(p) -- leaves, dies: the machine goes home
         local f=S.fly[p]
         if not f then return end
-        S.fly[p]=nil p:SetAttribute("Flying",nil)
+        S.fly[p]=nil p:SetAttribute("Flying",nil) if S.cabin and S.cabin.of[p] then S.cabin.drop(p) end
         if f.m.ski then S.dock(p) elseif f.m.bike then S.stow(p) else toHome(p,f.id) end
     end
     function S.ski(p,n) -- R106: a jet ski from stage n
@@ -302,8 +303,9 @@ function Copter.server(c)
         c.Economy.spend(p,min(f.m.bike and 500 or f.m.jet and 12000 or Copter.REPAIR,c.Economy.get(p)),"copter_repair")
         c.bust(p,"blown")
     end
-    Jets.server(c,S,{shelf=shelf,touch=touch,show=show,tell=tell,release=release}) -- R171
+    Jets.server(c,S,{shelf=shelf,touch=touch,show=show,tell=tell,release=release,read=Copter.read}) -- R171
     net.OnServerEvent:Connect(function(p,op,a,b,d,e) if p:GetAttribute("Jail") then return end
+        if S.cabin and S.cabin.ops[op] then S.cabin.ops[op](p,a,b) return end -- R178
         if op=="jetput" then S.jets.put(p,a) return elseif op=="jetskip" then S.jets.skip(p) return elseif op=="jetcall" then S.jets.call(p) return elseif op=="jetcharter" then S.jets.take(p) return elseif op=="jetticket" then local port=S.jets.desk(p) if port then S.taxi(p,port.other.id) end return end
         if op=="buy" and type(a)=="string" then S.buy(p,a,b)
         elseif op=="board" then S.board(p)
@@ -530,7 +532,7 @@ function Copter.visual(m,color,parent,G)
         if on~=u.loud then u.loud=on for _,v in ipairs({beat,whine}) do if on then v:Play() else v:Stop() end end end
         if on then
             beat.Volume=((m.bike or m.jet) and 0 or 1.15)*clamp((k-.12)/.7,0,1) beat.PlaybackSpeed=.32+.68*k+.05*(u.load or 0)
-            whine.Volume=(m.jet and .8 or m.bike and .55 or .42)*min(1,k*1.6) whine.PlaybackSpeed=m.bike and .5+.55*k+.18*abs(u.load or 0)+(u.push or 0)*.25 or .35+.65*k
+            whine.Volume=(m.jet and .8 or m.bike and .55 or .42)*min(1,k*1.6)*(u.calm or 1) whine.PlaybackSpeed=m.bike and .5+.55*k+.18*abs(u.load or 0)+(u.push or 0)*.25 or .35+.65*k
         end
         if disc then disc.Transparency=1-.2*clamp((k-.55)/.4,0,1) end
         if u.jets then for _,j in ipairs(u.jets) do j.p.Transparency=1-.75*k j.e.Rate=k>.1 and 40+50*(u.push or 0) or 0 end end
@@ -862,7 +864,7 @@ function Copter.client(c)
     players.PlayerAdded:Connect(watch)
     players.PlayerRemoving:Connect(function(p) watched[p]=nil if K.shown[p] then drop(K.shown[p]) K.shown[p]=nil end end)
     task.defer(function() watch(player) for _,p in ipairs(players:GetPlayers()) do watch(p) end end)
-    local function seat(o) if o.man then o.man:PivotTo(o.u.cf*C(o.m.ski and V(0,3.85,1.15) or o.m.bike and V(0,4.55,.55) or o.m.eye+V(0,-1.55,.55))) end end
+    local function seat(o) if o.man and o.man.Parent and not (K.jets and K.jets.cabin and K.jets.cabin.on and K.jets.cabin.on.o==o) then o.man:PivotTo(o.u.cf*C(o.m.ski and V(0,3.85,1.15) or o.m.bike and V(0,4.55,.55) or o.m.eye+V(0,-1.55,.55))) end end
     player.CharacterAdded:Connect(function() task.defer(W.filter) end)
     -- ---------- own flight
     function K.board() if net and not K.flying and player:GetAttribute("OnFoot") then net:FireServer("board") end end
@@ -926,7 +928,7 @@ function Copter.client(c)
         cam.CFrame=CFrame.lookAt(eye,look) cam.Focus=C(p) cam.FieldOfView=62
     end
     function K.leave()
-        local f=K.flying
+        local f=K.flying if f and f.aboard then K.jets.cabin.act() return end -- R178
         if f and f.taxi then net:FireServer("skip") return end
         if not f or f.sent then return end
         local s=f.s
@@ -969,11 +971,11 @@ function Copter.client(c)
     function K.frame(dt) -- instead of the walk while he flies
         local f=K.flying
         if not f then return end
-        if f.taxi then K.film(f,dt) return end
+        if f.taxi then K.film(f,dt) return end if f.aboard then K.jets.cabin.frame(f,dt) if toast.Visible and os.clock()>toastTill then toast.Visible=false end return end -- R178
         local s,o=f.s,f.o
         f.t+=dt
         if not player:GetAttribute("OnFoot") or f.sent and os.clock()-f.sent>4 then K.finish() return end
-        if f.t%2<dt then W.filter() end if f.m.ski then K.surf(f,dt) return end if f.m.jet then K.jets.frame(f,dt) if toast.Visible and os.clock()>toastTill then toast.Visible=false end return end
+        if f.t%2<dt then W.filter() end if f.m.ski then K.surf(f,dt) return end if f.m.jet then K.jets.frame(f,dt) if K.jets.cabin and K.jets.cabin.on then K.jets.cabin.frame(f,dt) end if toast.Visible and os.clock()>toastTill then toast.Visible=false end return end
         local x,y,l=controls()
         if f.sent then x,y,l=0,0,0 end
         if f.m.bike then -- turbo: three and a half seconds in the tank, six to fill it
@@ -1087,7 +1089,10 @@ function Copter.client(c)
     -- ---------- R171: the jets: they use the stick, the wire and the seat of this module
     do local Park,Rooms=require(script.Parent:WaitForChild("LunaPark")),require(script.Parent:WaitForChild("Rooms"))
         local ok,res=pcall(Jets.client,setmetatable({colors=Copter.colors,Park=Park,Rooms=Rooms,where=function() return workspace.CurrentCamera.CFrame.Position end},{__index=c}),K,{controls=controls,W=W,seat=seat,out=out,dash=dashText,pads=function(on) on=on and c.input.TouchEnabled==true pad.Visible=on up.Visible=on dn.Visible=on end,wire=function() return wire end,net=function() return net end,
-            looking=function() return lookTouch~=nil or os.clock()-viewAt<2.4 end,look=function(dt) if os.clock()-viewAt>2.4 and not lookTouch then yawView*=max(0,1-dt*2) pitchView+=(.16-pitchView)*min(1,dt*2) end return yawView,pitchView end,visual=function(m,color) return Copter.visual(m,color,folder,G) end})
+            looking=function() return lookTouch~=nil or os.clock()-viewAt<2.4 end,look=function(dt) if os.clock()-viewAt>2.4 and not lookTouch then yawView*=max(0,1-dt*2) pitchView+=(.16-pitchView)*min(1,dt*2) end return yawView,pitchView end,visual=function(m,color) return Copter.visual(m,color,folder,G) end,
+            hide=hide,look2=function() return yawView,pitchView end,view=function(a) yawView,pitchView=a,.14 end,stick=function(on) pad.Visible=on and c.input.TouchEnabled==true up.Visible=false dn.Visible=false end, -- R178: the cabin
+            guest=function(on) if on then gui.Enabled=true stick=Vector2.zero touch=nil lookTouch=nil table.clear(lifts) table.clear(held) pad.Visible=c.input.TouchEnabled==true up.Visible=false dn.Visible=false out.Visible=false shoot.Visible=false turbo.Visible=false ring.Visible=false keys.Visible=not c.input.TouchEnabled keysText.Text="W S A D ходить   •   E сесть, встать, выйти   •   правая кнопка мыши: смотреть" local low=workspace.CurrentCamera.ViewportSize.Y<520 pad.Size=UDim2.fromOffset(low and 138 or 168,low and 138 or 168) pad.Position=UDim2.new(0,low and 26 or 34,1,low and -12 or -30) K.put={} for _,n in ipairs({"NYDArms","NYDPhotoButton"}) do local g=player.PlayerGui:FindFirstChild(n) if g and g.Enabled then g.Enabled=false K.put[#K.put+1]=g end end end end,
+            wing=function(asset,m,color) return Copter.visual({id=m.id,asset=asset,wing=true,jet=true,radius=1,tall=1,body=1,low=0,length=1,span=1,out=V(0,0,0),color=color},color,nil,G) end})
         if ok then K.jets=res else warn("[NYD] jets: "..tostring(res)) end end
     -- ---------- network
     task.spawn(function()

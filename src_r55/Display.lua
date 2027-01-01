@@ -554,12 +554,12 @@ function UI.create(G,player,input,R,palette,action)
                 local ch=player.Character
                 local p=ch and ch:FindFirstChild("HumanoidRootPart")
                 local air=player:GetAttribute("Flying")~=nil
-                pedestrian.Enabled=p~=nil and (p.Position.Y<100 or air) and not (G.story and G.story.playing) and not (G.rise and G.rise.playing) and not (G.showroom and G.showroom.on)
+                pedestrian.Enabled=p~=nil and (p.Position.Y<100 or air or player:GetAttribute("Aboard")~=nil) and not (G.story and G.story.playing) and not (G.rise and G.rise.playing) and not (G.showroom and G.showroom.on)
                 if pedestrian.Enabled then
                     local look=p.CFrame.LookVector
                     local eye=workspace.CurrentCamera.CFrame.LookVector
                     radarMap.turn(math.atan2(look.X,-look.Z),math.atan2(eye.X,-eye.Z))
-                    local y=p.Position.Y zoneName.Text=air and y>(p.Position.X-R.origin>14000 and 24 or 34) and "В ВОЗДУХЕ" or Atlas.where(p.Position.X-R.origin,p.Position.Z)
+                    local y=p.Position.Y zoneName.Text=(air or player:GetAttribute("Aboard")~=nil) and y>(p.Position.X-R.origin>14000 and 24 or 34) and "В ВОЗДУХЕ" or Atlas.where(p.Position.X-R.origin,p.Position.Z)
                     radar(p.Position.X,p.Position.Z,nil,nil,.05)
                 end
                 task.wait(.05)

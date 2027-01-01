@@ -191,7 +191,7 @@ function Skies.new(G,player)
         -- R92: a painted room with the living city behind its glass: the city keeps its hour, only what lies under a roof is lit evenly
         local home=player and player:GetAttribute("InApartment") local view=not S.presentation and (room and S.views and S.views[room] or home and not player:GetAttribute("InParking") and not player:GetAttribute("InStore") and S.views and S.views[home]) or nil
         if not view and not S.presentation and not room and player and S.views then local park=player:GetAttribute("InParking") view=park and S.views["park:"..tostring(park)] or nil end -- R106: a painted garage
-        if not view and not S.presentation and not room and G.inHouse then view=true end -- R108: in a house of the suburb
+        if not view and not S.presentation and not room and (G.inHouse or G.inJet) then view=true end -- R108: in a house of the suburb
         if view then room=nil end
         if S.presentation then
             if not S.studioApplied then studioLook() S.studioApplied=true end
@@ -235,7 +235,7 @@ function Skies.new(G,player)
     function S.hour() return day.hour end
     S.RING="rbxassetid://80530253580792" -- R93: drops that hit the road leave rings
     -- R174: is there a roof over the camera (it snowed in the hall of the jets): something solid above, or one of the halls whose roof is only a picture
-    function S.sheltered(camera) local now=os.clock() if now<(S.roofAt_ or 0) then return S.roof_ end S.roofAt_=now+.25 local p=camera.CFrame.Position S.roof_=false
+    function S.sheltered(camera) if G.inJet then return true end local now=os.clock() if now<(S.roofAt_ or 0) then return S.roof_ end S.roofAt_=now+.25 local p=camera.CFrame.Position S.roof_=false
         for _,r in ipairs(G.roofs or {}) do if p.X>r[1] and p.X<r[3] and p.Z>r[2] and p.Z<r[4] and p.Y>r[5]-4 and p.Y<r[6] then S.roof_=true return true end end
         local rp=S.roofRay if not rp then rp=RaycastParams.new() rp.RespectCanCollide=true S.roofRay=rp end local hit=workspace:Raycast(p,Vector3.new(0,110,0),rp) if hit and hit.Instance:IsA("BasePart") and (hit.Instance.Size.X>7 and hit.Instance.Size.Z>7) then S.roof_=true end return S.roof_ end
     function S.rainTick(camera,covered,floor_)
