@@ -1,4 +1,4 @@
-local PART={start=true,doors169=true,drifts167=true}
+local PART={start=true,fuel169=true}
 
 local REAL=game
 local T0=os.clock()
@@ -3107,34 +3107,30 @@ end
 pr.cash=cash0 flow.enabled=true if not only then report("WALK109 PASS")end
 end
 guard("walk109",function()WALK109()end)
-guard("drifts167",function() 
-local V=Vector3.new local X=R.origin local bad={}local function ok(c,w)if not c then bad[#bad+1]=w end end local K=G.drifts assert(G.winter and K,"no winter or no drifts")G.quality=3
-local function live_(t)local t1=os.clock()repeat frames(1)task.wait()until os.clock()-t1>t end
-player:SetAttribute("OnFoot",false)player:SetAttribute("NoCar",false)index=1 spawn()place({x=X-640+13,y=0,z=1500,yaw=math.pi})flow.protect=flow.time+999 for _=1,30 do show(v.x,v.z,false)end
-local t0=os.clock()while not K.kit and os.clock()-t0<60 do K.step(V(v.x,2,v.z),nil)task.wait(.2)end ok(K.kit~=nil,"kit did not come")live_(1)
-local n,doors,roads,kinds,size=0,0,0,{},0 for _,q in ipairs(K.list)do if q.p.Parent then n+=1 kinds[q.kind]=(kinds[q.kind]or 0)+1 size=math.max(size,q.p.Size.X)
-for _,d in ipairs({-q.L,0,q.L})do local p=(q.f*CFrame.new(d,0,0)).Position if G.kerb and G.kerb.kept(p)then doors+=1 end end
-for _,d in ipairs({-q.L,0,q.L})do local p=q.f*V(d,0,q.W+4)end end end
-local ks=""for k,c in pairs(kinds)do ks..=k.."="..c.." "end report("DRIFTS167 stand",n,ks,"longest",size,"in front of doors",doors,"waiting",#K.waiting,"list",#K.list)ok(n>20,"few drifts "..n)ok(doors==0,"before doors "..doors)
-local near,best for _,q in ipairs(K.list)do if q.p.Parent and q.kind=="a"then local d=(q.f.Position-V(v.x,0,v.z)).Magnitude if not best or d<best then near,best=q,d end end end
-if near then local p=near.f.Position report("DRIFTS167 one",tostring(p-V(X,0,0)),"top",near.p.Position.Y+near.p.Size.Y/2-p.Y,"lowest",near.p.Position.Y-near.p.Size.Y/2-p.Y,tostring(near.p.Size))v.speed=60 local h0=K.hits K.step(p+V(0,2,0),v)ok(K.hits==h0+1 and v.speed<60 and near.p.Size.Y<near.size.Y*.5,"it did not burst")near.down=os.clock()-1 K.step(p+V(0,2,0),nil)ok(near.down~=nil,"rises before the eyes")for i=1,3 do task.wait(.55)K.step(p+V(90,2,0),nil)end ok(near.down==nil and near.p.Size==near.size,"not whole again")else ok(false,"none near")end
-do local p=V(v.x,2,v.z)local t1=os.clock()for i=1,1000 do K.step(p,{speed=40})end report("DRIFTS167 cost ms driving",string.format("%.4f",(os.clock()-t1)))ok(os.clock()-t1<.12,"dear")end
-local men=0 for i,m in ipairs(K.places)do K.step(V(m[1]+X,6,m[2]),nil)task.wait(1.15)K.step(V(m[1]+X,6,m[2]),nil)if K.men[i]then men+=1 end end report("DRIFTS167 snowmen",men,"of",#K.places)ok(men>=1,"no snowmen")
-report(#bad==0 and "DRIFTS167 PASS"or "DRIFTS167 FAIL "..table.concat(bad," | "):sub(1,900))
-end)
-guard("doors169",function() 
-local V=Vector3.new local Do=module("Doors")local K=G.doors local bad={}local function ok(c,w)if not c then bad[#bad+1]=w end end assert(K,"no doors module")G.quality=3
-local function live_(t)local t1=os.clock()repeat frames(1)task.wait()until os.clock()-t1>t end player:SetAttribute("NoCar",false)
-for i,m in ipairs(Motors)do if Do.KIND[m.asset or ""]or m.id=="braunhof"or m.asset=="vantor"then player:SetAttribute("OnFoot",false)street.on=false index=i spawn()place({x=R.origin-627,y=0,z=1500,yaw=0})live_(.2)local s=rig.skin
-if not K.can(rig)then report("DOORS169 no doors",m.id)else local rest={}for _,d in ipairs({"L","R"})do for _,k in ipairs(s.doors[d])do rest[k.part]=k.part.CFrame end end
-for _,d in ipairs({"L","R"})do s.open[d]=Do.OPEN s:poseDoor(d)end local fr=rig.body.PrimaryPart.CFrame local low,top,wide=1e9,-1e9,0 for p,c in pairs(rest)do local l=fr:ToObjectSpace(p.CFrame)local h=(l.Rotation*V(p.Size.X,0,0)):Abs()+(l.Rotation*V(0,p.Size.Y,0)):Abs()+(l.Rotation*V(0,0,p.Size.Z)):Abs()low=math.min(low,l.Y-h.Y/2)top=math.max(top,l.Y+h.Y/2)wide=math.max(wide,math.abs(l.X)+h.X/2)end
-report("DOORS169",m.id,m.asset,Do.kind(s.model and rig.kit and rig.kit.name or m.asset.."_v3")or "plain","low",low,"top",top,"wide",wide,"height",s.meta.dims.height)ok(low>-.35,m.id.." door in the road "..low)local kind=Do.KIND[m.asset or ""]if kind=="lift"or kind=="wing"then ok(top>s.meta.dims.height+1,m.id.." not up "..top)end
-for _,d in ipairs({"L","R"})do s.open[d]=0 s:poseDoor(d)end local off=0 for p,c in pairs(rest)do off=math.max(off,(p.CFrame.Position-c.Position).Magnitude)end ok(off<.02,m.id.." not shut "..off)end end end
-for i,m in ipairs(Motors)do if m.asset=="rivolto"then index=i end end spawn()place({x=R.origin-627,y=0,z=1500,yaw=0})live_(.3)onFoot(V(R.origin-618,4,1500))live_(.4)ok(K.q and K.q.Enabled,"no second line on the card")ok(K.set(true),"no show")live_(1.4)ok(rig.skin.open.L>1 and rig.skin.open.R>1,"the doors did not open "..tostring(rig.skin.open.L))live_(.3)report("DOORS169 attribute",tostring(player:GetAttribute("CarShow")))ok(player:GetAttribute("CarShow")==true,"the others do not see it")
-K.set(false)live_(1.4)ok(rig.skin.open.L==0 and rig.skin.open.R==0,"did not shut")
-do local m=G.trafficModel3("rivolto_v3",Color3.fromRGB(20,20,24))ok(m~=nil,"no model")if m then m:PivotTo(CFrame.new(R.origin-600,1,1500))m.Parent=workspace K.owner=function()return player end flow.remote[player.UserId]={obj=m,x=0,y=0,z=0,yaw=0,stamp=1e9,grade=0}player:SetAttribute("CarShow",true)for _=1,80 do K.tick(1/30)end local r=flow.remote[player.UserId]ok(r and(r.show or 0)>1,"the car of another "..tostring(r and r.show))player:SetAttribute("CarShow",nil)for _=1,120 do K.tick(1/30)end ok(r.show==0,"stays open")flow.remote[player.UserId]=nil
-local dull,gloss=0,0 for _,p in ipairs(m:GetDescendants())do if p:IsA("BasePart")and p.Reflectance>.2 and p.MaterialVariant==""then gloss+=1 end end report("DOORS169 lacquered pieces",gloss)ok(gloss>=6,"no lacquer")m:Destroy()end end
-player:SetAttribute("OnFoot",false)street.on=false report(#bad==0 and "DOORS169 PASS"or "DOORS169 FAIL "..table.concat(bad," | "):sub(1,1400))
+guard("fuel169",function() 
+local V=Vector3.new local F=module("Fuel")local K=G.fuel local S=H.atelier and H.atelier.fuel local bad={}local function ok(c,w)if not c then bad[#bad+1]=w end end local pr=H.profile[me]assert(K,"no fuel module")G.quality=3
+local function live_(t)local t1=os.clock()repeat frames(1)task.wait()until os.clock()-t1>t end local function till(f,sec)for i=1,(sec or 8)*20 do if f()then return true end live_(.05)end return f()end
+local X=R.origin ok(R.greenUse(83)=="fuel"and R.greenUse(57)=="fuel","the lots are not petrol stations")local host=workspace:FindFirstChild("NYDFuel")ok(host and#host:GetChildren()==2,"stations "..tostring(host and#host:GetChildren()))
+local t0=os.clock()local function meshes(m)local n=0 for _,d in ipairs(m:GetDescendants())do if d:IsA("MeshPart")then n+=1 end end return n end
+for i,s in ipairs(F.LOTS)do local m=host and host:FindFirstChild("Station"..i)while m and meshes(m)<4 and os.clock()-t0<60 do task.wait(.5)end local f=F.frame(R,s)report("FUEL169 station",i,s.name,"meshes",m and meshes(m),"middle",tostring(f.Position-V(X,0,0)))ok(m and meshes(m)>=4,"no model "..i)
+local g=R.greens[s.lot]for _,p in ipairs(F.PUMPS)do local q=(f*CFrame.new(p[1],0,p[2])).Position ok(q.X-X>g[1]+8 and q.X-X<g[3]-8 and q.Z>g[2]+8 and q.Z<g[4]-8,"a pump outside of the lot "..i)end
+if G.kerb then for _,q in ipairs(s.yaw==0 and{{18,64},{-100,12}}or{{18,-0+((g[3]-g[1])/2+8)}})do ok(G.kerb.kept((f*CFrame.new(q[1],0,q[2])).Position)~=nil and G.kerb.kept((f*CFrame.new(q[1],0,q[2])).Position)~=false,"the way is not kept "..i)end end end
+player:SetAttribute("OnFoot",false)player:SetAttribute("NoCar",false)street.on=false index=1 spawn()flow.protect=flow.time+999
+for i,s in ipairs(F.LOTS)do local f=F.frame(R,s)local d=(i==1 and 56 or 68)+s.kerb-14 local function run(a,b)local p=(f*CFrame.new(a[1],0,a[2])).Position local q=(f*CFrame.new(b[1],0,b[2])).Position local n=q-p local yaw=math.atan2(n.X,-n.Z)place({x=p.X,y=0,z=p.Z,yaw=yaw})local s0=v.serial local steps=math.floor(n.Magnitude/25*60)for _=1,steps do v.speed=25 v.yaw=yaw v.travel=yaw for _=1,2 do D.step(R,Motors[index],v,.3,0,false,1/120)end if v.serial~=s0 and not v.told then v.told=true report("FUEL169 hit at",tostring(f:PointToObjectSpace(V(v.x,0,v.z))),"run",tostring(a[1])..","..tostring(a[2]),v.hit and v.hit.kind,v.hit and v.hit.x,v.hit and v.hit.z)end end
+local e=(V(v.x,0,v.z)-V(q.X,0,q.Z)).Magnitude if v.serial~=s0 or e>9 then ok(false,"way "..i.." blocked at "..tostring(f:PointToObjectSpace(V(v.x,0,v.z))))end end
+run({18,d+14},{18,17})run({18,17},{-84,17})run({20,42},{-84,42})end
+local f=F.frame(R,F.LOTS[1])local at=(f*CFrame.new(-45,0,16.5)).Position place({x=at.X,y=.3,z=at.Z,yaw=math.pi/2})v.speed=0 pr.cash=100000 live_(.8)ok(K.near~=nil,"no button beside the pump")ok(K.gui.Enabled and K.gui.Go.Visible,"the button is not seen")
+local w0=K.wanted(v)local c0=H.econ and H.econ.cash and H.econ.cash(me)or pr.cash ok(K.start(K.near),"the scene did not begin")live_(.5)local s=K.scene()ok(s and s.phase=="choose","phase "..tostring(s and s.phase))ok(G.photoOn==true and street.on==false,"the game did not step aside")
+local hid=0 for _,g in ipairs(pg:GetChildren())do if g:IsA("ScreenGui")and g.Enabled and g~=K.gui then hid+=1 end end report("FUEL169 wanted",w0,"side",s.side,"cap",tostring(s.cap.Position-at),"others on the screen",hid)ok(hid==0,"other windows "..hid)
+for _,q in ipairs({{"phone",844,390},{"port",390,844}})do _G.NYDVIEW=Vector2.new(q[2],q[3])K.panel()live_(.15)local sw=K.gui.AbsoluteSize for _,b in ipairs(K.gui.Foot:GetChildren())do local p,z=b.AbsolutePosition,b.AbsoluteSize ok(p.X>=0 and p.Y>=0 and p.X+z.X<=sw.X+1 and p.Y+z.Y<=sw.Y+1 and K.gui.Foot.AbsoluteSize.X<=q[2]and z.X>70,"button off "..q[1].." "..b.Name.." "..tostring(p).." "..tostring(z))end end
+K.choose(93)local seen={}local t1=os.clock()while K.scene()and K.scene().phase~="pour"and os.clock()-t1<12 do seen[K.scene().phase]=true live_(.05)end ok(seen.press and seen.take and seen.carry and seen.open and seen.insert,"steps missing")s=K.scene()ok(s and s.phase=="pour","no pouring")
+if s then local away=(s.nozzle.cf.Position-s.cap.Position).Magnitude local cam=workspace.CurrentCamera.CFrame local look=cam.LookVector:Dot((s.cap.Position-cam.Position).Unit)report("FUEL169 pour: nozzle from cap",away,"camera looks",look,"hands",G.hands.count(),"cap off",(s.lid.Position-s.cap.Position).Magnitude)ok(away<1.6 and look>.97 and G.hands.count()>=1 and(s.lid.Position-s.cap.Position).Magnitude>.6,"the nozzle is not in the tank")
+live_(.5)ok(s.gal==0,"it pours by itself")K.press(true)live_(1)local g1=s.gal ok(g1>0 and s.lcd.gal.Text~="0.000","the figures stand")K.press(false)live_(.3)local g2=s.gal live_(.3)ok(s.gal==g2,"it goes on")K.press(true)ok(till(function()return K.scene()==nil end,14),"the end did not come "..tostring(K.scene()and K.scene().phase))
+live_(.4)local c1=H.econ and H.econ.cash and H.econ.cash(me)or pr.cash report("FUEL169 paid",c0-c1,"expected",F.sum(93,w0),"octane",player:GetAttribute("Octane"),"till",(player:GetAttribute("OctaneTill")or 0)-workspace:GetServerTimeNow(),"level",F.level(v))ok(c0-c1==F.sum(93,w0),"money "..(c0-c1))ok(player:GetAttribute("Octane")==93 and v.octane==1.07,"no stronger petrol "..tostring(v.octane))ok(F.level(v)>.97,"the gauge")end
+ok(G.photoOn==nil and G.hands.count()==0 and workspace.NYDFuelView:FindFirstChild("FuelScene")==nil,"something was left")local back=0 for _,g in ipairs(pg:GetChildren())do if g:IsA("ScreenGui")and g.Enabled then back+=1 end end ok(back>0,"the screen did not come back")
+if S then ok(S.pay(me,93,0/0)==false and S.pay(me,95,5)==false and S.pay(me,93,"9")==false,"nonsense went through")place({x=X,y=0,z=1500,yaw=0})live_(.4)task.wait(3.1)ok(S.pay(me,87,5)==false,"from far away")end
+player:SetAttribute("OctaneTill",0)live_(.3)ok(v.octane==nil,"strong for ever")_G.NYDVIEW=Vector2.new(1280,720)
+report(#bad==0 and "FUEL169 PASS"or "FUEL169 FAIL "..table.concat(bad," | "):sub(1,1400))
 end)
 local qaEngineRoles={SE11_ffffff_bay=true,SE12_ffffff_rails=true,SE13_ffffff_bankl=true,SE14_ffffff_bankr=true,SE15_ffffff_ducts=true,SE16_ffffff_housing=true,SE17_ffffff_ribs=true,SE18_ffffff_fittings=true}
 local qaEngineID=107009182757896 
@@ -3372,4 +3368,4 @@ for i,k in ipairs(order) do if i<=45 then print(string.format("ERR x%d [%s] %s",
 local parts=0 for _,d in ipairs(workspace:GetDescendants()) do if d:IsA("BasePart") then parts+=1 end end
 print("workspace parts",parts,string.format("total %.0fs",os.clock()-T0))
 return _G.DUMP or "ok"
--- 1798771948
+-- 1798772058
