@@ -1,10 +1,12 @@
 from props import *
 pi = math.pi; quick = '--quick' in sys.argv; W, D, H = 42., 28., 13.5; O = Frame(); g = np.random.default_rng(3)
 r = Room('room_time', eye=(0, 6, 0)); BRS, WAL, CRM, DRK = 'c2a26a', '74553c', 'e6ddcc', '2b2521'; wv, wh = 'ph:Wood066:6:1.5708:.1', 'ph:Wood066:6:0:.1'; plast = dict(tex='ph:Plaster001:9:0:.0'); trav = 'ph:Travertine009:9:0:.6'
-from wskin import ref
+_r = {}
+def ref(nm, h): # R167: the new line of the house, tools/fashion/watches.py --show --file
+    return _r.setdefault((nm, h), Skin('/home/claude/watch/r167_watch_show.glb', turn=np.array([[0, -1, 0], [1, 0, 0], [0, 0, 1.]]), height=h, only=nm+'__'))
 def watch(F, nm, h, dens=2.4, tilt=-.35, tri=7000, cushion=True):
     s = ref(nm, h)
-    if cushion: r.lathe(UPZ(F), [(0, 0), (h*.55, 0), (h*.55, h*.12), (h*.40, h*.20), (0, h*.2)], 'poly', 'ece4d4', n=22, tex='ph:Leather035D:1:0:0', dens=1.4); r.box(F.at(0, h*.52, -.12*h, RX(tilt)), h*.62, h*.78, h*.34, h*.15, 'poly', 'ddd2be', q=3, tex='ph:Leather035D:1:0:0', dens=1.4)
+    if cushion: r.lathe(UPZ(F), [(0, 0), (h*.55, 0), (h*.55, h*.12), (h*.40, h*.20), (0, h*.2)], 'poly', 'ece4d4', n=22, tex='ph:Leather026:1:0:0', dens=1.4); r.box(F.at(0, h*.52, -.12*h, RX(tilt)), h*.62, h*.78, h*.34, h*.15, 'poly', 'ddd2be', q=3, tex='ph:Leather026:1:0:0', dens=1.4)
     r.thing(s, F.at(0, h*.16 if cushion else 0, h*.16 if cushion else 0, RX(tilt)), tri, dens=dens, crease=35)
 def pic(p, w=900): im = cv2.imread(p)[..., ::-1]/255.; return im
 # ---- shell: travertine floor with brass circle, plaster above walnut
@@ -42,10 +44,10 @@ def wall(F, w, niches, h=9.4):
         r.flat(UP(G.at(0, 3.2, -.2)), 3.2, 1.6, 'poly', 'c9baa0', tex=trav); r.ring(G.at(0, 5.4, 1.1), 3.2, 4.4, .02, [(.1, 0), (.1, .09), (-.05, .09), (-.05, -.1)], 'steel', BRS, q=1, crease=20)
         r.panel(Frame(G([0, 7.55, .7]), DN(G).R @ RX(.3)), 2.9, .14, 'fff0dc', 30); r.spot(G([0, 7.4, .9]), G([0, 4.3, -.1]), 'fff4e6', 32, 40, .6); r.pane(G.at(0, 5.4, .9), 3.2, 4.4, .06, 'dfe7ea', .92)
         r.lathe(UPZ(G.at(0, 3.2, -.1)), [(1.15, 0), (1.15, .3), (1.05, .36), (0, .36)], 'poly', '3a322b', n=26, tex='ph:Marble006:3:0:.6'); watch(G.at(0, 3.56, -.1), niches[x][0], 1.7)
-wall(Frame((-W/2, 0, 0), RY(pi/2)), D, {-9.2: ('marine_royal', 1), -3.1: ('gmt_night', 0), 3.1: ('cavalier', 0), 9.2: ('gmt_gold', 1)}); r.solid(O.at(-W/2+.4, H/2, 0), 1.4, H, D)
+wall(Frame((-W/2, 0, 0), RY(pi/2)), D, {-9.2: ('regatta', 1), -3.1: ('bastion', 0), 3.1: ('vivant', 0), 9.2: ('spectrum', 1)}); r.solid(O.at(-W/2+.4, H/2, 0), 1.4, H, D)
 # right wall: two great pictures and the vault between them
 RW = Frame((W/2, 0, 0), RY(-pi/2)); r.flat(RW.at(0, H/2, 0), D, H, 'poly', CRM, dens=.55, **plast); fluted(RW.at(-10.2, .6, 0), 7.6, 8.8); fluted(RW.at(10.2, .6, 0), 7.6, 8.8); r.block(RW.at(0, .3, .25), D, .6, .5, 'poly', 'cbbca2', tex=trav, skip='kb'); r.block(RW.at(0, 9.5, .3), D, .2, .62, 'steel', BRS, skip='k', dens=.5); r.panel(Frame(RW([0, 9.64, .36]), RW.R @ RX(-pi/2+.25)), D, .16, 'ffdfae', 8, show=False)
-for x, n_ in ((-10.2, 'gmt_gold'), (10.2, 'cavalier')): frame(r, RW.at(x, 5.4, .42), 6.4, 4.24, pic(f'/home/claude/rooms/watch_{n_}.png'), BRS, 'steel', .14, .16, dens=1.7); r.spot(RW([x, 9.2, 4.4]), RW([x, 5.4, 0]), 'fff0dc', 95, 34, .7)
+for x, n_ in ((-10.2, 'regatta'), (10.2, 'bastion')): frame(r, RW.at(x, 5.4, .42), 6.4, 4.24, pic(f'/home/claude/rooms/watch_{n_}.png'), BRS, 'steel', .14, .16, dens=1.7); r.spot(RW([x, 9.2, 4.4]), RW([x, 5.4, 0]), 'fff0dc', 95, 34, .7)
 VD = RW.at(0, 5.0, .1); r.block(RW.at(0, 5.0, .3), 11.6, 8.8, .6, 'poly', 'cdbfa5', tex=trav, skip='kb'); VD = RW.at(0, 5.0, .6)
 r.lathe(VD, [(4.35, 0), (4.35, .35), (4.0, .5), (3.75, .5), (3.75, .1), (3.6, .1), (3.6, .8), (3.3, .95), (0, .95)], 'steel', '9a9ca0', n=64, tex='brushed', dens=1.2, crease=25); r.lathe(VD.at(0, 0, .95), [(2.9, 0), (2.9, .06), (2.6, .06), (2.6, 0)], 'steel', BRS, n=60, dens=1.2); r.lathe(VD.at(0, 0, .95), [(1.05, 0), (1.05, .3), (.9, .42), (0, .42)], 'steel', BRS, n=36)
 for k in range(12): a = k*pi/6; F = Frame(VD([3.02*math.cos(a), 3.02*math.sin(a), .95]), VD.R); r.lathe(F, [(0, .16), (.2, .14), (.23, 0)], 'steel', 'd8dadd', n=14)
@@ -72,18 +74,20 @@ n = 34
 for i in range(n): x = -5.9+(i+.5)*11.8/n; a = np.linspace(pi, 0, 7); r.add(np.array([CT(np.stack([x+.165*np.cos(a), np.full(7, y), 1.3+.10*np.sin(a)], 1)) for y in (.3, 3.3)]), 'wood', WAL, tex=wv, crease=80, out=CT([x, 1.8, 60]))
 r.box(CT.at(0, 3.62, 0), 12.6, .26, 3.1, .06, 'poly', 'd9cdb8', tex='ph:Marble014:6:0:.6'); r.block(CT.at(0, 3.45, 0), 12.3, .08, 2.9, 'steel', BRS, skip='tb'); r.block(CT.at(0, .15, 0), 12.1, .3, 2.7, 'steel', BRS, skip='tb'); r.solid(CT.at(0, 1.87, 0), 12.6, 3.75, 3.1)
 S_ = Frame(CT([3.9, 4.35, .15]), RX(-.22)); r.box(S_, 1.5, 1.05, .08, .03, 'steel', '2b2521'); r.flat(S_.at(0, 0, .05), 1.36, .9, 'poly', '1c1815', tex=image(words(408, 270, '1c1815', [('CORONEX', 204, 84, 54, 'e6cf9c', 'Marcellus'), ('КАТАЛОГ', 204, 190, 44, 'f2ead8', 'Inter:bold')])), dens=3); r.P[-1]['emt'] = .5; r.block(CT.at(3.9, 3.86, 0), .9, .12, .7, 'steel', '2b2521')
-r.lathe(UPZ(CT.at(-4.2, 3.75, 0)), [(0, 0), (.55, 0), (.55, .06), (.08, .1), (.07, 1.5), (0, 1.5)], 'steel', BRS, n=20); r.lathe(UPZ(CT.at(-4.2, 5.0, 0)), [(.9, 0), (.55, .8), (.52, .8), (.86, 0)], 'poly', 'f3e4c6', n=28); r.P[-1]['emt'] = .7; r.globe(CT([-4.2, 5.3, 0]), 'ffd9a0', 5, .12); r.mark('terminal', CT([0, 4.4, .6])); r.mark('clerk', (0, 3.2, -11.2), pi); watch(CT.at(0, 3.75, .1), 'vertige', 1.2, tilt=-.8)
+r.lathe(UPZ(CT.at(-4.2, 3.75, 0)), [(0, 0), (.55, 0), (.55, .06), (.08, .1), (.07, 1.5), (0, 1.5)], 'steel', BRS, n=20); r.lathe(UPZ(CT.at(-4.2, 5.0, 0)), [(.9, 0), (.55, .8), (.52, .8), (.86, 0)], 'poly', 'f3e4c6', n=28); r.P[-1]['emt'] = .7; r.globe(CT([-4.2, 5.3, 0]), 'ffd9a0', 5, .12); r.mark('terminal', CT([0, 4.4, .6])); r.mark('clerk', (0, 3.2, -11.2), pi); watch(CT.at(0, 3.75, .1), 'palais', 1.2, tilt=-.8)
 # ---- the round case in the middle
-C0 = O.at(0, 0, 1.5); r.lathe(UPZ(C0), [(3.0, 0), (3.0, .35), (2.75, .4), (2.75, 2.5), (3.1, 2.6), (3.1, 2.85), (3.0, 2.9), (0, 2.9)], 'wood', WAL, n=54, tex=wv, dens=1.0, crease=30); r.lathe(UPZ(C0), [(3.02, .02), (3.06, .05), (3.06, .3), (3.02, .33)], 'steel', BRS, n=54); r.lathe(UPZ(C0.at(0, 2.62, 0)), [(3.12, 0), (3.16, .03), (3.16, .2), (3.12, .23)], 'steel', BRS, n=54); r.lathe(UPZ(C0.at(0, 2.91, 0)), [(2.9, 0), (0, 0)], 'poly', 'e9dfcc', n=50, tex='ph:Leather035D:2:0:0', out=C0([0, 90, 0]))
-for k in range(6): a = k*pi/3+.3; F = Frame(C0([1.85*math.sin(a), 2.92, 1.85*math.cos(a)]), RY(a)); watch(F, ('marine_black', 'vertige', 'marine_gold', 'gmt_night', 'marine_royal', 'gmt_gold')[k], 1.15, tilt=-.55, tri=5000)
-r.lathe(UPZ(C0.at(0, 2.92, 0)), [(.7, 0), (.7, .9), (.6, 1.0), (0, 1.0)], 'poly', '3a322b', n=30, tex='ph:Marble006:3:0:.6'); watch(Frame(C0([0, 3.92, 0])), 'frost', 1.35, tilt=-.5)
+C0 = O.at(0, 0, 1.5); r.lathe(UPZ(C0), [(3.0, 0), (3.0, .35), (2.75, .4), (2.75, 2.5), (3.1, 2.6), (3.1, 2.85), (3.0, 2.9), (0, 2.9)], 'wood', WAL, n=54, tex=wv, dens=1.0, crease=30); r.lathe(UPZ(C0), [(3.02, .02), (3.06, .05), (3.06, .3), (3.02, .33)], 'steel', BRS, n=54); r.lathe(UPZ(C0.at(0, 2.62, 0)), [(3.12, 0), (3.16, .03), (3.16, .2), (3.12, .23)], 'steel', BRS, n=54); r.lathe(UPZ(C0.at(0, 2.91, 0)), [(2.9, 0), (0, 0)], 'poly', 'e9dfcc', n=50, tex='ph:Leather026:2:0:0', out=C0([0, 90, 0]))
+for k in range(6): a = k*pi/3+.3; F = Frame(C0([1.85*math.sin(a), 2.92, 1.85*math.cos(a)]), RY(a)); watch(F, ('cavalier', 'vertige', 'marine_gold', 'gmt_night', 'marine_royal', 'orbita')[k], 1.15, tilt=-.55, tri=5000)
+r.lathe(UPZ(C0.at(0, 2.92, 0)), [(.7, 0), (.7, .9), (.6, 1.0), (0, 1.0)], 'poly', '3a322b', n=30, tex='ph:Marble006:3:0:.6'); watch(Frame(C0([0, 3.92, 0])), 'bastion_ice', 1.35, tilt=-.5)
 for k in range(12): a = k*pi/6; r.block(Frame(C0([2.96*math.sin(a), 3.75, 2.96*math.cos(a)]), RY(a)), .05, 1.7, .05, 'steel', BRS, skip='tb'); r.pane(Frame(C0([2.96*math.sin(a+pi/12), 3.75, 2.96*math.cos(a+pi/12)]), RY(a+pi/12)), 1.5, 1.7, .04, 'dfe7ea', .93)
 r.lathe(UPZ(C0.at(0, 4.6, 0)), [(2.9, 0), (3.04, 0), (3.04, .08), (2.9, .08)], 'steel', BRS, n=54); r.solid(C0.at(0, 2.3, 0), 5.0, 4.6, 5.0); r.spot((0, 12.4, 3.5), C0([0, 3.2, 0]), 'fff2e0', 220, 17, .6); r.spot((0, 12.4, -.5), C0([0, 3.2, 0]), 'fff2e0', 160, 17, .6)
 # ---- two desks to sit at
+def armchair(r, F, col, seat=True):
+    r.box(F.at(0, 1.1, .1), 2.9, 1., 2.9, .2, 'poly', col, q=3, tex='ph:Leather033A:2:0:.1'); r.box(F.at(0, 1.75, .25), 2.1, .5, 2.4, .2, 'poly', col, q=3, tex='ph:Leather033A:2:0:.1'); r.box(F.at(0, 2.7, -1.2, RX(-.14)), 2.7, 2.6, .8, .3, 'poly', col, q=3, tex='ph:Leather033A:2:0:.1'); [r.box(F.at(s*1.3, 1.75, .1), .55, 1.7, 2.8, .2, 'poly', col, q=3, tex='ph:Leather033A:2:0:.1') for s in (-1, 1)]; r.lathe(UPZ(F.at(1.3, 2.6, .9)), [(.18, 0), (.18, .06), (0, .06)], 'steel', BRS, n=14); r.solid(F.at(0, 1.2, 0), 3., 2.4, 3.)
 for sx in (-1, 1):
     K = O.at(sx*12.2, 0, 2.6); r.box(K.at(0, 2.42, 0), 4.6, .16, 2.4, .06, 'wood', WAL, tex=wh); r.flat(UP(K.at(0, 2.51, 0)), 3.6, 1.7, 'poly', '3e5a4c', tex='ph:Leather026:2:0:0'); [r.block(K.at(qx*2.0, 1.2, 0), .16, 2.35, 2.0, 'wood', WAL, tex=wv, skip='tb') for qx in (-1, 1)]; r.block(K.at(0, 2.3, 0), 4.7, .06, 2.5, 'steel', BRS, skip='tb'); r.solid(K.at(0, 1.3, 0), 4.6, 2.6, 2.4)
-    for qz, ry in ((3.0, 0), (-3.0, pi)): F = K.at(0, .02, qz, RY(ry+pi+.12*sx)); r.thing(skin('arm', height=3.3), F, 3200, dens=1.6); r.solid(K.at(0, 1.5, qz), 2.8, 3., 2.6)
-    r.box(K.at(.6, 2.56, .1, RY(.2)), 1.3, .10, .9, .03, 'poly', '2b2521', tex='ph:Leather026:2:0:0'); watch(K.at(.6, 2.60, .1, RY(.2)), 'marine_gold' if sx < 0 else 'marine_black', .7, tilt=-1.15, cushion=False, tri=4000)
+    for qz, ry in ((3.0, 0), (-3.0, pi)): F = K.at(0, .02, qz, RY(ry+pi+.12*sx)); armchair(r, F, '6f5a44', seat=False); r.solid(K.at(0, 1.5, qz), 2.8, 3., 2.6)
+    r.box(K.at(.6, 2.56, .1, RY(.2)), 1.3, .10, .9, .03, 'poly', '2b2521', tex='ph:Leather026:2:0:0'); watch(K.at(.6, 2.60, .1, RY(.2)), 'voltage' if sx < 0 else 'gmt_gold', .7, tilt=-1.15, cushion=False, tri=4000)
     r.lathe(UPZ(K.at(-1.5, 2.5, -.4)), [(0, 0), (.32, 0), (.32, .05), (.05, .09), (.045, 1.3), (0, 1.3)], 'steel', BRS, n=16); r.lathe(UPZ(K.at(-1.5, 3.6, -.4)), [(.55, 0), (.34, .5), (.32, .5), (.52, 0)], 'poly', 'f3e4c6', n=22); r.P[-1]['emt'] = .7; r.globe(K([-1.5, 3.75, -.4]), 'ffd9a0', 3, .1); r.spot((sx*11, 12.6, 4), K([0, 2, 0]), 'fff0dc', 150, 26, .8); plant(r, O.at(sx*18.6, 0, 11.4), 5.6, 5+sx, 'cbbca2')
 # ---- the way out
 FW = Frame((0, 0, D/2), RY(pi)); r.flat(FW.at(-12.6, H/2, 0), W-25.2, H, 'poly', CRM, dens=.55, **plast); r.flat(FW.at(12.6, H/2, 0), W-25.2, H, 'poly', CRM, dens=.55, **plast); r.flat(FW.at(0, 11.9, 0), 9, 3.2, 'poly', CRM, dens=.55, **plast)

@@ -1643,3 +1643,12 @@ Peds.route, Peds.crowd и Venues. Обычный шаг 4–6 студов/с, �
 - `tools/rooms/data_add.py` добавляет отдельные комнаты в `RoomsData.lua`, не трогая остальные (`data.py` требует все json).
 - Модели: `r166e_room_montauk`, `r166c_house_montauk`, `r166b_room_dunehouse`, `r166b_house_dunehouse` (дома снаружи по 30–35 тысяч треугольников, комнаты 73–83).
 - Проверено в движке: `homes166` (новая: вход, просмотр, покупка, все лестницы и проходы, выезд из каждого бокса, подиум, лифт, цвет луча), `walk109` (все дома), `homes99`, `homes106`, `hamptons165`, `garage116`, `green160`, `land154`, `news152`, `frame138`. Не проверено: вид и скорость на телефоне, два игрока в одном доме.
+
+## R167 · солнце с лучами, сугробы, шестнадцать часов CORONEX и коробка для них, 01.01.2027 (igor)
+
+- **Солнце** (`Sun.lua`, картинки `r167_sun_halo/rays`): три `Beam` к `Lighting:GetSunDirection()` (сияние, лучи, пелена у глаз), видимость лучами по `PatrolCover`, `S.glare` темнит улицу (`Skies.S.adapt`). `Skies.LOOKS`: солнце 13–21° с юга, теплее, вечером уходит на запад. Пасмурных дней 20%.
+- **Сугробы** (`Drifts.lua`, `r167_snow`, только зимой, `G.drifts`): ставит `Midtown` рядом с `Kerb.line`, не перед дверями и воротами. Своя машина пробивает (скорость ×.965), через 80 с сугроб снова цел. Снеговики в `D.MEN`.
+- **Часы** (`tools/fashion/watches.py`, `r167b_watch`, `r167b_watch_world`): один набор, `<id>__body/band/cuff/hour/minute/second`. `Boutique.watch(...,fit)`, `Boutique.setTime(group,hour,sec)`. Старые id, цены и покупки целы, восемь новых id. Старые лицензионные часы больше не грузятся.
+- **Коробка и рука** (`Watches.lua`, `G.watches`): `open()`, `look()`, `stage()`; сервер отвечает на `BoutiqueNet` `case` и `wear` (только своё, только часы). Кнопка «МОИ ЧАСЫ» в телефоне.
+- Зал `room_time` запечён заново с новыми часами.
+- Проверки: sun167, drifts167, watch167, boutiquelod, boutiquepreview64, boutiquewatches, boutiqueavatar64, boutiques87, frame138.

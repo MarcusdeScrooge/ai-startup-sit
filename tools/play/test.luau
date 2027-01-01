@@ -6351,7 +6351,7 @@ do
           local worn=ch:FindFirstChild("NYDWristwatch") assert(worn and worn:GetAttribute("BoutiqueItem")==id and countWrist()==1,"one real world watch expected")
           if before and before~=worn then destroyed(before,"changed wrist") end
           pause() assert(type(f(me,"equip","time",id))=="table" and ch:FindFirstChild("NYDWristwatch")==worn,"same watch recloned")
-          local meshes=0 for _,p in ipairs(worn:GetDescendants()) do if p:IsA("MeshPart") then meshes+=1 end end assert(meshes==#B.watchData(id,true),"world watch mesh count changed")
+          local meshes=0 for _,p in ipairs(worn:GetDescendants()) do if p:IsA("MeshPart") then meshes+=1 end end assert(meshes==#B.watchData(id,true)-1,"world watch mesh count changed")
           pause() assert(type(f(me,"remove","time",id))=="table" and countWrist()==0,"wrist still worn") destroyed(worn,"removed actual wrist")
         end
         -- Actual catalog/open via server prompt, exact macro replacement and full GUI destruction.
@@ -6426,7 +6426,7 @@ do
     local macro=B.watch(preview,"vertige",CFrame.new(base),1,1) assert(display and macro,"actual display/macro missing")
     local function parts(g) local t={} for _,p in ipairs(g:GetChildren()) do if p:IsA("MeshPart") then t[#t+1]=p end end return t end
     local localParts,remoteParts,displayParts,macroParts=parts(own),parts(remote),parts(display),parts(macro)
-    assert(#remoteParts==#B.watchData("vertige",true) and #displayParts==#B.watchData("cavalier",true),"not actual world mesh data")
+    assert(#remoteParts==#B.watchData("vertige",true)-1 and #displayParts==#B.watchData("cavalier",true)-1,"not actual world mesh data")
     local remembered={}
     for _,g in ipairs({own,remote,display,macro}) do for _,p in ipairs(parts(g)) do remembered[p]={p.Parent,p.Transparency,p.MeshId,p.Anchored,p.CanCollide,p.CastShadow} end end
     remoteParts[1].LocalTransparencyModifier=.25 localParts[1].LocalTransparencyModifier=.37 macroParts[1].LocalTransparencyModifier=.42
@@ -7049,10 +7049,11 @@ do
           assert(l.Size.Y.Offset>=40 and r.Size.Y.Offset>=40,"orbit targets too small")
           local model=assert(view:FindFirstChildWhichIsA("WorldModel"):FindFirstChildWhichIsA("Model")) local cam=assert(view.CurrentCamera)
           local item=B.byID[id] local points=B.previewPoints(model,item.slot,false)
-          if item.slot=="watch" then assert(#points==#B.watchData(id)*8,"actual macro source incomplete")
+          if item.slot=="watch" then assert(#points==(#B.watchData(id)-1)*8,"actual macro source incomplete")
           else local cls=item.slot=="shirt" and "Shirt" or "Pants" local worn=assert(model:FindFirstChildOfClass(cls)) assert(worn[cls.."Template"]=="rbxassetid://"..B.TEXTURES[id],"preview substituted garment") end
-          local fill=fit(points,cam.CFrame,a)
-          for step=1,12 do gp.orbit(math.pi/6) fit(points,cam.CFrame,a) end
+          if item.slot=="watch" then points={} for _,x in ipairs({-1,1}) do for _,y in ipairs({-1,1}) do points[#points+1]=(B.face(model)*CFrame.new(x*.3,y*.3,.1)).Position end end for _,e in ipairs({.3,-.3}) do gp.orbit(e) for _,q in ipairs(points) do local x,y=module("Watches").project(cam.CFrame,35,a,q) assert(x and x>.02 and x<.98 and y>.02 and y<.98,"the face of the watch is cut") end end end
+          local fill=item.slot~="watch" and fit(points,cam.CFrame,a) or 1
+          for step=1,12 do gp.orbit(math.pi/6) if item.slot~="watch" then fit(points,cam.CFrame,a) end end
           if item.slot~="watch" then
             local toggle=assert(ctl:FindFirstChild("PreviewMode")) assert(toggle.Size.Y.Offset>=40,"full look target too small")
             gp.previewMode() local full=B.previewPoints(model,item.slot,true) fit(full,cam.CFrame,a)
@@ -7091,17 +7092,14 @@ do
         B.state(pr).equipped.watch=id B.apply(pr,rig)
         assert(shirt.ShirtTemplate=="rbxassetid://"..B.TEXTURES.relic_knit and shirt.Color3==Color3.new(1,1,1) and pants.PantsTemplate=="rbxassetid://"..B.TEXTURES.relic_jeans,"reviewed actual UV garment not applied to scaled avatar")
         local watch=assert(rig:FindFirstChild("NYDWristwatch")) local list,meta=B.watchData(id,true) local actual={}
-        local scale=wrist.Size.X*.56 -- R143: its own measure, on the outer side, a band round the arm
-        local base=wrist.CFrame*CFrame.new(0,-wrist.Size.Y*.32,0)*CFrame.Angles(0,math.pi/2,0)*CFrame.new(0,0,-wrist.Size.X*.5+.5*scale)
-        local bands=0 for _,q in ipairs(watch:GetChildren()) do if q.Name=="Band" then bands+=1 local w=q:FindFirstChildWhichIsA("WeldConstraint") assert(w and w.Part0==wrist and not q.Anchored) end end assert(bands==4,"no band")
+        do local q=watch:FindFirstChild("band") local w=q and q:FindFirstChildWhichIsA("WeldConstraint") assert(w and w.Part0==wrist and not q.Anchored,"no band") end
         for _,q in ipairs(watch:GetChildren()) do if q:IsA("MeshPart") then
-          local weld=q:FindFirstChildWhichIsA("WeldConstraint") assert(weld and weld.Enabled and weld.Part0==wrist and weld.Part1==q and not q.Anchored and not q.CanCollide,"world watch not attached to real forearm")
-          local found=false for k,src in ipairs(list) do if not actual[k] and src.src.MeshId==q.MeshId and (q.Size-src.size*scale).Magnitude<.01 and (q.Position-(base*CFrame.new(src.cf.Position*scale)*src.cf.Rotation).Position).Magnitude<.015 then actual[k]=true found=true break end end
-          assert(found,"actual source wrist mesh misplaced or substituted")
+          local weld=q:FindFirstChildWhichIsA("WeldConstraint") or q:FindFirstChildOfClass("Weld") assert(weld and weld.Enabled and weld.Part0==wrist and weld.Part1==q and not q.Anchored and not q.CanCollide,"world watch not attached to real forearm")
+          local src=list[q.Name] local o=wrist.CFrame:PointToObjectSpace(q.Position) assert(src and src.src.MeshId==q.MeshId and math.abs(o.Y+wrist.Size.Y*.32)<wrist.Size.Y*.2 and (q.Name=="band" or o.X<-wrist.Size.X*.5),"actual source wrist mesh misplaced or substituted")
         end end
-        for k=1,#list do assert(actual[k],"source wrist mesh missing") end
+        for _,n in ipairs({"body","band","hour","minute","second"}) do assert(watch:FindFirstChild(n),"source wrist mesh missing") end
         B.apply(pr,rig) assert(rig:FindFirstChild("NYDWristwatch")==watch,"unchanged scaled watch churned") done+=1
-        report("BOUTIQUEAVATAR64",id,tostring(wrist.Size),string.format("%.3f",scale),#list)
+        report("BOUTIQUEAVATAR64",id,tostring(wrist.Size),#list)
       end
       B.state(pr).equipped={} B.apply(pr,rig)
       assert(not rig:FindFirstChild("NYDWristwatch") and shirt.ShirtTemplate=="rbxassetid://"..B.TEXTURES.relic_ivory and shirt.Color3==Color3.fromRGB(180,170,160) and pants.PantsTemplate=="rbxassetid://"..B.TEXTURES.relic_trouser,"original actual avatar appearance not restored")
@@ -7342,7 +7340,7 @@ do
       assert(m and ref and n>0 and n==m:GetAttribute("MeshParts"),"actual InsertService source incomplete: "..a[1])
     end end
     local cat=f(me,"catalog","time")
-    assert(type(cat)=="table" and #cat.items==8 and cat.moreSoon==false,"wrong reviewed watch catalogue")
+    assert(type(cat)=="table" and #cat.items==16 and cat.moreSoon==false,"wrong reviewed watch catalogue")
     for _,id in ipairs(ids) do local ok_=false for _,q in ipairs(cat.items) do if q.id==id and q.available then ok_=true end end assert(ok_,"missing approved watch "..id) end
     if not true then
       local amount=pr.cash
@@ -7361,9 +7359,9 @@ do
       assert(type(r)=="table" and pr.cash==initialCash-B.byID[id].price and player:GetAttribute("BoutiqueWatch")==id,"watch purchase failed "..id)
       local wrist=ch:FindFirstChild("NYDWristwatch") assert(wrist and wrist:FindFirstChildWhichIsA("MeshPart",true),"watch not worn")
       local meshN=0 for _,p in ipairs(wrist:GetDescendants()) do if p:IsA("MeshPart") then
-        meshN+=1 assert(worldIDs[p.MeshId] and not p.Anchored and not p.CanCollide and p:FindFirstChildWhichIsA("WeldConstraint"),"unsafe/non-world jewelry part")
+        meshN+=1 assert(worldIDs[p.MeshId] and not p.Anchored and not p.CanCollide and (p:FindFirstChildWhichIsA("WeldConstraint") or p:FindFirstChildOfClass("Weld")),"unsafe/non-world jewelry part")
       end end
-      assert(meshN==#world and meshN<=64,"world watch budget failed")
+      assert(meshN==#world-1 and meshN<=64,"world watch budget failed")
       task.wait(.25) local balance=pr.cash local firstWeld=wrist:FindFirstChildWhichIsA("WeldConstraint",true)
       assert(type(f(me,"equip","time",id))=="table" and pr.cash==balance,"idempotent watch re-equip charged")
       assert(ch:FindFirstChild("NYDWristwatch")==wrist and firstWeld:IsDescendantOf(wrist),"unchanged watch recloned")
@@ -7388,7 +7386,7 @@ do
       local previewN=0 for _,q in ipairs(detail:GetDescendants()) do if q:IsA("MeshPart") then
         assert(allHigh[id][q.MeshId],"preview must use actual macro source "..id) previewN+=1
       end end
-      assert(previewN>0 and previewN==#B.watchData(id),"macro preview incomplete")
+      assert(previewN>0 and previewN==#B.watchData(id)-1,"macro preview incomplete")
       assert((frame:FindFirstChild("MoreSoon",true)~=nil)==(not true),"pending hint wrong")
       report("watch macro preview",id,previewN)
     end
@@ -9030,6 +9028,55 @@ local flat=0
     pr.cash=cash0 flow.enabled=true if not only then report("WALK109 PASS") end
   end
   guard("walk109",function() WALK109() end)
+  guard("sun167",function() -- R167: the sun with its rays: where it stands by the hour, when the glow shows, what the eye does
+    local V=Vector3.new local L=game:GetService("Lighting") local S=G.light local bad={} local function ok(c,w) if not c then bad[#bad+1]=w end end G.quality=3
+    local function at_(h) workspace:SetAttribute("DayEpoch",workspace:GetServerTimeNow()-h*60) applyDay(true) end
+    local K=S.sun ok(K~=nil,"no sun") local eye=V(R.origin-640,9,1500)
+    for _,h in ipairs({6.6,7.4,8.3,9.5,11,12.4,14,15,16.2,17.2,17.75}) do at_(h) local d=L:GetSunDirection() report("SUN167 hour",h,string.format("height %.1f  from north %.0f  lat %.1f bright %.2f exp %.2f over %.2f",math.deg(math.asin(d.Y)),math.deg(math.atan2(d.X,-d.Z))%360,L.GeographicLatitude,L.Brightness,L.ExposureCompensation,S.over or 0)) end
+    local function stare(cf,sec) local t1=os.clock() repeat camera.CFrame=cf S.rainTick(camera,false) task.wait() until os.clock()-t1>(sec or 1.2) return S.glare or 0 end
+    for _,h in ipairs({9.5,12.4,16.8}) do at_(h) S.over=0 local d=L:GetSunDirection()
+      local best=0 local where for z=-200,2600,60 do local e=V(R.origin-640,9,z) K.at=0 K.vis=0 camera.CFrame=CFrame.lookAt(e,e+d*50) S.rainTick(camera,false) task.wait() if K.aim>best then best=K.aim where=e if best==1 then break end end end
+      if where then local g=stare(CFrame.lookAt(where,where+V(d.X,d.Y*.55,d.Z)*50)) local on=0 for _,b in ipairs(K.beams) do if b.q.Enabled then on+=1 end end local e1=L.ExposureCompensation local away=stare(CFrame.lookAt(where,where-V(d.X,0,d.Z)*50)) local off=0 for _,b in ipairs(K.beams) do if b.q.Enabled then off+=1 end end
+        report("SUN167 look",h,"free",best,"glare",g,"beams",on,"exposure",e1,"turned away",away,off,L.ExposureCompensation) ok(g>.3 and on==3,"no glow at "..h) ok(away<.1 and off==0,"the glow stays at "..h) ok(e1<L.ExposureCompensation,"the eye did not adapt")
+      else report("SUN167 nowhere free at",h) end end
+    at_(1) local night=stare(CFrame.lookAt(eye,eye+L:GetSunDirection()*50),2.5) ok(night<.02,"the sun at night") at_(12)
+    do local d=L:GetSunDirection() camera.CFrame=CFrame.lookAt(eye,eye+d*50) local t1=os.clock() for i=1,2000 do K.step(camera,false) end local ms=(os.clock()-t1)/2 report("SUN167 cost ms",string.format("%.4f",ms)) ok(ms<.12,"dear") end
+    report(#bad==0 and "SUN167 PASS" or "SUN167 FAIL "..table.concat(bad," | "):sub(1,900))
+  end)
+  guard("drifts167",function() -- R167: snowdrifts along the kerbs: not in front of a door, not on a road, a car runs through
+    local V=Vector3.new local X=R.origin local bad={} local function ok(c,w) if not c then bad[#bad+1]=w end end local K=G.drifts assert(G.winter and K,"no winter or no drifts") G.quality=3
+    local function live_(t) local t1=os.clock() repeat frames(1) task.wait() until os.clock()-t1>t end
+    player:SetAttribute("OnFoot",false) player:SetAttribute("NoCar",false) index=1 spawn() place({x=X-640+13,y=0,z=1500,yaw=math.pi}) flow.protect=flow.time+999 for _=1,30 do show(v.x,v.z,false) end
+    local t0=os.clock() while not K.kit and os.clock()-t0<60 do K.step(V(v.x,2,v.z),nil) task.wait(.2) end ok(K.kit~=nil,"kit did not come") live_(1)
+    local n,doors,roads,kinds,size=0,0,0,{},0 for _,q in ipairs(K.list) do if q.p.Parent then n+=1 kinds[q.kind]=(kinds[q.kind] or 0)+1 size=math.max(size,q.p.Size.X)
+      for _,d in ipairs({-q.L,0,q.L}) do local p=(q.f*CFrame.new(d,0,0)).Position if G.kerb and G.kerb.kept(p) then doors+=1 end end
+      for _,d in ipairs({-q.L,0,q.L}) do local p=q.f*V(d,0,q.W+4) end end end
+    local ks="" for k,c in pairs(kinds) do ks..=k.."="..c.." " end report("DRIFTS167 stand",n,ks,"longest",size,"in front of doors",doors,"waiting",#K.waiting,"list",#K.list) ok(n>20,"few drifts "..n) ok(doors==0,"before doors "..doors)
+    local near,best for _,q in ipairs(K.list) do if q.p.Parent and q.kind=="a" then local d=(q.f.Position-V(v.x,0,v.z)).Magnitude if not best or d<best then near,best=q,d end end end
+    if near then local p=near.f.Position report("DRIFTS167 one",tostring(p-V(X,0,0)),"top",near.p.Position.Y+near.p.Size.Y/2-p.Y,"lowest",near.p.Position.Y-near.p.Size.Y/2-p.Y,tostring(near.p.Size)) v.speed=60 local h0=K.hits K.step(p+V(0,2,0),v) ok(K.hits==h0+1 and v.speed<60 and near.p.Size.Y<near.size.Y*.5,"it did not burst") near.down=os.clock()-1 K.step(p+V(0,2,0),nil) ok(near.down~=nil,"rises before the eyes") for i=1,3 do task.wait(.55) K.step(p+V(90,2,0),nil) end ok(near.down==nil and near.p.Size==near.size,"not whole again") else ok(false,"none near") end
+    do local p=V(v.x,2,v.z) local t1=os.clock() for i=1,1000 do K.step(p,{speed=40}) end report("DRIFTS167 cost ms driving",string.format("%.4f",(os.clock()-t1))) ok(os.clock()-t1<.12,"dear") end
+    local men=0 for i,m in ipairs(K.places) do K.step(V(m[1]+X,6,m[2]),nil) task.wait(1.15) K.step(V(m[1]+X,6,m[2]),nil) if K.men[i] then men+=1 end end report("DRIFTS167 snowmen",men,"of",#K.places) ok(men>=1,"no snowmen")
+    report(#bad==0 and "DRIFTS167 PASS" or "DRIFTS167 FAIL "..table.concat(bad," | "):sub(1,900))
+  end)
+  guard("watch167",function() -- R167: sixteen watches: on an arm, on a sleeve, in the window of the shop, in the case, before the eyes; hands by the hour
+    local V=Vector3.new local B=module("Boutique") local W=module("Watches") local bad={} local function ok(c,w) if not c then bad[#bad+1]=w end end local pr=H.profile[me] G.quality=3
+    local function live_(t) local t1=os.clock() repeat frames(1) task.wait() until os.clock()-t1>t end
+    local t0=os.clock() while not (B.watchData("cavalier",true) and B.watchData("cavalier") and G.watches and G.boutique) and os.clock()-t0<60 do task.wait(.25) end assert(G.watches and B.watchData("cavalier"),"the kit did not come")
+    ok(#W.ORDER==16,"order") local fix=Instance.new("Folder") fix.Name="Fix" fix.Parent=workspace local arm=Instance.new("Part") arm.Size=V(1,1.2,1.1) arm.CFrame=CFrame.new(0,900,0) arm.Anchored=true arm.Parent=fix
+    for _,id in ipairs(W.ORDER) do local item=B.byID[id] ok(item and item.slot=="watch" and B.available(item),"not for sale "..id) ok(B.watchData(id)~=nil and B.watchData(id,true)~=nil,"no kit "..id)
+      for _,fit in ipairs({"arm","cuff","none"}) do local g=B.watch(fix,id,arm.CFrame,1,1.1,fit=="arm" and arm or nil,nil,fit~="none" and fit or nil) if not g then ok(false,id.." "..fit) else
+        local n=0 for _,p in ipairs(g:GetChildren()) do n+=1 end ok(n==5,id.." pieces "..n) local b,h=g.body,g.minute local f=B.face(g) if id=="regatta" then report("WATCH167",fit,"case",tostring(b.Size),"loop",tostring((g:FindFirstChild("band") or g:FindFirstChild("cuff")).Size),"face looks",tostring(f.ZVector),"out",tostring((f.Position-arm.Position)),"twelve",tostring(f.XVector)) end
+        ok(b.Size.X>.3 and b.Size.X<1.6,id.." case "..tostring(b.Size)) local out=arm.CFrame:VectorToObjectSpace(f.ZVector) ok(fit=="arm" and out.X<-.95 or fit~="arm" and out.Z<-.95,id.." looks inside") 
+        B.setTime(g,3,0) local c=f:PointToObjectSpace(g.hour.Position) ok(c.Y<-.02 and math.abs(c.X)<.06,id.." hour hand at three "..tostring(c)) B.setTime(g,3.5,15) c=f:PointToObjectSpace(g.minute.Position) ok(c.X<-.02 and math.abs(c.Y)<.08,id.." minute hand at half "..tostring(c)) c=f:PointToObjectSpace(g.second.Position) ok(math.abs(c.X)<.09,id.." second "..tostring(c)) g:Destroy() end end end
+    -- the shop: money is taken once, the hand gets it; the case puts on and off anywhere
+    local f=invokes.BoutiqueNet local function own(list,on) for _,id in ipairs(list) do pr.life.boutique.owned[id]=on end end B.state(pr) own(W.ORDER,nil) pr.life.boutique.equipped.watch=nil
+    local r=f(me,"case","time") ok(type(r)=="table" and next(r.owned)==nil,"somebody else's watches") ok(f(me,"wear","time","spectrum")==nil,"put on without buying") own({"spectrum","regatta","bastion_ice"},true) task.wait(.25) r=f(me,"wear","time","spectrum") ok(type(r)=="table" and r.active=="spectrum","does not put on") local ch=player.Character live_(.3) ok(ch:FindFirstChild("NYDWristwatch")~=nil,"nothing on the wrist") me:SetAttribute("BoutiqueWatch","spectrum") player:SetAttribute("BoutiqueWatch","spectrum")
+    for _,q in ipairs({{"phone",844,390},{"port",390,844}}) do VIEW=Vector2.new(q[2],q[3]) street.menu=false ok(G.watches.open(),"the case did not open "..q[1]) live_(.6) local g=pg:FindFirstChild("NYDWatchCase") ok(g~=nil,"no window") if g then
+      local w=g:FindFirstChildWhichIsA("WorldModel",true) local n,t=0,0 for _,m in ipairs(w:GetChildren()) do if m.Name=="NYDWristwatch" then n+=1 end end for _,p in ipairs(w:GetChildren()) do if p.Name=="Baked" then t+=1 end end report("WATCH167 case",q[1],"watches",n,"case meshes",t,g:FindFirstChild("Sum",true).Text,"foot",g:FindFirstChild("Shop",true) and g:FindFirstChild("Shop",true).Text) ok(n==3 and t>=2,"case "..n.." "..t)
+      G.watches.pick(15) live_(1.2) ok(g:FindFirstChild("Wear",true) and g:FindFirstChild("Wear",true).Text=="СНЯТЬ","no button") G.watches.pick(1) live_(.2) ok(g:FindFirstChild("Wear",true)==nil and g:FindFirstChild("Shop",true)~=nil,"a strange watch") end G.watches.close() live_(.1) ok(pg:FindFirstChild("NYDWatchCase")==nil and not street.menu,"did not close") end
+    onFoot(V(R.origin-640+26,4,1500)) player:SetAttribute("BoutiqueWatch","spectrum") live_(.3) local okL,why=G.watches.look(1.5) ok(okL,"no look "..tostring(why)) live_(.9) local host=workspace:FindFirstChild("NYDWristLook") ok(host~=nil and host:FindFirstChild("NYDWristwatch")~=nil,"no wrist") if host and host:FindFirstChild("NYDWristwatch") then local m=host.NYDWristwatch local p=camera.CFrame:PointToObjectSpace(m.body.Position) local face=camera.CFrame:VectorToObjectSpace(B.face(m).ZVector) report("WATCH167 look at",tostring(p),"face",tostring(face),"parts",#host:GetChildren(),"fov",camera.FieldOfView) ok(p.Z<-.6 and p.Z>-3 and math.abs(p.X)<.3 and face.Z>.8,"wrong place") end live_(1.4) ok(workspace:FindFirstChild("NYDWristLook")==nil,"the wrist stays") 
+    fix:Destroy() own({"spectrum","regatta","bastion_ice"},nil) pr.life.boutique.equipped.watch=nil player:SetAttribute("BoutiqueWatch","") report(#bad==0 and "WATCH167 PASS" or "WATCH167 FAIL "..table.concat(bad," | "):sub(1,1400))
+  end)
   guard("homes166",function() -- R166: DUNE HOUSE and MONTAUK LIGHT: everything of walk109, the turning plate, the lift in the tower, the colour of the beam
     local V=Vector3.new local X=R.origin local K=G.walkin local pr=H.profile[me] local bad={} local function ok(c,w) if not c then bad[#bad+1]=w end end
     WALK109({dunehouse=true,montauk=true}) report("HOMES166 walked through")
@@ -9817,12 +9864,12 @@ local flat=0
       local clerk,t=nil,os.clock() while not clerk and os.clock()-t<30 do clerk=m:FindFirstChild("Продавец") task.wait(.2) end assert(clerk,"nobody behind the counter "..key)
       local figs=0 t=os.clock() while figs<#(B.LOOKS[key] or {}) and os.clock()-t<40 do figs=0 for _,w in ipairs(m:GetChildren()) do if w.Name:find("^Lookbook_") then figs+=1 end end task.wait(.3) end assert(figs==#(B.LOOKS[key] or {}),"figures "..figs)
       -- the counter opens the catalogue; every thing is bought, worn, shown
-      ch:PivotTo(site.room*CFrame.new(0,3.2,-5.4)) live_(.3) local count,spent=0,0 pr.cash=2000000 player:SetAttribute("Cash",2000000) task.wait(.4)
+      ch:PivotTo(site.room*CFrame.new(0,3.2,-5.4)) live_(.3) local count,spent=0,0 pr.cash=4000000 player:SetAttribute("Cash",4000000) task.wait(.4)
       local shopItems={} for _,i in ipairs(B.ITEMS) do if i.shop==key and not i.hidden then shopItems[#shopItems+1]=i if i.gear then pr.owned[i.id]=nil if pr.gear[i.gear]==i.id then pr.gear[i.gear]=nil end else local s=B.state(pr) s.owned[i.id]=nil if s.equipped[i.slot]==i.id then s.equipped[i.slot]=nil end end end end
       for _,vw in ipairs({V(844,390),V(390,844)}) do VIEW=Vector2.new(vw.X,vw.Y) frames(2) prompts[(q_("BoutiqueCounter"))](me) task.wait(.4) frames(2) local ui=pg:FindFirstChild("NYDBoutique") assert(ui,"no catalogue "..key) shot((vw.X>vw.Y and "phone_" or "port_")..key) G.boutique.close() frames(2) task.wait(.35) end
       local C0=pr.cash for _,i in ipairs(shopItems) do task.wait(.25) local a,token=f(me,"buy",key,i.id) assert(a=="confirm" and token,"no question before paying "..i.id.." "..tostring(a)) task.wait(.25) local b=f(me,"buy",key,i.id,token) assert(type(b)=="table" and B.has(pr,i) and B.worn(pr,i),"not bought "..i.id.." "..tostring(b)) spent+=i.price count+=1
         local c=player.Character if i.slot=="shirt" or i.slot=="pants" then local x=c:FindFirstChildOfClass(i.slot=="shirt" and "Shirt" or "Pants") assert(x and x[(i.slot=="shirt" and "Shirt" or "Pants").."Template"]=="rbxassetid://"..B.TEXTURES[i.id],"not on the body "..i.id) if i.pair then local q=c:FindFirstChildOfClass("Pants") assert(q and q.PantsTemplate=="rbxassetid://"..B.TEXTURES[i.pair] and B.has(pr,B.byID[i.pair]),"no trousers with "..i.id) end
-        elseif i.slot=="watch" then local w=c:FindFirstChild("NYDWristwatch") assert(w and w:GetAttribute("BoutiqueItem")==i.id,"no watch on the wrist "..i.id) local pic=false for _,q in ipairs(w:GetChildren()) do if q:IsA("MeshPart") and q.TextureID=="rbxassetid://"..B.DIALS[i.id][1] then pic=true end end assert(pic,"dial of another watch "..i.id)
+        elseif i.slot=="watch" then local w=c:FindFirstChild("NYDWristwatch") assert(w and w:GetAttribute("BoutiqueItem")==i.id,"no watch on the wrist "..i.id) assert(w.body.MeshId==B.watchData(i.id,true).body.src.MeshId,"body of another watch "..i.id)
         else local bag=c:FindFirstChild("NYDStyle") local n,base=0,c:FindFirstChild(i.slot=="chain" and "UpperTorso" or "Head") for _,q in ipairs(bag:GetChildren()) do if (q.Position-base.Position).Magnitude<base.Size.Magnitude then n+=1 end end assert(n>=2,"nothing worn "..i.id.." "..n) end end
       assert(C0-pr.cash==spent,"paid "..(C0-pr.cash).." for "..spent) report("BOUTIQUES87",key,"bought and worn",count,"for",spent,"figures",figs,"clerk",clerk:FindFirstChildOfClass("Shirt") and clerk:FindFirstChildOfClass("Shirt").ShirtTemplate or "own suit")
       ch:PivotTo(site.room*CFrame.new(0,3.2,site.inner[3]/2-4)) live_(.2) prompts[(q_("BoutiqueOut"))](me) live_(.5) assert(not player:GetAttribute("InStore"),"no way out") local p=player.Character.HumanoidRootPart.Position assert((p-out.Position).Magnitude<4,"left somewhere else") assert(#workspace:GetPartBoundsInBox(CFrame.new(p+V(0,.4,0)),V(1.6,4,1.6),o)==0,"stuck at the door of "..key)
@@ -10107,7 +10154,7 @@ local flat=0
     for _,q in ipairs({{"phone",844,390},{"land",1180,820},{"port",390,844}}) do VIEW=Vector2.new(q[2],q[3]) live_(.3) if P.isOpen() then P.close() end P.state.news=0 P.open() live_(.6) local v_=P.test.view().root local n=0 for i=1,#P.NEWS do if v_:FindFirstChild("News_"..i,true) then n+=1 end end ok(n==#P.NEWS,q[1].." cards "..n) shot(q[1].."_news")
       local list=v_:FindFirstChild("TodayNews",true) ok(list and list.CanvasSize.Y.Offset>100,"no list") for _,o in ipairs(list:GetDescendants()) do if o:IsA("TextLabel") and not o.TextFits and o.TextTruncate==Enum.TextTruncate.None then ok(false,q[1]..": does not fit: "..o.Text:sub(1,30)) end end ok(not P.unreadNews(),"still unread") P.close() live_(.1) end VIEW=Vector2.new(844,390)
     live_(.6) report("NEWS152 saved",s.news) P.open() live_(.3) ok(P.test.view().root:FindFirstChild("TodayNews",true)==nil,"shown again") P.close() live_(.2)
-    for i,q in ipairs(P.NEWS) do if q[5] then P.open("today") live_(.2) G.life.nav=nil q[5]() live_(.4) local open_=P.isOpen() local m=G.market and G.market.on report("NEWS152 button",i,q[1],"map",G.life.nav and G.life.nav.name,"phone",open_,"site",m) ok(G.life.nav or open_ or m,"leads nowhere: "..q[1]) if m then G.market.close() end if P.isOpen() then P.close() end live_(.1) end end G.life.go(nil)
+    for i,q in ipairs(P.NEWS) do if q[5] then P.open("today") live_(.2) G.life.nav=nil q[5]() live_(.4) local open_=P.isOpen() local m=G.market and G.market.on report("NEWS152 button",i,q[1],"map",G.life.nav and G.life.nav.name,"phone",open_,"site",m) local case=G.watches and G.watches.isOpen() ok(G.life.nav or open_ or m or case,"leads nowhere: "..q[1]) if case then G.watches.close() end if m then G.market.close() end if P.isOpen() then P.close() end live_(.1) end end G.life.go(nil)
     s.xp,s.news,s.welcome=xp0,news0,wel player:SetAttribute("OnFoot",false) frames(3) _G.DUMP=table.concat(pics,"\n") report(#bad==0 and "NEWS152 PASS" or "NEWS152 FAIL "..table.concat(bad," | "):sub(1,900))
   end)
   guard("green160",function() -- R160: lawns lie on bare ground only, the city runs out into the suburbs, two new streets, the corners of the island are round

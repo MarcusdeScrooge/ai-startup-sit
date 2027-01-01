@@ -1228,7 +1228,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-18) versionTag.TextSize=9 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R166" versionTag.Parent=hud
+versionTag.Text="NYD R167" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -1712,7 +1712,11 @@ local function runOver(hrp,x,z,yaw,speed,y)
         footRemote:FireServer("hitbycar",math.abs(speed))
     end
 end
-task.spawn(function() module("Boutique").client({G=G,R=R,store=root,player=player,street=street,input=input,camera=function() return camera end}) end)
+task.spawn(function() -- R87, R167: the shops; the case of watches and the wrist before the eyes
+    pcall(function() module("Watches").client({G=G,player=player,street=street,net=root:WaitForChild("BoutiqueNet"),Boutique=module("Boutique"),Sun=module("Sun"),Guns=Guns,Rooms=module("Rooms"),camera=function() return camera end,
+        shop=function() local s=G.life and G.life.byId and G.life.byId.boutique_time if s then G.life.go(s,true) end end}) end)
+    module("Boutique").client({G=G,R=R,store=root,player=player,street=street,input=input,camera=function() return camera end})
+end)
 local shopRemote=root:WaitForChild("Shop",30)
 if shopRemote then Guns.bench({black=function() if G.life and G.life.black then G.life.black() end end,G=G,player=player,run=run,input=input,street=street,shop=shopRemote,Shoot=module("Arms"),camera=function() return camera end,view=function() return camera.ViewportSize end,chime=function() if not mix.muted then mix:chime() end end}) end -- R59: the bench of the gun store
 do
@@ -2088,7 +2092,7 @@ local function render(delta)
     if G.start then G.safe("start",G.start.tick,math.min(delta,.1)) end if G.ten then G.safe("ten",G.ten.tick,math.min(delta,.1)) end if G.firstNight then G.safe("night",G.firstNight.tick,math.min(delta,.1)) end if G.caper then G.safe("caper",G.caper.tick,math.min(delta,.1)) end
     if G.market then G.safe("market",G.market.tick,math.min(delta,.1)) end
     if G.cannon then G.safe("cannon",G.cannon.tick,math.min(delta,.1)) end
-    G.around(walker,delta,false)
+    G.around(walker,delta,false) if G.drifts then G.safe("drifts",G.drifts.step,V(walker.x,walker.y,walker.z),walker==v and not street.on and not garage and v or nil) end -- R167
     if G.burglar then G.safe("burglar",G.burglar.tick,math.min(delta,.1)) end
     if G.ride and not G.rideDone then G.safe("ride",G.ride.tick,math.min(delta,.1)) end G.rideDone=false
     G.safe("street",streetTick,math.min(delta,.06))

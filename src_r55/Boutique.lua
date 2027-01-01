@@ -6,27 +6,15 @@ local C,V,A=CFrame.new,Vector3.new,CFrame.Angles
 local M=Enum.Material
 local function rgb(h) return Color3.fromRGB(math.floor(h/65536)%256,math.floor(h/256)%256,h%256) end
 local Cast=require(script.Parent:WaitForChild("Cast"))
--- Reviewed Marine and Meridian replacements only; OLD rejected watch assets are never loaded.
--- Each new macro/world pair stays unavailable until both model IDs are moderated.
-B.ASSETS={{"fashion_watch_marine",87686666163449},{"fashion_watch_marine_world",99108649850205},{"fashion_watch_meridian",104899584219549},{"fashion_watch_meridian_world",85385592071178},{"r87_wear",95197593769464},Cast.KIT}
+-- R167: one kit holds the whole line of CORONEX (tools/fashion/watches.py), fine for the hand and the shop, light for the street.
+B.ASSETS={{"r167_watch",117312121806413},{"r167_watch_world",94131723397326},{"r167_watchcase",89427351715858},{"r87_wear",95197593769464},Cast.KIT}
 -- pictures: clothes drawn by tools/fashion/clothes.py, dials and bezels by tools/fashion/dials.py
 B.TEXTURES={relic_knit=80787026568986,relic_jacket=86727358786661,relic_ivory=71235982658522,relic_scarlet=75600946098564,relic_jeans=101724284126310,relic_trouser=74875885529885,relic_wash=126356621415932,look_1_1=121830025860509,look_1_2=128130907731187,look_1_3=103431012643364,look_1_4=81936460414274,look_1_5=109036623625898,look_1_6=71208045949174,look_1_7=138806520710593,look_2_1=85766668678142,look_2_2=93480787744183,look_2_3=70660813461126,look_2_4=81569455896405}
 for id,s in pairs(Cast.SUITS) do B.TEXTURES["crowe_"..id]=s[1] B.TEXTURES["crowe_"..id.."_p"]=s[2] end -- R144: jackets and trousers of CARDINAL & CROWE
-B.DIALS={marine_black={77714604925699},cavalier={136902492867534},marine_royal={121603986141102},marine_gold={125700739898036},vertige={130235215828532,107975349724357},gmt_night={120777828050409,71147630363330},gmt_gold={92006763104019,75894704947135},frost={118828190536495,125125762945695}}
 B.loadedTextures={}
 B.texturesPending=0
--- Two licensed bodies, eight references: every one has its own dial, bezel and metals.
-local MARINE={asset="fashion_watch_marine",world="fashion_watch_marine_world",x=1.015398234889674,z=.9539634250910003}
-local MERIDIAN={asset="fashion_watch_meridian",world="fashion_watch_meridian_world",x=1.4254534294640964,z=.8715694546699524}
-local STEEL={polished=0xA7B0B8,brushed=0x7D8792,case=0x8F99A3,centerlinks=0xA7B0B8}
-local GOLD={polished=0xE2B65A,brushed=0xC0913D,case=0xD2A34C,centerlinks=0xEEC571}
-local TWO={polished=0xE2B65A,brushed=0x848E98,case=0x9AA3AC,centerlinks=0xE2B65A}
-local WHITE={polished=0xDFE6EC,brushed=0xB4BDC6,case=0xCCD4DB,centerlinks=0xEEF3F7}
-B.WATCH={}
-for id,q in pairs({marine_black={MARINE,STEEL,0xDFE5D6},cavalier={MARINE,STEEL,0xDFE5D6},marine_royal={MARINE,TWO,0xF3E9CF},marine_gold={MARINE,GOLD,0xF6E6BD},
-    vertige={MERIDIAN,STEEL,0xE8ECEF},gmt_night={MERIDIAN,STEEL,0xE8ECEF},gmt_gold={MERIDIAN,GOLD,0x4A2F16},frost={MERIDIAN,WHITE,0x22303E}}) do
-    B.WATCH[id]={asset=q[1].asset,world=q[1].world,x=q[1].x,z=q[1].z,metal=q[2],ink=q[3]}
-end
+B.WATCH={} -- id -> stones: how many points of it sparkle
+for id,n in pairs({marine_black=0,cavalier=0,marine_royal=0,marine_gold=0,vertige=0,gmt_night=0,gmt_gold=0,frost=7,palais=0,regatta=0,vivant=0,bastion=0,orbita=0,voltage=0,spectrum=9,bastion_ice=10}) do B.WATCH[id]={gems=n} end
 -- gear: the place in the wardrobe where the save keeps the things of PALISADE (pr.owned, pr.gear). Sold since R31: ids and prices stay.
 B.ITEMS={}
 local function add(shop,house,slot,list)
@@ -41,7 +29,9 @@ add("relic",SAINTS,"cap",{{"relic_cap","Кепка Cross","Чёрная кепк
 add("relic",SAINTS,"glasses",{{"relic_glasses","Очки Vesper","Серебряная оправа, чёрные стёкла",1600,0x101114,nil,0xC4C8CF}})
 add("time",CORONEX,"watch",{{"marine_black","Marine 200, чёрные","Стальной дайвер. С него начинают",9500},{"cavalier","Marine 200, зелёный безель","Чёрный циферблат, зелёная керамика",18500},{"marine_royal","Marine 200 Royal","Сталь с золотом, синий солнечный циферблат",28500},
     {"vertige","GMT Meridian, чёрно-красные","Второй часовой пояс, двухцветный безель",34500},{"gmt_night","GMT Meridian Midnight","Синий циферблат, безель «день и ночь»",39000},{"marine_gold","Marine 200, золото","Корпус и браслет целиком из золота",85000},
-    {"gmt_gold","GMT Meridian, золото","Золотой циферблат, коричневый безель",125000},{"frost","GMT Meridian Frost","Белое золото, безель и циферблат в камнях",250000}})
+    {"gmt_gold","GMT Meridian, золото","Золотой корпус, шоколадный циферблат",125000},{"palais","Palais, золото","Прямоугольный корпус, римские цифры, синий камень в заводной головке",145000},{"regatta","Regatta Chrono","Золотой хронограф, три чёрных счётчика, рубчатый безель",165000},
+    {"vivant","Vivant Chrono","Розовое золото и изумрудный циферблат",175000},{"bastion","Bastion Chrono","Чёрная керамика о десяти гранях, винный безель счётчиков",195000},{"frost","GMT Meridian Frost","Белое золото, безель и циферблат в камнях",250000},
+    {"orbita","Orbita","Планеты вокруг золотого солнца на ночном небе",320000},{"voltage","Voltage Skeleton","Карбон, открытый механизм, синий каучук",380000},{"spectrum","Spectrum","Безель из камней всех цветов радуги, жёлтое золото",450000},{"bastion_ice","Bastion Ice","Чёрная сталь, с браслета до стрелок в камнях. Самые дорогие часы города",600000}})
 add("palisade",PALISADE,"shirt",{{"look_1_6","Футболка Cliffs","Белая футболка: закат над рекой и мост",180},{"look_1_5","Худи Меланж","Серое худи с надписью дугой",320},{"look_1_1","Штормовка Арктика","Тёмная кокетка, карманы, яркая полоса",650},{"look_1_3","Бомбер Varsity","Хвойный, со светлыми рукавами и буквой P",750},
     {"look_1_2","Куртка Шеврон","Бордовая спортивная куртка с шевроном",850},{"look_1_7","Пуховик Block","Чёрный пуховик с оранжевой молнией",950},{"look_1_4","Бомбер After Dark","Чёрный бомбер с закатом над городом на спине",1150}})
 add("palisade",PALISADE,"pants",{{"look_2_2","Брюки Графит","Тонкая полоска, чёрные туфли",350},{"look_2_4","Спортивные Side","Чёрные с лампасом",380},{"look_2_1","Карго Песок","Накладные карманы, белые кроссовки",450},{"look_2_3","Деним Индиго","Джинсы с подворотом, коралловые кроссовки",550}})
@@ -67,28 +57,29 @@ B.LOOKS={
 }
 local cached=setmetatable({},{__mode="k"})
 local function shelf() return game:GetService("ReplicatedStorage"):FindFirstChild("NYDAssets") end
+-- In the kit: <id>__body, __band (round an arm 1 x 1), __cuff (round a sleeve before the camera) and three hands that turn about the middle of the dial.
+-- The case is 1 wide, twelve o'clock is +x, the arm runs along y (three o'clock = -y = the hand), the face looks along +z and the skin is z=0.
+B.PARTS={"body","band","cuff","hour","minute","second"}
 function B.watchData(id,world)
-    local meta=B.WATCH[id] local s=shelf() local model=meta and s and s:FindFirstChild(world and meta.world or meta.asset)
+    local s=shelf() local model=B.WATCH[id] and s and s:FindFirstChild(world and "r167_watch_world" or "r167_watch")
     if not model then return end
-    if cached[model] then return cached[model],meta end
-    -- Server sets MeshParts before parenting the source; clients can receive descendants over several frames.
-    -- Do not cache a partially replicated source or accept a stale/empty asset.
+    if cached[model] then return cached[model][id] end
+    -- Server sets MeshParts before parenting the source; clients can receive descendants over several frames: never cache half a kit.
     local expected=model:GetAttribute("MeshParts")
     if type(expected)~="number" or expected<1 then return end
-    local actual=0
-    for _,p in ipairs(model:GetDescendants()) do if p:IsA("MeshPart") then actual+=1 end end
-    if actual<expected then return end
-    local ref
-    for _,p in ipairs(model:GetDescendants()) do if p:IsA("BasePart") and p.Name:find("REF",1,true) then ref=p break end end
-    if not ref or ref.Size.X<=0 then return end
-    local out={} local k=.2/ref.Size.X local turn=A(0,math.pi,0)
+    local actual,ref=0,nil
+    for _,p in ipairs(model:GetDescendants()) do if p:IsA("MeshPart") then actual+=1 if p.Name=="REF" then ref=p end end end
+    if actual<expected or not ref or ref.Size.X<=0 then return end
+    local kit={} local k=.2/ref.Size.X local turn=A(0,math.pi,0)
     for _,p in ipairs(model:GetDescendants()) do
-        if p:IsA("MeshPart") and p~=ref and not p.Name:find("REF",1,true) then
-            local r=turn*ref.CFrame:ToObjectSpace(p.CFrame)
-            out[#out+1]={src=p,cf=C(r.Position*k)*r.Rotation,size=p.Size*k}
+        local name,part=p.Name:match("^(.-)__(%l+)")
+        if name and p:IsA("MeshPart") then
+            local r=turn*ref.CFrame:ToObjectSpace(p.CFrame) local t=kit[name] if not t then t={} kit[name]=t end
+            local q={src=p,part=part,cf=C(r.Position*k)*r.Rotation,size=p.Size*k} t[#t+1]=q t[part]=q
         end
     end
-    if #out>0 and #out<=64 then cached[model]=out return out,meta end
+    for id_ in pairs(B.WATCH) do local t=kit[id_] if t then for _,n in ipairs(B.PARTS) do if not t[n] then kit[id_]=nil break end end end end
+    cached[model]=kit return kit[id]
 end
 -- cap and glasses round a head, a chain round a chest: plain meshes for a box of 1 x 1 x 1 (tools/fashion/wear.py), coloured here
 local PIECES={cap="CV",glasses="FL",chain="NK"}
@@ -181,48 +172,46 @@ function B.equipped(pr,slot)
     local id=B.state(pr).equipped[slot]
     return id and B.available(B.byID[id]) and id or nil
 end
--- fit: "arm" on the body of an avatar, "cuff" in the hands before the camera. R143: the arm of an avatar is as thick as a leg, and a watch
--- whose bracelet goes round it was as broad as the arm. Now the watch has its own measure and lies on the outer side; a band goes round.
+-- fit: "arm" on the body of an avatar, "cuff" in the hands before the camera, nothing: on a cushion. base: the middle of the arm, y along it (the hand is at -y), -z outwards.
+-- R143: the arm of an avatar is as thick as a leg, so the head keeps its own measure and only the bracelet goes round.
+B.HEAD=.72
 function B.watch(parent,id,base,width,depth,attach,world,fit)
-    local list,meta=B.watchData(id,world or attach~=nil)
+    local list=B.watchData(id,world or attach~=nil)
     if not list then return end
-    local scale=math.clamp(math.max(width/meta.x,depth/meta.z)*1.045,.04,12)
-    local ring=base
-    if fit then
-        scale=width*(fit=="arm" and .56 or .68)
-        if fit=="arm" then base=base*A(0,math.pi/2,0) end
-        base=base*C(0,0,-(fit=="arm" and width or depth)*.5+.5*scale)
-    end
-    local group=Instance.new("Model") group.Name="NYDWristwatch"
-    group:SetAttribute("BoutiqueItem",id) group:SetAttribute("BoutiqueMeshCount",#list)
+    if fit=="arm" then base=base*A(0,math.pi/2,0) width,depth=depth,width end
+    local scale=B.HEAD*math.min(width,depth) local face=base*C(0,0,-depth*.5)*A(0,math.pi,0) local loop=V(width,scale,depth)
+    local group=Instance.new("Model") group.Name="NYDWristwatch" local n=0
     for _,q in ipairs(list) do
-        local p=q.src:Clone()
-        for _,d in ipairs(p:GetDescendants()) do if not d:IsA("SurfaceAppearance") and not d:IsA("Decal") and not d:IsA("Texture") then d:Destroy() end end
-        p.Size=q.size*scale p.CFrame=base*C(q.cf.Position*scale)*q.cf.Rotation
-        local name,pic,tone=q.src.Name,nil,nil
-        if name:find("dial_05_bezel",1,true) or name:find("dial_12_bezel",1,true) or name:find("dial_06_dial",1,true) then pic=B.DIALS[id][1] elseif name:find("dial_11_dial",1,true) then pic=B.DIALS[id][2] end
-        for key,c in pairs(meta.metal) do if name:find("metal",1,true) and name:find(key,1,true) then tone=c end end
-        if name:find("markers",1,true) or name:find("dial_08_hands",1,true) or name:find("handlume",1,true) then tone=meta.ink end
-        if pic and pic>0 or tone then
-            local look=p:FindFirstChildOfClass("SurfaceAppearance") if look then look:Destroy() end
-            p.TextureID=pic and "rbxassetid://"..pic or ""
-            if pic then p.Color=Color3.new(1,1,1) p.Material=M.SmoothPlastic else p.Color=rgb(tone) if name:find("metal",1,true) then p.Material=M.Metal p.Reflectance=.12 end end
+        if q.part~=(fit=="cuff" and "band" or "cuff") then
+            local p=q.src:Clone() n+=1 local f=(q.part=="band" or q.part=="cuff") and loop or V(scale,scale,scale)
+            for _,d in ipairs(p:GetDescendants()) do if not d:IsA("SurfaceAppearance") then d:Destroy() end end
+            p.Name=q.part p.Size=q.size*f p.CFrame=face*C(q.cf.Position*f)*q.cf.Rotation
+            p.Anchored=not attach p.CanCollide=false p.CanTouch=false p.CanQuery=false p.Massless=true p.CastShadow=false
+            if attach then
+                if q.part=="hour" or q.part=="minute" or q.part=="second" then local w=Instance.new("Weld") w.C0=attach.CFrame:ToObjectSpace(p.CFrame) w.Part0=attach w.Part1=p w.Parent=p
+                else local w=Instance.new("WeldConstraint") w.Part0=attach w.Part1=p w.Parent=p end
+            end
+            p.Parent=group
         end
-        if name:find("glass",1,true) then p.Transparency=1 end -- R96: the crystal lay on the dial as a grey disc (a preview window and a wrist draw no clear glass)
-        p.Anchored=not attach p.CanCollide=false p.CanTouch=false p.CanQuery=false p.Massless=true p.CastShadow=false
-        if attach then local w=Instance.new("WeldConstraint") w.Part0=attach w.Part1=p w.Parent=p end
-        p.Parent=group
     end
-    if fit then
-        local tone=meta.metal.brushed or 0xB4B9C0
-        local function band(cf,size) local p=Instance.new("Part") p.Name="Band" p.Size=size p.CFrame=cf p.Color=rgb(tone) p.Material=M.Metal p.Reflectance=.08 p.Anchored=not attach p.CanCollide=false p.CanTouch=false p.CanQuery=false p.Massless=true p.CastShadow=false
-            if attach then local w=Instance.new("WeldConstraint") w.Part0=attach w.Part1=p w.Parent=p end p.Parent=group end
-        local h,t=scale*.4,.035*width
-        if fit=="arm" then
-            for _,k in ipairs({-1,1}) do band(ring*C(k*(width+t)/2,0,0),Vector3.new(t,h,depth+2*t)) band(ring*C(0,0,k*(depth+t)/2),Vector3.new(width,h,t)) end
-        else local n=12 local r=width*.5 for i=1,n do band(ring*A(0,i/n*math.pi*2,0)*C(0,0,-r),Vector3.new(2*r*math.tan(math.pi/n)*1.04,h,t)) end end
+    group:SetAttribute("BoutiqueItem",id) group:SetAttribute("BoutiqueMeshCount",n) if world or attach then group:SetAttribute("Light",true) end
+    group.WorldPivot=face B.setTime(group,10+9/60,32) group.Parent=parent return group
+end
+-- the hands show the hour of the city; the long thin one walks with the real seconds
+function B.face(group)
+    local list=B.watchData(group:GetAttribute("BoutiqueItem"),group:GetAttribute("Light")) local body=group:FindFirstChild("body") if not list or not body then return end
+    local q=list.body local s=body.Size.X/q.size.X return body.CFrame*(C(q.cf.Position*s)*q.cf.Rotation):Inverse(),s,list
+end
+function B.setTime(group,hour,seconds)
+    local face,s,list=B.face(group) if not face then return false end
+    for part,turn in pairs({hour=hour/12,minute=hour%1,second=seconds/60}) do
+        local p,q=group:FindFirstChild(part),list[part]
+        if p then
+            local cf=face*A(0,0,-turn*math.pi*2)*C(q.cf.Position*s)*q.cf.Rotation local w=p:FindFirstChildOfClass("Weld")
+            if w and w.Part0 then w.C0=w.Part0.CFrame:ToObjectSpace(cf) else p.CFrame=cf end
+        end
     end
-    group.WorldPivot=base group.Parent=parent return group
+    return true
 end
 -- what is worn on the body: the gothic house keeps its things in pr.life.boutique, PALISADE in pr.gear
 B.GEAR={shirt="style1",pants="style2",cap="style3",glasses="style4"}
@@ -325,18 +314,13 @@ function B.apply(pr,c,p,appearance)
         and previous:IsA("Model") and saved.id==watch and saved.wrist==wrist
         and (saved.size-wrist.Size).Magnitude<.001 and previous:GetAttribute("BoutiqueItem")==watch
     if valid then
-        local source=B.watchData(watch,true)
-        local expected=source and #source or 0
-        local meshIDs={}
-        for _,q in ipairs(source or {}) do meshIDs[q.src.MeshId]=(meshIDs[q.src.MeshId] or 0)+1 end
         local count=0
         for _,q in ipairs(previous:GetChildren()) do if q:IsA("MeshPart") then
-            local weld=q:FindFirstChildWhichIsA("WeldConstraint")
-            if q.Anchored or q.CanCollide or not weld or weld.Part0~=wrist or weld.Part1~=q or not weld.Enabled
-                or (meshIDs[q.MeshId] or 0)<1 then valid=false break end
-            meshIDs[q.MeshId]-=1 count+=1
+            local weld=q:FindFirstChildWhichIsA("WeldConstraint") or q:FindFirstChildOfClass("Weld")
+            if q.Anchored or q.CanCollide or not weld or weld.Part0~=wrist or weld.Part1~=q or not weld.Enabled then valid=false break end
+            count+=1
         end end
-        if expected<1 or count~=expected or previous:GetAttribute("BoutiqueMeshCount")~=expected then valid=false end
+        if count<1 or count~=previous:GetAttribute("BoutiqueMeshCount") then valid=false end
     end
     if not valid then
         if previous then previous:Destroy() end
@@ -402,6 +386,16 @@ function B.server(ctx)
     end
     remote.OnServerInvoke=function(p,op,shop,id,token)
         if type(shop)~="string" or #shop>16 or type(op)~="string" then return nil end
+        if op=="case" or op=="wear" then -- R167: the case at home and in the phone: only what is owned, only the wrist
+            local pr=ctx.profile[p] if not pr then return nil end local st=B.state(pr)
+            if op=="wear" then
+                local now=os.clock() if now-(last[p] or -10)<.2 then return "wait" end last[p]=now
+                local item=type(id)=="string" and B.byID[id] if not item or item.slot~="watch" or not st.owned[id] or not B.available(item) then return nil end
+                B.put(pr,item,not B.worn(pr,item)) ctx.mark(p,pr) ctx.refresh(p) if not pr.readOnly then task.spawn(ctx.save,p) end
+            end
+            local own={} for _,i in ipairs(B.ITEMS) do if i.slot=="watch" and st.owned[i.id] then own[i.id]=true end end
+            return {owned=own,active=B.state(pr).equipped.watch or ""}
+        end
         local site=siteFor(shop)
         if not site then return nil end
         if op=="close" then asked[p]=nil return true end -- also clears confirmation when leaving the zone
@@ -708,12 +702,16 @@ function B.client(ctx)
         local model,full,angle=nil,item.pair~=nil,math.pi-.1
         local function rotate(delta)
             if not model then return end angle+=delta
+            if item.slot=="watch" then
+                local size=view.AbsoluteSize local a=size.X>4 and size.Y>4 and size.X/size.Y or vw/vh local d=1.02/(2*math.tan(math.rad(17.5))*math.min(1,a)) local at=V(0,0,-.5)
+                cam.CFrame=C(at+V(math.sin(angle)*.96,.28,math.cos(angle)*.96)*d,at+V(0,-.02,0)) return
+            end
             local size=view.AbsoluteSize local cf=B.previewCamera(B.previewPoints(model,item.slot,full),angle,size.X>4 and size.Y>4 and size.X/size.Y or vw/vh)
             if cf then cam.CFrame=cf end
         end
         local world=Instance.new("WorldModel") world.Parent=view
         if item.available and item.slot=="watch" then
-            model=B.watch(world,item.id,C(),1,1) angle=math.pi-.32
+            model=B.watch(world,item.id,A(0,0,-math.pi/2),1,1) angle=math.pi-.32
         elseif item.available and player.Character then
             local source=player.Character local orig=source.Archivable source.Archivable=true local rig=source:Clone() source.Archivable=orig
             if rig then
@@ -739,6 +737,7 @@ function B.client(ctx)
                 mode.Activated:Connect(modeToggle)
             end
         end
+        if model and item.slot=="watch" and ctx.G.watches then ctx.G.watches.stage(view,cam,model,function() return angle end) end
         write(frame,"Title",item.title:match("/ (.+)$") or item.title,rx,ny,rw-(item.owned and 0 or 100),24,T.ink,17,Enum.Font.GothamBold)
         if not item.owned then write(frame,"Price",dollars(item.price),rx+rw-110,ny,110,24,item.price>data.cash and 0xE5484D or T.accent,17,Enum.Font.GothamBlack,Enum.TextXAlignment.Right) end
         local description=write(frame,"Description",item.desc,rx,ny+25,rw,34,T.sub,13) description.TextWrapped=true description.TextYAlignment=Enum.TextYAlignment.Top description.Visible=notice==""

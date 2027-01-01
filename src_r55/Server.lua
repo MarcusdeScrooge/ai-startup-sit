@@ -242,28 +242,6 @@ task.spawn(function()
             end
             model:SetAttribute("Bones",bones) model:SetAttribute("BonedParts",boned) model:SetAttribute("MeshParts",meshes) model:SetAttribute("ImportedAssetId",id)
             if name:match("_v3$") or name:match("_t3$") or name=="r65_sirocco_engine_v1" then print("[NYD] asset",name,"meshes",meshes,"boned",boned,"bones",bones) end
-            if name:match("^fashion_watch_") then
-                -- The approved GLBs all have a REF node whose actual mesh.name is Cube.001.
-                -- Some Roblox imports use mesh.name instead of node.name. Normalize only that unique,
-                -- equilateral marker in these exact known approved sources; never infer a watch pivot.
-                local ref=nil local cubes={} local names={}
-                for _,d in ipairs(model:GetDescendants()) do if d:IsA("BasePart") then
-                    if d.Name:find("REF",1,true) then ref=d end
-                    if d:IsA("MeshPart") then
-                        names[#names+1]=d.Name.."="..tostring(d.Size)
-                        if (d.Name=="Cube.001" or d.Name=="Cube001" or d.Name=="Cube_001") and d.Size.X>0
-                            and math.abs(d.Size.X-d.Size.Y)<=d.Size.X*.02 and math.abs(d.Size.X-d.Size.Z)<=d.Size.X*.02 then
-                            cubes[#cubes+1]=d
-                        end
-                    end
-                end end
-                if not ref and #cubes==1 then
-                    ref=cubes[1] print("[NYD] fashion normalized imported REF",name,ref.Name,tostring(ref.Size))
-                    ref.Name="REF"
-                end
-                if not ref then warn("[NYD] fashion reference missing",name,table.concat(names," | ")) end
-                print("[NYD] fashion source",name,id,"meshes",meshes,"REF",ref~=nil)
-            end
             model.Parent=shelf
         else
             warn("NYD asset",name,id,res)

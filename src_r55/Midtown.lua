@@ -2232,7 +2232,7 @@ function NY.build(G,R,folder,progress)
         end
         if j%34==0 then progress(.47+.43*j/#loop.segs) task.wait() end
     end
-    NY.kerb=require(script.Parent.Kerb).new(G,R) G.kerb=NY.kerb
+    NY.kerb=require(script.Parent.Kerb).new(G,R) G.kerb=NY.kerb if G.winter then G.drifts=require(script.Parent:WaitForChild("Drifts")).new(G,R) end
     for i,link in ipairs(R.links) do
         if link.airport then continue end
         local e=link
@@ -2287,7 +2287,7 @@ function NY.build(G,R,folder,progress)
                 end
             end
             -- R126: trees, hydrants, baskets, signs along both kerbs (module Kerb)
-            cell(t,380,function(m,q) NY.kerb.line(m,t,h,curb,q,function(p,far) return offRoad(p,far,e) end,noise) end)
+            cell(t,380,function(m,q) NY.kerb.line(m,t,h,curb,q,function(p,far) return offRoad(p,far,e) end,noise) if G.drifts then G.drifts.line(m,t,h,curb,q,function(p,far) return offRoad(p,far,e) end,noise) end end) -- R167: snow
             cell(t,520,function(m,q)
                 for j=1,n do if open[j] and j%2==0 then for _,side in ipairs({1,-1}) do
                     P(m,t*C(side*lane,.036,(j-.5-n/2)*h/n),.38,.032,8,0xD5D4CA)

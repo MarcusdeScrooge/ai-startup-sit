@@ -258,6 +258,10 @@ function Phone.client(c)
     local function show(id) return function() K.close() local L=G.life local s=L and L.byId and L.byId[id] local who=id=="plates" and G.plates or id=="list" and G.port or id=="scrap" and G.scrap or id=="spray" and G.spray or id=="museum" and G.museum or id=="finds" and G.hamptons or (id=="caper" or id=="flight") and G.caper if who then local out={} who.pins(out) local q=out[id=="flight" and 2 or 1] s=q and {kind="story",icon="◆",name=q.name or "НОМЕРА",p=Vector3.new(q.x,0,q.z)} end if s then L.go(s,true) tell({kind="feed",title=s.name,text="отмечено на карте"}) end end end
     local function people(key) return function() page="people" sub.people=key draw() end end
     local NEWS={
+        {"СОЛНЦЕ С ЛУЧАМИ","Зимнее солнце стоит низко над проспектами, вокруг него сияние и лучи. Если смотреть прямо на него, улица темнеет, как в жизни",0xFFC24A},
+        {"СУГРОБЫ И СНЕГОВИКИ","Вдоль тротуаров лежат сугробы. Машина пробивает их насквозь, снег летит в стороны. Снеговики тоже долго не стоят",0xBFE3FF},
+        {"ШЕСТНАДЦАТЬ НОВЫХ ЧАСОВ","CORONEX обновил всю витрину: хронографы, скелетон, радуга из камней. Стрелки показывают время города, камни блестят. От $9,500 до $600,000",0xE0BB74,"НА КАРТУ",show("boutique_time")},
+        {"КОРОБКА ДЛЯ ЧАСОВ","Кнопка «МОИ ЧАСЫ» в телефоне открывает вашу коллекцию. Часы можно рассмотреть, надеть и поднять руку к глазам где угодно",0xE0BB74,"ОТКРЫТЬ",function() K.close() if G.watches then G.watches.open() end end},
         {"DUNE HOUSE","Стеклянный дом у океана в THE HAMPTONS за $3,900,000. Галерея на пять машин с видом на бассейн, ещё одна машина кружится на подиуме в холле. Осмотреть можно бесплатно",0xB08556,"НА КАРТУ",show("home_dunehouse")},
         {"ДОМ НА МАЯКЕ","MONTAUK LIGHT за $2,350,000: лифт в стеклянную комнату с фонарём, хозяин выбирает цвет луча для всего города. Гараж на четыре машины спрятан под дюной",0xFF5A4A,"НА КАРТУ",show("home_montauk")},
         {"THE HAMPTONS","Новый район на океане. Из КУИНСА на север по DUNE ROAD: пятнадцать особняков у дюн, старая деревня с мельницей и маяк, который ночью светит в море",0x7FC4E8,"НА КАРТУ",show("finds")},
@@ -353,11 +357,12 @@ function Phone.client(c)
         local n,have,need=Career.level(st.xp)
         local a=box(p,0,0,w,78,panel,0,16)
         local b=box(a,12,12,54,54,amber,0,99) text(b,0,0,54,54,tostring(n),24,ink,mid,heavy)
-        local wide=w>430 text(a,80,11,w-92-(wide and 232 or 0),20,player:GetAttribute("Title") or Career.titleOf(n),16,paper,left,heavy)
+        local wide=w>560 text(a,80,11,w-92-(wide and 308 or 0),20,player:GetAttribute("Title") or Career.titleOf(n),16,paper,left,heavy)
         local function site(p_,x,y_,ww,hh,label,name_,bg,fg,fn) button(p_,x,y_,ww,hh,label,11,bg,fg,function() K.close() fn() end).Name=name_ end
-        local row=wide and a or p local x0,y0,ww,hh=w-234,7,110,28 if not wide then x0,y0,ww,hh=0,86,(w-8)/2,38 end
+        local row=wide and a or p local x0,y0,ww,hh=w-308,7,98,28 if not wide then x0,y0,ww,hh=0,86,(w-16)/3,38 end
         site(row,x0,y0,ww,hh,"РЫНОК МАШИН","CarMarket",0xC2281F,0xFFF6DE,function() if G.market then G.market.open("buy") end end) -- R89
         site(row,x0+ww+(wide and 4 or 8),y0,ww,hh,"КОЛЛЕКЦИЯ","Collection",0xFFC94A,0x14171B,function() if G.perks then G.perks.open() end end) -- R91
+        site(row,x0+2*(ww+(wide and 4 or 8)),y0,ww,hh,"МОИ ЧАСЫ","Watches",0xE0BB74,0x1A120C,function() if G.watches then G.watches.open() end end) -- R167
         bar(a,80,38,w-96,8,need>0 and have/need or 1)
         text(a,80,50,w-96,18,need>0 and spaced(have).." / "..spaced(need).."   •   за уровень "..(n+1)..": "..cash(Career.gift(n+1)) or "Высший уровень. Дальше только небо.",12,dim)
         local y=wide and 88 or 132

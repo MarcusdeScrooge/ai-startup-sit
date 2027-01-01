@@ -7894,7 +7894,7 @@ local DEED={
 local TOUR={ -- three places a day
     {"times","terminal","river"},{"broadway","park","port"},{"rink","empire","hudson"},{"cathedral","spire","bellevue"},{"bryant","p432","murray"},{"south","third","s34"},{"stage","madison","tanks"},
 }
-Career.NEWS=166 -- the last number of the page «НОВОЕ» in the phone (Phone.lua); whoever has not read it is told once
+Career.NEWS=167 -- the last number of the page «НОВОЕ» in the phone (Phone.lua); whoever has not read it is told once
 Career.ALL={cash=2500,xp=250,step=250,week=10000}
 local placeBy={} for i,p in ipairs(Career.places) do placeBy[p[1]]=i end
 Career.placeBy=placeBy
@@ -10968,6 +10968,10 @@ function Phone.client(c)
     local function show(id) return function() K.close() local L=G.life local s=L and L.byId and L.byId[id] local who=id=="plates" and G.plates or id=="list" and G.port or id=="scrap" and G.scrap or id=="spray" and G.spray or id=="museum" and G.museum or id=="finds" and G.hamptons or (id=="caper" or id=="flight") and G.caper if who then local out={} who.pins(out) local q=out[id=="flight" and 2 or 1] s=q and {kind="story",icon="◆",name=q.name or "НОМЕРА",p=Vector3.new(q.x,0,q.z)} end if s then L.go(s,true) tell({kind="feed",title=s.name,text="отмечено на карте"}) end end end
     local function people(key) return function() page="people" sub.people=key draw() end end
     local NEWS={
+        {"СОЛНЦЕ С ЛУЧАМИ","Зимнее солнце стоит низко над проспектами, вокруг него сияние и лучи. Если смотреть прямо на него, улица темнеет, как в жизни",0xFFC24A},
+        {"СУГРОБЫ И СНЕГОВИКИ","Вдоль тротуаров лежат сугробы. Машина пробивает их насквозь, снег летит в стороны. Снеговики тоже долго не стоят",0xBFE3FF},
+        {"ШЕСТНАДЦАТЬ НОВЫХ ЧАСОВ","CORONEX обновил всю витрину: хронографы, скелетон, радуга из камней. Стрелки показывают время города, камни блестят. От $9,500 до $600,000",0xE0BB74,"НА КАРТУ",show("boutique_time")},
+        {"КОРОБКА ДЛЯ ЧАСОВ","Кнопка «МОИ ЧАСЫ» в телефоне открывает вашу коллекцию. Часы можно рассмотреть, надеть и поднять руку к глазам где угодно",0xE0BB74,"ОТКРЫТЬ",function() K.close() if G.watches then G.watches.open() end end},
         {"DUNE HOUSE","Стеклянный дом у океана в THE HAMPTONS за $3,900,000. Галерея на пять машин с видом на бассейн, ещё одна машина кружится на подиуме в холле. Осмотреть можно бесплатно",0xB08556,"НА КАРТУ",show("home_dunehouse")},
         {"ДОМ НА МАЯКЕ","MONTAUK LIGHT за $2,350,000: лифт в стеклянную комнату с фонарём, хозяин выбирает цвет луча для всего города. Гараж на четыре машины спрятан под дюной",0xFF5A4A,"НА КАРТУ",show("home_montauk")},
         {"THE HAMPTONS","Новый район на океане. Из КУИНСА на север по DUNE ROAD: пятнадцать особняков у дюн, старая деревня с мельницей и маяк, который ночью светит в море",0x7FC4E8,"НА КАРТУ",show("finds")},
@@ -11063,11 +11067,12 @@ function Phone.client(c)
         local n,have,need=Career.level(st.xp)
         local a=box(p,0,0,w,78,panel,0,16)
         local b=box(a,12,12,54,54,amber,0,99) text(b,0,0,54,54,tostring(n),24,ink,mid,heavy)
-        local wide=w>430 text(a,80,11,w-92-(wide and 232 or 0),20,player:GetAttribute("Title") or Career.titleOf(n),16,paper,left,heavy)
+        local wide=w>560 text(a,80,11,w-92-(wide and 308 or 0),20,player:GetAttribute("Title") or Career.titleOf(n),16,paper,left,heavy)
         local function site(p_,x,y_,ww,hh,label,name_,bg,fg,fn) button(p_,x,y_,ww,hh,label,11,bg,fg,function() K.close() fn() end).Name=name_ end
-        local row=wide and a or p local x0,y0,ww,hh=w-234,7,110,28 if not wide then x0,y0,ww,hh=0,86,(w-8)/2,38 end
+        local row=wide and a or p local x0,y0,ww,hh=w-308,7,98,28 if not wide then x0,y0,ww,hh=0,86,(w-16)/3,38 end
         site(row,x0,y0,ww,hh,"РЫНОК МАШИН","CarMarket",0xC2281F,0xFFF6DE,function() if G.market then G.market.open("buy") end end) -- R89
         site(row,x0+ww+(wide and 4 or 8),y0,ww,hh,"КОЛЛЕКЦИЯ","Collection",0xFFC94A,0x14171B,function() if G.perks then G.perks.open() end end) -- R91
+        site(row,x0+2*(ww+(wide and 4 or 8)),y0,ww,hh,"МОИ ЧАСЫ","Watches",0xE0BB74,0x1A120C,function() if G.watches then G.watches.open() end end) -- R167
         bar(a,80,38,w-96,8,need>0 and have/need or 1)
         text(a,80,50,w-96,18,need>0 and spaced(have).." / "..spaced(need).."   •   за уровень "..(n+1)..": "..cash(Career.gift(n+1)) or "Высший уровень. Дальше только небо.",12,dim)
         local y=wide and 88 or 132
@@ -12871,12 +12876,12 @@ Skies.LOOKS={
 {h=0,    lat=52, bri=1.35, amb=0x4C4F62,out=0x7D88AC,eds=.62,sun=0xA9B6DC,soft=.3, exp=.74, tint=0xFFF6EA,con=.03,sat=.1, air=0x4A4C5C,dec=0x1E2230,den=.29,glare=0,  haze=1.2,off=.10, bloom=.34,thr=1.18,size=28,rays=0,   cov=.38,cden=.42,ccol=0x4A4C5A},
 {h=4.4,  lat=48, bri=1.35, amb=0x4C4F62,out=0x7D88AC,eds=.62,sun=0xA9B6DC,soft=.3, exp=.74, tint=0xFFF6EA,con=.03,sat=.1, air=0x4A4C5C,dec=0x1E2230,den=.29,glare=0,  haze=1.2,off=.10, bloom=.34,thr=1.18,size=28,rays=0,   cov=.38,cden=.42,ccol=0x4A4C5A},
 {h=5.45, lat=34, bri=1.2, amb=0x55597A,out=0x858FB4,eds=.55,sun=0x8E8AB0,soft=.45,exp=.66, tint=0xF8F3FA,con=.04,sat=.11, air=0xA99CBC,dec=0x5C6690,den=.330,glare=0,  haze=1.70,off=.12, bloom=.44,thr=1.10,size=28,rays=.02, cov=.45,cden=.40,ccol=0xD8A8AE},
-{h=6.5,  lat=26, bri=1.15,amb=0x55525A,out=0x8890A8,eds=.38,sun=0xFFCB98,soft=.30,exp=.8, tint=0xFFF5E6,con=.055,sat=.15, air=0xF0C8A6,dec=0x8E8CA8,den=.325,glare=.55,haze=1.75,off=.10, bloom=.40,thr=1.45,size=30,rays=.11, cov=.46,cden=.36,ccol=0xFFD9BA},
-{h=8.3,  lat=70, bri=1.95,amb=0x5C5B60,out=0x9AA3B4,eds=.33,sun=0xFFDDB8,soft=.24,exp=.55, tint=0xFFF7EA,con=.06,sat=.15, air=0xE4DAD0,dec=0x98A2B8,den=.300,glare=.40,haze=1.40,off=.12, bloom=.36,thr=1.66,size=30,rays=.10, cov=.50,cden=.36,ccol=0xFFEBD6},
-{h=12.4, lat=84, bri=2.5, amb=0x605F62,out=0xA0A8B8,eds=.34,sun=0xFFE9CE,soft=.20,exp=.50, tint=0xFFF9EE,con=.06,sat=.16, air=0xD8DADC,dec=0x90A0B8,den=.280,glare=.30,haze=1.15,off=.14, bloom=.33,thr=1.78,size=28,rays=.08, cov=.54,cden=.36,ccol=0xFFF6EA},
-{h=15.0, lat=72, bri=2.2, amb=0x5E5C5E,out=0x9CA4B4,eds=.33,sun=0xFFDFBA,soft=.22,exp=.52, tint=0xFFF7E8,con=.06,sat=.17, air=0xE2DAD0,dec=0x929CB4,den=.292,glare=.38,haze=1.30,off=.12, bloom=.36,thr=1.66,size=30,rays=.10, cov=.52,cden=.36,ccol=0xFFEFDA},
-{h=16.8, lat=27, bri=1.2,amb=0x565258,out=0x868CA6,eds=.36,sun=0xFFCB92,soft=.28,exp=.8, tint=0xFFF1D0,con=.055,sat=.17, air=0xF2CDA8,dec=0x8790B4,den=.315,glare=.55,haze=1.65,off=.10, bloom=.42,thr=1.40,size=32,rays=.13, cov=.46,cden=.36,ccol=0xFFDCB0},
-{h=17.75,lat=23.5,bri=1.15,amb=0x5A5872,out=0x8A8FB6,eds=.42,sun=0xFFB27A,soft=.36,exp=.88,tint=0xFFEFD0,con=.04,sat=.16, air=0xE8B09C,dec=0x6C73A8,den=.315,glare=.6,haze=1.7,off=.08, bloom=.48,thr=1.25,size=34,rays=.16, cov=.50,cden=.36,ccol=0xFFBE90},
+{h=6.5,  lat=26, bri=1.15,amb=0x55525A,out=0x8890A8,eds=.38,sun=0xFFC080,soft=.30,exp=.8, tint=0xFFF5E6,con=.055,sat=.15, air=0xF0C8A6,dec=0x8E8CA8,den=.325,glare=.95,haze=1.9,off=.10, bloom=.40,thr=1.45,size=30,rays=.17, cov=.42,cden=.36,ccol=0xFFD9BA},
+{h=8.3,  lat=90, bri=1.95,amb=0x5C5B60,out=0x9AA3B4,eds=.33,sun=0xFFD09A,soft=.24,exp=.55, tint=0xFFF7EA,con=.06,sat=.15, air=0xE4DAD0,dec=0x86A0C8,den=.300,glare=.85,haze=1.62,off=.12, bloom=.36,thr=1.66,size=30,rays=.17, cov=.42,cden=.30,ccol=0xFFEBD6},
+{h=12.4, lat=92, bri=2.5, amb=0x605F62,out=0xA0A8B8,eds=.34,sun=0xFFDDB0,soft=.20,exp=.50, tint=0xFFF9EE,con=.06,sat=.16, air=0xD8DADC,dec=0x7FA0CC,den=.280,glare=.70,haze=1.38,off=.14, bloom=.33,thr=1.78,size=28,rays=.14, cov=.43,cden=.30,ccol=0xFFF6EA},
+{h=15.0, lat=90, bri=2.2, amb=0x5E5C5E,out=0x9CA4B4,eds=.33,sun=0xFFD29C,soft=.22,exp=.52, tint=0xFFF7E8,con=.06,sat=.17, air=0xE2DAD0,dec=0x849FC8,den=.292,glare=.85,haze=1.55,off=.12, bloom=.36,thr=1.66,size=30,rays=.17, cov=.43,cden=.30,ccol=0xFFEFDA},
+{h=16.8, lat=27, bri=1.2,amb=0x565258,out=0x868CA6,eds=.36,sun=0xFFC07C,soft=.28,exp=.8, tint=0xFFF1D0,con=.055,sat=.17, air=0xF2CDA8,dec=0x8790B4,den=.315,glare=1.0,haze=1.85,off=.10, bloom=.42,thr=1.40,size=32,rays=.19, cov=.42,cden=.36,ccol=0xFFDCB0},
+{h=17.75,lat=23.5,bri=1.15,amb=0x5A5872,out=0x8A8FB6,eds=.42,sun=0xFFB27A,soft=.36,exp=.88,tint=0xFFEFD0,con=.04,sat=.16, air=0xE8B09C,dec=0x6C73A8,den=.315,glare=1.0,haze=1.7,off=.08, bloom=.48,thr=1.25,size=34,rays=.20, cov=.46,cden=.36,ccol=0xFFBE90},
 {h=18.4, lat=26, bri=1.2, amb=0x565A7E,out=0x8B94BE,eds=.52,sun=0xC8A2B4,soft=.45,exp=.8, tint=0xFBF0F4,con=.035,sat=.15, air=0xB79AB8,dec=0x585F96,den=.305,glare=.2, haze=1.5,off=.10, bloom=.50,thr=1.12,size=32,rays=.04, cov=.50,cden=.38,ccol=0xE0949C},
 {h=19.2, lat=34, bri=1.3, amb=0x505572,out=0x838EB6,eds=.58,sun=0x98A4D2,soft=.45,exp=.76, tint=0xFFF5EC,con=.03,sat=.10, air=0x858AAE,dec=0x3E456A,den=.295,glare=0,  haze=1.3,off=.11, bloom=.42,thr=1.05,size=30,rays=0,   cov=.44,cden=.40,ccol=0x8F8898},
 {h=20.3, lat=46, bri=1.35, amb=0x4C4F62,out=0x7D88AC,eds=.62,sun=0xA9B6DC,soft=.3, exp=.74, tint=0xFFF6EA,con=.03,sat=.1, air=0x4A4C5C,dec=0x1E2230,den=.29,glare=0,  haze=1.2,off=.10, bloom=.34,thr=1.18,size=28,rays=0,   cov=.38,cden=.42,ccol=0x4A4C5A},
@@ -12900,8 +12905,8 @@ function Skies.weather(day,h)
         rain=smooth(a,a+.35,h)*(1-smooth(b-.4,b,h))
         wet=(h>a+.15 and h<b+1.1) and 1 or 0
     end
-    -- R124: on about two days in five the sky is closed from morning to evening: heavy grey clouds, no shadows, streets damp and full of reflections
-    if day>0 and chance(day,6)<.5 then local g=.8*smooth(5.6,7.6,h)*(1-smooth(17.2,19,h)) over=max(over,g) if g>.3 or h>17 and h<22 then wet=1 end end
+    -- R124: on some days (R167: one in five, it was every second) the sky is closed from morning to evening: heavy grey clouds, no shadows, streets damp and full of reflections
+    if day>0 and chance(day,6)<.2 then local g=.8*smooth(5.6,7.6,h)*(1-smooth(17.2,19,h)) over=max(over,g) if g>.3 or h>17 and h<22 then wet=1 end end
     return mist,over,rain,wet
 end
 function Skies.at(h)
@@ -12919,7 +12924,7 @@ local function grey(c,k,cool) -- the same light without its colour
     local l=(c.R*.2126+c.G*.7152+c.B*.0722)*k
     return Color3.new(clamp(l*(1-cool),0,1),clamp(l,0,1),clamp(l*(1+cool),0,1))
 end
-Skies.NOON={exp=.42,sat=.05,con=.095,eds=.28,den=.10,haze=.42,lift=.012,spec=.82}
+Skies.NOON={exp=.43,sat=.085,con=.115,eds=.28,den=.10,haze=.42,lift=.012,spec=.82}
 function Skies.noon(h) return smooth(6.6,8.4,h)*(1-smooth(15.3,17.3,h)) end
 function Skies.new(G,player)
     local lighting=game:GetService("Lighting")
@@ -12938,7 +12943,7 @@ function Skies.new(G,player)
         if F.side then for _,k in ipairs({"SkyboxFt","SkyboxBk","SkyboxLf","SkyboxRt"}) do box[k]=id(F.side) end end
         if F.up then box.SkyboxUp=id(F.up) end
         if F.down then box.SkyboxDn=id(F.down) end
-        box.SunAngularSize=12 box.MoonAngularSize=13 box.StarCount=4500
+        box.SunAngularSize=17 box.MoonAngularSize=13 box.StarCount=4500
     end)
     lighting.GlobalShadows=true
     local outdoorSpecular=Skies.FACES.side and 1 or .72 -- less of the default sky's deep blue in the paint
@@ -12959,9 +12964,11 @@ function Skies.new(G,player)
     function S.adapt(k) -- the eye in a tunnel
         adapted=k
         if S.presentation or S.roomOn or S.viewOn then return end
-        lighting.ExposureCompensation=day.exposure+.33*k
-        rays.Intensity=day.rays*(1-k)
+        local g=S.glare or 0 -- R167: who looks into the sun sees the street darker and its edges on fire
+        lighting.ExposureCompensation=day.exposure+.33*k-.15*g
+        rays.Intensity=(day.rays+.05*g)*(1-k) if day.bloom then glow.Intensity=day.bloom*(1+.35*g) end
     end
+    S.again=function() S.adapt(adapted) end
     -- Stable indoor product lighting. The actual city clock/weather and lamp schedule
     -- continue to update; only this client's presentation camera sees the neutral profile.
     local function studioLook()
@@ -13007,7 +13014,7 @@ function Skies.new(G,player)
         local mist,over,rain,wet=Skies.weather(S.weatherDay or day.number,h)
         if F and F.rain then mist,over,rain,wet=0,1,F.rain,1 elseif F and F.hour then mist,over,rain,wet=0,0,0,0 end
         -- R93: in the New Year weeks it snows instead: a light snow on most hours, thick where a rain would have been
-        S.snow=0 if G.winter then S.snow=math.max(rain,(F and F.hour and not F.rain) and 0 or clamp(.34+.42*math.sin((S.weatherDay or day.number)*1.7+h*.55),0,.7)) rain=0 end
+        S.snow=0 if G.winter then S.snow=math.max(rain,(F and F.hour and not F.rain) and 0 or clamp(.20+.40*math.sin((S.weatherDay or day.number)*1.7+h*.55),0,.6)*(1-.45*Skies.noon(h)*(1-over))) rain=0 end
         S.mist,S.over,S.rain=mist,over,rain
         G.wet=wet>0 or nil
         local t=Skies.at(h)
@@ -13032,13 +13039,13 @@ function Skies.new(G,player)
         -- hardly any added colour, more contrast, shade without blue and a thin haze at the horizon. Evening and night stay as they were.
         do local k=Skies.noon(h)*(1-.75*over) t.sat-=.13*over*daylight t.con+=.05*over*daylight if k>0 then local N=Skies.NOON
             t.exp-=N.exp*k t.sat+=(N.sat-t.sat)*k t.con+=N.con*k t.eds*=1-N.eds*k t.den*=1+N.den*k t.haze*=1+N.haze*k t.lift=N.lift*k
-            t.out=t.out:Lerp(grey(t.out,1.1,.012),k*.8) t.amb=t.amb:Lerp(grey(t.amb,1,.01),k*.7) t.sun=t.sun:Lerp(Color3.new(1,.92,.80),k*.35)
-            t.air=t.air:Lerp(grey(t.air,1,.015),k*.3) t.dec=t.dec:Lerp(grey(t.dec,1,.06),k*.6) t.tint=t.tint:Lerp(Color3.new(1,.99,.965),k*.4) end end
+            t.out=t.out:Lerp(grey(t.out,1.1,.012),k*.8) t.amb=t.amb:Lerp(grey(t.amb,1,.01),k*.7) t.sun=t.sun:Lerp(Color3.new(1,.88,.70),k*.45)
+            t.air=t.air:Lerp(grey(t.air,1,.015),k*.3) t.dec=t.dec:Lerp(Color3.new(.47,.60,.80),k*.45) t.tint=t.tint:Lerp(Color3.new(1,.99,.965),k*.4) end end
         -- These are decorative, not the underlying lighting/weather. The lowest quality still
         -- sees all roads and the same weather, with cheaper bloom and sun glare on phones.
         local quality=clamp(G.quality or 2,1,4)
-        t.bloom*=({0,.42,.6,.72})[quality] t.thr+=.12
-        t.rays*=({0,.25,.6,.8})[quality] t.glare*=.78
+        t.bloom*=({.2,.5,.66,.76})[quality] t.thr+=.12
+        t.rays*=({.4,.85,1,1})[quality] t.glare*=.95
         do local up=workspace.CurrentCamera and smooth(70,230,workspace.CurrentCamera.CFrame.Position.Y) or 0 if up>0 then t.den*=1-.42*up t.haze*=1-.35*up end end -- R107: from the hills one sees the whole city
         if F then
             t.exp+=F.exp or 0 t.con+=F.con or 0 t.sat+=F.sat or 0
@@ -13064,7 +13071,7 @@ function Skies.new(G,player)
             S.adapt(adapted)
             grade.TintColor=t.tint grade.Contrast=t.con grade.Saturation=max(-1,t.sat) grade.Brightness=(F and F.bri or 0)+.016+.016*(1-daylight)+(t.lift or 0) -- R96: black keeps a trace of light, a phone in the sun shows it as black anyway
             air.Color=t.air air.Decay=t.dec air.Density=t.den air.Glare=t.glare air.Haze=t.haze air.Offset=max(0,t.off)
-            glow.Intensity=t.bloom glow.Threshold=t.thr glow.Size=t.size
+            day.bloom=t.bloom glow.Intensity=t.bloom glow.Threshold=t.thr glow.Size=t.size
             if clouds then clouds.Cover=t.cov clouds.Density=t.cden clouds.Color=t.ccol end
             S.viewOn=view and true or nil
             if view then
@@ -13088,10 +13095,12 @@ function Skies.new(G,player)
     end
     -- rain: one emitter over the camera, drops fall through the world and pass by while the car moves
     local host,drops,rings,ground,flakes,sky
+    local sun=require(script.Parent:WaitForChild("Sun")).new(S,G) S.sun=sun
     S.FLAKE="rbxassetid://112322268855262"
     function S.hour() return day.hour end
     S.RING="rbxassetid://80530253580792" -- R93: drops that hit the road leave rings
     function S.rainTick(camera,covered,floor_)
+        sun.step(camera,covered) if G.watches then G.watches.frame(camera) end
         -- its sound: outside full, under a roof far away
         local loud=S.rain>.02 and not G.muted and S.rain*(covered and .07 or .3) or 0
         if loud>0 and not S.sound then
@@ -15150,27 +15159,15 @@ local C,V,A=CFrame.new,Vector3.new,CFrame.Angles
 local M=Enum.Material
 local function rgb(h) return Color3.fromRGB(math.floor(h/65536)%256,math.floor(h/256)%256,h%256) end
 local Cast=require(script.Parent:WaitForChild("Cast"))
--- Reviewed Marine and Meridian replacements only; OLD rejected watch assets are never loaded.
--- Each new macro/world pair stays unavailable until both model IDs are moderated.
-B.ASSETS={{"fashion_watch_marine",87686666163449},{"fashion_watch_marine_world",99108649850205},{"fashion_watch_meridian",104899584219549},{"fashion_watch_meridian_world",85385592071178},{"r87_wear",95197593769464},Cast.KIT}
+-- R167: one kit holds the whole line of CORONEX (tools/fashion/watches.py), fine for the hand and the shop, light for the street.
+B.ASSETS={{"r167_watch",117312121806413},{"r167_watch_world",94131723397326},{"r167_watchcase",89427351715858},{"r87_wear",95197593769464},Cast.KIT}
 -- pictures: clothes drawn by tools/fashion/clothes.py, dials and bezels by tools/fashion/dials.py
 B.TEXTURES={relic_knit=80787026568986,relic_jacket=86727358786661,relic_ivory=71235982658522,relic_scarlet=75600946098564,relic_jeans=101724284126310,relic_trouser=74875885529885,relic_wash=126356621415932,look_1_1=121830025860509,look_1_2=128130907731187,look_1_3=103431012643364,look_1_4=81936460414274,look_1_5=109036623625898,look_1_6=71208045949174,look_1_7=138806520710593,look_2_1=85766668678142,look_2_2=93480787744183,look_2_3=70660813461126,look_2_4=81569455896405}
 for id,s in pairs(Cast.SUITS) do B.TEXTURES["crowe_"..id]=s[1] B.TEXTURES["crowe_"..id.."_p"]=s[2] end -- R144: jackets and trousers of CARDINAL & CROWE
-B.DIALS={marine_black={77714604925699},cavalier={136902492867534},marine_royal={121603986141102},marine_gold={125700739898036},vertige={130235215828532,107975349724357},gmt_night={120777828050409,71147630363330},gmt_gold={92006763104019,75894704947135},frost={118828190536495,125125762945695}}
 B.loadedTextures={}
 B.texturesPending=0
--- Two licensed bodies, eight references: every one has its own dial, bezel and metals.
-local MARINE={asset="fashion_watch_marine",world="fashion_watch_marine_world",x=1.015398234889674,z=.9539634250910003}
-local MERIDIAN={asset="fashion_watch_meridian",world="fashion_watch_meridian_world",x=1.4254534294640964,z=.8715694546699524}
-local STEEL={polished=0xA7B0B8,brushed=0x7D8792,case=0x8F99A3,centerlinks=0xA7B0B8}
-local GOLD={polished=0xE2B65A,brushed=0xC0913D,case=0xD2A34C,centerlinks=0xEEC571}
-local TWO={polished=0xE2B65A,brushed=0x848E98,case=0x9AA3AC,centerlinks=0xE2B65A}
-local WHITE={polished=0xDFE6EC,brushed=0xB4BDC6,case=0xCCD4DB,centerlinks=0xEEF3F7}
-B.WATCH={}
-for id,q in pairs({marine_black={MARINE,STEEL,0xDFE5D6},cavalier={MARINE,STEEL,0xDFE5D6},marine_royal={MARINE,TWO,0xF3E9CF},marine_gold={MARINE,GOLD,0xF6E6BD},
-    vertige={MERIDIAN,STEEL,0xE8ECEF},gmt_night={MERIDIAN,STEEL,0xE8ECEF},gmt_gold={MERIDIAN,GOLD,0x4A2F16},frost={MERIDIAN,WHITE,0x22303E}}) do
-    B.WATCH[id]={asset=q[1].asset,world=q[1].world,x=q[1].x,z=q[1].z,metal=q[2],ink=q[3]}
-end
+B.WATCH={} -- id -> stones: how many points of it sparkle
+for id,n in pairs({marine_black=0,cavalier=0,marine_royal=0,marine_gold=0,vertige=0,gmt_night=0,gmt_gold=0,frost=7,palais=0,regatta=0,vivant=0,bastion=0,orbita=0,voltage=0,spectrum=9,bastion_ice=10}) do B.WATCH[id]={gems=n} end
 -- gear: the place in the wardrobe where the save keeps the things of PALISADE (pr.owned, pr.gear). Sold since R31: ids and prices stay.
 B.ITEMS={}
 local function add(shop,house,slot,list)
@@ -15185,7 +15182,9 @@ add("relic",SAINTS,"cap",{{"relic_cap","Кепка Cross","Чёрная кепк
 add("relic",SAINTS,"glasses",{{"relic_glasses","Очки Vesper","Серебряная оправа, чёрные стёкла",1600,0x101114,nil,0xC4C8CF}})
 add("time",CORONEX,"watch",{{"marine_black","Marine 200, чёрные","Стальной дайвер. С него начинают",9500},{"cavalier","Marine 200, зелёный безель","Чёрный циферблат, зелёная керамика",18500},{"marine_royal","Marine 200 Royal","Сталь с золотом, синий солнечный циферблат",28500},
     {"vertige","GMT Meridian, чёрно-красные","Второй часовой пояс, двухцветный безель",34500},{"gmt_night","GMT Meridian Midnight","Синий циферблат, безель «день и ночь»",39000},{"marine_gold","Marine 200, золото","Корпус и браслет целиком из золота",85000},
-    {"gmt_gold","GMT Meridian, золото","Золотой циферблат, коричневый безель",125000},{"frost","GMT Meridian Frost","Белое золото, безель и циферблат в камнях",250000}})
+    {"gmt_gold","GMT Meridian, золото","Золотой корпус, шоколадный циферблат",125000},{"palais","Palais, золото","Прямоугольный корпус, римские цифры, синий камень в заводной головке",145000},{"regatta","Regatta Chrono","Золотой хронограф, три чёрных счётчика, рубчатый безель",165000},
+    {"vivant","Vivant Chrono","Розовое золото и изумрудный циферблат",175000},{"bastion","Bastion Chrono","Чёрная керамика о десяти гранях, винный безель счётчиков",195000},{"frost","GMT Meridian Frost","Белое золото, безель и циферблат в камнях",250000},
+    {"orbita","Orbita","Планеты вокруг золотого солнца на ночном небе",320000},{"voltage","Voltage Skeleton","Карбон, открытый механизм, синий каучук",380000},{"spectrum","Spectrum","Безель из камней всех цветов радуги, жёлтое золото",450000},{"bastion_ice","Bastion Ice","Чёрная сталь, с браслета до стрелок в камнях. Самые дорогие часы города",600000}})
 add("palisade",PALISADE,"shirt",{{"look_1_6","Футболка Cliffs","Белая футболка: закат над рекой и мост",180},{"look_1_5","Худи Меланж","Серое худи с надписью дугой",320},{"look_1_1","Штормовка Арктика","Тёмная кокетка, карманы, яркая полоса",650},{"look_1_3","Бомбер Varsity","Хвойный, со светлыми рукавами и буквой P",750},
     {"look_1_2","Куртка Шеврон","Бордовая спортивная куртка с шевроном",850},{"look_1_7","Пуховик Block","Чёрный пуховик с оранжевой молнией",950},{"look_1_4","Бомбер After Dark","Чёрный бомбер с закатом над городом на спине",1150}})
 add("palisade",PALISADE,"pants",{{"look_2_2","Брюки Графит","Тонкая полоска, чёрные туфли",350},{"look_2_4","Спортивные Side","Чёрные с лампасом",380},{"look_2_1","Карго Песок","Накладные карманы, белые кроссовки",450},{"look_2_3","Деним Индиго","Джинсы с подворотом, коралловые кроссовки",550}})
@@ -15211,28 +15210,29 @@ B.LOOKS={
 }
 local cached=setmetatable({},{__mode="k"})
 local function shelf() return game:GetService("ReplicatedStorage"):FindFirstChild("NYDAssets") end
+-- In the kit: <id>__body, __band (round an arm 1 x 1), __cuff (round a sleeve before the camera) and three hands that turn about the middle of the dial.
+-- The case is 1 wide, twelve o'clock is +x, the arm runs along y (three o'clock = -y = the hand), the face looks along +z and the skin is z=0.
+B.PARTS={"body","band","cuff","hour","minute","second"}
 function B.watchData(id,world)
-    local meta=B.WATCH[id] local s=shelf() local model=meta and s and s:FindFirstChild(world and meta.world or meta.asset)
+    local s=shelf() local model=B.WATCH[id] and s and s:FindFirstChild(world and "r167_watch_world" or "r167_watch")
     if not model then return end
-    if cached[model] then return cached[model],meta end
-    -- Server sets MeshParts before parenting the source; clients can receive descendants over several frames.
-    -- Do not cache a partially replicated source or accept a stale/empty asset.
+    if cached[model] then return cached[model][id] end
+    -- Server sets MeshParts before parenting the source; clients can receive descendants over several frames: never cache half a kit.
     local expected=model:GetAttribute("MeshParts")
     if type(expected)~="number" or expected<1 then return end
-    local actual=0
-    for _,p in ipairs(model:GetDescendants()) do if p:IsA("MeshPart") then actual+=1 end end
-    if actual<expected then return end
-    local ref
-    for _,p in ipairs(model:GetDescendants()) do if p:IsA("BasePart") and p.Name:find("REF",1,true) then ref=p break end end
-    if not ref or ref.Size.X<=0 then return end
-    local out={} local k=.2/ref.Size.X local turn=A(0,math.pi,0)
+    local actual,ref=0,nil
+    for _,p in ipairs(model:GetDescendants()) do if p:IsA("MeshPart") then actual+=1 if p.Name=="REF" then ref=p end end end
+    if actual<expected or not ref or ref.Size.X<=0 then return end
+    local kit={} local k=.2/ref.Size.X local turn=A(0,math.pi,0)
     for _,p in ipairs(model:GetDescendants()) do
-        if p:IsA("MeshPart") and p~=ref and not p.Name:find("REF",1,true) then
-            local r=turn*ref.CFrame:ToObjectSpace(p.CFrame)
-            out[#out+1]={src=p,cf=C(r.Position*k)*r.Rotation,size=p.Size*k}
+        local name,part=p.Name:match("^(.-)__(%l+)")
+        if name and p:IsA("MeshPart") then
+            local r=turn*ref.CFrame:ToObjectSpace(p.CFrame) local t=kit[name] if not t then t={} kit[name]=t end
+            local q={src=p,part=part,cf=C(r.Position*k)*r.Rotation,size=p.Size*k} t[#t+1]=q t[part]=q
         end
     end
-    if #out>0 and #out<=64 then cached[model]=out return out,meta end
+    for id_ in pairs(B.WATCH) do local t=kit[id_] if t then for _,n in ipairs(B.PARTS) do if not t[n] then kit[id_]=nil break end end end end
+    cached[model]=kit return kit[id]
 end
 -- cap and glasses round a head, a chain round a chest: plain meshes for a box of 1 x 1 x 1 (tools/fashion/wear.py), coloured here
 local PIECES={cap="CV",glasses="FL",chain="NK"}
@@ -15325,48 +15325,46 @@ function B.equipped(pr,slot)
     local id=B.state(pr).equipped[slot]
     return id and B.available(B.byID[id]) and id or nil
 end
--- fit: "arm" on the body of an avatar, "cuff" in the hands before the camera. R143: the arm of an avatar is as thick as a leg, and a watch
--- whose bracelet goes round it was as broad as the arm. Now the watch has its own measure and lies on the outer side; a band goes round.
+-- fit: "arm" on the body of an avatar, "cuff" in the hands before the camera, nothing: on a cushion. base: the middle of the arm, y along it (the hand is at -y), -z outwards.
+-- R143: the arm of an avatar is as thick as a leg, so the head keeps its own measure and only the bracelet goes round.
+B.HEAD=.72
 function B.watch(parent,id,base,width,depth,attach,world,fit)
-    local list,meta=B.watchData(id,world or attach~=nil)
+    local list=B.watchData(id,world or attach~=nil)
     if not list then return end
-    local scale=math.clamp(math.max(width/meta.x,depth/meta.z)*1.045,.04,12)
-    local ring=base
-    if fit then
-        scale=width*(fit=="arm" and .56 or .68)
-        if fit=="arm" then base=base*A(0,math.pi/2,0) end
-        base=base*C(0,0,-(fit=="arm" and width or depth)*.5+.5*scale)
-    end
-    local group=Instance.new("Model") group.Name="NYDWristwatch"
-    group:SetAttribute("BoutiqueItem",id) group:SetAttribute("BoutiqueMeshCount",#list)
+    if fit=="arm" then base=base*A(0,math.pi/2,0) width,depth=depth,width end
+    local scale=B.HEAD*math.min(width,depth) local face=base*C(0,0,-depth*.5)*A(0,math.pi,0) local loop=V(width,scale,depth)
+    local group=Instance.new("Model") group.Name="NYDWristwatch" local n=0
     for _,q in ipairs(list) do
-        local p=q.src:Clone()
-        for _,d in ipairs(p:GetDescendants()) do if not d:IsA("SurfaceAppearance") and not d:IsA("Decal") and not d:IsA("Texture") then d:Destroy() end end
-        p.Size=q.size*scale p.CFrame=base*C(q.cf.Position*scale)*q.cf.Rotation
-        local name,pic,tone=q.src.Name,nil,nil
-        if name:find("dial_05_bezel",1,true) or name:find("dial_12_bezel",1,true) or name:find("dial_06_dial",1,true) then pic=B.DIALS[id][1] elseif name:find("dial_11_dial",1,true) then pic=B.DIALS[id][2] end
-        for key,c in pairs(meta.metal) do if name:find("metal",1,true) and name:find(key,1,true) then tone=c end end
-        if name:find("markers",1,true) or name:find("dial_08_hands",1,true) or name:find("handlume",1,true) then tone=meta.ink end
-        if pic and pic>0 or tone then
-            local look=p:FindFirstChildOfClass("SurfaceAppearance") if look then look:Destroy() end
-            p.TextureID=pic and "rbxassetid://"..pic or ""
-            if pic then p.Color=Color3.new(1,1,1) p.Material=M.SmoothPlastic else p.Color=rgb(tone) if name:find("metal",1,true) then p.Material=M.Metal p.Reflectance=.12 end end
+        if q.part~=(fit=="cuff" and "band" or "cuff") then
+            local p=q.src:Clone() n+=1 local f=(q.part=="band" or q.part=="cuff") and loop or V(scale,scale,scale)
+            for _,d in ipairs(p:GetDescendants()) do if not d:IsA("SurfaceAppearance") then d:Destroy() end end
+            p.Name=q.part p.Size=q.size*f p.CFrame=face*C(q.cf.Position*f)*q.cf.Rotation
+            p.Anchored=not attach p.CanCollide=false p.CanTouch=false p.CanQuery=false p.Massless=true p.CastShadow=false
+            if attach then
+                if q.part=="hour" or q.part=="minute" or q.part=="second" then local w=Instance.new("Weld") w.C0=attach.CFrame:ToObjectSpace(p.CFrame) w.Part0=attach w.Part1=p w.Parent=p
+                else local w=Instance.new("WeldConstraint") w.Part0=attach w.Part1=p w.Parent=p end
+            end
+            p.Parent=group
         end
-        if name:find("glass",1,true) then p.Transparency=1 end -- R96: the crystal lay on the dial as a grey disc (a preview window and a wrist draw no clear glass)
-        p.Anchored=not attach p.CanCollide=false p.CanTouch=false p.CanQuery=false p.Massless=true p.CastShadow=false
-        if attach then local w=Instance.new("WeldConstraint") w.Part0=attach w.Part1=p w.Parent=p end
-        p.Parent=group
     end
-    if fit then
-        local tone=meta.metal.brushed or 0xB4B9C0
-        local function band(cf,size) local p=Instance.new("Part") p.Name="Band" p.Size=size p.CFrame=cf p.Color=rgb(tone) p.Material=M.Metal p.Reflectance=.08 p.Anchored=not attach p.CanCollide=false p.CanTouch=false p.CanQuery=false p.Massless=true p.CastShadow=false
-            if attach then local w=Instance.new("WeldConstraint") w.Part0=attach w.Part1=p w.Parent=p end p.Parent=group end
-        local h,t=scale*.4,.035*width
-        if fit=="arm" then
-            for _,k in ipairs({-1,1}) do band(ring*C(k*(width+t)/2,0,0),Vector3.new(t,h,depth+2*t)) band(ring*C(0,0,k*(depth+t)/2),Vector3.new(width,h,t)) end
-        else local n=12 local r=width*.5 for i=1,n do band(ring*A(0,i/n*math.pi*2,0)*C(0,0,-r),Vector3.new(2*r*math.tan(math.pi/n)*1.04,h,t)) end end
+    group:SetAttribute("BoutiqueItem",id) group:SetAttribute("BoutiqueMeshCount",n) if world or attach then group:SetAttribute("Light",true) end
+    group.WorldPivot=face B.setTime(group,10+9/60,32) group.Parent=parent return group
+end
+-- the hands show the hour of the city; the long thin one walks with the real seconds
+function B.face(group)
+    local list=B.watchData(group:GetAttribute("BoutiqueItem"),group:GetAttribute("Light")) local body=group:FindFirstChild("body") if not list or not body then return end
+    local q=list.body local s=body.Size.X/q.size.X return body.CFrame*(C(q.cf.Position*s)*q.cf.Rotation):Inverse(),s,list
+end
+function B.setTime(group,hour,seconds)
+    local face,s,list=B.face(group) if not face then return false end
+    for part,turn in pairs({hour=hour/12,minute=hour%1,second=seconds/60}) do
+        local p,q=group:FindFirstChild(part),list[part]
+        if p then
+            local cf=face*A(0,0,-turn*math.pi*2)*C(q.cf.Position*s)*q.cf.Rotation local w=p:FindFirstChildOfClass("Weld")
+            if w and w.Part0 then w.C0=w.Part0.CFrame:ToObjectSpace(cf) else p.CFrame=cf end
+        end
     end
-    group.WorldPivot=base group.Parent=parent return group
+    return true
 end
 -- what is worn on the body: the gothic house keeps its things in pr.life.boutique, PALISADE in pr.gear
 B.GEAR={shirt="style1",pants="style2",cap="style3",glasses="style4"}
@@ -15469,18 +15467,13 @@ function B.apply(pr,c,p,appearance)
         and previous:IsA("Model") and saved.id==watch and saved.wrist==wrist
         and (saved.size-wrist.Size).Magnitude<.001 and previous:GetAttribute("BoutiqueItem")==watch
     if valid then
-        local source=B.watchData(watch,true)
-        local expected=source and #source or 0
-        local meshIDs={}
-        for _,q in ipairs(source or {}) do meshIDs[q.src.MeshId]=(meshIDs[q.src.MeshId] or 0)+1 end
         local count=0
         for _,q in ipairs(previous:GetChildren()) do if q:IsA("MeshPart") then
-            local weld=q:FindFirstChildWhichIsA("WeldConstraint")
-            if q.Anchored or q.CanCollide or not weld or weld.Part0~=wrist or weld.Part1~=q or not weld.Enabled
-                or (meshIDs[q.MeshId] or 0)<1 then valid=false break end
-            meshIDs[q.MeshId]-=1 count+=1
+            local weld=q:FindFirstChildWhichIsA("WeldConstraint") or q:FindFirstChildOfClass("Weld")
+            if q.Anchored or q.CanCollide or not weld or weld.Part0~=wrist or weld.Part1~=q or not weld.Enabled then valid=false break end
+            count+=1
         end end
-        if expected<1 or count~=expected or previous:GetAttribute("BoutiqueMeshCount")~=expected then valid=false end
+        if count<1 or count~=previous:GetAttribute("BoutiqueMeshCount") then valid=false end
     end
     if not valid then
         if previous then previous:Destroy() end
@@ -15546,6 +15539,16 @@ function B.server(ctx)
     end
     remote.OnServerInvoke=function(p,op,shop,id,token)
         if type(shop)~="string" or #shop>16 or type(op)~="string" then return nil end
+        if op=="case" or op=="wear" then -- R167: the case at home and in the phone: only what is owned, only the wrist
+            local pr=ctx.profile[p] if not pr then return nil end local st=B.state(pr)
+            if op=="wear" then
+                local now=os.clock() if now-(last[p] or -10)<.2 then return "wait" end last[p]=now
+                local item=type(id)=="string" and B.byID[id] if not item or item.slot~="watch" or not st.owned[id] or not B.available(item) then return nil end
+                B.put(pr,item,not B.worn(pr,item)) ctx.mark(p,pr) ctx.refresh(p) if not pr.readOnly then task.spawn(ctx.save,p) end
+            end
+            local own={} for _,i in ipairs(B.ITEMS) do if i.slot=="watch" and st.owned[i.id] then own[i.id]=true end end
+            return {owned=own,active=B.state(pr).equipped.watch or ""}
+        end
         local site=siteFor(shop)
         if not site then return nil end
         if op=="close" then asked[p]=nil return true end -- also clears confirmation when leaving the zone
@@ -15852,12 +15855,16 @@ function B.client(ctx)
         local model,full,angle=nil,item.pair~=nil,math.pi-.1
         local function rotate(delta)
             if not model then return end angle+=delta
+            if item.slot=="watch" then
+                local size=view.AbsoluteSize local a=size.X>4 and size.Y>4 and size.X/size.Y or vw/vh local d=1.02/(2*math.tan(math.rad(17.5))*math.min(1,a)) local at=V(0,0,-.5)
+                cam.CFrame=C(at+V(math.sin(angle)*.96,.28,math.cos(angle)*.96)*d,at+V(0,-.02,0)) return
+            end
             local size=view.AbsoluteSize local cf=B.previewCamera(B.previewPoints(model,item.slot,full),angle,size.X>4 and size.Y>4 and size.X/size.Y or vw/vh)
             if cf then cam.CFrame=cf end
         end
         local world=Instance.new("WorldModel") world.Parent=view
         if item.available and item.slot=="watch" then
-            model=B.watch(world,item.id,C(),1,1) angle=math.pi-.32
+            model=B.watch(world,item.id,A(0,0,-math.pi/2),1,1) angle=math.pi-.32
         elseif item.available and player.Character then
             local source=player.Character local orig=source.Archivable source.Archivable=true local rig=source:Clone() source.Archivable=orig
             if rig then
@@ -15883,6 +15890,7 @@ function B.client(ctx)
                 mode.Activated:Connect(modeToggle)
             end
         end
+        if model and item.slot=="watch" and ctx.G.watches then ctx.G.watches.stage(view,cam,model,function() return angle end) end
         write(frame,"Title",item.title:match("/ (.+)$") or item.title,rx,ny,rw-(item.owned and 0 or 100),24,T.ink,17,Enum.Font.GothamBold)
         if not item.owned then write(frame,"Price",dollars(item.price),rx+rw-110,ny,110,24,item.price>data.cash and 0xE5484D or T.accent,17,Enum.Font.GothamBlack,Enum.TextXAlignment.Right) end
         local description=write(frame,"Description",item.desc,rx,ny+25,rw,34,T.sub,13) description.TextWrapped=true description.TextYAlignment=Enum.TextYAlignment.Top description.Visible=notice==""
@@ -23712,8 +23720,8 @@ return {
         neon={},
         live={{p={-8,8,-8},c="ffe8cc",r=24,b=0.55,night=false},{p={10,8,-9},c="ffe8cc",r=22,b=0.55,night=false},{p={-9,8,9},c="ffe8cc",r=22,b=0.55,night=false}},
         marks={["seat1"]={-8,1.75,8.6,7.854},["seat2"]={-13.2,1.75,8.6,10.9956},["seat3"]={-9.4,1.95,-3,0},["seat4"]={-5.8,1.95,-3,0},["wardrobe"]={14,3.2,1.4,1.5708},["seat5"]={-14.2637,2.3,-14.8771,0.6912},["out"]={-1.4,4.4,19.2,0},["in"]={-1.4,3.2,13.6,0},["lift"]={3.4,4.4,13.2,0},["bylift"]={-0.4,3.2,13.2,1.5708}}},
-    room_time={asset=106668282408717,
-        solids={{p={-20.6,6.75,0},s={1.4,13.5,28}},{p={20.4,6.75,0},s={1.6,13.5,28}},{p={0,1.87,-8.8},s={12.6,3.75,3.1}},{p={0,2.3,1.5},s={5,4.6,5}},{p={-12.2,1.3,2.6},s={4.6,2.6,2.4}},{p={-12.2,1.5,5.6},s={2.8,3,2.6}},{p={-12.2,1.5,-0.4},s={2.8,3,2.6}},{p={-18.6,0.7,11.4},s={1.5,1.4,1.5}},{p={12.2,1.3,2.6},s={4.6,2.6,2.4}},{p={12.2,1.5,5.6},s={2.8,3,2.6}},{p={12.2,1.5,-0.4},s={2.8,3,2.6}},{p={18.6,0.7,11.4},s={1.5,1.4,1.5}},{p={0,-0.5,0},s={44,1,30}},{p={0,14,0},s={44,1,30}},{p={0,6.75,14.4},s={42,13.5,0.8}},{p={0,6.75,-14},s={42,13.5,1.2}}},
+    room_time={asset=98299824274060,
+        solids={{p={-20.6,6.75,0},s={1.4,13.5,28}},{p={20.4,6.75,0},s={1.6,13.5,28}},{p={0,1.87,-8.8},s={12.6,3.75,3.1}},{p={0,2.3,1.5},s={5,4.6,5}},{p={-12.2,1.3,2.6},s={4.6,2.6,2.4}},{p={-12.2,1.22,5.6},s={3,2.4,3},y=3.0216},{p={-12.2,1.5,5.6},s={2.8,3,2.6}},{p={-12.2,1.22,-0.4},s={3,2.4,3},y=-0.12},{p={-12.2,1.5,-0.4},s={2.8,3,2.6}},{p={-18.6,0.7,11.4},s={1.5,1.4,1.5}},{p={12.2,1.3,2.6},s={4.6,2.6,2.4}},{p={12.2,1.22,5.6},s={3,2.4,3},y=-3.0216},{p={12.2,1.5,5.6},s={2.8,3,2.6}},{p={12.2,1.22,-0.4},s={3,2.4,3},y=0.12},{p={12.2,1.5,-0.4},s={2.8,3,2.6}},{p={18.6,0.7,11.4},s={1.5,1.4,1.5}},{p={0,-0.5,0},s={44,1,30}},{p={0,14,0},s={44,1,30}},{p={0,6.75,14.4},s={42,13.5,0.8}},{p={0,6.75,-14},s={42,13.5,1.2}}},
         glass={{p={-20.1,5.4,9.2},s={3.2,4.4,0.06},c="dfe7ea",a=0.92,y=1.5708},{p={-20.1,5.4,3.1},s={3.2,4.4,0.06},c="dfe7ea",a=0.92,y=1.5708},{p={-20.1,5.4,-3.1},s={3.2,4.4,0.06},c="dfe7ea",a=0.92,y=1.5708},{p={-20.1,5.4,-9.2},s={3.2,4.4,0.06},c="dfe7ea",a=0.92,y=1.5708},{p={0.7661,3.75,4.3591},s={1.5,1.7,0.04},c="dfe7ea",a=0.93,y=0.2618},{p={2.093,3.75,3.593},s={1.5,1.7,0.04},c="dfe7ea",a=0.93,y=0.7854},{p={2.8591,3.75,2.2661},s={1.5,1.7,0.04},c="dfe7ea",a=0.93,y=1.309},{p={2.8591,3.75,0.7339},s={1.5,1.7,0.04},c="dfe7ea",a=0.93,y=1.8326},{p={2.093,3.75,-0.593},s={1.5,1.7,0.04},c="dfe7ea",a=0.93,y=2.35619},{p={0.7661,3.75,-1.3591},s={1.5,1.7,0.04},c="dfe7ea",a=0.93,y=2.87979},{p={-0.7661,3.75,-1.3591},s={1.5,1.7,0.04},c="dfe7ea",a=0.93,y=-2.87979},{p={-2.093,3.75,-0.593},s={1.5,1.7,0.04},c="dfe7ea",a=0.93,y=-2.35619},{p={-2.8591,3.75,0.7339},s={1.5,1.7,0.04},c="dfe7ea",a=0.93,y=-1.8326},{p={-2.8591,3.75,2.2661},s={1.5,1.7,0.04},c="dfe7ea",a=0.93,y=-1.309},{p={-2.093,3.75,3.593},s={1.5,1.7,0.04},c="dfe7ea",a=0.93,y=-0.7854},{p={-0.7661,3.75,4.3591},s={1.5,1.7,0.04},c="dfe7ea",a=0.93,y=-0.2618}},
         neon={},
         live={{p={0,9,1.5},c="ffe8cc",r=24,b=0.45,night=false},{p={-13,8.5,2},c="ffe8cc",r=16,b=0.3,night=false},{p={13,8.5,2},c="ffe8cc",r=16,b=0.3,night=false}},
@@ -25449,7 +25457,7 @@ Winter.SIZE={tree={.0070,.4485,.0071,.5771,1.1030,.5791},ball_r={-.0386,.4352,.0
 Winter.TREES={plane={127630508431033,98911516348377},linden={99197996634894,115720425977686},ash={90001667206781,73384354582099},fir={133182759998046,131240150777619},xmas=71878504788030}
 function Winter.assets(on) -- only the trees of the season are loaded
     local t={} for _,k in ipairs({"plane","linden","ash","fir"}) do t[#t+1]={"r93_"..k..(on and "_snow" or ""),Winter.TREES[k][on and 2 or 1]} end
-    if on then t[#t+1]={"r93_xmas",Winter.TREES.xmas} for _,k in ipairs({"linden","fir"}) do t[#t+1]={"r93_"..k,Winter.TREES[k][1]} end end -- R107: on the hills it is always summer
+    if on then t[#t+1]=require(script.Parent:WaitForChild("Drifts")).ASSET t[#t+1]={"r93_xmas",Winter.TREES.xmas} for _,k in ipairs({"linden","fir"}) do t[#t+1]={"r93_"..k,Winter.TREES[k][1]} end end -- R107: on the hills it is always summer
     return t
 end
 return Winter
@@ -35770,6 +35778,338 @@ return {
  shack={model="r165_shack",asset=134629513641819,far=9,solids={{p={0,.5,3},s={32,1,24}},{p={0,6,-1},s={26,10,14}},{p={0,13.54,-5.5},s={30,.8,12.19},r={1,0,0,0,.738,.6748,0,-.6748,.738}},{p={0,13.54,3.5},s={30,.8,12.19},r={1,0,0,0,.738,-.6748,0,.6748,.738}}},live={{p={0,9,12},c="ffd9a0",r=26,b=1.1}}},
  far={model="r165_far",asset=114677116698686},
 }
+]]></ProtectedString>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="NYD_Drifts">
+        <Properties>
+          <string name="Name">Drifts</string>
+          <ProtectedString name="Source"><![CDATA[-- R167. Snowdrifts: what the ploughs of New York leave along the kerbs in the winter weeks. A car runs through one in a cloud of snow and loses a little speed, the drift
+-- lies flat for a while; snowmen stand in the park, at the plaza and in front yards, and they do not survive a bumper either. Everything here lives on the device of the player.
+local D={ASSET={"r167_snow",78656094420656}}
+local C,V,A=CFrame.new,Vector3.new,CFrame.Angles
+local abs,floor,pi,min,max,clamp=math.abs,math.floor,math.pi,math.min,math.max,math.clamp
+-- length along the kerb, height, width; the road is on +z of the model
+D.SIZE={a={19,2.3,4.6},b={13,1.8,4.3},c={8,1.4,3.8},man={2.6,7,2.6}}
+D.REST=80 -- seconds until a flattened one is whole again
+D.MEN={{-905,-318},{-430,-655},{250,-470},{820,-880},{-60,-240},{-256,1052},{-150,1054}}
+function D.new(G,R)
+    local K={list={},cells={},waiting={},men={},hits=0} local X=R.origin local kit
+    local function load()
+        if kit then return kit end
+        local shelf=game:GetService("ReplicatedStorage"):FindFirstChild("NYDAssets") local m=shelf and shelf:FindFirstChild(D.ASSET[1]) if not m then return end
+        local want=m:GetAttribute("MeshParts") local n,ref=0,nil
+        for _,p in ipairs(m:GetDescendants()) do if p:IsA("MeshPart") then n+=1 if p.Name=="REF" then ref=p end end end
+        if not ref or type(want)~="number" or n<want then return end
+        local k=.2/ref.Size.X local inv=ref.CFrame:Inverse() local turn=A(0,pi,0) local t={}
+        for _,p in ipairs(m:GetDescendants()) do if p:IsA("MeshPart") and p~=ref then local r=inv*p.CFrame local c=p:Clone()
+            c.Anchored=true c.CanCollide=false c.CanTouch=false c.CanQuery=false c.CastShadow=false c.Material=Enum.Material.SmoothPlastic c.Color=Color3.new(1,1,1) c.Size=p.Size*k t[p.Name]={part=c,cf=turn*C(r.Position*k)*r.Rotation} end end
+        kit=t K.kit=t return t
+    end
+    local function key(x,z) return floor(x/120)*4096+floor(z/120) end
+    local function stand(m,kind,f,s)
+        local e=kit[kind] if not e then return end
+        local p=e.part:Clone() p.Name="Drift" local r=e.cf p.Size=V(p.Size.X*s.X,p.Size.Y*s.Y,p.Size.Z*s.Z) p.CFrame=f*C(r.Position*s)*r.Rotation p.Parent=m G.count=(G.count or 0)+1
+        local q={p=p,f=f,kind=kind,s=s,size=p.Size,cf=p.CFrame,L=D.SIZE[kind][1]*s.X/2,W=D.SIZE[kind][3]*s.Z/2} K.list[#K.list+1]=q
+        local x,z=f.Position.X-X,f.Position.Z local c=K.cells[key(x,z)] if not c then c={} K.cells[key(x,z)]=c end c[#c+1]=q return q
+    end
+    -- f: a place on the pavement, x along the kerb, +z towards the road; n: any number, it varies the shape
+    function K.put(m,kind,f,n)
+        local a=(n*7.31)%1 local b=(n*3.77)%1 local s=V(.86+.3*a,.72+.56*b,.85+.25*((n*5.13)%1)) if b>.5 then f=f*A(0,(a-.5)*.10,0) end
+        if load() then stand(m,kind,f,s) else K.waiting[#K.waiting+1]={m,kind,f,s} end
+    end
+    -- both kerbs of a stretch of street, like Kerb.line: drifts round the trees, free in front of doors, gates and crossings
+    function K.line(m,t,h,curb,q,clear,noise)
+        local STEP=85/6 local kerb=G.kerb
+        for _,side in ipairs({1,-1}) do for base=-h/2+42-85,h/2-42+.1,85 do for s=1,5 do
+            local z=base+s*STEP
+            if abs(z)<h/2-9 and (s==2 or s==4 or q>=3 and s==1) then
+                local at=t*C(side*(curb+1.5),.12,z) local p=at.Position local n=noise(p.X,p.Z,s+20)
+                if n>(q>=3 and .12 or q==2 and .24 or .46) then
+                    local kind=s==1 and "c" or n>.68 and "a" or "b" local half=D.SIZE[kind][1]/2+1.5 local ok=true
+                    for _,d in ipairs({-half,-half/2,0,half/2,half}) do local o=(t*C(side*(curb+2.3),.16,z+d)).Position if not kerb or not kerb.paved(o) or kerb.kept(o) or not clear(o,1.2) then ok=false break end end
+                    if ok then K.put(m,kind,at*A(0,-side*pi/2,0),n) end
+                end
+            end
+        end end end
+    end
+    -- a cloud of snow
+    local host,cloud,crumbs
+    local function puff(at,power)
+        if not host then host=Instance.new("Part") host.Name="NYDPuff" host.Anchored=true host.CanCollide=false host.CanQuery=false host.CanTouch=false host.CastShadow=false host.Transparency=1 host.Size=V(5,1.2,5) host.Parent=workspace
+            local function em(t,size,life,speed,drag,g,tr) local e=Instance.new("ParticleEmitter") e.Texture=t e.Rate=0 e.Size=size e.Lifetime=life e.Speed=speed e.Drag=drag e.Acceleration=V(0,g,0) e.Transparency=tr e.SpreadAngle=Vector2.new(70,70) e.EmissionDirection=Enum.NormalId.Top e.Rotation=NumberRange.new(0,360) e.RotSpeed=NumberRange.new(-60,60) e.LightInfluence=1 e.Color=ColorSequence.new(Color3.fromRGB(244,248,255)) e.Parent=host return e end
+            local N,P=NumberSequence.new,NumberSequenceKeypoint.new
+            cloud=em("rbxasset://textures/particles/smoke_main.dds",N({P(0,1.6),P(.4,5),P(1,8)}),NumberRange.new(.7,1.3),NumberRange.new(8,20),3.2,-5,N({P(0,.45),P(.35,.62),P(1,1)}))
+            crumbs=em("rbxassetid://112322268855262",N({P(0,.5),P(1,.25)}),NumberRange.new(.6,1.2),NumberRange.new(16,34),.6,-52,N({P(0,0),P(.8,.1),P(1,1)})) end
+        host.CFrame=C(at) cloud:Emit(floor((G.quality or 2)*4*power)) crumbs:Emit(floor((G.quality or 2)*9*power))
+    end K.puff=puff
+    local thump
+    local function sound(at,power) if G.muted then return end if not thump then thump=Instance.new("Sound") thump.Name="Snow" thump.SoundId="rbxassetid://86232469908143" thump.Volume=.5 thump.RollOffMaxDistance=90 thump.Parent=host end thump.PlaybackSpeed=.8+.3*math.random() thump.Volume=clamp(.25+.4*power,0,.7) thump:Play() end
+    local function flat(q,at,power)
+        q.down=os.clock()+D.REST K.hits+=1 puff(at+V(0,1.2,0),power) sound(at,power)
+        if q.kind=="man" then q.p.Transparency=1 return end
+        q.p.Size=V(q.size.X,q.size.Y*.30,q.size.Z*1.08) q.p.CFrame=q.cf*C(0,-q.size.Y*.35+.06,0)
+    end
+    -- snowmen: only where nothing else stands
+    local function men(at)
+        for i,m in ipairs(K.places) do local x,z=m[1]+X,m[2] local d=(x-at.X)^2+(z-at.Z)^2
+            if d<260^2 and not K.men[i] and load() then local y=workspace:Raycast(V(x,at.Y+30,z),V(0,-60,0)) local free=y and #workspace:GetPartBoundsInBox(C(x,y.Position.Y+4,z),V(4,4,4))==0
+                K.men[i]=free and stand(workspace,"man",C(x,y.Position.Y-.05,z)*A(0,(i*2.3)%6.28,0),V(1,1,1)) or false
+            elseif d>420^2 and K.men[i]~=nil then local q=K.men[i] K.men[i]=nil if q and q.p then q.p:Destroy() end end end
+    end
+    K.places={} for _,m in ipairs(D.MEN) do K.places[#K.places+1]=m end
+    do local P=R.land and nil local ok,H=pcall(function() return require(script.Parent:WaitForChild("Hamptons")) end) if ok and H.spot then for _,q in ipairs({{700,1,58},{1640,-1,54},{2660,1,60}}) do local x,z=H.spot(q[1],q[2],q[3]) if H.free(x,z) then K.places[#K.places+1]={x,z} end end end end
+    local nextMen,slow=0,0
+    -- pos: the eye of the player (car or person); v: his car when he drives it
+    function K.step(pos,v)
+        if not kit and not load() then return end
+        if #K.waiting>0 then local l=K.waiting K.waiting={} task.spawn(function() for i,w in ipairs(l) do if w[1].Parent then stand(w[1],w[2],w[3],w[4]) end if i%12==0 then task.wait() end end end) end
+        local now=os.clock() if now>nextMen then nextMen=now+1.1 men(pos) end
+        local x,z=pos.X-X,pos.Z local fast=v and abs(v.speed or 0) or 0
+        if now>slow or fast>6 then slow=now+.5
+            for i=-1,1 do for j=-1,1 do local c=K.cells[key(x+i*120,z+j*120)] if c then for n=#c,1,-1 do local q=c[n]
+                if not q.p.Parent then table.remove(c,n)
+                elseif q.down then if now>q.down and (q.f.Position-pos).Magnitude>70 then q.down=nil q.p.Transparency=0 q.p.Size=q.size q.p.CFrame=q.cf end
+                elseif fast>6 and abs(pos.Y-q.f.Position.Y)<9 then local o=q.f:PointToObjectSpace(pos) if abs(o.X)<q.L+4.5 and abs(o.Z)<q.W+2.6 then flat(q,q.f*V(clamp(o.X,-q.L,q.L),0,0),clamp(fast/70,.35,1.3)) if v then v.speed*=.965 end end end
+            end end end end
+        end
+    end
+    return K
+end
+return D
+]]></ProtectedString>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="NYD_Sun">
+        <Properties>
+          <string name="Name">Sun</string>
+          <ProtectedString name="Source"><![CDATA[-- R167. The sun one can feel: a warm glow and long rays round the disc, over roofs and through the crowns of the trees, and an eye that closes a little when one looks
+-- into it. The engine's own SunRays stay underneath (they are off on weak phones; this glow is two beams and works everywhere). What stands nearer than the glow cuts
+-- it by itself; a thin veil close to the eye lets the light spill over edges. Called by module Skies every frame.
+local Sun={HALO=94513764053568,RAYS=131306444045187}
+local V,C=Vector3.new,CFrame.new
+local clamp,max,min,exp=math.clamp,math.max,math.min,math.exp
+Sun.FAR=520
+-- how strong the day lets it be: height of the sun, clouds, mist, snow in the air
+function Sun.power(y,over,mist,snow) return clamp((y+.03)*11,0,1)*(1-.97*clamp(over or 0,0,1))*(1-.25*clamp(mist or 0,0,1))*(1-.35*clamp(snow or 0,0,1)) end
+function Sun.colour(y) return Color3.fromRGB(255,166,88):Lerp(Color3.fromRGB(255,214,154),clamp((y-.05)*3.2,0,1)) end
+-- how much the eye is dazzled: 1 straight into the sun, 0 from some fifty degrees on
+function Sun.facing(look,dir) local d=look:Dot(dir) return clamp((d-.64)/.34,0,1)^1.5 end
+function Sun.new(S,G)
+    local lighting=game:GetService("Lighting") local K={vis=0,glare=0,at=0,aim=0}
+    local host=Instance.new("Part") host.Name="NYDSun" host.Anchored=true host.CanCollide=false host.CanQuery=false host.CanTouch=false host.CastShadow=false host.Transparency=1 host.Size=V(1,1,1) host.CFrame=C(0,-80,0) host.Parent=workspace
+    local function beam(id,z) local a,b=Instance.new("Attachment"),Instance.new("Attachment") a.Parent=host b.Parent=host local q=Instance.new("Beam") q.Name="SunGlow"
+        q.Attachment0=a q.Attachment1=b q.Texture="rbxassetid://"..string.format("%.0f",id) q.TextureMode=Enum.TextureMode.Stretch q.TextureLength=1 q.TextureSpeed=0 q.LightEmission=1 q.LightInfluence=0 q.FaceCamera=true q.Segments=1 q.CurveSize0=0 q.CurveSize1=0 q.ZOffset=z q.Enabled=false q.Parent=host
+        return {q=q,a=a,b=b,t=-1} end
+    local halo,rays,veil=beam(Sun.HALO,0),beam(Sun.RAYS,1),beam(Sun.HALO,0) K.beams={halo,rays,veil}
+    local walls=RaycastParams.new() walls.FilterType=Enum.RaycastFilterType.Include walls.FilterDescendantsInstances={}
+    local function show(s,at,right,size,alpha,bright) -- alpha: how much of it is seen
+        if alpha<.012 then if s.q.Enabled then s.q.Enabled=false end return end
+        s.a.WorldPosition=at-right*size*.5 s.b.WorldPosition=at+right*size*.5 s.q.Width0=size s.q.Width1=size
+        local t=math.floor(clamp(1-alpha,0,1)*80+.5)/80 if t~=s.t then s.t=t s.q.Transparency=NumberSequence.new(t) end s.q.Brightness=bright if not s.q.Enabled then s.q.Enabled=true end
+    end
+    -- hidden: under a roof, in a shop, in a film without a sky
+    function K.step(camera,hidden)
+        local now=os.clock() local dt=clamp(now-(K.last or now),0,.1) K.last=now
+        local cf=camera.CFrame local eye=cf.Position local dir=lighting:GetSunDirection() K.dir=dir
+        local quality=G.quality or 2 local power=(hidden or S.presentation or S.roomOn or S.viewOn or Sun.HALO==0) and 0 or Sun.power(dir.Y,S.over,S.mist,S.snow)
+        if now>K.at then K.at=now+.12
+            if not K.ready or now>K.ready then K.ready=now+17 local l={} for _,p in ipairs(workspace:GetChildren()) do if p.Name=="PatrolCover" then l[#l+1]=p end end walls.FilterDescendantsInstances=l end
+            if power>0 then local n,free=quality>=3 and 5 or 3,0 local r=cf.RightVector for i=1,n do local o=(i-(n+1)/2)*.028 if not workspace:Raycast(eye,(dir+r*o+V(0,(i%2)*.014,0)).Unit*1400,walls) then free+=1 end end K.aim=free/n else K.aim=0 end
+        end
+        K.vis+=(K.aim-K.vis)*(1-exp(-dt*6))
+        local face=Sun.facing(cf.LookVector,dir) local glare=power*K.vis*face K.glare+=(glare-K.glare)*(1-exp(-dt*(glare>K.glare and 5 or 2.4)))
+        if power<=.01 or cf.LookVector:Dot(dir)<.05 then for _,s in ipairs(K.beams) do if s.q.Enabled then s.q.Enabled=false end end
+        else
+            local tone=Sun.colour(dir.Y) if not K.tone or math.abs(K.tone.G-tone.G)+math.abs(K.tone.B-tone.B)>.02 then K.tone=tone for _,s in ipairs(K.beams) do s.q.Color=ColorSequence.new(tone) end end
+            local right=cf.RightVector local low=1-clamp((dir.Y-.12)*2.4,0,1) local D=Sun.FAR
+            show(halo,eye+dir*D,right,D*(1.35+.35*low),power*(.50+.20*low)*(.55+.45*K.vis),1.5)
+            show(rays,eye+dir*D*.985,right,D*(1.75+.45*low),quality>=2 and power*(.26+.20*low)*(.35+.65*K.vis) or 0,1.3)
+            show(veil,eye+dir*11,right,11*2.1,K.glare*(.13+.06*low),1)
+        end
+        local g=math.floor(K.glare*50+.5)/50 if g~=S.glare then S.glare=g if S.again then S.again() end end
+    end
+    return K
+end
+return Sun
+]]></ProtectedString>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="NYD_Watches">
+        <Properties>
+          <string name="Name">Watches</string>
+          <ProtectedString name="Source"><![CDATA[-- R167. What one does with a watch besides buying it: the case of a collector with sixteen cushions (the phone, the shop), the wrist raised before the eyes with the
+-- hour of the city on it, stones and polished metal that flash. Everything here only shows; what is owned and worn is decided by module Boutique on the server.
+local Watches={}
+local C,V,A=CFrame.new,Vector3.new,CFrame.Angles
+local pi,sin,cos,rad,tan,exp,clamp,min,max=math.pi,math.sin,math.cos,math.rad,math.tan,math.exp,math.clamp,math.min,math.max
+local function rgb(h) return Color3.fromRGB(math.floor(h/65536)%256,math.floor(h/256)%256,h%256) end
+Watches.ORDER={"marine_black","cavalier","marine_royal","vertige","gmt_night","marine_gold","gmt_gold","palais","regatta","vivant","bastion","frost","orbita","voltage","spectrum","bastion_ice"}
+-- a cushion of the case (tools/fashion/watchcase.py): .98 long, .84 high, .94 deep; twelve o'clock away from the one who looks
+function Watches.cushion(i) local k=(i-1)%8 return CFrame.fromMatrix(V(-5.25+1.5*k,.46,i<=8 and -1.15 or 1.15),V(0,0,1),V(-1,0,0),V(0,-1,0)) end
+-- a point of the picture of a small window: 0..1 from its left upper corner
+function Watches.project(cf,fov,aspect,p) local q=cf:PointToObjectSpace(p) local d=-q.Z if d<.05 then return end local t=2*d*tan(rad(fov/2)) return .5+q.X/(t*aspect),.5-q.Y/t,d end
+function Watches.client(c)
+    local G,player,street,net=c.G,c.player,c.street,c.net
+    local Boutique=c.Boutique local Run=game:GetService("RunService") local Sun=c.Sun
+    local K={} local STAR="rbxassetid://"..tostring(Sun and Sun.RAYS or 0)
+    local function hour() return G.light and G.light.hour and G.light.hour() or 12 end
+    local function seconds() return os.date("*t").sec+os.clock()%1 end
+    -- ---------- flashes: stars that come and go on stones and on the edge of polished metal
+    local function points(model,n)
+        local face,s=Boutique.face(model) if not face then return end
+        return function() local a=math.random()*2*pi local r=n>0 and (math.random()<.75 and .41+.05*math.random() or .1+.2*math.random()) or .47 return face*V(cos(a)*r*s,sin(a)*r*s,(r>.38 and .27 or .2)*s) end
+    end
+    local function sparkle(view,camera,list,scale) -- list: {model,stones}; returns a function to call every frame
+        local stars={}
+        return function(now)
+            local size=view.AbsoluteSize if size.X<4 or size.Y<4 then return end local aspect=size.X/size.Y
+            for i,e in ipairs(list) do
+                local want=e.gems>0 and math.ceil(e.gems*.6) or 1
+                e.stars=e.stars or {}
+                for k=1,want do
+                    local q=e.stars[k] if not q then q={from=now+math.random()*(e.gems>0 and .7 or 2.5)} e.stars[k]=q end
+                    if now>=q.from+(q.life or 0) and q.life then q.life=nil q.from=now+(e.gems>0 and math.random()*.5 or 1.2+math.random()*2) if q.ui then q.ui.Visible=false end
+                    elseif now>=q.from then
+                        if not q.life then q.life=.25+math.random()*.4 e.at=e.at or points(e.model,e.gems) if not e.at then return end q.p=e.at() q.turn=math.random()*90 q.big=.5+math.random()*.7
+                            if not q.ui then local m=Instance.new("ImageLabel") m.Name="Glint" m.BackgroundTransparency=1 m.Image=STAR m.AnchorPoint=Vector2.new(.5,.5) m.ZIndex=3 m.Parent=view q.ui=m stars[#stars+1]=m end end
+                        local x,y,d=Watches.project(camera.CFrame,camera.FieldOfView,aspect,q.p) local f=sin(clamp((now-q.from)/q.life,0,1)*pi)
+                        if x then local w=scale*size.Y*q.big/(d*.63)*f q.ui.Visible=w>1 q.ui.Position=UDim2.fromScale(x,y) q.ui.Size=UDim2.fromOffset(w,w) q.ui.ImageTransparency=1-.95*f q.ui.Rotation=q.turn+f*18 else q.ui.Visible=false end
+                    end
+                end
+            end
+        end
+    end
+    -- the preview of the shop: running hands, a slow sway, flashes
+    function K.stage(view,camera,model)
+        local id=model:GetAttribute("BoutiqueItem") local meta=Boutique.WATCH[id] if not meta then return end
+        local flash=sparkle(view,camera,{{model=model,gems=meta.gems}},.16)
+        local link link=Run.Heartbeat:Connect(function()
+            if not view.Parent or not model.Parent then link:Disconnect() return end
+            Boutique.setTime(model,hour(),seconds()) flash(os.clock())
+        end)
+        return link
+    end
+    -- ---------- the wrist before the eyes
+    local look
+    K.POSE=A(0,0,0)
+    local function drop() if look then look.model:Destroy() if look.r then c.Guns.drop(look.r) end look.host:Destroy() look=nil end end
+    function K.looking() return look~=nil end
+    function K.look(time_)
+        local id=player:GetAttribute("BoutiqueWatch") if not id or id=="" then return false,"none" end
+        if look then look.till=min(look.till,os.clock()+.01) return true end
+        local shelf=game:GetService("ReplicatedStorage"):FindFirstChild("NYDAssets") if not shelf or not Boutique.watchData(id) then return false,"wait" end
+        local character=player.Character local human=character and character:FindFirstChildOfClass("Humanoid") if street.on and human then human:UnequipTools() end
+        local host=Instance.new("Folder") host.Name="NYDWristLook" host.Parent=workspace
+        local list=c.Guns.hand(shelf,"handL",C(),3) local cuff=V(-.2,-.1,.41) for _,q in ipairs(list) do if q.src.Name:find("cuff",1,true) then cuff=q.cf.Position/3 end end
+        local r=#list>0 and c.Guns.spawn(list,host) or nil
+        -- the arm of the kit runs along z with the hand at -z; the watch sits on the sleeve: y to the elbow, the face to the back of the hand
+        local out=K.OUT or V(-1,.1,0) out=out.Unit local axis=V(0,0,1) local at=CFrame.fromMatrix(cuff*3,axis:Cross(-out).Unit,axis,-out)
+        local model=Boutique.watch(host,id,at,.224*3,.224*3,nil,nil,"cuff") if not model then if r then c.Guns.drop(r) end host:Destroy() return false,"wait" end
+        local gems=Boutique.WATCH[id].gems local spark
+        if gems>0 and (Sun and Sun.RAYS or 0)>0 then
+            local p=Instance.new("Part") p.Name="Stones" p.Size=V(.46,.46,.06) p.Transparency=1 p.Anchored=true p.CanCollide=false p.CanQuery=false p.CanTouch=false p.Parent=host
+            local e=Instance.new("ParticleEmitter") e.Texture=STAR e.Rate=gems*2.2 e.Lifetime=NumberRange.new(.18,.5) e.Speed=NumberRange.new(0) e.LockedToPart=true e.LightEmission=1 e.Rotation=NumberRange.new(0,360)
+            e.Size=NumberSequence.new({NumberSequenceKeypoint.new(0,0),NumberSequenceKeypoint.new(.5,.16,.07),NumberSequenceKeypoint.new(1,0)}) e.Parent=p spark=p
+        end
+        look={id=id,host=host,r=r,model=model,inv=at:Inverse(),t0=os.clock(),till=os.clock()+(time_ or 4.2),spark=spark,rel=at:ToObjectSpace(model:GetPivot())}
+        if c.sound then pcall(c.sound) end
+        return true
+    end
+    -- called when the camera of this frame stands
+    function K.frame(camera)
+        if not look then return end
+        local now=os.clock() local id=player:GetAttribute("BoutiqueWatch")
+        if id~=look.id or now>look.till+.3 or street.menu or player:GetAttribute("InJail") then drop() return end
+        local up=1-(1-clamp((now-look.t0)/.42,0,1))^3 local down=clamp((now-look.till)/.3,0,1) local k=up*(1-down*down)
+        local f=tan(rad(35))/tan(rad(camera.FieldOfView/2)) local t=now-look.t0
+        -- where the watch is in the eyes: y to the elbow (left), the face to the eyes, a little tilted so that light runs over the metal
+        local pose=CFrame.fromMatrix(V(-.04,-.16,-1.45*f),V(0,-.95,.31),V(-1,0,0),V(0,-.31,-.95))
+        local base=camera.CFrame*C(-.5*(1-k),-1.5*(1-k)+sin(t*1.3)*.008,0)*A(-.5*(1-k),0,.35*(1-k))*pose*A(sin(t*1.15)*.07,sin(t*.8)*.10,0)
+        local hand=base*look.inv if look.r then c.Guns.put(look.r,hand) end
+        look.model:PivotTo(base*look.rel) Boutique.setTime(look.model,hour(),seconds())
+        if look.spark then look.spark.CFrame=look.model:GetPivot()*C(0,0,.18) end
+    end
+    -- ---------- the case
+    local gui,data,chosen,pan,eye,models,parts,busy=nil,nil,nil,0,nil,{},{},false
+    local function price(n) return "$"..(tostring(math.floor(n)):reverse():gsub("(%d%d%d)","%1,"):reverse():gsub("^,","")) end
+    function K.isOpen() return gui~=nil end
+    function K.close() if gui then gui:Destroy() gui=nil models={} street.menu=false street.clearInput() end end
+    local ask
+    local function shut(after) K.close() if after then after() end end
+    function K.open()
+        if gui or busy or street.menu then return false end
+        busy=true local ok,res=pcall(function() return net:InvokeServer("case","time") end) busy=false
+        if not ok or type(res)~="table" or gui or street.menu then return false end
+        data=res chosen=nil pan=0 eye=nil models={} street.menu=true street.clearInput() if street.hidePicker then street.hidePicker() end
+        gui=Instance.new("ScreenGui") gui.Name="NYDWatchCase" gui.DisplayOrder=122 gui.ResetOnSpawn=false gui.IgnoreGuiInset=true gui.Parent=player:WaitForChild("PlayerGui")
+        local vp=c.camera().ViewportSize local U=clamp(min(vp.X,vp.Y)/390,.8,1.6)
+        local function put(class,parent,name,pos,size,bg) local f=Instance.new(class) f.Name=name f.BorderSizePixel=0 f.Position=pos f.Size=size if bg then f.BackgroundColor3=rgb(bg) else f.BackgroundTransparency=1 end f.Parent=parent return f end
+        local function label(parent,name,msg,pos,size,pt,color,font,align) local t=put("TextLabel",parent,name,pos,size) t.Text=msg t.TextSize=pt*U t.TextColor3=rgb(color) t.Font=font or Enum.Font.GothamMedium t.TextXAlignment=align or Enum.TextXAlignment.Left t.TextWrapped=true t.ZIndex=5 return t end
+        local function key(parent,name,msg,pos,size,bg,fg,fn) local b=put("TextButton",parent,name,pos,size,bg) b.Text=msg b.TextSize=14*U b.TextColor3=rgb(fg) b.Font=Enum.Font.GothamBlack b.ZIndex=6 b.Selectable=false local r=Instance.new("UICorner") r.CornerRadius=UDim.new(0,11*U) r.Parent=b b.Activated:Connect(fn) return b end
+        local back=put("Frame",gui,"Back",UDim2.new(),UDim2.fromScale(1,1),0x0B0808) back.Active=true
+        local view=put("ViewportFrame",back,"Case",UDim2.new(),UDim2.fromScale(1,1)) view.Ambient=rgb(0xDCD6CE) view.LightColor=rgb(0x5A5348) view.LightDirection=V(.3,-1,-.5)
+        local camera=Instance.new("Camera") camera.FieldOfView=35 camera.Parent=view view.CurrentCamera=camera local world=Instance.new("WorldModel") world.Parent=view
+        local shelf=game:GetService("ReplicatedStorage"):FindFirstChild("NYDAssets") local box=shelf and shelf:FindFirstChild("r167_watchcase") if box then c.Rooms.dress(world,box,C()) end
+        local flashes={}
+        local function stand(i,fine) local id=Watches.ORDER[i] if models[i] then models[i]:Destroy() models[i]=nil end if data.owned[id] then models[i]=Boutique.watch(world,id,Watches.cushion(i),.94,.84,nil,not fine) end end
+        local flash local function fill() flashes={} for i=1,16 do if models[i] then flashes[#flashes+1]={model=models[i],gems=Boutique.WATCH[Watches.ORDER[i]].gems} end end for _,x in ipairs(view:GetChildren()) do if x.Name=="Glint" then x:Destroy() end end flash=sparkle(view,camera,flashes,.085) end
+        local own,worth=0,0 for i,id in ipairs(Watches.ORDER) do if data.owned[id] then own+=1 worth+=Boutique.byID[id].price end stand(i) end fill()
+        local left=UDim2.new(0,20*U,0,46*U)
+        label(back,"Title","КОЛЛЕКЦИЯ ЧАСОВ",left,UDim2.new(1,-120*U,0,28*U),22,0xF2D9A0,Enum.Font.GothamBlack)
+        local sub=label(back,"Sum",own.." из 16   •   "..price(worth),UDim2.new(0,20*U,0,74*U),UDim2.new(1,-120*U,0,20*U),14,0xC9BFB2)
+        key(back,"Close","×",UDim2.new(1,-62*U,0,46*U),UDim2.fromOffset(44*U,44*U),0x241A18,0xFFFFFF,K.close).TextSize=26*U
+        local foot=put("Frame",back,"Foot",UDim2.new(0,0,1,-128*U),UDim2.new(1,0,0,128*U)) foot.ZIndex=4
+        local draw
+        local function pick(i) local old=chosen chosen=i if old and old~=i and models[old] then stand(old) end if i and i~=old then stand(i,true) end fill() draw() end
+        local function wear() local id=Watches.ORDER[chosen] busy=true local ok_,r=pcall(function() return net:InvokeServer("wear","time",id) end) busy=false if gui and ok_ and type(r)=="table" then data=r draw() end end
+        draw=function()
+            foot:ClearAllChildren() local W=UDim2.new(1,-40*U,0,44*U)
+            if not chosen then
+                label(foot,"Hint",own==0 and "Здесь лягут ваши часы. Первые продаются в магазине CORONEX" or "Нажмите на часы, чтобы рассмотреть их. Коробку можно двигать пальцем",UDim2.new(0,20*U,0,18*U),UDim2.new(1,-40*U,0,40*U),14,0xC9BFB2,nil,Enum.TextXAlignment.Center)
+                key(foot,"Shop",own==16 and "ВСЯ КОЛЛЕКЦИЯ СОБРАНА" or "МАГАЗИН НА КАРТЕ",UDim2.new(.5,-120*U,0,66*U),UDim2.fromOffset(240*U,44*U),own==16 and 0x3A2A1E or 0xE0BB74,own==16 and 0xF2D9A0 or 0x1A120C,function() if own<16 then shut(c.shop) end end) return
+            end
+            local i=Boutique.byID[Watches.ORDER[chosen]] local have,on=data.owned[i.id],data.active==i.id
+            label(foot,"Name",i.title:match("/ (.+)$") or i.title,UDim2.new(0,20*U,0,0),UDim2.new(1,-40*U,0,24*U),18,0xFFFFFF,Enum.Font.GothamBlack) label(foot,"Price",price(i.price),UDim2.new(0,20*U,0,0),UDim2.new(1,-40*U,0,24*U),17,0xE0BB74,Enum.Font.GothamBlack,Enum.TextXAlignment.Right)
+            label(foot,"Text",i.desc,UDim2.new(0,20*U,0,25*U),UDim2.new(1,-40*U,0,34*U),13,0xC9BFB2).TextYAlignment=Enum.TextYAlignment.Top
+            key(foot,"All","ВСЕ",UDim2.new(0,20*U,0,66*U),UDim2.fromOffset(64*U,44*U),0x241A18,0xFFFFFF,function() pick(nil) end)
+            if not have then key(foot,"Shop","МАГАЗИН НА КАРТЕ",UDim2.new(0,92*U,0,66*U),UDim2.new(1,-112*U,0,44*U),0xE0BB74,0x1A120C,function() shut(c.shop) end)
+            else
+                key(foot,"Wear",on and "СНЯТЬ" or "НАДЕТЬ",UDim2.new(0,92*U,0,66*U),UDim2.new(.5,-60*U,0,44*U),on and 0x3A2A1E or 0xE0BB74,on and 0xFFFFFF or 0x1A120C,function() if not busy then wear() end end)
+                key(foot,"Look","НА РУКЕ",UDim2.new(.5,40*U,0,66*U),UDim2.new(.5,-60*U,0,44*U),0x3A2A1E,0xF2D9A0,function()
+                    if busy then return end if data.active~=i.id then wear() end
+                    shut(function() task.spawn(function() for _=1,20 do if player:GetAttribute("BoutiqueWatch")==i.id then break end task.wait(.1) end K.look(5) end) end)
+                end)
+            end
+        end
+        draw() K.pick=pick
+        -- finger or mouse: a short touch chooses, a long way moves the box
+        local from,start,moved
+        local function begin(o) if o.UserInputType==Enum.UserInputType.MouseButton1 or o.UserInputType==Enum.UserInputType.Touch then from,start,moved=o.Position,pan,false end end
+        local function move(o) if from and (o.UserInputType==Enum.UserInputType.MouseMovement or o.UserInputType==Enum.UserInputType.Touch) then local d=o.Position-from if d.Magnitude>10 then moved=true end if moved and not chosen and eye then pan=clamp(start-d.X/max(view.AbsoluteSize.Y,1)*eye.d*.63,-K.room,K.room) end end end
+        local function finish(o) if not from then return end local was=from from=nil if moved or o.UserInputType~=Enum.UserInputType.MouseButton1 and o.UserInputType~=Enum.UserInputType.Touch then return end
+            local size=view.AbsoluteSize local best,near=nil,62*U
+            for i=1,16 do local x,y=Watches.project(camera.CFrame,35,size.X/size.Y,Watches.cushion(i).Position+V(0,.5,0)) if x then local m=(Vector2.new(x*size.X,y*size.Y)-Vector2.new(was.X-view.AbsolutePosition.X,was.Y-view.AbsolutePosition.Y)).Magnitude if m<near then best,near=i,m end end end
+            if best then pick(best) elseif chosen then pick(nil) end end
+        view.Active=true view.InputBegan:Connect(begin) view.InputChanged:Connect(move) view.InputEnded:Connect(finish)
+        local mine=gui K.room=0
+        local link link=Run.RenderStepped:Connect(function(dt)
+            if gui~=mine then link:Disconnect() return end
+            local size=view.AbsoluteSize if size.X<4 or size.Y<4 then return end local aspect=size.X/size.Y
+            local at,dir,d
+            if chosen then at=Watches.cushion(chosen).Position+V(0,.42,0) local t=os.clock() dir=V(sin(t*.5)*.34,1,.62+.1*sin(t*.37)).Unit d=1.35/(.63*min(1,aspect)) at+=V(0,0,.12*d*.3)
+            else local wide=max(5.6,min(14.4,8.4*aspect)) K.room=max(0,7.2-wide/2) pan=clamp(pan,-K.room,K.room) at,dir,d=V(pan,-.1,.35),V(0,.80,.62).Unit,wide/(.63*aspect) end
+            local goal={at=at,dir=dir,d=d} if not eye then eye={at=at,dir=dir,d=d*1.25} end
+            local k=1-exp(-min(dt,.1)*(chosen and 6 or 7)) eye.at=eye.at:Lerp(goal.at,k) eye.dir=eye.dir:Lerp(goal.dir,k).Unit eye.d+=(goal.d-eye.d)*k
+            camera.CFrame=C(eye.at+eye.dir*eye.d,eye.at)
+            local h,s=hour(),seconds() if chosen and models[chosen] then Boutique.setTime(models[chosen],h,s) elseif (K.turned or 0)<os.clock() then K.turned=os.clock()+1 for _,m in pairs(models) do Boutique.setTime(m,h,s) end end
+            if flash then flash(os.clock()) end
+        end)
+        return true
+    end
+    G.watches=K return K
+end
+return Watches
 ]]></ProtectedString>
         </Properties>
       </Item>
@@ -47294,7 +47634,7 @@ function NY.build(G,R,folder,progress)
         end
         if j%34==0 then progress(.47+.43*j/#loop.segs) task.wait() end
     end
-    NY.kerb=require(script.Parent.Kerb).new(G,R) G.kerb=NY.kerb
+    NY.kerb=require(script.Parent.Kerb).new(G,R) G.kerb=NY.kerb if G.winter then G.drifts=require(script.Parent:WaitForChild("Drifts")).new(G,R) end
     for i,link in ipairs(R.links) do
         if link.airport then continue end
         local e=link
@@ -47349,7 +47689,7 @@ function NY.build(G,R,folder,progress)
                 end
             end
             -- R126: trees, hydrants, baskets, signs along both kerbs (module Kerb)
-            cell(t,380,function(m,q) NY.kerb.line(m,t,h,curb,q,function(p,far) return offRoad(p,far,e) end,noise) end)
+            cell(t,380,function(m,q) NY.kerb.line(m,t,h,curb,q,function(p,far) return offRoad(p,far,e) end,noise) if G.drifts then G.drifts.line(m,t,h,curb,q,function(p,far) return offRoad(p,far,e) end,noise) end end) -- R167: snow
             cell(t,520,function(m,q)
                 for j=1,n do if open[j] and j%2==0 then for _,side in ipairs({1,-1}) do
                     P(m,t*C(side*lane,.036,(j-.5-n/2)*h/n),.38,.032,8,0xD5D4CA)
@@ -54015,28 +54355,6 @@ task.spawn(function()
             end
             model:SetAttribute("Bones",bones) model:SetAttribute("BonedParts",boned) model:SetAttribute("MeshParts",meshes) model:SetAttribute("ImportedAssetId",id)
             if name:match("_v3$") or name:match("_t3$") or name=="r65_sirocco_engine_v1" then print("[NYD] asset",name,"meshes",meshes,"boned",boned,"bones",bones) end
-            if name:match("^fashion_watch_") then
-                -- The approved GLBs all have a REF node whose actual mesh.name is Cube.001.
-                -- Some Roblox imports use mesh.name instead of node.name. Normalize only that unique,
-                -- equilateral marker in these exact known approved sources; never infer a watch pivot.
-                local ref=nil local cubes={} local names={}
-                for _,d in ipairs(model:GetDescendants()) do if d:IsA("BasePart") then
-                    if d.Name:find("REF",1,true) then ref=d end
-                    if d:IsA("MeshPart") then
-                        names[#names+1]=d.Name.."="..tostring(d.Size)
-                        if (d.Name=="Cube.001" or d.Name=="Cube001" or d.Name=="Cube_001") and d.Size.X>0
-                            and math.abs(d.Size.X-d.Size.Y)<=d.Size.X*.02 and math.abs(d.Size.X-d.Size.Z)<=d.Size.X*.02 then
-                            cubes[#cubes+1]=d
-                        end
-                    end
-                end end
-                if not ref and #cubes==1 then
-                    ref=cubes[1] print("[NYD] fashion normalized imported REF",name,ref.Name,tostring(ref.Size))
-                    ref.Name="REF"
-                end
-                if not ref then warn("[NYD] fashion reference missing",name,table.concat(names," | ")) end
-                print("[NYD] fashion source",name,id,"meshes",meshes,"REF",ref~=nil)
-            end
             model.Parent=shelf
         else
             warn("NYD asset",name,id,res)
@@ -57421,7 +57739,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-18) versionTag.TextSize=9 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R166" versionTag.Parent=hud
+versionTag.Text="NYD R167" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -57905,7 +58223,11 @@ local function runOver(hrp,x,z,yaw,speed,y)
         footRemote:FireServer("hitbycar",math.abs(speed))
     end
 end
-task.spawn(function() module("Boutique").client({G=G,R=R,store=root,player=player,street=street,input=input,camera=function() return camera end}) end)
+task.spawn(function() -- R87, R167: the shops; the case of watches and the wrist before the eyes
+    pcall(function() module("Watches").client({G=G,player=player,street=street,net=root:WaitForChild("BoutiqueNet"),Boutique=module("Boutique"),Sun=module("Sun"),Guns=Guns,Rooms=module("Rooms"),camera=function() return camera end,
+        shop=function() local s=G.life and G.life.byId and G.life.byId.boutique_time if s then G.life.go(s,true) end end}) end)
+    module("Boutique").client({G=G,R=R,store=root,player=player,street=street,input=input,camera=function() return camera end})
+end)
 local shopRemote=root:WaitForChild("Shop",30)
 if shopRemote then Guns.bench({black=function() if G.life and G.life.black then G.life.black() end end,G=G,player=player,run=run,input=input,street=street,shop=shopRemote,Shoot=module("Arms"),camera=function() return camera end,view=function() return camera.ViewportSize end,chime=function() if not mix.muted then mix:chime() end end}) end -- R59: the bench of the gun store
 do
@@ -58281,7 +58603,7 @@ local function render(delta)
     if G.start then G.safe("start",G.start.tick,math.min(delta,.1)) end if G.ten then G.safe("ten",G.ten.tick,math.min(delta,.1)) end if G.firstNight then G.safe("night",G.firstNight.tick,math.min(delta,.1)) end if G.caper then G.safe("caper",G.caper.tick,math.min(delta,.1)) end
     if G.market then G.safe("market",G.market.tick,math.min(delta,.1)) end
     if G.cannon then G.safe("cannon",G.cannon.tick,math.min(delta,.1)) end
-    G.around(walker,delta,false)
+    G.around(walker,delta,false) if G.drifts then G.safe("drifts",G.drifts.step,V(walker.x,walker.y,walker.z),walker==v and not street.on and not garage and v or nil) end -- R167
     if G.burglar then G.safe("burglar",G.burglar.tick,math.min(delta,.1)) end
     if G.ride and not G.rideDone then G.safe("ride",G.ride.tick,math.min(delta,.1)) end G.rideDone=false
     G.safe("street",streetTick,math.min(delta,.06))
@@ -58959,6 +59281,12 @@ print("[NYD] Ready",#R.edges,"road segments",#Motors,"cars")
       </Item>
     </Item>
   </Item>
+
+
+
+
+
+
 
 
 
