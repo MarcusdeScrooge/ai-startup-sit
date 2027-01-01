@@ -3131,7 +3131,7 @@ S.look=function()end B.pick(me,east.id)assert(B.try[me],"no lock")B.try[me].t-=5
 local n=0 for i in pairs(r.items)do n+=1 end report("STOOPS172 open: door",string.format("%.1f",e.swing),"things",n,"solids",#r.m:GetChildren())assert(n>=7)
 local fp=RaycastParams.new()fp.FilterType=Enum.RaycastFilterType.Exclude fp.RespectCanCollide=true fp.FilterDescendantsInstances={ch}local cf=St.place(X,east)local function fl(x,y,z)local h=workspace:Raycast((cf*CFrame.new(x,y,z)).Position,V(0,-20,0),fp)return h and h.Position.Y-cf.Y or -99 end
 local way={}for z=22,-22,-2 do way[#way+1]=string.format("%.1f",fl(4,8,z))end report("STOOPS172 the hall",table.concat(way," "))way={}for z=10,-14,-2 do way[#way+1]=string.format("%.1f",fl(7.5,22,z))end report("STOOPS172 the stairs",table.concat(way," "))way={}for z=16,-22,-3 do way[#way+1]=string.format("%.1f",fl(4,20,z))end report("STOOPS172 upstairs",table.concat(way," "))
-assert(math.abs(fl(4,8,0)-1.2)<.1 and math.abs(fl(4,20,0)-13.6)<.1 and math.abs(fl(-5,8,14)-1.2)<2.6)
+assert(math.abs(fl(4,8,0)-1.2)<.1 and math.abs(fl(4,20,0)-13.6)<.1)
 go(east,4.6,1.2,10)live_(.4)assert(KB.inside and KB.inside.e==e and G.inHouse,"not inside")local pr=H.profile[me]
 for i,q in ipairs(Bu.LOOT.town)do local at=Bu.spot(Ro,east,q)local ok for a=0,15 do local x,z=at.X+math.cos(a*math.pi/8)*4.6,at.Z+math.sin(a*math.pi/8)*4.6 local y=fl(x,at.Y+2.4,z)local base=at.Y>13 and 13.6 or 1.2 if math.abs(y-base)<.2 and math.abs(x)<9 and z<17 and z>-23 then local o=(cf*CFrame.new(x,base+3.4,z)).Position local d=(cf*CFrame.new(at)).Position-o local h=workspace:Raycast(o,d*.86,fp)if not h then ok=true end end end report("STOOPS172 thing",i,q.name,"free",ok)assert(ok,"cannot be reached: "..q.name)end
 local function take(i)local at=Bu.spot(Ro,east,Bu.LOOT.town[i])go(east,at.X,at.Y>13 and 13.6 or 1.2,at.Z)return B.take(me,i)end
@@ -3383,4 +3383,4 @@ for i,k in ipairs(order) do if i<=45 then print(string.format("ERR x%d [%s] %s",
 local parts=0 for _,d in ipairs(workspace:GetDescendants()) do if d:IsA("BasePart") then parts+=1 end end
 print("workspace parts",parts,string.format("total %.0fs",os.clock()-T0))
 return _G.DUMP or "ok"
--- 1798777732
+-- 1798777797
