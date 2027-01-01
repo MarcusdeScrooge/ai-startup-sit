@@ -115,7 +115,7 @@ local function requirer(g)
   end
   return req
 end
-local K,N=2,12
+local K,N=2,24
 
 -- R174: makes the models of the game ready for the shelf of the place file. Runs in the engine (tools/shelf/bake.sh), returns one packed model file.
 local store=REAL:GetService("ReplicatedStorage"):WaitForChild("Apex") local req=requirer(REAL)
@@ -130,4 +130,4 @@ local raw=REAL:GetService("SerializationService"):SerializeInstancesAsync(out) l
 local z=E:CompressBuffer(raw,Enum.CompressionAlgorithm.Zstd,19) local b=buffer.tostring(E:Base64Encode(z))
 print("BAKED",K,N,"models",#out,"of",#mine,"all",#job,"instances",all,"meshes",parts,"raw",buffer.len(raw),"packed",buffer.len(z))
 return "BAKE"..K..":"..buffer.len(raw)..":"..b
--- 1798789991
+-- 1798790137
