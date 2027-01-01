@@ -1,4 +1,4 @@
-local PART={pools175=true}
+local PART={homes173=true}
 
 local REAL=game
 local T0=os.clock()
@@ -3074,17 +3074,6 @@ if way>.02 then local dir=d.Unit local hit=workspace:Blockcast(CFrame.new(at),Ve
 local f=r:FindFirstChildOfClass("AlignOrientation")local look=f and f.Enabled and f.CFrame.LookVector or d.Magnitude>.2 and d.Unit or r.CFrame.LookVector
 m:PivotTo(CFrame.lookAt(at,at+Vector3.new(look.X,0,look.Z)))end end end
 end
-guard("pools175",function() 
-local P=module("Pools")local Rooms=module("Rooms")local K=G.pools assert(K,"no pools")local V,C=Vector3.new,CFrame.new
-for _,n in ipairs({"room_horizon","house_alden","house_dunehouse","house_ridge"})do local l=P.of(n,Rooms.DATA[n])local w for _,q in ipairs(l)do if q.kind=="water"then w=q end end assert(w,n.." has no water")report("POOLS175",n,"water",w.s[1],w.s[2],"deep",string.format("%.2f",w.h))assert(w.h>1.1,n.." too shallow to swim")end
-G.limbo=false player:SetAttribute("InApartment",false)local cf=C(R.origin+4000,900,-9000)local shelf=REAL:GetService("ReplicatedStorage").NYDAssets local t0=os.clock()while not shelf:FindFirstChild("room_horizon")and os.clock()-t0<90 do task.wait(.5)end
-local m=Rooms.raise("room_horizon",cf,{})local t0=os.clock()local pool,tank repeat task.wait(.2)for _,e in ipairs(K.list)do if e.p:IsDescendantOf(m)then if e.kind=="water"then pool=e elseif e.kind=="tank"then tank=e end end end until pool and tank or os.clock()-t0>40 assert(pool and tank,"no marks")
-local cam=CAM()cam.CFrame=C(pool.at.Position+V(0,8,10))for i=1,60 do task.wait()end assert(pool.f and pool.top and tank.f,"the water did not come")local u=pool.glint[1].OffsetStudsU local x=tank.fish[1].x task.wait(.3)assert(pool.glint[1].OffsetStudsU~=u and tank.fish[1].x~=x,"nothing moves")report("POOLS175 pieces",#pool.f:GetDescendants(),"tank",#tank.f:GetDescendants())
-local ch=onFoot((pool.at*C(4,1,0)).Position)local root=ch.HumanoidRootPart local hum=root.Parent:FindFirstChildOfClass("Humanoid")local on0=street.on street.on=true root.Anchored=false root.CFrame=pool.at*C(4,1,0)local lo,hi=1e9,-1e9 for i=1,150 do if i%30==1 then report("POOLS175 step",i,root.Anchored,string.format("%.2f",root.Position.Y-pool.at.Position.Y),tostring(root.AssemblyLinearVelocity),hum:GetState().Name,root:IsA("BasePart")and root.AssemblyRootPart and root.AssemblyRootPart.Name,root.AssemblyRootPart and root.AssemblyRootPart.Anchored,street.on,K.now~=nil)end task.wait()if i>70 then lo=math.min(lo,root.Position.Y-pool.at.Position.Y)hi=math.max(hi,root.Position.Y-pool.at.Position.Y)end end
-report("POOLS175 swims",K.swimming(),"state",hum:GetState().Name,string.format("root %.2f .. %.2f to the surface",lo,hi))assert(K.swimming()and lo>-1.4 and hi<.6,"does not lie in the water")
-root.CFrame=pool.at*C(4,-.5,pool.d/2-1.4)task.wait(.1)local ok=K.out(pool.at:VectorToWorldSpace(V(0,0,1)))task.wait(.8)local l=pool.at:PointToObjectSpace(root.Position)report("POOLS175 out",ok,tostring(l),"swimming",K.swimming(),hum:GetState().Name)assert(ok and not K.swimming()and l.Z>pool.d/2 and hum:GetStateEnabled(Enum.HumanoidStateType.Running),"not out of the water")
-street.on=on0 m:Destroy()task.wait(.3)local left=0 for _,e in ipairs(K.list)do if e==pool or e==tank then left+=1 end end assert(left==0 and K.errors==0,"marks of a room that is gone")report("POOLS175 PASS")
-end)
 WALK109=function(only) 
 local V=Vector3.new local X=R.origin local Walk=module("Walkin")local K=G.walkin assert(K,"no module")local pr=H.profile[me]local cash0=pr.cash flow.enabled=false local ch=player.Character local root=ch.HumanoidRootPart
 local function live_(t)local t1=os.clock()repeat frames(1)task.wait()until os.clock()-t1>t end local function till(f,sec)for i=1,(sec or 8)*20 do if f()then return true end live_(.05)end return f()end
@@ -3134,6 +3123,15 @@ end
 pr.cash=cash0 flow.enabled=true if not only then report("WALK109 PASS")end
 end
 guard("walk109",function()WALK109()end)
+guard("homes173",function() 
+local V=Vector3.new local X=R.origin local K=G.walkin local pr=H.profile[me]local bad={}local function ok(c,w)if not c then bad[#bad+1]=w end end
+WALK109({alden=true,larkin=true})report("HOMES173 walked through")
+local function live_(t)local t1=os.clock()repeat frames(1)task.wait()until os.clock()-t1>t end local function till(f,sec)for i=1,(sec or 8)*20 do if f()then return true end live_(.05)end return f()end
+local P=module("Uptown")for _,id in ipairs({"alden","larkin"})do local f=R.flatBy[id]local b=f.base.Position for _,h in ipairs(P.HOUSES)do local s=P.SIZE[h.kind]local a,c=s[1]/2,s[2]/2 if h.turn%2==1 then a,c=c,a end local dx,dz=math.abs(b.X-X-h.x)-a-29,math.abs(b.Z-17-h.z)-c-40 if dx<0 and dz<0 then bad[#bad+1]=h.kind.." stands in "..id.." "..h.x.." "..h.z end end end
+do player:SetAttribute("OnFoot",false)player:SetAttribute("NoCar",false)index=1 spawn()local spec=Motors[index]flow.protect=flow.time+999 for _,h in ipairs(K.homes)do local f=h.f if f.park then K.shut(h,1)local list={}for i,b in ipairs(module("Walkin").bays(f))do list[i]={f.base:PointToObjectSpace(b.p),b.yaw}end local o=module("Walkin").mark(f,"out",true)if o then list={{f.base:PointToObjectSpace(o.Position),module("Walkin").bays(f)[1].yaw}}end
+for i,q in ipairs(list)do local a=f.base*CFrame.new(q[1].X,0,q[1].Z)local d=f.base:VectorToWorldSpace(V(0,0,1))local yaw=math.atan2(d.X,-d.Z)place({x=a.X,y=0,z=a.Z,yaw=yaw})local s0=v.serial local hit for n=1,150 do v.speed=30 v.yaw=yaw v.travel=yaw D.step(R,spec,v,1,0,false,1/60)if v.serial~=s0 or v.obstacle then local c=f.base:PointToObjectSpace(V(v.x,0,v.z))local ob=v.obstacle local w=ob and f.base:PointToObjectSpace(V(ob.x,ob.base or 0,ob.z))hit=string.format("%s bay %d hits at %.1f %.1f into %s",f.id,i,c.X,c.Z,ob and string.format("%.1f %.1f top %.1f",w.X,w.Z,ob.top or 0)or "?")break end end if hit then bad[#bad+1]=hit end end K.shut(h,0)end end player:SetAttribute("OnFoot",true)player:SetAttribute("NoCar",true)end
+player:SetAttribute("OnFoot",true)report("HOMES173 "..(#bad==0 and "PASS"or "FAIL "..table.concat(bad," | ")))assert(#bad==0)
+end)
 local qaEngineRoles={SE11_ffffff_bay=true,SE12_ffffff_rails=true,SE13_ffffff_bankl=true,SE14_ffffff_bankr=true,SE15_ffffff_ducts=true,SE16_ffffff_housing=true,SE17_ffffff_ribs=true,SE18_ffffff_fittings=true}
 local qaEngineID=107009182757896 
 local function qa65matrix(q)
@@ -3370,4 +3368,4 @@ for i,k in ipairs(order) do if i<=45 then print(string.format("ERR x%d [%s] %s",
 local parts=0 for _,d in ipairs(workspace:GetDescendants()) do if d:IsA("BasePart") then parts+=1 end end
 print("workspace parts",parts,string.format("total %.0fs",os.clock()-T0))
 return _G.DUMP or "ok"
--- 1798796714
+-- 1798796789
