@@ -193,6 +193,11 @@ function Skies.new(G,player)
         if not view and not S.presentation and not room and player and S.views then local park=player:GetAttribute("InParking") view=park and S.views["park:"..tostring(park)] or nil end -- R106: a painted garage
         if not view and not S.presentation and not room and (G.inHouse or G.inJet) then view=true end -- R108: in a house of the suburb
         if view then room=nil end
+        -- R179: ten times a second the sun moved by a hair, and with every hair the device drew all shadows and the whole light of the sky anew (owner's phone: forty halts a minute).
+        -- Now the light takes a step every two seconds on a phone, twice a second on a strong device; what changes at once (a door, a film, a filter) still changes at once.
+        local look=(S.presentation and "p" or room and "r"..tostring(room) or view and "v" or "o")..(F and tostring(F) or "") local now_=os.clock() local wait_=({2,2,1,.5})[quality] or 1
+        if not force and look==S.lookWas and now_-(S.lookAt or 0)<wait_ then S.held=(S.held or 0)+1 if not S.presentation and not room then S.adapt(adapted) end
+        else S.lookWas,S.lookAt=look,now_ S.steps=(S.steps or 0)+1
         if S.presentation then
             if not S.studioApplied then studioLook() S.studioApplied=true end
         elseif room then -- R86
@@ -217,6 +222,7 @@ function Skies.new(G,player)
         end
         if F and F.stage and not room then local q=F.stage -- R163: the light of a scene: what the film sets by hand
             for k,x in pairs(q) do if k~="exp" then lighting[k]=x end end if q.exp then lighting.ExposureCompensation=q.exp end end
+        end
         -- R58: no neon night any more: lamps, warm windows and head lamps make the evening; streets shine only after rain.
         local lamps=h>=17.72 or h<6.15
         local mode=(h>=19.55 or h<5.35) and 8 or (h>=17.6 and 7) or (h<6.15 and 3) or (h<10 and 4) or (h<16.6 and 2) or 1

@@ -9,9 +9,7 @@ Pools.CAUSTIC,Pools.RIPPLE,Pools.FISH=123220050659978,90723013663262,12289653532
 Pools.TAG="NYDPool"
 -- models whose water is painted (kind paint: only the light moves over it) and round tubs (kind tub); c: middle of the surface, s: width and depth
 Pools.MORE={
-    house_isle2={{c={-6,-.14,-56.6},s={62,15},kind="paint"},{c={39,1.34,-38},s={8.6,8.6},kind="tub"}},
-    house_cedar2={{c={-4,-.64,-43.4},s={40,10},kind="paint"}},
-    house_azur2={{c={-8,.1,-39},s={44,12},kind="paint"}},
+    house_isle2={{c={39,1.34,-38},s={8.6,8.6},kind="tub"}},
     house_dunehouse={{c={-30,15.72,-20},s={9,9},kind="tub"}},
     house_ridge={{c={-16,29.44,-4},s={5.8,5.8},kind="tub"}},
     house_alden={{c={-20,29.32,-13},s={8.8,8.8},kind="tub"}},

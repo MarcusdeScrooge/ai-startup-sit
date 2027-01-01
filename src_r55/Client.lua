@@ -1233,7 +1233,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-18) versionTag.TextSize=9 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R178" versionTag.Parent=hud
+versionTag.Text="NYD R179" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -2698,10 +2698,10 @@ end)
 task.spawn(function()
     local frames={}
     -- R174: the halts: what the game itself did in that frame, what came into the world, where it was; the five longest of a minute go along
-    local halts,things,lua0={},0,0 local stats=game:GetService("Stats") local function count() local ok,n=pcall(function() return stats.InstanceCount end) return ok and n or 0 end
+    local halts,things,lua0,heap0={},0,0,0 local stats=game:GetService("Stats") local function count() local ok,n=pcall(function() return stats.InstanceCount end) return ok and n or 0 end
     local conn=run.RenderStepped:Connect(function(dt) frames[#frames+1]=dt
-        local spent=(G.frameCost or 0)-lua0 lua0=G.frameCost or 0 if #frames%15==0 and dt<=.045 then things=count() end
-        if dt>.045 and not G.opening and #halts<40 then local n=count() local c=camera.CFrame.Position halts[#halts+1]={dt,string.format("%d/%d%+d@%d,%d%s",dt*1000,spent*1000,n-things,(c.X-R.origin)/10,c.Z/10,G.lastBuilt and os.clock()-G.lastBuilt[2]<.4 and G.lastBuilt[1] or "")} things=n end end)
+        local spent=(G.frameCost or 0)-lua0 lua0=G.frameCost or 0 if #frames%15==0 and dt<=.045 then things=count() end if dt<=.045 then heap0=gcinfo()/1024 end
+        if dt>.045 and not G.opening and #halts<40 then local n=count() local c=camera.CFrame.Position local cp,gp,hb,ph=0,0,0,0 pcall(function() cp,gp,hb,ph=stats.RenderCPUFrameTime,stats.RenderGPUFrameTime,stats.HeartbeatTime,stats.PhysicsStepTime end) local heap=gcinfo()/1024 halts[#halts+1]={dt,string.format("%d/%d%+dc%dg%db%dp%dh%+.0f@%d,%d%s",dt*1000,spent*1000,n-things,cp*1000,gp*1000,hb*1000,ph*1000,heap-heap0,(c.X-R.origin)/10,c.Z/10,G.lastBuilt and os.clock()-G.lastBuilt[2]<.4 and G.lastBuilt[1] or "")} things=n end end)
     while true do
         task.wait(60)
         local n=#frames

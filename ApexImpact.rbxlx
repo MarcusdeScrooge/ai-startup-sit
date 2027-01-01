@@ -7905,7 +7905,7 @@ local DEED={
 local TOUR={ -- three places a day
     {"times","terminal","river"},{"broadway","park","port"},{"rink","empire","hudson"},{"cathedral","spire","bellevue"},{"bryant","p432","murray"},{"south","third","s34"},{"stage","madison","tanks"},
 }
-Career.NEWS=178 -- the last number of the page «НОВОЕ» in the phone (Phone.lua); whoever has not read it is told once
+Career.NEWS=179 -- the last number of the page «НОВОЕ» in the phone (Phone.lua); whoever has not read it is told once
 Career.ALL={cash=2500,xp=250,step=250,week=10000}
 local placeBy={} for i,p in ipairs(Career.places) do placeBy[p[1]]=i end
 Career.placeBy=placeBy
@@ -11029,6 +11029,8 @@ function Phone.client(c)
     local function show(id) return function() K.close() local L=G.life local s=L and L.byId and L.byId[id] local who=id=="plates" and G.plates or id=="list" and G.port or id=="scrap" and G.scrap or id=="spray" and G.spray or id=="museum" and G.museum or id=="finds" and G.hamptons or (id=="caper" or id=="flight") and G.caper if who then local out={} who.pins(out) local q=out[id=="flight" and 2 or 1] s=q and {kind="story",icon="◆",name=q.name or "НОМЕРА",p=Vector3.new(q.x,0,q.z)} end if s then L.go(s,true) tell({kind="feed",title=s.name,text="отмечено на карте"}) end end end
     local function people(key) return function() page="people" sub.people=key draw() end end
     local NEWS={
+        {"НАСТОЯЩИЕ БАССЕЙНЫ","У SOLITUDE, CEDAR HOUSE и VILLA AZUR вместо картинки настоящая чаша: плитка, ступени, свет под водой, стеклянный борт с видом на море. Можно плавать",0x35B8CE},
+        {"ПЛАВНЕЕ НА ТЕЛЕФОНЕ","Солнце и тени обновляются реже, поэтому телефон меньше подтормаживает. Дороги MAPLE HILLS больше не блестят",0x7CF0A8},
         {"САЛОН ДЖЕТА","Включите автопилот и нажмите «В САЛОН»: джет летит сам, а вы ходите по салону, садитесь в любое кресло и смотрите в окно. У каждого из четырёх джетов свой салон, у больших есть диван, экран и спальня",0xC9A860},
         {"ДРУЗЬЯ НА БОРТУ","Друг подходит к вашему джету и жмёт «Войти в джет». Друзья из Roblox проходят сразу, остальных пускаете вы. Летите вместе на CAYO SOLARA",0x3FA7D6,"НА КАРТУ",show("jetline")},
         {"ОГОНЬ ИЗ СВОИХ ТРУБ","Хлопки и пламя вылетают точно из выхлопа каждой машины: сбоку, по центру, из четырёх труб сразу. У машин без видимой трубы она появилась",0xFF8A3A},
@@ -13144,6 +13146,11 @@ function Skies.new(G,player)
         if not view and not S.presentation and not room and player and S.views then local park=player:GetAttribute("InParking") view=park and S.views["park:"..tostring(park)] or nil end -- R106: a painted garage
         if not view and not S.presentation and not room and (G.inHouse or G.inJet) then view=true end -- R108: in a house of the suburb
         if view then room=nil end
+        -- R179: ten times a second the sun moved by a hair, and with every hair the device drew all shadows and the whole light of the sky anew (owner's phone: forty halts a minute).
+        -- Now the light takes a step every two seconds on a phone, twice a second on a strong device; what changes at once (a door, a film, a filter) still changes at once.
+        local look=(S.presentation and "p" or room and "r"..tostring(room) or view and "v" or "o")..(F and tostring(F) or "") local now_=os.clock() local wait_=({2,2,1,.5})[quality] or 1
+        if not force and look==S.lookWas and now_-(S.lookAt or 0)<wait_ then S.held=(S.held or 0)+1 if not S.presentation and not room then S.adapt(adapted) end
+        else S.lookWas,S.lookAt=look,now_ S.steps=(S.steps or 0)+1
         if S.presentation then
             if not S.studioApplied then studioLook() S.studioApplied=true end
         elseif room then -- R86
@@ -13168,6 +13175,7 @@ function Skies.new(G,player)
         end
         if F and F.stage and not room then local q=F.stage -- R163: the light of a scene: what the film sets by hand
             for k,x in pairs(q) do if k~="exp" then lighting[k]=x end end if q.exp then lighting.ExposureCompensation=q.exp end end
+        end
         -- R58: no neon night any more: lamps, warm windows and head lamps make the evening; streets shine only after rain.
         local lamps=h>=17.72 or h<6.15
         local mode=(h>=19.55 or h<5.35) and 8 or (h>=17.6 and 7) or (h<6.15 and 3) or (h<10 and 4) or (h<16.6 and 2) or 1
@@ -23482,6 +23490,8 @@ function Rooms.dress(model,source,cf,rest) -- rest: called between two pieces, s
     if n>0 then Pools.mark(model,source.Name,cf,Data[source.Name]) end
     return n
 end
+-- R179: a real pool that is set over the painted one of an older house (tools/rooms/pools179.py)
+Rooms.KIT={house_isle2={"pool_isle",-6,0,-56.6},house_cedar2={"pool_cedar",-4,0,-43.4},house_azur2={"pool_azur",-8,0,-39}}
 -- server: o.parent, o.ready(model) when the picture is there
 function Rooms.raise(name,cf,o)
     o=o or {} local d=Data[name] assert(d,"no room "..tostring(name))
@@ -23495,6 +23505,7 @@ function Rooms.raise(name,cf,o)
         local l=Instance.new("PointLight") l.Color=rgb(s.c) l.Range=s.r l.Brightness=s.b l.Shadows=false l.Parent=p
         if s.night then l.Enabled=false game:GetService("CollectionService"):AddTag(l,"NYDNight") end
     end
+    local k=Rooms.KIT[name] if k then Rooms.raise(k[1],cf*C(k[2],k[3],k[4]),{parent=m,rest=o.rest}) end -- R179
     if (d.asset or 0)>0 then task.spawn(function()
         local shelf=game:GetService("ReplicatedStorage"):WaitForChild("NYDAssets",60) local source=shelf and shelf:WaitForChild(name,900)
         if not source or not m.Parent then return end
@@ -28965,7 +28976,7 @@ function Hills.raise(X)
 end
 -- ------------------------------------------------------------------------------------------------ what stands there
 Hills.FAR=73518643136939 -- the asset of the houses seen from afar (tools/rooms/suburb.py far)
-Hills.ROADS=89191022903320 -- the asset of all roads (tools/hills/road_mesh.py), twenty times smaller than life
+Hills.ROADS=135405586795098 -- the asset of all roads (tools/hills/road_mesh.py; R179: with a roughness map, tools/highway/dull.py), twenty times smaller than life
 do local y=1e9 for i=0,5 do local h=Hills.height(205+sin(i*pi/3)*25,-3850+cos(i*pi/3)*25) y=min(y,h) end Hills.SIGN=C(205,y-1.4,-3850) Hills.TANK_MODEL="r153_watertower" end -- the lowest of its six feet stands on the ground
 Hills.TERRACE=C(-187,232,-3290)
 Hills.GATE=C(-594,0,-1694)*A(0,pi/2,0)
@@ -36854,6 +36865,24 @@ return {
         neon={},
         live={},
         marks={["pilot"]={-2.436,1.76,0,3.1416},["copilot"]={2.436,1.76,0,3.1416},["door"]={-3.688,0,6.1,1.5708},["seat1"]={-3.9718,1.76,12.45,0},["seat2"]={-3.9718,1.76,19.75,3.1416},["seat3"]={3.9718,1.76,12.45,0},["seat4"]={3.9718,1.76,19.75,3.1416},["seat5"]={4.0918,1.76,23.55,0},["seat6"]={4.0918,1.76,30.75,3.1416},["seat7"]={1.7418,1.76,23.55,0},["seat8"]={1.7418,1.76,30.75,3.1416},["seat9"]={3.5682,1.62,34.9375,-1.5708},["seat10"]={3.5682,1.62,37.2125,-1.5708},["seat11"]={3.5682,1.62,39.4875,-1.5708},["seat12"]={3.5682,1.62,41.7625,-1.5708},["tv"]={-4.688,4.408,38.35,1.5708},["tvsize"]={5.4,2.916,0,0},["seat13"]={-1.1598,1.9,51.2,-1.5708},["size"]={5.8,8.4,54.9,3.1},["tail"]={0,0,53.7,0}}},
+    pool_isle={asset=75145563763505,
+        solids={{p={0,-0.3,0},s={64.5,0.84,17.5}},{p={-31.375,0.765,0},s={1.75,2.97,17.5}},{p={31.375,0.765,0},s={1.75,2.97,17.5}},{p={0,0.765,7.875},s={61,2.97,1.75}},{p={0,0.715,-7.2},s={61,2.87,0.5}},{p={5,-0.0787,11.875},s={9,1.2825,1.27}},{p={5,0.2025,10.625},s={9,1.845,1.27}},{p={5,0.4838,9.375},s={9,2.4075,1.27}},{p={5,0.73,6.425},s={9,1.22,1.17}},{p={5,0.425,5.275},s={9,0.61,1.17}}},
+        glass={{p={0,1.145,-7.12},s={61,2.03,0.24},c="a8e4ee",a=0.62}},
+        neon={},
+        live={{p={-18.3,2.65,0},c="6fe4f2",r=22,b=1.2,night=true},{p={0,2.65,0},c="6fe4f2",r=22,b=1.2,night=true},{p={18.3,2.65,0},c="6fe4f2",r=22,b=1.2,night=true}},
+        marks={["pool"]={0,1.085,0,0},["poolsize"]={61,1.93,14,0}}},
+    pool_cedar={asset=131699692118991,
+        solids={{p={0,-0.45,0},s={43.1,0.54,13.1}},{p={-20.675,0.615,0},s={1.75,2.67,13.1}},{p={20.675,0.615,0},s={1.75,2.67,13.1}},{p={0,0.615,-5.675},s={39.6,2.67,1.75}},{p={0,0.615,5.675},s={39.6,2.67,1.75}},{p={0,-0.453,10.925},s={15,0.534,1.27}},{p={0,-0.186,9.675},s={15,1.068,1.27}},{p={0,0.081,8.425},s={15,1.602,1.27}},{p={0,0.348,7.175},s={15,2.136,1.27}},{p={0,0.43,4.225},s={9,1.22,1.17}},{p={0,0.125,3.075},s={9,0.61,1.17}}},
+        glass={},
+        neon={},
+        live={{p={-11.88,2.35,0},c="6fe4f2",r=22,b=1.2,night=true},{p={0,2.35,0},c="6fe4f2",r=22,b=1.2,night=true},{p={11.88,2.35,0},c="6fe4f2",r=22,b=1.2,night=true}},
+        marks={["pool"]={0,0.785,0,0},["poolsize"]={39.6,1.93,9.6,0}}},
+    pool_azur={asset=135130027847717,
+        solids={{p={0,0.185,-1.35},s={51.1,0.47,20.5}},{p={-24.675,1.25,-1.35},s={1.75,2.6,20.5}},{p={24.675,1.25,-1.35},s={1.75,2.6,20.5}},{p={0,1.25,8.025},s={47.6,2.6,1.75}},{p={0,1.2,-10.05},s={47.6,2.5,0.5}},{p={0,0.2937,12.025},s={15,0.6875,1.27}},{p={0,0.6125,10.775},s={15,1.325,1.27}},{p={0,0.9312,9.525},s={15,1.9625,1.27}},{p={0,1.03,6.575},s={9,1.22,1.17}},{p={0,0.725,5.425},s={9,0.61,1.17}}},
+        glass={{p={0,1.445,-9.97},s={47.6,2.03,0.24},c="a8e4ee",a=0.62}},
+        neon={},
+        live={{p={-14.28,2.95,-1.35},c="6fe4f2",r=22,b=1.2,night=true},{p={0,2.95,-1.35},c="6fe4f2",r=22,b=1.2,night=true},{p={14.28,2.95,-1.35},c="6fe4f2",r=22,b=1.2,night=true}},
+        marks={["pool"]={0,1.385,-1.35,0},["poolsize"]={47.6,1.93,17,0}}},
 }
 ]]></ProtectedString>
         </Properties>
@@ -37846,9 +37875,7 @@ Pools.CAUSTIC,Pools.RIPPLE,Pools.FISH=123220050659978,90723013663262,12289653532
 Pools.TAG="NYDPool"
 -- models whose water is painted (kind paint: only the light moves over it) and round tubs (kind tub); c: middle of the surface, s: width and depth
 Pools.MORE={
-    house_isle2={{c={-6,-.14,-56.6},s={62,15},kind="paint"},{c={39,1.34,-38},s={8.6,8.6},kind="tub"}},
-    house_cedar2={{c={-4,-.64,-43.4},s={40,10},kind="paint"}},
-    house_azur2={{c={-8,.1,-39},s={44,12},kind="paint"}},
+    house_isle2={{c={39,1.34,-38},s={8.6,8.6},kind="tub"}},
     house_dunehouse={{c={-30,15.72,-20},s={9,9},kind="tub"}},
     house_ridge={{c={-16,29.44,-4},s={5.8,5.8},kind="tub"}},
     house_alden={{c={-20,29.32,-13},s={8.8,8.8},kind="tub"}},
@@ -56733,7 +56760,7 @@ net.OnServerEvent:Connect(function(p,x,y,z,b,g,index,paint,damage,tilt)
         if type(y)=="table" and #perfQueue<200 then
             local function num(k) return type(y[k])=="number" and math.clamp(y[k],0,100000) or 0 end
             table.insert(perfQueue,{t=os.time(),v=game.PlaceVersion,fps=num("fps"),low=num("low"),mem=num("mem"),q=num("q"),
-                touch=y.touch==true,h=num("h"),car=type(y.car)=="string" and y.car:sub(1,20) or "",foot=y.foot==true,x=type(y.x)=="number" and y.x==y.x and math.clamp(y.x,-60000,60000) or 0,z=type(y.z)=="number" and y.z==y.z and math.clamp(y.z,-20000,20000) or 0,slow=type(y.slow)=="string" and y.slow:sub(1,260) or nil,n=#Players:GetPlayers(),sv=math.floor(serverPace*10)/10,part=(function() local o={} if type(y.part)=="table" then for _,k in ipairs({"tex","mesh","inst","lua","snd","phy","script","gui","ping","kin","kout","cpu","gpu","draw","shad","tri","beat","long","lua1","luaw","star","halts","load","first","came","heap"}) do local w=y.part[k] if type(w)=="number" and w==w then o[k]=math.floor(math.clamp(w,0,100000)) end end end return o end)()})
+                touch=y.touch==true,h=num("h"),car=type(y.car)=="string" and y.car:sub(1,20) or "",foot=y.foot==true,x=type(y.x)=="number" and y.x==y.x and math.clamp(y.x,-60000,60000) or 0,z=type(y.z)=="number" and y.z==y.z and math.clamp(y.z,-20000,20000) or 0,slow=type(y.slow)=="string" and y.slow:sub(1,430) or nil,n=#Players:GetPlayers(),sv=math.floor(serverPace*10)/10,part=(function() local o={} if type(y.part)=="table" then for _,k in ipairs({"tex","mesh","inst","lua","snd","phy","script","gui","ping","kin","kout","cpu","gpu","draw","shad","tri","beat","long","lua1","luaw","star","halts","load","first","came","heap"}) do local w=y.part[k] if type(w)=="number" and w==w then o[k]=math.floor(math.clamp(w,0,100000)) end end end return o end)()})
         end
         return
     end
@@ -59660,7 +59687,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-18) versionTag.TextSize=9 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R178" versionTag.Parent=hud
+versionTag.Text="NYD R179" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -61125,10 +61152,10 @@ end)
 task.spawn(function()
     local frames={}
     -- R174: the halts: what the game itself did in that frame, what came into the world, where it was; the five longest of a minute go along
-    local halts,things,lua0={},0,0 local stats=game:GetService("Stats") local function count() local ok,n=pcall(function() return stats.InstanceCount end) return ok and n or 0 end
+    local halts,things,lua0,heap0={},0,0,0 local stats=game:GetService("Stats") local function count() local ok,n=pcall(function() return stats.InstanceCount end) return ok and n or 0 end
     local conn=run.RenderStepped:Connect(function(dt) frames[#frames+1]=dt
-        local spent=(G.frameCost or 0)-lua0 lua0=G.frameCost or 0 if #frames%15==0 and dt<=.045 then things=count() end
-        if dt>.045 and not G.opening and #halts<40 then local n=count() local c=camera.CFrame.Position halts[#halts+1]={dt,string.format("%d/%d%+d@%d,%d%s",dt*1000,spent*1000,n-things,(c.X-R.origin)/10,c.Z/10,G.lastBuilt and os.clock()-G.lastBuilt[2]<.4 and G.lastBuilt[1] or "")} things=n end end)
+        local spent=(G.frameCost or 0)-lua0 lua0=G.frameCost or 0 if #frames%15==0 and dt<=.045 then things=count() end if dt<=.045 then heap0=gcinfo()/1024 end
+        if dt>.045 and not G.opening and #halts<40 then local n=count() local c=camera.CFrame.Position local cp,gp,hb,ph=0,0,0,0 pcall(function() cp,gp,hb,ph=stats.RenderCPUFrameTime,stats.RenderGPUFrameTime,stats.HeartbeatTime,stats.PhysicsStepTime end) local heap=gcinfo()/1024 halts[#halts+1]={dt,string.format("%d/%d%+dc%dg%db%dp%dh%+.0f@%d,%d%s",dt*1000,spent*1000,n-things,cp*1000,gp*1000,hb*1000,ph*1000,heap-heap0,(c.X-R.origin)/10,c.Z/10,G.lastBuilt and os.clock()-G.lastBuilt[2]<.4 and G.lastBuilt[1] or "")} things=n end end)
     while true do
         task.wait(60)
         local n=#frames
@@ -61234,6 +61261,9 @@ print("[NYD] Ready",#R.edges,"road segments",#Motors,"cars")
       </Item>
     </Item>
   </Item>
+
+
+
 
 
 

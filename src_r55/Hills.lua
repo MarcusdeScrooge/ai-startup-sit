@@ -162,7 +162,7 @@ function Hills.raise(X)
 end
 -- ------------------------------------------------------------------------------------------------ what stands there
 Hills.FAR=73518643136939 -- the asset of the houses seen from afar (tools/rooms/suburb.py far)
-Hills.ROADS=89191022903320 -- the asset of all roads (tools/hills/road_mesh.py), twenty times smaller than life
+Hills.ROADS=135405586795098 -- the asset of all roads (tools/hills/road_mesh.py; R179: with a roughness map, tools/highway/dull.py), twenty times smaller than life
 do local y=1e9 for i=0,5 do local h=Hills.height(205+sin(i*pi/3)*25,-3850+cos(i*pi/3)*25) y=min(y,h) end Hills.SIGN=C(205,y-1.4,-3850) Hills.TANK_MODEL="r153_watertower" end -- the lowest of its six feet stands on the ground
 Hills.TERRACE=C(-187,232,-3290)
 Hills.GATE=C(-594,0,-1694)*A(0,pi/2,0)

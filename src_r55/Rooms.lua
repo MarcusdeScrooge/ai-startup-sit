@@ -31,6 +31,8 @@ function Rooms.dress(model,source,cf,rest) -- rest: called between two pieces, s
     if n>0 then Pools.mark(model,source.Name,cf,Data[source.Name]) end
     return n
 end
+-- R179: a real pool that is set over the painted one of an older house (tools/rooms/pools179.py)
+Rooms.KIT={house_isle2={"pool_isle",-6,0,-56.6},house_cedar2={"pool_cedar",-4,0,-43.4},house_azur2={"pool_azur",-8,0,-39}}
 -- server: o.parent, o.ready(model) when the picture is there
 function Rooms.raise(name,cf,o)
     o=o or {} local d=Data[name] assert(d,"no room "..tostring(name))
@@ -44,6 +46,7 @@ function Rooms.raise(name,cf,o)
         local l=Instance.new("PointLight") l.Color=rgb(s.c) l.Range=s.r l.Brightness=s.b l.Shadows=false l.Parent=p
         if s.night then l.Enabled=false game:GetService("CollectionService"):AddTag(l,"NYDNight") end
     end
+    local k=Rooms.KIT[name] if k then Rooms.raise(k[1],cf*C(k[2],k[3],k[4]),{parent=m,rest=o.rest}) end -- R179
     if (d.asset or 0)>0 then task.spawn(function()
         local shelf=game:GetService("ReplicatedStorage"):WaitForChild("NYDAssets",60) local source=shelf and shelf:WaitForChild(name,900)
         if not source or not m.Parent then return end
