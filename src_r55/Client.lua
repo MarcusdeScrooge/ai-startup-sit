@@ -1228,7 +1228,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-18) versionTag.TextSize=9 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R170" versionTag.Parent=hud
+versionTag.Text="NYD R171" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -2013,6 +2013,7 @@ end
 -- R153: what lies round the player whatever carries him: his feet, a car, a helicopter, a flying bike. In the air none of this used to run: the
 -- golden convoy, the cash truck, the districts beyond the river were not there until he landed
 function G.around(walker,delta,up)
+    if G.solara then G.safe("solara",G.solara.tick,math.min(delta,.1)) end
     if G.gold then G.safe("gold",G.gold.tick,camera.CFrame.Position,math.min(delta,.1)) end
     do local e=G.lodEye or {n=0} local q=camera.CFrame e.x,e.z,e.lx,e.lz,e.n=q.X,q.Z,q.LookVector.X,q.LookVector.Z,(e.n+1)%600 G.lodEye=e end
     if not garage and G.farCars then G.farCars(camera.CFrame.Position,camera.FieldOfView,os.clock()) end
@@ -2475,6 +2476,9 @@ do local ok,res=pcall(function() return module("Walkin").client({G=G,R=R,player=
 do local ok,res=pcall(function() return module("Garage").client({G=G,R=R,player=player,street=street,Motors=Motors,palette=palette,Walk=module("Walkin"),freeze=G.freeze,chime=function() mix:chime() end,net=function() return G.estateNet end,garage=function() return G.estate and G.estate.garage() or {} end,
     look=function(id) return G.estate and (G.estate.look(id)) or 1 end,mods=function(id) return G.works and G.works.mine(id) or nil end,veil=function(on,t) if G.estate then G.estate.veil(on,t) end end,beach=function() return G.estate and G.estate.beachBays() end,
     bay=function(f,k) local E=module("Estate") return E.room(f)*E.bay(k) end}) end) if ok then G.garage=res else warn("[NYD] garage: "..tostring(res)) end end -- R116
+do local ok,res=pcall(function() -- R171: the far island
+    return module("Solara").client({G=G,R=R,player=player,street=street,store=root,Rooms=module("Rooms"),Park=module("LunaPark"),chime=function() mix:chime() end,fly=function(op) if G.copter and G.copter.net then G.copter.net:FireServer(op) end end,
+        say=function(a,b,s,k) if street.on then arms.say(a,b,s,k) else ui:message(b and a.."  •  "..b or a,s or 3,now) end end}) end) if not ok then warn("[NYD] solara: "..tostring(res)) end end
 do local ok,res=pcall(function() -- R170: trucks at their stops
     return module("Cargo").client({G=G,R=R,player=player,street=street,store=root,Rooms=module("Rooms"),Park=module("LunaPark"),Peds=module("Peds"),Atlas=module("Atlas"),chime=function() mix:chime() end,car=function() return V(v.x,v.y or 0,v.z) end,
         say=function(a,b,s,k) if street.on then arms.say(a,b,s,k) else ui:message(b and a.."  •  "..b or a,s or 3,now) end end}) end) if not ok then warn("[NYD] cargo: "..tostring(res)) end end
@@ -2511,7 +2515,7 @@ do local ok,res=pcall(function() return module("Gold").client({G=G,R=R,D=D,playe
 do local ok,res=pcall(function() return module("Armour").client({G=G,street=street,camera=camera,player=player,foot=footRemote,car=function() return v,rig,spec end,garage=function() return garage end}) end) if ok then G.cannon=res else warn("[NYD] cannon: "..tostring(res)) end end
 do local ok,res=pcall(function() return module("Yard").client({G=G,R=R,Estate=module("Estate")}) end) if ok and res.frame then G.yard=res elseif not ok then warn("[NYD] yard: "..tostring(res)) end end
 do local ok,res=pcall(function() return module("Showroom").client({G=G,R=R,Yard=module("Yard"),Atlas=module("Atlas"),Estate=module("Estate"),Motors=Motors,player=player,street=street,run=run,mix=mix,freeze=G.freeze,car=function() return Vector3.new(v.x,v.y or 0,v.z) end,net=function() return G.estateNet end}) end)
-    if ok then G.showroom=res if G.copter then res.add(G.copter.hall) end else warn("[NYD] showrooms: "..tostring(res)) end end
+    if ok then G.showroom=res if G.copter then res.add(G.copter.hall) if G.jets then res.add(G.jets.hall) end end else warn("[NYD] showrooms: "..tostring(res)) end end
 do local ok,res=pcall(function() return module("Heist").client({G=G,R=R,Atlas=module("Atlas"),player=player,street=street,input=input,store=root,parent=scene,mix=mix}) end) if ok then G.heist=res else warn("[NYD] heist: "..tostring(res)) end end
 G.moments=module("Moments").new({G=G,R=R,player=player,ui=ui,light=light,mix=mix,bank="rbxassetid://126947639420129",now=function() return now end,
     calm=function() return (player:GetAttribute("Wanted") or 0)==0 and not trial.active and not (G.life and G.life.race) end})

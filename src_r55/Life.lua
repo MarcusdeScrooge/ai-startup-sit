@@ -123,6 +123,7 @@ function Life.spots(R)
     add("arena","park","СТАНТ-АРЕНА","Трамплины и горящее кольцо: $250 за пролёт",V(X-3960,0,2090))
     add("strip","park","ДРАГ 402 МЕТРА","Пять соперников по очереди: от $1,200 до $14,000. Встаньте на линию старта",V(X-4440,0,2975))
     add("liberty","airport","Аэропорт","LIBERTY FIELD  ·  Высадка у терминала",V(X+5600,0,2588))
+    add("jetline","airport","JETLINE","Частные джеты, чартерные рейсы и билеты на остров CAYO SOLARA. Вход пешком",V(X+6560,0,2400))
     add("skyline","heli","SKYLINE HELI","Салон вертолётов в аэропорту. Вход пешком",V(X+6415,0,3075))
     add("fence1","fence","ПОРТ • ПИРС 36","Скупка угнанных машин. Без розыска и лучше с новыми номерами",V(X+3010,0,1990),{pier=true})
     -- R115: the houses that can be burgled; far away one sign stands for all of them

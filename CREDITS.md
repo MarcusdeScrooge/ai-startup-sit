@@ -286,3 +286,10 @@ R161, четыре машины (модели с Sketchfab, CC BY 4.0; знак�
 - RIVOLTO 1015: «Free Lamborghini Revuelto», ALIEEEN, https://sketchfab.com/3d-models/cf52245eb68f48daa909c7ad2a8deaa3
 - W-ONE: «McLAREN W1», huzaifainnovator, https://sketchfab.com/3d-models/f8a80c2844cd4a7eaee16a9da6e52b1e
 - "Semi Truck 1980" by CMBC — https://sketchfab.com/3d-models/5f6db10ac12645b8938a4b76942d9133 (CC BY 4.0), R170
+
+R171, джеты и пальмы (Sketchfab, CC BY 4.0; надписи, номера и знаки убраны, названия вымышленные, окраска своя)
+- джет EMBRAVO PHENIX 300: «Embraer Phenom 300 Private Jet (Full Interior)», mixmamo.studio, https://sketchfab.com/3d-models/ece5ca34e7074113b9ab7c33734e2d5d
+- джет GULFSTORM G65: «Gulfstream G650ER», LucaMartina, https://sketchfab.com/3d-models/b88fa0194c2b49ef8560337ab96d7579
+- джет BOMBARDO GLOBE 75: «Bombardier_Global_7500», mhmdshwatahmdmhdy922, https://sketchfab.com/3d-models/08c977705e4b473bb0539b32a86a6c27
+- джет HONZA HJ-4: «Honda HA-420», jratanatharathorn, https://sketchfab.com/3d-models/5a9b43379b5a4d4eb7d4513d8e9ac296
+- кора, листья и плоды пальм: «Coconut Palm», evolveduk, https://sketchfab.com/3d-models/26e787f2ff2e4c0fb004c3b0210805a3

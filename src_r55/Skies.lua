@@ -245,8 +245,8 @@ function Skies.new(G,player)
             S.sound.Volume+=(loud-S.sound.Volume)*.04
             if loud>0 and not S.sound.IsPlaying then S.sound:Play() elseif loud<=0 and S.sound.IsPlaying and S.sound.Volume<.004 then S.sound:Stop() end
         end
-        local n=(S.rain>.02 and not covered and G.effects) and ({0,90,170,260})[G.quality or 2]*S.rain or 0
-        local snow=((S.snow or 0)>.02 and not covered and G.effects) and ({30,90,170,270})[G.quality or 2]*S.snow or 0
+        local n=(S.rain>.02 and not covered and G.effects and not G.tropic) and ({0,90,170,260})[G.quality or 2]*S.rain or 0
+        local snow=((S.snow or 0)>.02 and not covered and G.effects and not G.tropic) and ({30,90,170,270})[G.quality or 2]*S.snow or 0
         if snow>0 and not flakes then
             sky=Instance.new("Part") sky.Name="NYDSnow" sky.Anchored=true sky.CanCollide=false sky.CanQuery=false sky.CanTouch=false sky.CastShadow=false sky.Transparency=1 sky.Size=Vector3.new(96,1,96) sky.Parent=workspace
             flakes=Instance.new("ParticleEmitter") flakes.Texture=S.FLAKE flakes.EmissionDirection=Enum.NormalId.Bottom flakes.Speed=NumberRange.new(8,12) flakes.Lifetime=NumberRange.new(3,4) flakes.SpreadAngle=Vector2.new(16,16)

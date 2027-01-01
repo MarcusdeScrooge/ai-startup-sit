@@ -2374,6 +2374,7 @@ function _G.NYDArmsBuy(p,id)
 end
 end
 require(store:WaitForChild("Airport")).server(R)
+do local ok,res=pcall(function() return require(store:WaitForChild("Solara")).server({R=R,store=store,rootOf=rootOf,spend=function(p,sum,why) return Economy.spend(p,sum,why) end,note=function(p,text) footRemote:FireClient(p,"note",text) end}) end) if ok then Atelier.solara=res else warn("[NYD] solara: "..tostring(res)) end end -- R171
 Atelier.copter=require(store:WaitForChild("Copter")).server({can=function(p,q) if Atelier.gang and Atelier.gang.can then return Atelier.gang.can(p,q) end return true end,launch=function(...) return Atelier.launch(...) end,steer=function(...) return Atelier.steer(...) end,landed=function(p,x,y,z) if Atelier.trade then Atelier.trade.landed(p,x,y,z) end end,R=R,store=store,profile=profile,dirty=dirty,Economy=Economy,saveWallet=saveWallet,rootOf=rootOf,stars=stars,bust=bust,
     down=function(p,id) if Atelier.estate then Atelier.estate.fromRoof(p,id) end end})
 -- R100: businesses, air cargo, what happens in the city every half hour (module Trade)
