@@ -127,7 +127,7 @@ function Cargo.client(c)
         frame+=1 local ch=player.Character local root=ch and ch:FindFirstChild("HumanoidRootPart") local foot=player:GetAttribute("OnFoot")==true local at=street.on and root and root.Position or c.car and c.car() if not at then return end
         if frame%15==0 then for _,e in ipairs(K.s) do read(e) local d=((e.cf.Position-at)*V(1,0,1)).Magnitude e.d_=d
             if d<520 and not e.stop then local m=baked(e.yard,"truck_stop") if m then m:PivotTo(e.f) e.stop=m solids(e.yard,"truck_stop",e.f) for _,l in ipairs(c.Rooms.DATA.truck_stop.live or {}) do local p=part(e.yard,e.f*C(l.p[1],l.p[2],l.p[3]),V(.2,.2,.2),0,nil,{alpha=1}) local q=Instance.new("PointLight") q.Color=rgb(tonumber(l.c,16)) q.Range=l.r q.Brightness=l.b q.Shadows=false q.Enabled=false q.Parent=p game:GetService("CollectionService"):AddTag(q,"NYDNight") end end end
-            if e.st~="none" and d<460 and not e.m then build(e) if e.m and (e.st=="open" or e.st=="off") then e.swing=1 end pose(e) elseif e.m and (e.st=="none" or d>560) then drop(e) end
+            if e.st~="none" and d<460 and not e.m then build(e) if e.m then if e.st=="open" or e.st=="off" then e.swing=1 end pose(e) end elseif e.m and (e.st=="none" or d>560) then drop(e) end
             if e.m and e.dirty then e.dirty=nil stock(e) end end end
         local best,inside for _,e in ipairs(K.s) do if e.m then
             local want=(e.st=="open" or e.st=="off") and 1 or 0 if e.swing~=want then local was=e.swing e.swing=want>was and min(want,was+dt/1.7) or max(want,was-dt/1.2) pose(e) if was==0 or e.swing==1 then stock(e) end end

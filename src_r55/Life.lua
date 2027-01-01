@@ -128,7 +128,9 @@ function Life.spots(R)
     add("fence1","fence","ПОРТ • ПИРС 36","Скупка угнанных машин. Без розыска и лучше с новыми номерами",V(X+3010,0,1990),{pier=true})
     -- R115: the houses that can be burgled; far away one sign stands for all of them
     if R.hills then add("house0","burgle","MAPLE HILLS: ДОМА ДЛЯ ОГРАБЛЕНИЯ","Пригород на севере. Приблизьте карту: у каждого дома свой знак. Зелёная маска: никого нет, оранжевая: спят, мешок: наводка, замок: под охраной",V(X+20,0,-1985),{hub=true})
-        for _,h in ipairs(R.hills.HOUSES) do add("house"..h.id,"burgle","ДОМ "..(h.id*2+(h.row%2==0 and 1 or 0)),"Вскрыть замок, найти пульт у двери, унести четыре вещи и сейф. Продать скупщику",(C(X+h.x,0,h.z)*A(0,h.yaw,0)*C(0,0,24)).Position,{house=h.id}) end end
+        for _,h in ipairs(R.hills.HOUSES) do add("house"..h.id,"burgle","ДОМ "..(h.id*2+(h.row%2==0 and 1 or 0)),"Вскрыть замок, найти пульт у двери, унести четыре вещи и сейф. Продать скупщику",(C(X+h.x,0,h.z)*A(0,h.yaw,0)*C(0,0,24)).Position,{house=h.id}) end
+        for _,h in ipairs(require(script.Parent:WaitForChild("Stoops")).list(R)) do add("house"..h.id,"burgle",h.title,h.west and "UPPER WEST SIDE: два этажа, восемь вещей. Можно через дверь, а можно с крыши через люк, мимо сигнализации" or "UPPER EAST SIDE: самые дорогие вещи в городе. Вокруг квартала ходит охрана: ждите, пока она отвернётся",(C(X+h.x,0,h.z)*A(0,h.yaw,0)*C(5.4,0,24)).Position,{house=h.id}) end
+        do local h=require(script.Parent:WaitForChild("Stoops")).list(R) local q for _,e in ipairs(h) do if e.west and e.street==-698 and e.turn==0 and not q then q=e end end if q then add("pigeon","park","PIGEON POST: КРЫШИ","Письма между голубятнями по тросам, на время. Каждое следующее подряд дороже. Лестница на крышу сбоку дома",(C(X+q.x,0,q.z)*A(0,q.yaw,0)*C(53,0,14)).Position) end end end
     local yard=wall(836.8,1572,1)
     add("fence2","fence","АВТОРАЗБОР МЭДИСОН","Скупка угнанных машин. Без розыска и лучше с новыми номерами",(yard*C(0,0,-6)).Position,{front=yard})
     for i,t in ipairs(Life.tracks) do

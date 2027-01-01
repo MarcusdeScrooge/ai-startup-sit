@@ -1228,7 +1228,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-18) versionTag.TextSize=9 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R171" versionTag.Parent=hud
+versionTag.Text="NYD R172" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -2094,7 +2094,7 @@ local function render(delta)
     if G.market then G.safe("market",G.market.tick,math.min(delta,.1)) end
     if G.cannon then G.safe("cannon",G.cannon.tick,math.min(delta,.1)) end
     G.around(walker,delta,false) if G.doors then G.safe("doors",G.doors.tick,math.min(delta,.1)) end if G.fuel then G.safe("fuel",G.fuel.tick,V(walker.x,walker.y,walker.z),math.min(delta,.1)) end if G.drifts then G.safe("drifts",G.drifts.step,V(walker.x,walker.y,walker.z),walker==v and not street.on and not garage and v or nil) end -- R167
-    if G.cargo then G.safe("cargo",G.cargo.tick,math.min(delta,.1)) end if G.burglar then G.safe("burglar",G.burglar.tick,math.min(delta,.1)) end
+    if G.cargo then G.safe("cargo",G.cargo.tick,math.min(delta,.1)) end if G.stoops then G.safe("stoops",G.stoops.tick,math.min(delta,.1)) end if G.burglar then G.safe("burglar",G.burglar.tick,math.min(delta,.1)) end
     if G.ride and not G.rideDone then G.safe("ride",G.ride.tick,math.min(delta,.1)) end G.rideDone=false
     G.safe("street",streetTick,math.min(delta,.06))
     if G.walkin then G.safe("walkin",G.walkin.tick,math.min(delta,.1)) end if G.garage then G.safe("garage",G.garage.tick,math.min(delta,.1)) end
@@ -2476,6 +2476,9 @@ do local ok,res=pcall(function() return module("Walkin").client({G=G,R=R,player=
 do local ok,res=pcall(function() return module("Garage").client({G=G,R=R,player=player,street=street,Motors=Motors,palette=palette,Walk=module("Walkin"),freeze=G.freeze,chime=function() mix:chime() end,net=function() return G.estateNet end,garage=function() return G.estate and G.estate.garage() or {} end,
     look=function(id) return G.estate and (G.estate.look(id)) or 1 end,mods=function(id) return G.works and G.works.mine(id) or nil end,veil=function(on,t) if G.estate then G.estate.veil(on,t) end end,beach=function() return G.estate and G.estate.beachBays() end,
     bay=function(f,k) local E=module("Estate") return E.room(f)*E.bay(k) end}) end) if ok then G.garage=res else warn("[NYD] garage: "..tostring(res)) end end -- R116
+do local ok,res=pcall(function() -- R172: the town houses beside the park
+    return module("Stoops").client({G=G,R=R,player=player,street=street,store=root,input=input,Rooms=module("Rooms"),Park=module("LunaPark"),Peds=module("Peds"),chime=function() mix:chime() end,go=function(q) if G.life then pcall(G.life.go,q,q~=nil) end end,
+        say=function(a,b,s,k) if street.on then arms.say(a,b,s,k) else ui:message(b and a.."  •  "..b or a,s or 3,now) end end}) end) if not ok then warn("[NYD] stoops: "..tostring(res)) end end
 do local ok,res=pcall(function() -- R171: the far island
     return module("Solara").client({G=G,R=R,player=player,street=street,store=root,Rooms=module("Rooms"),Park=module("LunaPark"),chime=function() mix:chime() end,fly=function(op) if G.copter and G.copter.net then G.copter.net:FireServer(op) end end,
         say=function(a,b,s,k) if street.on then arms.say(a,b,s,k) else ui:message(b and a.."  •  "..b or a,s or 3,now) end end}) end) if not ok then warn("[NYD] solara: "..tostring(res)) end end

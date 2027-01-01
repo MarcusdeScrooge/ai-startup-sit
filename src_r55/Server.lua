@@ -2040,6 +2040,9 @@ do
         touch=function(p) local pr=profile[p] if pr then pr.rev=(pr.rev or 0)+1 dirty[p]=true end end,earn=function(p,sum,why) return Economy.add(p,sum,why) end,note=function(p,text) footRemote:FireClient(p,"note",text) end,
         event=function(p,kind) if Atelier.count then Atelier.count(p,kind) end if Atelier.career then pcall(Atelier.career.event,p,kind) end end}) end)
     if not ok then warn("[NYD] burglar: "..tostring(err)) end
+    ok,err=pcall(function() Atelier.stoops=require(store:WaitForChild("Stoops")).server({R=R,store=store,rooms=require(store:WaitForChild("Rooms")),inside=require(store:WaitForChild("Burglar")).inside,burglar=Atelier.burglar,players=function() return Players:GetPlayers() end,rootOf=rootOf,wanted=function(p,n) Wanted.add(p,n,"burglary") end,officer=function(p) return Atelier.swat~=nil and Atelier.swat.on[p]~=nil end,
+        note=function(p,text) footRemote:FireClient(p,"note",text) end,earn=function(p,sum,why) return Economy.add(p,sum,why) end,event=function(p,kind) if Atelier.count then Atelier.count(p,kind) end if Atelier.career then pcall(Atelier.career.event,p,kind) end end}) end) -- R172
+    if not ok then warn("[NYD] stoops: "..tostring(err)) end
     ok,err=pcall(function() Atelier.cargo=require(store:WaitForChild("Cargo")).server({R=R,store=store,Rooms=require(store:WaitForChild("Rooms")),Burglar=Atelier.burglar,players=function() return Players:GetPlayers() end,rootOf=rootOf,carAt=carAt,wanted=function(p,n) Wanted.add(p,n,"burglary") end,
         officer=function(p) return Atelier.swat~=nil and Atelier.swat.on[p]~=nil end,note=function(p,text) footRemote:FireClient(p,"note",text) end,event=function(p,kind) if Atelier.count then Atelier.count(p,kind) end if Atelier.career then pcall(Atelier.career.event,p,kind) end end}) end) -- R170
     if not ok then warn("[NYD] cargo: "..tostring(err)) end

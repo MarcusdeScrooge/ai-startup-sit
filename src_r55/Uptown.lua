@@ -6,7 +6,7 @@ local Quarter=require(script.Parent:WaitForChild("Quarter"))
 local P=Quarter.plan({DATA=require(script.Parent:WaitForChild("UptownData"))})
 local C,V=CFrame.new,Vector3.new
 local abs,min,max,floor=math.abs,math.min,math.max,math.floor
-P.SIZE={twin={154,104},mans={142,100},slab={122,94},brick={104,90},glass={96,96},deco={132,102},modern={116,84},walk_red={48,48},walk_tan={48,48},walk_dark={48,48},walk_plum={48,48},brown={100,58},block_red={74,54},block_tan={74,54},tower={84,66},town_a={100,52},town_b={100,52}}
+P.SIZE={twin={154,104},mans={142,100},slab={122,94},brick={104,90},glass={96,96},deco={132,102},modern={116,84},walk_red={48,48},walk_tan={48,48},walk_dark={48,48},walk_plum={48,48},brown={100,58},block_red={74,54},block_tan={74,54},tower={84,66},town_a={100,52},town_b={100,52},town_r={100,52},town_s={100,52}}
 P.LAND={-2936,-1572,2936,300}
 local Y=.16 -- the pavement of the city
 local LINE=28 -- from the middle of a street to the fronts
@@ -23,8 +23,8 @@ front(1,-2420,-302,-40,{"brick","slab"}) front(1,-2420,-670,-358,A3) front(1,-24
 front(3,-2790,-670,-358,A2) front(3,-2790,-1152,-726,A3)
 front(1,-2790,-670,-358,{"town_a","town_b"},2) front(1,-2790,-1152,-726,{"town_b","town_a"},2)
 local TW,TV={"town_a","brown"},{"town_b","brown"}
-for _,z in ipairs({-330,-698,-1180}) do for _,q in ipairs({{-2284,-2146},{-2652,-2558}}) do if z~=-1180 then front(0,z,q[1],q[2],z==-698 and {"town_b"} or {"town_a"}) end front(2,z,q[1],q[2],z==-330 and {"brown"} or {"town_a"}) end end
-front(0,-698,-1868,-1690,{"town_a","walk_tan"},2) front(2,-698,-1868,-1690,{"town_b","walk_red"},2)
+for _,z in ipairs({-330,-698,-1180}) do for _,q in ipairs({{-2284,-2146},{-2652,-2558}}) do if z~=-1180 then front(0,z,q[1],q[2],{"town_s"}) end front(2,z,q[1],q[2],{"town_s"}) --[[R172: module Stoops]] end end
+front(0,-698,-1868,-1690,{"town_s","walk_tan"},2) front(2,-698,-1868,-1690,{"town_s","walk_red"},2)
 front(0,-1180,-2394,-2040,{"block_red","block_tan","walk_dark","block_red","walk_plum"},6) front(0,-1180,-2790,-2448,{"walk_red","block_tan","block_red","walk_tan","walk_dark"},6)
 for i,q in ipairs({{-2110,-1360},{-2250,-1420},{-2110,-1500},{-2330,-1510},{-2560,-1370},{-2700,-1420},{-2560,-1510},{-1800,-1400},{-1650,-1420},{-1890,-1500},{-1720,-1520}}) do P.set("tower",q[1],q[2],(i*3)%4) end
 -- ---- EAST
@@ -32,9 +32,9 @@ front(1,1840,-52,240,{"slab","mans"}) front(3,1840,-52,246,A3)
 front(1,1840,-632,-108,A2) front(1,1840,-1087,-688,A1) front(3,1840,-342,-108,A4) front(3,1840,-632,-398,A3) front(3,1840,-1087,-688,A2)
 front(1,2300,-342,-108,A2) front(1,2300,-632,-398,A4) front(1,2300,-1087,-688,A3) front(3,2300,-342,-108,A1) front(3,2300,-632,-398,A2) front(3,2300,-1087,-688,A4)
 front(1,2720,-342,-108,A4) front(1,2720,-632,-398,A3) front(1,2720,-1087,-688,A1) front(3,2720,-632,-108,A1) front(3,2720,-1087,-688,A2)
-for _,q in ipairs({{1974,2166},{2434,2584}}) do front(0,-370,q[1],q[2],{"town_a","walk_tan"},2) front(2,-370,q[1],q[2],{"town_b","walk_red"},2) front(0,-660,q[1],q[2],{"town_b","walk_dark"},2) front(2,-660,q[1],q[2],{"town_a","walk_tan"},2) front(2,-1115,q[1],q[2],{"brown","walk_plum"},2) end
+for i_,q in ipairs({{1974,2166},{2434,2584}}) do local I_=i_==1 front(0,-370,q[1],q[2],{I_ and "town_r" or "town_a","walk_tan"},2) front(2,-370,q[1],q[2],{I_ and "town_b" or "town_r","walk_red"},2) front(0,-660,q[1],q[2],{I_ and "town_b" or "town_r","walk_dark"},2) front(2,-660,q[1],q[2],{I_ and "town_r" or "town_a","walk_tan"},2) front(2,-1115,q[1],q[2],{"brown","walk_plum"},2) end
 front(0,-80,2434,2584,{"brown"}) front(0,-80,1974,2166,{"slab"}) front(2,-80,1990,2780,{"modern","slab","brick","deco","modern","glass"},10)
-front(0,-660,1496,1706,{"town_a","town_b"},2) front(2,-660,1600,1706,{"town_b"},2)
+front(0,-660,1496,1706,{"town_a","town_r"},2) front(2,-660,1600,1706,{"town_r"},2)
 front(0,-1115,1870,2272,{"block_red","walk_plum","block_tan","walk_red","block_red"},8) front(0,-1115,2328,2692,{"block_tan","walk_dark","block_red","walk_tan","block_tan"},8)
 for i,q in ipairs({{1940,-1310},{2080,-1370},{1940,-1450},{2200,-1480},{2230,-1300},{2400,-1360},{2560,-1310},{2420,-1500},{2600,-1470},{2760,-1390},{2790,-1230},{1480,-1330},{1620,-1290},{1480,-1470},{1660,-1440}}) do P.set("tower",q[1],q[2],(i*3)%4) end
 for _,h in ipairs(P.HOUSES) do h.cf=C(0,Y,0)*h.cf end

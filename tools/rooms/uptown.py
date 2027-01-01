@@ -29,6 +29,54 @@ def townrow(name,spec,seed): # five houses of the rich, wall to wall: stone belo
     H=max(13.6+11.4*(s[3]-1)+2. for s in spec); r.solid(O.at(0,H/2,(Z0+Z1)/2),W,H,Z1-Z0); end(r,CAM(100,60,42),B,5.5,2); return r
 def town_a(): return townrow('town_a',[('d8cbb0',LIM,'e6dcc6',5,'1f3a30',True),('8f4f3d',BRK,'e0d6c0',4,'1c1f24',False),('cfc6b4',LIM,'e6e0d2',5,'5a1f24',False),('7d4638',BRK,'d8ceb8',4,'1c1f24',True),('d2c09c',LIM,'e6dcc6',5,'22364e',False)],41)
 def town_b(): return townrow('town_b',[('6f4a3c',BR2,'8a6a56',4,'3a2418',False),('d9d0bd',LIM,'ece4d2',5,'1c1f24',True),('9a5a44',BRK,'e6dcc6',5,'1f3a30',False),('5f4438',BR2,'7f6352',4,'5a1f24',True),('c8b48e',LIM,'e6dcc6',4,'1c1f24',False)],77)
+# R172: the same rows, but the house in the middle is hollow: a real way in, rooms behind it (stoop.py makes them and out/town_X_in.json with their boxes and marks).
+# town_r: Upper East Side. town_s: Upper West Side, brown stone; its five houses are of one height, and one lives on their roofs: a hatch, a loft for pigeons, a shed, washing
+shell_=lambda v: abs(v['p'][0])>9.5 or v['p'][2]>17.5 or v['p'][2]<-23.5 or v['p'][1]>24
+def walkrow(name,key,spec,seed,roof):
+    import json
+    r=Room('up_'+name,eye=(0,40,110)); B=Far(); n,w=5,20.; W=n*w; Z0,Z1=-24,18; q=np.random.default_rng(seed); X0=-W/2; I=json.load(open(OUT+f'town_{key}_in.json'))
+    for i,(col,tex,trim,floors,door_c,bow) in enumerate(spec):
+        x=X0+w*(i+.5); FH=11.4; h=13.6+FH*(floors-1)+2.; F=O.at(x,0,Z1); K=O.at(x,0,Z0,RY(pi)); way=i==2; d=-5.4 if i%2 else 5.4
+        if way: # the front round the opening: x 3.2..7.6, y 1.2..10
+            [r.flat(F.at((a+b)/2,(y0+y1)/2,0),b-a,y1-y0,'poly',col,tex=tex,dens=.6) for a,b,y0,y1 in((-10,3.2,0,h),(7.6,10,0,h),(3.2,7.6,10.,h),(3.2,7.6,0,1.2))]; [r.block(F.at((a+b)/2,(y0+y1)/2,.25),b-a,y1-y0,.7,'poly',trim,tex=LIM,skip='k',dens=.55) for a,b,y0,y1 in((-10,3.2,0,12.6),(7.6,10,0,12.6),(3.2,7.6,10.,12.6),(3.2,7.6,0,1.2))]
+            [r.block(F.at(d+s*2.55,5.8,.75),.7,9.2,.5,'poly','f4efe4',skip='k',dens=.6) for s in(-1,1)]; r.block(F.at(d,10.5,.8),6.,.9,.6,'poly','f4efe4',skip='k',dens=.6); [r.block(F.at(d+s*3.3,11.5,1.2),.8,1.,1.6,'poly',trim,skip='k',dens=.5) for s in(-1,1)]; r.block(F.at(d,12.2,1.5),8.4,.5,2.4,'poly',trim,skip='k',dens=.5)
+        else: r.flat(F.at(0,h/2,0),w,h,'poly',col,tex=tex,dens=.6); r.block(F.at(0,6.3,.25),w,12.6,.7,'poly',trim,tex=LIM,skip='kb',dens=.55); door(r,F.at(d,1.2,.6),4.4,9.,door_c,trim,lights=False,arch=False)
+        r.flat(K.at(0,h/2,0),w,h,'poly','8d7f70',tex=BRK,dens=.35); r.flat(UP(O.at(x,h,(Z0+Z1)/2)),w,Z1-Z0,'poly','5b5a57',tex=AS,dens=.3 if roof else .14); B.box(x-w/2,x+w/2,Z0,Z1,0,h+2.4)
+        for s in(-1,1):
+            o=spec[i+s] if 0<=i+s<n else None; ho=13.6+FH*(o[3]-1)+2. if o else 0
+            if ho<h: r.flat(Frame((x+s*w/2,(h+ho)/2,(Z0+Z1)/2),RY(s*pi/2)),Z1-Z0,h-ho,'poly',col if ho<1 else '8d7f70',tex=tex if ho<1 else BRK,dens=.45)
+        r.block(F.at(0,12.9,.6),w,.9,1.5,'poly',trim,skip='k',dens=.5); r.block(F.at(d,.6,2.2),7.,1.2,3.,'poly','b5ab9a',tex=CON,skip='kb',dens=.5); r.block(F.at(d,.3,4.2),7.8,.6,1.2,'poly','b5ab9a',tex=CON,skip='kb',dens=.4); r.solid(F.at(d,.6,2.6),7.4,1.2,3.6); [r.block(F.at(d+s*3.1+(s*.5 if way else 0),8.,1.2),.7,1.5,.7,'poly','ffe2ae',dens=.6) for s in(-1,1)]
+        [win(r,F.at(a,6.4 if not way else 7.2,.62),3.4,7.4 if not way else 6.4,seed*7+i*11+int(a),fr='2a2d30',lin_=trim) for a in((-d*.9-2.3,-d*.9+2.3) if not way else (-6.2,-1.))]; r.bulb(tuple(F([d,8,3.4])),'ffd9a0',24,1.,night=True) if i%2==0 else None
+        if bow: r.block(F.at(0,13.4+(h-16)/2-2,1.1),11.,h-20,2.2,'poly',col,tex=tex,skip='kb',dens=.5); r.block(F.at(0,h-6.2,1.2),11.8,.8,2.8,'poly',trim,skip='k',dens=.4)
+        zf=2.24 if bow else .04
+        for k in range(floors-1):
+            y=13.6+FH*k+5.6; hh=8. if k==0 else 6.8 if k<floors-2 else 5.6
+            for a in((-2.7,2.7) if bow and k<floors-2 else (-6.,0.,6.)): win(r,F.at(a,y,zf if (bow and k<floors-2) else .04),3.8,hh,seed*31+i*17+k*5+int(a),fr='2a2d30' if i%3==0 else 'f1ede4',lin_=trim,ac=q.random()<.08)
+            if k==0 and not bow and not(roof and i==3): r.block(F.at(0,14.4,1.5),16.,.5,3.,'poly',trim,skip='k',dens=.5); [r.block(F.at(a,16.2,2.9),.14,3.2,.14,'steel','22262a',skip='tb',dens=.3) for a in np.arange(-7.8,7.9,1.3)]; r.block(F.at(0,17.8,2.9),16.,.24,.24,'steel','22262a',dens=.3)
+            for a in(-5.,4.6): win(r,K.at(a,y,.04),3.6,6.,seed*13+i*3+k+int(a),fr='d9d4c8',lin_='b9b2a4')
+        if roof and i==3: RW.escape(r,F,0,[13.6+FH*k+1.6 for k in range(floors-1)],w=12.)
+        r.block(F.at(0,h+.6,1.1),w,2.2,3.,'poly',trim,skip='k' if not roof else '',dens=.5); r.block(F.at(0,h-.9,.6),w,1.,1.6,'poly',trim,skip='k',dens=.4); [r.block(F.at(-w/2+1.4+j*2.45,h-.7,1.5),.6,1.,1.6,'poly',trim,skip='k',dens=.3) for j in range(8)]; r.block(K.at(0,h+.8,-.3),w,1.6,.7,'poly','8a8276',skip='b',dens=.3)
+        if not roof: r.block(O.at(x+q.uniform(-4,4),h+4.,q.uniform(-14,-4)),7.,8.,9.,'poly','7d6f60',tex=BRK,skip='b',dens=.4) if i%2 else r.block(O.at(x,h+1.6,-8),9,3.,6,'poly','8fa3a8',skip='b',dens=.4)
+        for a in(-w/2+.4,): r.block(F.at(a,2.2,5.6),.3,4.4,.3,'steel','22262a',skip='b',dens=.3)
+        if i%2: beds(r,x+2.2,x+8.6,Z1+2.4,seed+i)
+    H=13.6+11.4*(max(s[3] for s in spec)-1)+2.; M=(Z0+Z1)/2
+    if roof:
+        h=H; r.solid(O.at(0,h+.8,Z1+1.1),W,1.8,3.); r.solid(O.at(0,h+.8,Z0+.3),W,1.6,.8); RW.tank(r,(-41,h,-11),.95); r.solid(O.at(-41,h+7,-11),7.4,14,7.4)
+        P=O.at(-20,h,-13); r.block(P.at(0,.5,0),9.,1.,6.6,'wood','6a4a30',skip='b',dens=.8); r.block(P.at(0,3.6,-1.4),9.,5.2,3.8,'wood','8a6a46',tex=WOD,dens=.9); r.block(P.at(0,3.4,.55),8.6,4.8,.1,'poly','2a2420',dens=.6) # the loft: boards behind, wire before, perches, a roof that slopes
+        [r.block(P.at(a,3.5,2.6),.12,5.,.12,'steel','8d9398',skip='tb',dens=.4) for a in np.arange(-4.4,4.5,.55)]; [r.block(P.at(0,y,2.6),9.,.12,.12,'steel','8d9398',dens=.4) for y in(1.1,2.7,4.3,5.9)]; [r.block(Frame(P([0,y,1.5]),P.R),8.6,.16,.16,'wood','b08a58',dens=.5) for y in(2.2,3.8)]; r.block(Frame(P([0,6.7,-.3]),RX(.16)),10.2,.3,7.6,'steel','4f6a5a',tex='ph:CorrugatedSteel005:5:1.57:.3',dens=.7)
+        for a,y in((-3.2,2.5),(-1.1,4.1),(.9,2.5),(2.9,4.1),(3.6,2.5)): [r.lathe(Frame(P([a,y+.28,1.5]),RY(a*2)),[(0,-.5),(.22,-.25),(.28,.05),(.16,.32),(0,.4)],'poly','8f98a4',n=10,dens=1.)]; r.lathe(UPZ(P.at(a,y+.5,1.72)),[(0,-.1),(.15,.05),(.13,.2),(0,.28)],'poly','5d6a78',n=8,dens=1.)
+        r.solid(P.at(0,3.4,0),9.2,6.8,6.6); r.mark('loft',(-20,h+3.,-8.4)); r.letters(Frame(P([0,7.4,2.9]),P.R),'PIGEON POST','Oswald:bold',1.3,.1,'poly','f2e8cf',dens=1.)
+        G=O.at(4,h,-6); r.block(G.at(0,.6,0),4.6,1.2,4.6,'poly','8d9398',tex=CON,skip='b',dens=.8); r.block(Frame(G([0,1.34,0]),G.R),5.,.3,5.,'steel','3a4048',dens=.9); r.block(G.at(1.6,1.6,0),.3,.4,1.4,'steel','c9a052',dens=.6); r.solid(G.at(0,.75,0),4.8,1.5,4.8); r.mark('hatch',(4,h+2.4,-6))
+        r.block(O.at(20,h+4.,-15),8.,8.,8.,'poly','7d6f60',tex=BRK,skip='b',dens=.5); r.block(O.at(20,h+8.2,-15),9.,.4,9.,'poly','5b5a57',dens=.4); r.block(O.at(20,h+3.6,-10.94),3.6,7.2,.16,'steel','4a5560',skip='k',dens=.8); r.solid(O.at(20,h+4.1,-15),8.,8.4,8.)
+        [r.block(O.at(a,h+3.2,2),.24,6.4,.24,'steel','3a4048',skip='b',dens=.4) for a in(13,31)]; r.block(O.at(22,h+6.2,2),18,.06,.06,'steel','d9d4c8',dens=.4); [r.block(O.at(14.6+j*2.6,h+4.7+.2*(j%2),2),1.9,2.7-.5*(j%2),.06,'poly',c,dens=.8) for j,c in enumerate(('f4f1ea','7f9fb0','c8553d','f4f1ea','e8b85a','4f6a5a'))]
+        [r.box(O.at(38+j*6.4,h+1.7,-12),4.4,3.4,4.6,.2,'steel','a3a8aa',skip='b',dens=.5) for j in range(2)]; r.solid(O.at(41.2,h+1.7,-12),11,3.4,4.8); [r.block(O.at(50.1+.25,h/2+.6,z),.16,h+1.2,.16,'steel','2a2d30',skip='b',dens=.3) for z in(8.9,11.1)]; [r.block(O.at(50.35,1.+j*1.05,10),.12,.12,2.2,'steel','2a2d30',dens=.3) for j in range(int(h/1.05))]; r.mark('ladder',(50.6,0,10)); r.mark('top',(0,h,0))
+    for a,b in((-50,-10),(10,50)): r.solid(O.at((a+b)/2,H/2,M),b-a,H,Z1-Z0)
+    r.solid(O.at(0,(25.+H)/2,M),20,H-25.,Z1-Z0)
+    for v in I['solids']: shell_(v) and r.solids.append(v) # the rest belongs to the rooms: there only while the house is open
+    for k_,v in I['marks'].items(): r.marks[k_]=v
+    end(r,CAM(100,60,42)+[((60,H+26,60),(0,H,-4),50),((14,7,44),(5,6,10),60)],B,5.5 if not roof else 6.5,2 if not roof else 3); return r
+def town_r(): return walkrow('town_r','r',[('cfc6b4',LIM,'e6e0d2',5,'1f3a30',False),('8f4f3d',BRK,'e0d6c0',4,'1c1f24',True),('ddd0b4',LIM,'efe6d2',5,'1f3a30',False),('7d4638',BRK,'d8ceb8',4,'5a1f24',True),('c8bfa9',LIM,'e6dcc6',5,'22364e',False)],53,False)
+def town_s(): return walkrow('town_s','s',[('7a4c3a',BR2,'9c6e58',4,'1f3a30',True),('5f3b32',BR2,'87604f',4,'3a2418',False),('8a5a44',BRK,'b58a6c',4,'5a1f24',False),('6f4a3c',BR2,'8a6a56',4,'1c1f24',False),('93644a',BRK,'b58a6c',4,'22364e',True)],91,True)
 # ------------------------------------------------------------------ the museum. x to the right, the steps look to +z
 GX,GZ0,GZ1,MH=112.,-62.,44.,46.
 def art(k,w=256,h=192): # our own pictures for its walls
@@ -162,7 +210,7 @@ def gem(): # the STAR OF THE HUDSON: a cut stone, two studs across
         for j in range(len(cut)-1):
             a0,a1=(i*2*pi/th,(i+1)*2*pi/th); (ra,ya),(rb,yb)=cut[j],cut[j+1]; v=lambda R_,y,a:(R_*math.cos(a),y,R_*math.sin(a)); m=(a0+a1)/2; k=.62+.5*((i*5+j*3)%7)/6; col='%02x%02x%02x'%tuple(int(min(255,c*k*1.25)) for c in (150,196,235)); r.add(np.array([[v(ra,ya,a0),v(ra,ya,a1)],[v(rb,yb,a0),v(rb,yb,a1)]]),'poly',col,out=(90*math.cos(m),900*(yb-.1) if j>1 else -40,90*math.sin(m)),dens=6.)
     B.box(-1,1,-1,1,-1,1); end(r,[((3,2,4),(0,0,0),50),((0,5,3),(0,0,0),50)],B,30.,1); return r
-ALLU=dict(gem=gem,town_a=town_a,town_b=town_b,museum=museum,museum_in=museum_in)
+ALLU=dict(gem=gem,town_a=town_a,town_b=town_b,town_r=town_r,town_s=town_s,museum=museum,museum_in=museum_in)
 def together(names,out): # names: file names in out/ without _far
     M,P=[],{}
     for i,n in enumerate(names):

@@ -144,7 +144,7 @@ function View.client(c)
     local function homes(x,z)
         if not afar() then return end local q=G.quality or 2 local r=({140,200,290,390})[q] local d0=math.sqrt(max(0,abs(x)-1400)^2+max(0,z+1650,-2300-z)^2) local on=d0<({1500,2300,3200,4200})[q] if (distant.Parent~=nil)~=on then distant.Parent=on and top or nil end
         local clock_=game:GetService("Lighting").ClockTime local n=clock_>18.1 or clock_<6.2 if n~=dark then dark=n for _,e in ipairs(K.houses) do if e.m then shine(e) end end end
-        local best,bd if on then for _,e in ipairs(K.houses) do local d=math.sqrt((e.h.x-x)^2+(e.h.z-z)^2) if e.m then if d>r+60 then e.m:Destroy() e.m=nil e.glass=nil e.leaf=nil e.door=nil end elseif d<r and (not bd or d<bd) then best,bd=e,d end
+        local best,bd if on then for _,e in ipairs(K.houses) do if e.town then continue end local d=math.sqrt((e.h.x-x)^2+(e.h.z-z)^2) if e.m then if d>r+60 then e.m:Destroy() e.m=nil e.glass=nil e.leaf=nil e.door=nil end elseif d<r and (not bd or d<bd) then best,bd=e,d end
             if e.far then local show=e.m==nil if (e.far.Parent~=nil)~=show then e.far.Parent=show and distant or nil end end if e.glow then local show=dark and e.m==nil if (e.glow.Parent~=nil)~=show then e.glow.Parent=show and distant or nil end end end end
         if best then build(best) end
     end
