@@ -130,4 +130,4 @@ local raw=REAL:GetService("SerializationService"):SerializeInstancesAsync(out) l
 local z=E:CompressBuffer(raw,Enum.CompressionAlgorithm.Zstd,19) local b=buffer.tostring(E:Base64Encode(z))
 print("BAKED",K,N,"models",#out,"of",#mine,"all",#job,"instances",all,"meshes",parts,"raw",buffer.len(raw),"packed",buffer.len(z))
 return "BAKE"..K..":"..buffer.len(raw)..":"..b
--- 1798790148
+-- 1798790468

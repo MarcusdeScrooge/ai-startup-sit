@@ -5,7 +5,7 @@ on:
     branches: ['nyd/probe-*']
     paths: ['.github/probe/**', '.github/luau_exec.py', '.github/workflows/probe.yml']
 permissions:
-  contents: read
+  contents: write
 jobs:
   probe:
     runs-on: ubuntu-latest
@@ -18,9 +18,10 @@ jobs:
         env:
           ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
         run: python3 .github/luau_exec.py .github/probe/*.luau
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: out
-          path: out
-          if-no-files-found: ignore
+      - name: Keep the packed models in a branch of their own
+        env:
+          T: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          [ -d out ] || exit 0
+          cd out && git init -q && git add -A && git -c user.name=nyd-asset-bot -c user.email=nyd-asset-bot@users.noreply.github.com commit -qm "Shelf"
+          git push -q -f "https://x-access-token:$T@github.com/$GITHUB_REPOSITORY" HEAD:refs/heads/nyd/shelf
