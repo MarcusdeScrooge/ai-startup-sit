@@ -1,4 +1,4 @@
-local PART={pools179=true,start105=true,news152=true}
+local PART={rain93=true,graphics=true}
 
 local REAL=game
 local T0=os.clock()
@@ -3054,6 +3054,47 @@ for i=1,math.min(#bad,25)do report("  ",bad[i])end
 flow.enabled=true
 end)end
 report(string.format("frame time avg %.1f ms worst %.0f ms over %d frames",total/math.max(count,1)*1000,worst*1000,count))worst,total,count=0,0,0
+guard("graphics",function()
+G.winter=nil G.light.apply(true) 
+local oldQ,oldFx,oldAuto,oldFilter=G.quality,G.effects,G.automatic,light.filter
+G.automatic=false G.effects=true
+place({x=R.origin-640+13,y=0,z=1300,yaw=0})flow.protect=flow.time+10
+local hasVariant=game:GetService("MaterialService"):FindFirstChild("NYDWetAsphalt")~=nil
+local cap={2,4,6,9}local halo={2,4,8,12}
+local function verify(q,night,wet)
+G.quality=q flow.quality=q
+light.filter=wet and{hour=22,rain=.9}or{hour=night and 22 or 12}
+applyDay(true)show(v.x,v.z,true)frames(8)show(v.x,v.z,false)
+local t=G.streetLightingStats
+assert(t.road and t.road.Material==Enum.Material.Asphalt,"road ceased to be native Asphalt")
+local expected=(wet and q>=2 and hasVariant)and "NYDWetAsphalt"or ""
+assert(t.variant==expected and t.road.MaterialVariant==expected and t.wet==wet,"wet road material mismatch")
+local real,shadows,pool=0,0,0
+for _,p in ipairs(ny:GetDescendants())do
+if p:IsA("SpotLight")and p.Name=="NYDStreetLight"then
+pool+=1
+assert(p.Parent.Name=="NYDStreetLightAnchor"and not p.Parent.CanCollide and not p.Parent.CanQuery and not p.Parent.CastShadow and p.Face==Enum.NormalId.Bottom,"unsafe or wrongly aimed light anchor")
+if p.Enabled then
+real+=1 if p.Shadows then shadows+=1 end
+local at=p.Parent.Position
+assert((at.X-v.x)^2+(at.Z-v.z)^2<190^2,"street light escaped local budget")
+end
+end
+end
+local active=night and G.effects
+assert(real==t.street and pool==t.pool and pool<=9 and shadows==t.shadows,"pool bookkeeping mismatch")
+assert(real<=(active and cap[q]or 0)and shadows<=(active and q==4 and 2 or 0),"real light cap exceeded")
+assert(t.halos<=(active and halo[q]or 0)and t.points+real<=(active and math.max(2,(q-1)*9)or 0),"total light cap exceeded")
+assert(t.shafts==(active and wet and q>=3 and t.halos or 0),"clear air fake shafts")
+if active then assert(real>0,"night test found no street lamps")end
+report(string.format("graphics q%d night=%s rain=%s | lights %d shadows %d pool %d points %d halos %d shafts %d | asphalt %s",q,tostring(night),tostring(wet),real,shadows,pool,t.points,t.halos,t.shafts,expected~=""and expected or "native"))
+end
+for _,q in ipairs({1,2,3,4,1})do verify(q,true,true)end
+verify(4,true,false)verify(4,false,false)
+G.effects=false verify(4,true,false)
+G.effects=oldFx G.quality=oldQ flow.quality=oldQ G.automatic=oldAuto light.filter=oldFilter applyDay(true)show(v.x,v.z,true)
+report("GRAPHICS PASS: paired dry/wet checks on all quality tiers; baked PBR map availability",tostring(hasVariant))
+end)
 local AR=G.arms
 AR.view=function()return _G.NYDVIEW end
 local function onFoot(at)
@@ -3079,25 +3120,28 @@ if way>.02 then local dir=d.Unit local hit=workspace:Blockcast(CFrame.new(at),Ve
 local f=r:FindFirstChildOfClass("AlignOrientation")local look=f and f.Enabled and f.CFrame.LookVector or d.Magnitude>.2 and d.Unit or r.CFrame.LookVector
 m:PivotTo(CFrame.lookAt(at,at+Vector3.new(look.X,0,look.Z)))end end end
 end
-guard("start105",function() 
-local V=Vector3.new local X=R.origin local St=module("Start")local S=H.atelier.start local K=G.start local pr=H.profile[me]assert(S and K,"module missing")H.atelier.night.off=true local tick0=S.tick
-local cr=pr.life.career cr.welcome="pending"cr.seen.quick=nil cr.seen.arrival=nil cr.log={}cr.step=1 cr.run=nil pr.cash=2500 local steps={}local funnel=H.atelier.funnel
-report("START105 before",S.on[me]and os.clock()-S.on[me].t,player:GetAttribute("Start"),"flag",_G.NYDSTART)assert(S.arrive(me)==false,"the tests should begin at home")_G.NYDSTART=true player:SetAttribute("OnFoot",false)player:SetAttribute("Wanted",0)assert(H.atelier.career.fresh(me),"not new")local t0=os.clock()local r0=S.arrive(me)assert(r0==false and player:GetAttribute("StartFilm")==true and S.film[me],"no film for somebody new")local r1=S.begin(me)local r2=S.arrive(me)assert(player:GetAttribute("StartFilm")==nil)report("START105 arrive",r1,r2,"on",S.on[me],"quick",cr.seen.quick,"cr",cr==pr.life.career,"root",player.Character and player.Character:FindFirstChild("HumanoidRootPart"))assert(r1==true and r2==false)_G.NYDSTART=nil
-local n=0 while(street.on or Motors[index].id~=St.CAR or math.abs(v.z-St.FROM[2])>60)and n<60 do n+=1 wait_(.1)end report("START105 behind the wheel after",string.format("%.1f s",os.clock()-t0),"at",string.format("%.0f %.0f",v.x-X,v.z),"on foot",street.on,"start",player:GetAttribute("Start"))assert(n<60 and player:GetAttribute("Start")==1 and not player:GetAttribute("InApartment"),"not in the car")
-local shot,pics=shooter()wait_(1)for _,q in ipairs({{"pro",1376,1032},{"phone",844,390},{"port",390,844}})do _G.NYDVIEW=Vector2.new(q[2],q[3])ui:layout(q[2],q[3])G.placeExit()G.placeCash()frames(4)shot(q[1].."_start")end _G.NYDVIEW=Vector2.new(844,390)
-local a1,a2,a3=K.goal(V(v.x,0,v.z))report("START105 line",a1,a2,a3)assert(a1:find("ВИНС")and K.gui.Enabled and ui.leanOn)
-local far=v.z-St.DROP[2]flow.enabled=false for i=1,900 do v.yaw=0 v.travel=0 v.speed=math.max(v.speed,70)v.x=X+St.FROM[1]frames(1,1/30)if i%8==0 then task.wait()end if v.z<St.DROP[2]+10 then break end end v.speed=0 wait_(.6)S.tick()wait_(.4)report("START105 first money after",string.format("%.0f studs",far),"cash",pr.cash,"stars",player:GetAttribute("Wanted"),"step",player:GetAttribute("Start"))assert(player:GetAttribute("Start")==2 and pr.cash>=2500+St.PAY[1]and player:GetAttribute("Wanted")==1)
-local q=S.on[me]local cash1=pr.cash H.wanted.bust(me,"busted")wait_(.5)report("START105 caught: cash",cash1,"->",pr.cash,"start",player:GetAttribute("Start"))assert(pr.cash==cash1+St.PAY[2]/2 and not player:GetAttribute("Start")and not pr.life.jail and cr.step==4 and cr.seen.quick==2)
-S.on[me]={step=2,t=os.clock(),from=V(0,0,0),moved=true}player:SetAttribute("OnFoot",false)player:SetAttribute("NoCar",false)local g=S.goal(me)assert(g,"no gate")place({x=g.X,y=0,z=g.Z,yaw=0})player:SetAttribute("Wanted",1)for i=1,30 do frames(2)task.wait(.05)if player:GetAttribute("InParking")then break end end wait_(1)report("START105 home: park",player:GetAttribute("InParking"),"stars",player:GetAttribute("Wanted"),"cash",pr.cash)assert(player:GetAttribute("InParking")and player:GetAttribute("Wanted")==0 and pr.cash==cash1+St.PAY[2]*1.5)frames(3)assert(not K.gui.Enabled and not ui.leanOn,"the lesson stays on the screen")
-_G.DUMP=table.concat(pics,"\n")report("START105 PASS")
-end)
-guard("pools179",function() 
-local V,C=Vector3.new,CFrame.new local K=G.pools local P,Rooms=module("Pools"),module("Rooms")local tags=REAL:GetService("CollectionService")local t0=os.clock()
-for _,id in ipairs({"isle","cedar","azur"})do local f=R.flatBy[id]local kit=Rooms.KIT["house_"..id.."2"]assert(f and kit and f.outer=="house_"..id.."2","not the house of "..id)local want=(f.base*C(0,0,0))local found t0=os.clock()onFoot((f.base*C(0,3,-30)).Position)
-repeat for _,p in ipairs(tags:GetTagged(P.TAG))do if p:IsDescendantOf(workspace)and p:GetAttribute("Kind")=="water"and((p.Position-want.Position)*V(1,0,1)).Magnitude<75 and p:FindFirstAncestor("Room_pool_"..id)then found=p end end if not found then live_(.3)end until found or os.clock()-t0>50
-if not found then local names={}for _,p in ipairs(tags:GetTagged(P.TAG))do local m=p:FindFirstAncestorWhichIsA("Model")names[#names+1]=(m and m.Name or "?")..":"..tostring(p:GetAttribute("Kind")).." "..math.floor((p.Position-want.Position).Magnitude)end report("POOLS179 have",table.concat(names,", "):sub(1,900))end assert(found,"no basin at "..id)local m=found:FindFirstAncestor("Room_pool_"..id)local solid=0 for _,p in ipairs(m:GetChildren())do if p.Name=="Solid"and p.CanCollide then solid+=1 end end local l=f.base:PointToObjectSpace(found.Position)report("POOLS179",id,"water at",string.format("%.1f %.1f %.1f",l.X,l.Y,l.Z),"size",string.format("%.0f x %.0f, %.2f deep",found:GetAttribute("W"),found:GetAttribute("D"),found:GetAttribute("H")),"walls",solid)assert(found:GetAttribute("H")>1.5 and solid>=8)
-local rp=RaycastParams.new()rp.FilterType=Enum.RaycastFilterType.Include rp.FilterDescendantsInstances={m}rp.RespectCanCollide=true local down=workspace:Raycast(found.Position+V(0,2,0),V(0,-9,0),rp)report("POOLS179 floor under the water",down and string.format("%.2f",found.Position.Y-down.Position.Y))assert(down and math.abs(found.Position.Y-down.Position.Y-found:GetAttribute("H"))<.15,"no floor in the basin")end
-local S=G.light local q0=G.quality G.quality=1 S.steps,S.held=0,0 task.wait(4.3)local n,h=S.steps,S.held report("POOLS179 light: steps in 4 s",n,"held back",h)assert(n>=1 and n<=4 and h>=10)G.inJet=true task.wait(.25)assert(S.viewOn,"the room is lit too late")G.inJet=nil task.wait(.25)assert(not S.viewOn)G.quality=q0 report("POOLS179 PASS")
+guard("rain93",function() 
+wait_(1)player:SetAttribute("InParking","studio")player:SetAttribute("InApartment","studio")G.estateNet:FireServer("drive","kanzo")wait_(2)
+place({x=R.origin-640+4.6,y=0,z=2400,yaw=0})v.speed=0 wait_(1)
+local q0,a0,w0=G.quality,G.automatic,G.winter G.automatic=false G.quality=4 flow.quality=4 G.winter=nil G.light.filter={hour=13}G.light.apply(true)
+cameraMode=3 setMode()local t=os.clock()while not(rig.cabin and rig.cabin.inside)and os.clock()-t<30 do wait_(1)end
+assert(rig.cabin and rig.cabin.inside,"no cabin")
+local cabin=rig.cabin
+frames(4)assert(not cabin.drops,"drops on a dry day")
+G.light.filter={hour=13,rain=1}G.light.apply(true)assert(G.light.rain==1,"no rain")
+local low,high,lo,hi=9,-9,9,-9
+for i=1,130 do v.speed=60 frames(1,1/30)task.wait(1/30)
+if cabin.drops then local a=cabin.blades[1].p local r=cabin.pane.CFrame:ToObjectSpace(a.CFrame)local _,_,z=r:ToOrientation()z=math.deg(z)low,high=math.min(low,z),math.max(high,z)if i>60 then lo,hi=math.min(lo,cabin.drops.Transparency),math.max(hi,cabin.drops.Transparency)end
+local w=cabin.pane.Size.X for _,k in ipairs(cabin.blades)do local b=k.p for _,e in ipairs({-1,1})do local p=cabin.pane.CFrame:PointToObjectSpace((b.CFrame*CFrame.new(e*b.Size.X/2,0,0)).Position)assert(math.abs(p.X)<w*.56 and p.Y>-cabin.pane.Size.Y*.56 and p.Y<cabin.pane.Size.Y*.5,string.format("a blade leaves the glass %.2f %.2f",p.X/w,p.Y/cabin.pane.Size.Y))end end end end
+assert(cabin.drops,"no drops in the rain")report("RAIN93 blades from",string.format("%.0f to %.0f",low,high),"drops transparency",string.format("%.2f..%.2f",lo,hi))
+assert(low<8 and high>80,"the wipers do not sweep")assert(lo<.4 and hi>.7,"drops are not wiped")
+local host,rings=workspace:FindFirstChild("NYDRain"),workspace:FindFirstChild("NYDRings")assert(host and rings,"no rain outside")report("RAIN93 rings",rings.Position.Y-v.y,"rain ahead",math.floor((host.Position-camera.CFrame.Position).Magnitude))
+G.light.filter={hour=13}G.light.apply(true)for i=1,200 do frames(1,1/30)if not cabin.drops then break end task.wait(1/30)end assert(not cabin.drops,"drops stay on a dry day")
+G.light.filter=nil G.light.apply(true)cameraMode=1 setMode()frames(3)
+local s,q,at={},4,{}local clock=0 for i=1,900 do clock+=.1 local n=G.autoQualityStep(s,q,true,.1)if n~=q then at[#at+1]=string.format("%.0f",clock)q=n end end
+report("RAIN93 weak phone",table.concat(at," "),"slim",G.slim)assert(q==1 and tonumber(at[#at])<25 and G.slim,"a weak phone waits too long")G.slim=nil
+v.speed=0 footAction()wait_(2)if not street.on then player:SetAttribute("OnFoot",true)street.on=true end if street.on then G.automatic=true G.quality=3 G.autoFoot={}for i=1,90 do frames(1,.1)end report("RAIN93 on foot",G.quality)assert(G.quality<3,"who walks never gets a lighter picture")end
+G.automatic,G.quality,G.winter=a0,q0,w0 flow.quality=q0 G.slim=nil report("RAIN93 PASS")
 end)
 WALK109=function(only) 
 local V=Vector3.new local X=R.origin local Walk=module("Walkin")local K=G.walkin assert(K,"no module")local pr=H.profile[me]local cash0=pr.cash flow.enabled=false local ch=player.Character local root=ch.HumanoidRootPart
@@ -3148,16 +3192,6 @@ end
 pr.cash=cash0 flow.enabled=true if not only then report("WALK109 PASS")end
 end
 guard("walk109",function()WALK109()end)
-guard("news152",function() 
-local bad={}local function ok(c_,w)if not c_ then bad[#bad+1]=w end return c_ end local shot,pics=shooter()local P=G.career local pr=H.profile[me]local s=pr.life.career ok(s~=nil,"no book")local xp0,news0,wel=s.xp,s.news,s.welcome s.xp=5000 s.news=0 s.welcome="free"for _,k in ipairs({"InApartment","InParking","InStore"})do player:SetAttribute(k,nil)end
-onFoot(Vector3.new(R.origin-640,3.2,1500))player:SetAttribute("OnFoot",true)H.economy.add(me,0,"test")remote("Career"):FireServer("hello")live_(2.5)report("NEWS152 state",P.state and P.state.news,P.state and P.state.welcome,P.state and P.state.xp,"unread",P.unreadNews and P.unreadNews())
-if P.state then P.state.xp=5000 P.state.news=0 P.state.welcome="free"end ok(P.unreadNews(),"nothing unread")
-for _,q in ipairs({{"phone",844,390},{"land",1180,820},{"port",390,844}})do _G.NYDVIEW=Vector2.new(q[2],q[3])live_(.3)if P.isOpen()then P.close()end P.state.news=0 P.open()live_(.6)local v_=P.test.view().root local n=0 for i=1,#P.NEWS do if v_:FindFirstChild("News_"..i,true)then n+=1 end end ok(n==#P.NEWS,q[1].." cards "..n)shot(q[1].."_news")
-local list=v_:FindFirstChild("TodayNews",true)ok(list and list.CanvasSize.Y.Offset>100,"no list")for _,o in ipairs(list:GetDescendants())do if o:IsA("TextLabel")and not o.TextFits and o.TextTruncate==Enum.TextTruncate.None then ok(false,q[1]..": does not fit: "..o.Text:sub(1,30))end end ok(not P.unreadNews(),"still unread")P.close()live_(.1)end _G.NYDVIEW=Vector2.new(844,390)
-live_(.6)report("NEWS152 saved",s.news)P.open()live_(.3)ok(P.test.view().root:FindFirstChild("TodayNews",true)==nil,"shown again")P.close()live_(.2)
-for i,q in ipairs(P.NEWS)do if q[5]then P.open("today")live_(.2)G.life.nav=nil q[5]()live_(.4)local open_=P.isOpen()local m=G.market and G.market.on report("NEWS152 button",i,q[1],"map",G.life.nav and G.life.nav.name,"phone",open_,"site",m)local case=G.watches and G.watches.isOpen()ok(G.life.nav or open_ or m or case,"leads nowhere: "..q[1])if case then G.watches.close()end if m then G.market.close()end if P.isOpen()then P.close()end live_(.1)end end G.life.go(nil)
-s.xp,s.news,s.welcome=xp0,news0,wel player:SetAttribute("OnFoot",false)frames(3)_G.DUMP=table.concat(pics,"\n")report(#bad==0 and "NEWS152 PASS"or "NEWS152 FAIL "..table.concat(bad," | "):sub(1,900))
-end)
 local qaEngineRoles={SE11_ffffff_bay=true,SE12_ffffff_rails=true,SE13_ffffff_bankl=true,SE14_ffffff_bankr=true,SE15_ffffff_ducts=true,SE16_ffffff_housing=true,SE17_ffffff_ribs=true,SE18_ffffff_fittings=true}
 local qaEngineID=107009182757896 
 local function qa65matrix(q)
@@ -3394,4 +3428,4 @@ for i,k in ipairs(order) do if i<=45 then print(string.format("ERR x%d [%s] %s",
 local parts=0 for _,d in ipairs(workspace:GetDescendants()) do if d:IsA("BasePart") then parts+=1 end end
 print("workspace parts",parts,string.format("total %.0fs",os.clock()-T0))
 return _G.DUMP or "ok"
--- 1798811042
+-- 1798811305

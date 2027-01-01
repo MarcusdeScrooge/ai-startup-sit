@@ -1,4 +1,4 @@
-local PART={frame138=true,hitch174=true}
+local PART={studio65=true,photo=true}
 
 local REAL=game
 local T0=os.clock()
@@ -3054,6 +3054,41 @@ for i=1,math.min(#bad,25)do report("  ",bad[i])end
 flow.enabled=true
 end)end
 report(string.format("frame time avg %.1f ms worst %.0f ms over %d frames",total/math.max(count,1)*1000,worst*1000,count))worst,total,count=0,0,0
+guard("photo",function()
+local P_=G.photo
+local function snap()local o={}for _,g in ipairs(pg:GetChildren())do if g:IsA("ScreenGui")and g.Name~="NYDPhoto"and g.Name~="NYDPhotoButton"then o[g.Name]=g.Enabled end end return o end
+local function diff(a,b)local o={}for k,x in pairs(a)do if b[k]~=x then o[#o+1]=k end end return#o==0 and "same"or table.concat(o,",")end
+local rnd=Random.new(3)
+local function try(name)
+local why=P_.why()local before=snap()local ok=P_.open()if not ok then report(name,"did not open",why)return end
+frames(6)local on={}for _,g in ipairs(pg:GetChildren())do if g:IsA("ScreenGui")and g.Enabled then on[#on+1]=g.Name end end
+local bad,far,low,n=0,0,0,0 local op=OverlapParams.new()local skip={player.Character,vehicles}op.FilterDescendantsInstances=skip op.RespectCanCollide=true
+local rp=RaycastParams.new()rp.FilterDescendantsInstances=skip rp.RespectCanCollide=true
+local first
+for q=1,160 do
+local s=P_.state s.yaw=rnd:NextNumber(-3.1,3.1)s.pitch=rnd:NextNumber(-1.35,.62)s.dist=rnd:NextNumber(3.2,60)s.off=rnd:NextUnitVector()*rnd:NextNumber(0,34)
+frames(4,1/10)local p,focus,at=P_.place({yaw=s.yaw,pitch=s.pitch,dist=s.dist,off=s.off})n+=1
+if#workspace:GetPartBoundsInRadius(p,.25,op)>0 then bad+=1 first=first or tostring(p-at)end
+if(p-at).Magnitude>60.6 then far+=1 end
+if workspace:Raycast(at,focus-at,rp)or(p-focus).Magnitude>.8 and workspace:Raycast(focus,(p-focus)*.99,rp)then low+=1 end
+end
+for i=1,#module("Photo").LOOKS do light.filter=module("Photo").LOOKS[i][2]applyDay(true)frames(3)end
+P_.state.frame=1 P_.layout()P_.state.frame=2 P_.layout()P_.state.soft=.6 frames(6)report("   focus",light.blur.Enabled,string.format("%.1f",light.blur.FocusDistance))
+P_.shoot()local t0=os.clock()repeat wait_(.3)until not P_.busy or os.clock()-t0>15 report("   shutter took",string.format("%.1f s",os.clock()-t0),"text",pg.NYDPhoto.Frame:FindFirstChildOfClass("Frame")and ""or "")
+frames(4)P_.close()frames(3)report(name,"| visible in photo mode:",table.concat(on," "),"| states",n,"in walls",bad,first or "","too far",far,"behind walls",low,"| screens after:",diff(before,snap()),"filter",light.filter,"blur",light.blur.Enabled,"camera",tostring(camera.CameraType),"prompts",game:GetService("ProximityPromptService").Enabled,"menu",street.menu)
+end
+_G.NYDVIEW=Vector2.new(1180,820)wait_(1)
+G.estateNet:FireServer("home")wait_(2)local pr0=press("квартир")or press("Квартир")if pr0 then pr0()end wait_(1.5)status("home")try("flat")
+local dn=press("паркинг",nil,200)or press("Паркинг",nil,200)if dn then dn()end wait_(2)status("park")try("car park")
+player:SetAttribute("InParking","studio")player:SetAttribute("InApartment","studio")G.estateNet:FireServer("drive","kanzo")wait_(1.5)v.speed=0 frames(5)
+for _,q in ipairs({{-640+4.6,2400},{170+4.6,1850},{-1380+8,2100}})do place({x=R.origin+q[1],y=0,z=q[2],yaw=0})v.speed=0 wait_(.6)try("car at "..q[1])end
+v.speed=120 local ok=P_.open()frames(5)local x0,z0=v.x,v.z frames(20)report("while driving: open",ok,"stands",v.x==x0 and v.z==z0)P_.close()report("goes on with",math.floor(v.speed))v.speed=0
+player:SetAttribute("Wanted",2)frames(2)report("wanted:",P_.open(),P_.why())player:SetAttribute("Wanted",0)
+P_.open()frames(4)player:SetAttribute("Wanted",1)frames(3)report("closed by the police",not P_.active)player:SetAttribute("Wanted",0)frames(3)
+trial.active=true report("race:",P_.open(),P_.why())trial.active=false
+v.speed=0 wait_(.5)footAction()wait_(1.5)report("on foot",street.on)try("street")
+report("button on foot",pg.NYDPhotoButton.Photo.Visible,tostring(pg.NYDPhotoButton.Photo.Position))footAction()wait_(1)
+end)
 local AR=G.arms
 AR.view=function()return _G.NYDVIEW end
 local function onFoot(at)
@@ -3079,36 +3114,6 @@ if way>.02 then local dir=d.Unit local hit=workspace:Blockcast(CFrame.new(at),Ve
 local f=r:FindFirstChildOfClass("AlignOrientation")local look=f and f.Enabled and f.CFrame.LookVector or d.Magnitude>.2 and d.Unit or r.CFrame.LookVector
 m:PivotTo(CFrame.lookAt(at,at+Vector3.new(look.X,0,look.Z)))end end end
 end
-guard("hitch174",function() 
-G.limbo=false index=1 spawn()for k_,q_ in pairs({OnFoot=false,NoCar=false,InApartment=false,InStore=false,InParking=false,Wanted=0})do player:SetAttribute(k_,q_)end flow.enabled=true G.automatic=false G.quality=4 flow.quality=4
-report("HITCH174 heap kb",math.floor(gcinfo()))
-for _,e in ipairs(G.heapLog or{})do report("HITCH174 heap",e[1],e[2])end
-local real=G.safe local worst={}local at=""G.safe=function(name,f,...)local t=os.clock()local r=table.pack(real(name,f,...))local d=(os.clock()-t)*1000 if d>6 then worst[#worst+1]={name,d,at}end return table.unpack(r,1,r.n)end
-local mine,last,gaps=0,os.clock(),{}local hb=REAL:GetService("RunService").Heartbeat:Connect(function()local t=os.clock()local d=(t-last-mine)*1000 if d>45 then gaps[#gaps+1]={d,at}end last=t mine=0 end)
-local X=R.origin local list={}for _,p in ipairs(R.places or{})do list[#list+1]={p.title or p.name or "?",p.x or p.p and p.p.X or X,p.z or p.p and p.p.Z or 0}end
-for _,q in ipairs({{"home",-300,1200},{"midtown",100,1500},{"north",100,300},{"park e",2400,-400},{"park w",-2500,-400},{"west",-3400,1600},{"queens",3400,1500},{"airport",5900,2600},{"airport hangar",6600,2400},{"redwater",400,4200},{"redwater2",1500,4300},{"coral",5900,3900},{"luna",-4600,4200},{"port",-3300,3400},{"hamptons",9400,0},{"hills",-2000,3900},{"solara",20000,1900},{"fort",-9000,0},{"back",0,1500}})do list[#list+1]={q[1],X+q[2],q[3]}end
-for _,q in ipairs(list)do if type(q[2])=="number"and type(q[3])=="number"then at=q[1]_G.NYDAT=at place({x=q[2],y=0,z=q[3],yaw=0})v.failed=false v.crashComplete=false
-for i=1,100 do local t=os.clock()v.speed=20 pcall(frames,1,1/45)mine+=os.clock()-t if i%2==0 then task.wait()end end end end
-hb:Disconnect()G.safe=real table.sort(worst,function(a,b)return a[2]>b[2]end)table.sort(gaps,function(a,b)return a[1]>b[1]end)
-for i=1,math.min(45,#worst)do report("HITCH174 step",worst[i][1],string.format("%.0f ms",worst[i][2]),worst[i][3])end for i=1,math.min(40,#gaps)do report("HITCH174 gap",string.format("%.0f ms",gaps[i][1]),gaps[i][2])end
-local sl=_G.NYDSLICES if sl then local by={}for _,e in ipairs(sl)do local k=e[1].." > "..e[2]local b=by[k]or{0,0,e[4]}by[k]=b b[1]+=1 if e[3]>b[2]then b[2]=e[3]b[3]=e[4]end end local l={}for k,b in pairs(by)do l[#l+1]={k,b}end table.sort(l,function(a,b)return a[2][2]>b[2][2]end)for i=1,math.min(60,#l)do report("HITCH174 slice",l[i][1],string.format("%.0f ms, %d times, %s",l[i][2][2],l[i][2][1],tostring(l[i][2][3])))end end
-report("HITCH174 heap end",math.floor(gcinfo()))report("HITCH174 PASS")
-end)
-guard("frame138",function() 
-G.autoTop=3 G.quality=2 flow.quality=2 G.automatic=false prefs()G.limbo=false index=1 spawn()for k_,q_ in pairs({OnFoot=false,NoCar=false,InApartment=false,InStore=false,InParking=false,Wanted=0})do player:SetAttribute(k_,q_)end flow.enabled=true
-local real={safe=G.safe}local cost={}G.safe=function(name,f,...)local t=os.clock()local r=table.pack(real.safe(name,f,...))local d=os.clock()-t local c=cost[name]if not c then c={0,0}cost[name]=c end c[1]+=d c[2]=math.max(c[2],d)return table.unpack(r,1,r.n)end
-local function sample(title,n,step)table.clear(cost)table.clear(G.heavy)local total,worst,over=0,0,0 local list={}for i=1,n do step(i)local t=os.clock()frames(1,1/45)local d=(os.clock()-t)*1000 total+=d worst=math.max(worst,d)if d>8 then over+=1 end list[i]=d if i%2==0 then task.wait()end end table.sort(list)
-local rows={}for k,c in pairs(G.heavy)do rows[#rows+1]={k,c[1]/n*1000,c[2]*1000}end for k,c in pairs(cost)do if not G.heavy[k]then rows[#rows+1]={k,c[1]/n*1000,c[2]*1000}end end table.sort(rows,function(a,b)return a[2]>b[2]end)local w,known="",0 for i,r in ipairs(rows)do known+=r[2]if i<=26 then w..=string.format(" %s %.2f/%.0f",r[1],r[2],r[3])end end
-report("FRAME138",title,string.format("mean %.2f median %.2f p95 %.2f worst %.0f ms, over 8 ms: %d of %d, named %.2f",total/n,list[n//2],list[math.floor(n*.95)],worst,over,n,known),"|",w)end
-local function w_(name,f)return function(...)local t=os.clock()local r=table.pack(f(...))local d=os.clock()-t local c=G.heavy[name]if not c then c={0,0}G.heavy[name]=c end c[1]+=d c[2]=math.max(c[2],d)return table.unpack(r,1,r.n)end end
-flow:profile(w_)for _,k in ipairs({"glide","glideAll","rollWheels","blinker","farCars","rollSpeed"})do if G[k]then G[k]=w_("t."..k,G[k])end end if G.driverPool then for _,k in ipairs({"pose","tick"})do local f=G.driverPool[k]G.driverPool[k]=w_("t.driver "..k,f)end end
-if rig.pose then rig.pose=w_("own rig",rig.pose)end D.step=w_("own physics",D.step)if ui.update then ui.update=w_("hud",ui.update)end if effects and effects.update then effects.update=w_("effects",effects.update)end if mix.update then mix.update=w_("mix",mix.update)end if show then show=w_("tiles",show)end
-place({x=R.origin-640+13,y=0,z=2600,yaw=0})for i=1,240 do v.speed=60 frames(1,1/45)if i%2==0 then task.wait()end end
-sample("driving",600,function()v.speed=60 if v.z<700 then v.z=2600 end v.failed=false v.crashComplete=false end)
-player:SetAttribute("Wanted",4)sample("chase",1500,function()v.speed=70 if v.z<700 then v.z=2600 end v.failed=false v.crashComplete=false flow.protect=flow.time+9 player:SetAttribute("CarHealth",100)end)
-player:SetAttribute("Wanted",0)chase.clear()onFoot(Vector3.new(R.origin-500,3,1200))sample("on foot",600,function()end)
-G.safe=real.safe G.automatic=true report("FRAME138 PASS")
-end)
 WALK109=function(only) 
 local V=Vector3.new local X=R.origin local Walk=module("Walkin")local K=G.walkin assert(K,"no module")local pr=H.profile[me]local cash0=pr.cash flow.enabled=false local ch=player.Character local root=ch.HumanoidRootPart
 local function live_(t)local t1=os.clock()repeat frames(1)task.wait()until os.clock()-t1>t end local function till(f,sec)for i=1,(sec or 8)*20 do if f()then return true end live_(.05)end return f()end
@@ -3383,6 +3388,148 @@ guard("qa65matrixq1",function()qa65matrix(1)end)
 guard("qa65matrixq2",function()qa65matrix(2)end)
 guard("qa65matrixq3",function()qa65matrix(3)end)
 guard("qa65matrixq4",function()qa65matrix(4)end)
+guard("studio65",function()
+local oq,oa,of,ol,ov=G.quality,G.automatic,G.effects,G.lampChoice,_G.NYDVIEW
+local oldFilter,oldTraffic,oldInspect=light.filter,flow.enabled,G.inspectPanels
+G.automatic=false G.effects=true G.lampChoice=true G.inspectPanels=nil flow.enabled=false
+local function stage()
+local n,neon,allLights,enabled,shadows=0,0,0,0,0
+local minDot=1
+for _,p in ipairs(bay:GetDescendants())do
+if p:IsA("BasePart")then n+=1 if p.Material==Enum.Material.Neon then neon+=1 end end
+if p:IsA("Light")then
+allLights+=1
+if p.Enabled then enabled+=1 if p.Shadows then shadows+=1 end end
+assert(p:IsA("SurfaceLight")and p.Face==Enum.NormalId.Bottom and p.Range<=27.01,"actual bounded broad light")
+local dir=p.Parent.CFrame:VectorToWorldSpace(Vector3.new(0,-1,0))
+local target=(studioFrame*Vector3.new(0,2,0)-p.Parent.Position).Unit
+minDot=math.min(minDot,dir:Dot(target))
+end
+end
+return n,neon,allLights,enabled,shadows,minDot
+end
+local function profile()
+return{lighting.ClockTime,lighting.GeographicLatitude,lighting.Brightness,lighting.Ambient,lighting.OutdoorAmbient,lighting.ColorShift_Top,lighting.EnvironmentDiffuseScale,lighting.EnvironmentSpecularScale,lighting.ShadowSoftness,lighting.ExposureCompensation,light.grade.TintColor,light.grade.Contrast,light.grade.Saturation,light.grade.Brightness,light.air.Color,light.air.Decay,light.air.Density,light.air.Glare,light.air.Haze,light.air.Offset,light.glow.Intensity,light.glow.Threshold,light.glow.Size,light.rays.Intensity}
+end
+local function equal(a,b,label)
+assert(#a==#b)
+for i,x in ipairs(a)do
+if typeof(x)=="number"then assert(math.abs(x-b[i])<.00002,label.." property "..i.." "..tostring(x).." vs "..tostring(b[i]))
+else assert(x==b[i],label.." property "..i)end
+end
+end
+local function check(q,label)
+local n,neon,lamp,enabled,shadow,dot=stage()
+report("STUDIO65 actual stage precheck",label,n,neon,lamp,enabled,shadow,dot)
+assert(n<=64 and n>30 and neon==0 and lamp==4 and enabled==(q>=3 and 4 or 2)and shadow==(q>=3 and 1 or 0)and dot>.92,"studio architecture/light budget or aim")
+assert(light.presentation and bay.Parent==workspace and not glow.Enabled and not rays.Enabled and not blur.Enabled)
+assert(math.abs(lighting.EnvironmentSpecularScale-1)<.001 and math.abs(lighting.EnvironmentDiffuseScale-.88)<.001 and light.air.Density==0 and light.air.Haze==0 and light.glow.Intensity==0 and light.rays.Intensity==0,"neutral studio profile")
+assert(not headlamps()and G.lampChoice==true,"studio lamp should be independent of city")
+report("STUDIO65",label,"parts/neon/lights/enabled/shadow",n,neon,lamp,enabled,shadow,"min lamp dot",dot,"brightness/exposure/specular/diffuse",lighting.Brightness,lighting.ExposureCompensation,lighting.EnvironmentSpecularScale,lighting.EnvironmentDiffuseScale,"air/haze/bloom",light.air.Density,light.air.Haze,light.glow.Intensity)
+end
+local function paintSnapshot()
+local out={}
+for _,k in ipairs(rig.skin.parts or{})do if k.e.cat=="P"then
+local p=k.part local a=p:FindFirstChildOfClass("SurfaceAppearance")
+local maps=a and Motors.sourceMaps(a)
+out[p]={p.Color,p.Material,p.MaterialVariant,p.Reflectance,p.Transparency,p.DoubleSided,maps and maps.col or "",maps and maps.n or "",maps and maps.r or "",maps and maps.m or ""}
+end end
+return out
+end
+local function paintParity(snap)
+local after=paintSnapshot()local n=0 for p,props in pairs(snap)do local a=assert(after[p])equal(props,a,"authored paint changed "..p.Name)n+=1 end assert(n>0)
+end
+local m,i for j,q in ipairs(Motors)do if q.id=="r64_vxr"then m,i=q,j break end end assert(m and i)
+local t=os.clock()+60 repeat task.wait(.25)until Motors.sourceReady(m)or os.clock()>t
+assert(Motors.sourceReady(m))index=i toGarage()assert(rig.skin.v3)
+local filters={{hour=12.4},{hour=1},{hour=16,rain=.8}}
+local stable
+for _,q in ipairs({1,2,3,4})do
+G.quality=q flow.quality=q prefs()atelier(false)
+local city={}
+for j,f in ipairs(filters)do light.filter=f light.apply(false)light.adapt(0)city[j]=profile()end
+atelier(true)
+local paint=paintSnapshot()
+for j,f in ipairs(filters)do
+light.filter=f light.apply(false)frames(4)check(q,"Q"..q.." condition"..j)
+local now=profile()if not stable then stable=now else equal(stable,now,"stable indoor day/weather")end
+paintParity(paint)
+end
+local total,worst=0,0
+for n=1,90 do local t0=os.clock()render(1/30)local d=(os.clock()-t0)*1000 total+=d worst=math.max(worst,d)if n%15==0 then task.wait()end end
+report("STUDIO65 render Q",q,total/90,worst,"frames",90)
+assert(G.studioLamp(true))frames(2)assert(headlamps())
+local lit=0 for _,k in ipairs(rig.skin.heads)do if k.e.sourceEmitter and k.part.Material==Enum.Material.Neon and k.part.Transparency==0 then lit+=1 end end
+assert(lit>0,"real authored emitter not lit")
+for _,l in ipairs(rig.lamps)do assert(l.Enabled,"actual headlamp disabled")end
+for _,b in ipairs(rig.cones or{})do assert(not b.Enabled,"fake beam filled studio")end
+if rig.glow then for _,a in ipairs({rig.glow.head,rig.glow.tail})do for _,g in ipairs(a)do assert(not g.gui.Enabled,"billboard halo covered actual optics")end end end
+assert(not G.studioLamp(false))frames(2)assert(not headlamps())
+command("studioinspect")assert(G.inspectPanels and not G.inspectPanels.cabin,"actual inspect open")
+command("inspectcabin")frames(2)assert(G.inspectPanels and G.inspectPanels.cabin,"actual cabin inspection opened")
+local ambient=assert(rig.studioCourtesy)
+assert(ambient:IsA("PointLight")and ambient.Parent:IsA("Attachment")and ambient.Parent.Parent==rig.body.PrimaryPart and not ambient.Shadows and ambient.Range<=6 and ambient.Enabled)
+command("inspectback")frames(2)assert(not ambient.Enabled and not G.inspectPanels)
+command("studioinspect")command("inspectcabin")frames(2)assert(ambient.Enabled)
+atelier(false)frames(1)
+assert(not ambient.Enabled and not G.inspectPanels,"cabin light or inspection leaked outside")
+local _,_,_,on=stage()assert(on==0 and bay.Parent==nil and not light.presentation and headlamps()and G.lampChoice==true)
+for j,f in ipairs(filters)do light.filter=f light.apply(false)light.adapt(0)equal(city[j],profile(),"exact restored city Q"..q.." condition"..j)end
+report("STUDIO65 actual authored lamp and city exact restore Q",q,lit,"cabin ambient",1)
+end
+atelier(true)
+local oldPreview=G.preview
+local function projected()
+local mn=Vector2.new(1e9,1e9)local mx=Vector2.new(-1e9,-1e9)
+local focal=_G.NYDVIEW.Y/(2*math.tan(math.rad(camera.FieldOfView)*.5))
+local n=0
+local function model(root)
+for _,p in ipairs(root:GetDescendants())do
+if p:IsA("BasePart")and p.Transparency<.99 and p.LocalTransparencyModifier<.99 then
+local hs=p.Size*.5
+for _,x in ipairs({-hs.X,hs.X})do for _,y in ipairs({-hs.Y,hs.Y})do for _,z in ipairs({-hs.Z,hs.Z})do
+local pt=camera.CFrame:PointToObjectSpace(p.CFrame*Vector3.new(x,y,z))
+assert(pt.Z<0,"actual studio model behind camera")
+local px=_G.NYDVIEW.X/2-pt.X/pt.Z*focal local py=_G.NYDVIEW.Y/2+pt.Y/pt.Z*focal
+mn=Vector2.new(math.min(mn.X,px),math.min(mn.Y,py))mx=Vector2.new(math.max(mx.X,px),math.max(mx.Y,py))n+=1
+end end end
+end
+end
+end
+model(rig.body)for _,w in ipairs(rig.wheels or{})do model(w.model)end
+assert(n>0)return mn,mx
+end
+for _,id in ipairs({"r63_sirocco","r63_velaro","r64_vxr"})do
+local ix for j,q in ipairs(Motors)do if q.id==id then ix=j break end end assert(ix)
+local deadline=os.clock()+60 repeat task.wait(.25)until Motors.sourceReady(Motors[ix])or os.clock()>deadline
+assert(Motors.sourceReady(Motors[ix]))index=ix assert(spawn()~=false and rig.skin.v3)frames(4)
+for _,vp in ipairs({Vector2.new(844,390),Vector2.new(1180,820),Vector2.new(390,844)})do
+_G.NYDVIEW=vp ui:layout(vp.X,vp.Y)
+local menu=ui.menuFrame
+assert(menu.Position.X.Offset>=0 and menu.Position.Y.Offset>=0 and(menu.Position.X.Offset+menu.Size.X.Offset)*ui.scale<=vp.X+.01 and(menu.Position.Y.Offset+menu.Size.Y.Offset)*ui.scale<=vp.Y+.01,"studio menu offscreen")
+local count,minSpace,minWidth=0,1e9,1e9
+local pad=math.clamp(math.min(vp.X,vp.Y)*.025,8,20)
+local x0,y0,x1,y1=pad,math.max(pad,math.min(vp.Y*.28,150*ui.scale)),vp.X-pad,vp.Y-pad
+if ui.portrait then y1=math.min(y1,menu.Position.Y.Offset*ui.scale-pad)
+else x0=math.max(x0,(menu.Position.X.Offset+menu.Size.X.Offset)*ui.scale+pad)end
+for _,angle in ipairs({-.79,0,math.pi/2,math.pi,math.pi*1.5})do
+for _,zoom in ipairs({.8,1.4})do
+orbit=angle orbitHold=now+100 elevation=angle==0 and 8.5 or 6.1 G.preview=zoom
+frames(18)
+local mn,mx=projected()
+local clearance=math.min(mn.X-x0,mn.Y-y0,x1-mx.X,y1-mx.Y)
+minSpace=math.min(minSpace,clearance)minWidth=math.min(minWidth,mx.X-mn.X)
+assert(clearance>=-1.0 and mx.X-mn.X>90,"actual source car clipped or too small "..id.." "..vp.X.." "..angle.." zoom "..zoom.." bounds "..tostring(mn).." "..tostring(mx).." safe "..x0.." "..y0.." "..x1.." "..y1)
+count+=1
+end
+end
+report("STUDIO65 actual source fit",id,vp.X,vp.Y,"poses",count,"min safe px",minSpace,"min width px",minWidth)
+end
+end
+G.preview=oldPreview
+atelier(false)G.quality,G.automatic,G.effects,G.lampChoice,_G.NYDVIEW=oq,oa,of,ol,ov flow.enabled=oldTraffic flow.quality=oq G.inspectPanels=oldInspect light.filter=oldFilter light.apply(true)prefs()
+report("STUDIO65 native stable indoor actual source materials/lights/scene and exact city restoration; CPU only, not GPU pixels or device FPS")
+end)
 guard("timed",function()toGarage()frames(4)command("test")frames(20)command("load")frames(20)command("garage")frames(5)end)
 report(string.format("done %.0fs, last part avg %.1f ms worst %.0f ms",os.clock()-T0,total/math.max(count,1)*1000,worst*1000))
 end
@@ -3394,4 +3541,4 @@ for i,k in ipairs(order) do if i<=45 then print(string.format("ERR x%d [%s] %s",
 local parts=0 for _,d in ipairs(workspace:GetDescendants()) do if d:IsA("BasePart") then parts+=1 end end
 print("workspace parts",parts,string.format("total %.0fs",os.clock()-T0))
 return _G.DUMP or "ok"
--- 1798811044
+-- 1798811307
