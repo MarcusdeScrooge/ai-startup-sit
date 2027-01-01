@@ -4,8 +4,8 @@ import json,re,bodies
 PRE=sys.argv[1] if len(sys.argv)>2 else 'r88'; CAB=tuple(sys.argv[2].split(',')) if len(sys.argv)>2 else bodies.R88; BARE=tuple(sys.argv[3].split(',')) if len(sys.argv)>3 else ()
 sys.argv=['wire.py','none']; import wire
 G=wire.G; MAN=json.load(open('/home/claude/assets-wt/assets/manifest.json')); num=wire.num
-def i_(n): return int(MAN['models/%s_%s.glb'%(PRE,n)]['assetId'])
-p=G+'Server.lua'; s=open(p).read(); row='    -- R88: old cheap cars of the yard UNCLE MO, whole and light bodies\n' if PRE=='r88' else '    -- %s: whole and light bodies\n'%PRE.upper()
+def i_(n): return int((MAN.get('models/%sb_%s.glb'%(PRE,n)) or MAN['models/%s_%s.glb'%(PRE,n)])['assetId']) # a second try (r177b) wins
+p=G+'Stock.lua'; s=open(p).read(); row='    -- R88: old cheap cars of the yard UNCLE MO, whole and light bodies\n' if PRE=='r88' else '    -- %s: whole and light bodies\n'%PRE.upper()
 for c in CAB+BARE:
     for e in ('_v3','_t3'):
         k=c+e

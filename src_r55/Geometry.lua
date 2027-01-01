@@ -658,7 +658,7 @@ local PANE={G=true,J=true,V=true}
 -- R169: big black outer panels (roofs, lower halves, aero): the files call them trim, on the real cars they are lacquered. Measured by area and height
 local GLOSS={gclass="SK13 SK14 OLK0 ORK0",wraith="SK04 QBFK0",coupe="SK10",vantor="SK08 SK07 QTKK0",kaveria="SK09 QTKK0",regent="SK11",maywald="SK19",hai="SK15",sonder="SK13 SK14",suprema="SK08",spectra="SK00 SK01 QHDK0",
  aervelto="SK09 SK10",serafina="SK10 SK11",valor="SK13 SK12 QTKK0",torvane="SK04 SK05 OLK0 ORK0",bolide="SK03 SK04 SK05 OLK0 ORK0 QTKK0 QBFK0",agerra="SK00 SK01 SK02 QTKK0 OLK0 ORK0 QBFK0",falke="SK04 QTKK0",
- roadster="SK04 SK05",nevara="SK00 QTKK0 QBRK0 QBFK0",rivolto="SK07 SK08 SK09 QTKK0",uno="SK04 SK05 SK06 QTKK0 OLK0 ORK0"}
+ roadster="SK04 SK05",nevara="SK00 QTKK0 QBRK0 QBFK0",rivolto="SK07 SK08 SK09 QTKK0",uno="SK04 SK05 SK06 QTKK0 OLK0 ORK0",tempesta="SK08 SK09 SK10 SK11 QTKK0 QBRK0 QBFK0 OLK0 ORK0",kohinoor="SK06 SK07 QTKK0 QBRK0 QBFK0 OLK0 ORK0"}
 for id,list in pairs(GLOSS) do local set={} for w in string.gmatch(list,"%S+") do set[w]=true end GLOSS[id]=set end
 G.GLOSS=GLOSS
 function G.dark(c) return .2126*c.R+.7152*c.G+.0722*c.B<.14 end

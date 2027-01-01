@@ -1730,3 +1730,8 @@ Peds.route, Peds.crowd и Venues. Обычный шаг 4–6 студов/с, �
 - **HARBOR EXPRESSWAY** (`Land.PATHS` с `deck=true`, `spur` у въездов, `Land.EXITS`, `Land.along`, `Land.pieces`): кольцо 37 400 студов на опорах в море, настил на 15, подвесной мост у BATTERY PARK. Сетка `tools/highway/mesh.py`, страница `tools/highway/page.py`, карта `tools/map/highway.py`. Столкновения: плиты и стены из `Land.deck`, под настилом земли нет (`Land.at`).
 - **Поток** (`Traffic.lua`): `road.fast` держит две соседние полосы из четырёх, не сворачивает на въезды; машины ставятся впереди игрока и появляются дальше 450 студов; въезды (`road.spur`) потоком не заняты.
 - Проверки: roads176, land154, frame138, hitch174, isle174, chase136, cops81, luna97, traffic130, start105, news152. Не проверено: вид и кадры на устройстве.
+
+## R177 · огонь из своих труб, TEMPESTA SJ и KOHINOOR (igor)
+- `Bodies.lua`: места труб всех _v3/_t3 измерены по видам сзади, запись `{x,y,z[,yaw,1]}`; пятое число = у машины не было трубы, `Client.lua` ставит свою (ExhaustTube). Страж `exhaust177`.
+- Машины `tempesta`, `kohinoor`: `tools/cars/cars177.py` (знаки, номера, надписи убраны; крыло, трубы, решётка, фонари, колёса и салоны свои), файлы `r177c_*`, салоны `cab_*`. Страж `cars177`. v3meta.py пишет `exhaust={}` заново: после пересборки вернуть трубы.
+- Полка перепечена (472 модели).

@@ -285,6 +285,8 @@ R161, четыре машины (модели с Sketchfab, CC BY 4.0; знак�
 - NEVARA R: «Rimac Nevera», 3dblender_1, https://sketchfab.com/3d-models/a56cbbb94174426c8011031ca6ca24ac
 - RIVOLTO 1015: «Free Lamborghini Revuelto», ALIEEEN, https://sketchfab.com/3d-models/cf52245eb68f48daa909c7ad2a8deaa3
 - W-ONE: «McLAREN W1», huzaifainnovator, https://sketchfab.com/3d-models/f8a80c2844cd4a7eaee16a9da6e52b1e
+- TEMPESTA SJ: «Lamborghini Aventador LP750-4 SV», Haris3D, https://sketchfab.com/3d-models/fec3fec276d240f6b8a660e2a7874435 (CC BY 4.0; знаки, надписи, номера и салон убраны, крыло, трубы и салон свои), R177
+- KOHINOOR: «Rolls Royce Cullinan», newvistudios, https://sketchfab.com/3d-models/61f16a1d5be2403abcdd8fa552f730f7 (CC BY 4.0; кузов скруглён, знаки и фигура убраны, решётка, фары, колёса и салон свои), R177
 - "Semi Truck 1980" by CMBC — https://sketchfab.com/3d-models/5f6db10ac12645b8938a4b76942d9133 (CC BY 4.0), R170
 
 R171, джеты и пальмы (Sketchfab, CC BY 4.0; надписи, номера и знаки убраны, названия вымышленные, окраска своя)

@@ -353,6 +353,11 @@ local function spawn()
         at.Position=tip and V(tip[1],tip[2],tip[3]+.05) or V(q*1.05,spec.belly+.55,rearZ-.05)
         -- side exits (G-class): the fourth value turns the flame out to the side
         if tip and tip[4] then at.CFrame=CFrame.new(V(tip[1],tip[2],tip[3]))*A(0,tip[4],0) end
+        if tip and tip[5] then -- R177: a model without a pipe of its own gets one under the bumper
+            local o=rig.body.PrimaryPart.CFrame*C(tip[1],tip[2],tip[3]-.62)*A(0,math.pi/2,0)
+            local tube=G.part(rig.body,o,V(1.3,.46,.46),0x8D9296,Enum.Material.Metal,Enum.PartType.Cylinder) tube.Name="ExhaustTube"
+            G.part(rig.body,rig.body.PrimaryPart.CFrame*C(tip[1],tip[2],tip[3]+.035)*A(0,math.pi/2,0),V(.02,.34,.34),0x08090A,Enum.Material.SmoothPlastic,Enum.PartType.Cylinder).Name="ExhaustTube"
+        end
         at.Parent=rig.body.PrimaryPart
         local fire=Instance.new("ParticleEmitter")
         fire.Name="Exhaust flame"
@@ -1228,7 +1233,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-18) versionTag.TextSize=9 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R176" versionTag.Parent=hud
+versionTag.Text="NYD R177" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")

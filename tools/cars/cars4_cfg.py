@@ -176,5 +176,9 @@ CARS['pico'].update(noproc=True,make=dict(STEEL,rin=.66))
 # R161: four dear cars (cars161.py)
 for n,L,w,tr in (('roadster',16.4,2.6,40000),('nevara',16.9,2.6,34000),('rivolto',17.3,2.55,42000),('uno',16.5,2.55,34000)):
     cars3_cfg.CARS[n]=dict(length=L,classify=_keep,auto_trim=False,waist=w); CARS[n]=dict(src=OLD%n,tris=tr,wheel=1900,doors=2,tips='hidden',lod=dict(tris=11000,wheel=640))
+# R177: a wedge with a great wing and a big SUV (cars177.py)
+for n,L,w,dr,tr in (('tempesta',17.6,2.55,2,40000),('kohinoor',19.0,3.9,4,38000)):
+    cars3_cfg.CARS[n]=dict(length=L,classify=_keep,auto_trim=False,waist=w); CARS[n]=dict(src=OLD%n,tris=tr,wheel=1900,doors=dr,tips='hidden',lod=dict(tris=11000,wheel=640))
+CARS['tempesta']['noproc']=True; CARS['kohinoor'].update(noproc=True,make=dict(rin=.73,n=11,w0=.15,w1=.13,dish=.04,concave=.06,hub=.24,col='c6cace',dark='2b2d31',cal=None))
 CARS['nevara']['noproc']=True # no engine shows through the slots of its bonnet
 CARS['roadster'].update(noproc=True,make=dict(rin=.70,n=10,w0=.13,w1=.09,dish=.05,concave=.13,col='2b2d31',cal=None))

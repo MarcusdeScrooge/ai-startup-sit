@@ -6,6 +6,7 @@ R88=('puck','kasten','stamm','lord','treff','funfer','sek','evo30'); OLD.update(
 R101=('agerra','skyr','flugel','haul85','bars','kyber','carib'); OLD.update({c:c for c in R101})
 R150=('spirit','impera','wagon71','pico','falke','titan'); OLD.update({c:c for c in R150})
 R161=('roadster','nevara','rivolto','uno'); OLD.update({c:c for c in R161})
+R177=('tempesta','kohinoor'); OLD.update({c:c for c in R177})
 STREET='taxi corolla sprinter eurovan gourami police lt80 sw80 urban lb85 cq89 taxi90 alamo carter illinois murphy kiri sialia trinity negot chapman ace ambul travel lct police97 saba phoenix asti tozzo kirir rod canyon zhiga gclass'.split()
 CARS='/home/claude/work/cars/'
 def path(car):

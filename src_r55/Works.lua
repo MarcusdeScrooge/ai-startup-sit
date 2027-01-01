@@ -42,7 +42,7 @@ Works.POWER={engine={{1,1},{1.10,1.03},{1.23,1.07},{1.40,1.12},{1.74,1.21}},gear
     -- R148: grip, how sharply it turns, how fast a skid dies; grip at full speed; grip, pull, top speed, weight, how little soft ground matters
     hand={{1,1,1},{1.035,1.1,1.35},{1.075,1.2,1.8}},wing={0,.02,.04,.07},size={{1,1,1,1,0},{1.01,1,1,1,0},{1.02,.99,1,1.01,.1},{.98,.96,.95,1.06,.55},{.93,.92,.86,1.18,.9}}}
 -- saloons, estates and big off-roaders carry plates; light sports cars and convertibles do not
-Works.PLATES={sovereign=true,regent=true,gelande=true,ironvale=true,braunhof=true,rampart=true,miravo=true,kaban=true,maywald=true,sek=true,stamm=true,lord=true,funfer=true,evo30=true,treff=true,kanzo=true,haul85=true,kyber=true,skyr=true,flugel=true}
+Works.PLATES={sovereign=true,kohinoor=true,regent=true,gelande=true,ironvale=true,braunhof=true,rampart=true,miravo=true,kaban=true,maywald=true,sek=true,stamm=true,lord=true,funfer=true,evo30=true,treff=true,kanzo=true,haul85=true,kyber=true,skyr=true,flugel=true}
 -- R148: every body that was measured for them can carry plates; open cars and the army's own armour cannot
 local Bodykit=require(script.Parent:WaitForChild("Bodykit")) Works.Bodykit=Bodykit
 for _,m in ipairs(require(script.Parent:WaitForChild("Motors"))) do if m.id and m.asset and not m.cannon and not m.armour and Bodykit.fits(m.asset,"armour") then Works.PLATES[m.id]=true end end
@@ -151,7 +151,7 @@ Works.WHEELS={
  -- R150
  spirit={rim={["b4b8bd"]=true,["2b2d31"]=true}},impera={rim={["d4b05a"]=true}},wagon71={rim={["e6e2d8"]=true}},pico={rim={["c9ccd0"]=true}},falke={rim={["b4b8bd"]=true},cal={["9c1512"]=true}},titan={rim={["c4c8cd"]=true}},
  -- R161
- roadster={rim={["2b2d31"]=true}},nevara={rim={["b08a4e"]=true},cal={["d8c21c"]=true}},rivolto={rim={["26282c"]=true},cal={["e8a21c"]=true}},uno={rim={["1c1d20"]=true},cal={["c8661c"]=true}},
+ roadster={rim={["2b2d31"]=true}},nevara={rim={["b08a4e"]=true},cal={["d8c21c"]=true}},rivolto={rim={["26282c"]=true},cal={["e8a21c"]=true}},tempesta={rim={["1f2124"]=true},cal={["e8a21c"]=true}},kohinoor={rim={["c6cace"]=true}},uno={rim={["1c1d20"]=true},cal={["c8661c"]=true}},
  treff={rim={["b0b4b9"]=true},cal={["2a2c30"]=true}},funfer={rim={["a7abb1"]=true}},sek={rim={["c9ccd1"]=true}},evo30={rim={["a9adb3"]=true}},
 }
 -- Measured from the existing detailed cabin catalog: never sell a tint for a missing mesh.
@@ -159,7 +159,8 @@ local LEGACY_UPHOLSTERY={regent=true,sovereign=true,spectra=true,vantor=true,gel
     puck=true,kasten=true,stamm=true,lord=true,treff=true,funfer=true,sek=true,evo30=true,
     agerra=true,skyr=true,flugel=true,haul85=true,bars=true,kyber=true,carib=true,
     spirit=true,impera=true,wagon71=true,pico=true,falke=true,titan=true,r150_titan=true,
-    roadster=true,nevara=true,rivolto=true,uno=true}
+    roadster=true,nevara=true,rivolto=true,uno=true,
+    tempesta=true,kohinoor=true}
 local LEGACY_TRIM={regent=true,sovereign=true,spectra=true,gelande=true,torvane=true,miravo=true,ironvale=true,braunhof=true,serafina=true,maywald=true,hai=true,sonder=true,kaban=true,suprema=true,stamm=true,lord=true,funfer=true,sek=true}
 local ROLE_FOR_SLOT={hood="hood",boot="boot",trim="aerotrim",rims="rim",cal="caliper",upholstery="upholstery",cabintrim="cabintrim"}
 -- Exact existing imported metal groups (source GLB/atlas reviewed); never recolour the fixed brake backings.

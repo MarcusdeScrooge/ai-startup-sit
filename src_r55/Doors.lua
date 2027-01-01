@@ -4,7 +4,7 @@ local Doors={}
 local C,V,A=CFrame.new,Vector3.new,CFrame.Angles
 local abs,min,max,clamp=math.abs,math.min,math.max,math.clamp
 -- by the kind of the kit (looked at by eye in tools/cars/doors.py: no piece goes through the roof or the road)
-Doors.KIND={rivolto="lift",valor="lift",spectra="lift",agerra="wing",bolide="wing",nevara="wing",uno="wing",serafina="wing",wraith="coach"}
+Doors.KIND={tempesta="lift",rivolto="lift",valor="lift",spectra="lift",agerra="wing",bolide="wing",nevara="wing",uno="wing",serafina="wing",wraith="coach"}
 Doors.OPEN=1.05
 function Doors.kind(name) return Doors.KIND[(name or ""):match("^(%w-)_") or ""] end
 -- the turn of a door round its hinge (the hinge frame stands on the floor at the front edge): h {x,z,z1,y0,y1}; a: how far open; hang: how far a blow has pulled it out
