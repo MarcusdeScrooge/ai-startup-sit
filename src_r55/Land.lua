@@ -8,7 +8,8 @@ local Land={}
 local C,V=CFrame.new,Vector3.new
 local M=Enum.Material
 local pi,sin,cos,abs,min,max,floor,ceil,clamp,sqrt=math.pi,math.sin,math.cos,math.abs,math.min,math.max,math.floor,math.ceil,math.clamp,math.sqrt
-Land.ASSET=88529054253961 -- roads and squares of wood (tools/land/mesh.py)
+Land.ASSET=71661897141536 -- roads and squares of wood (tools/land/mesh.py)
+Land.DECK=100596691738654 -- HARBOR EXPRESSWAY (tools/highway/mesh.py)
 Land.TOP=-.3 -- the level lawn; roads lie at 0
 Land.SEA=-6
 Land.BANK=74 -- how wide a shore is
@@ -78,7 +79,16 @@ Land.PATHS={
     {name="RIVER ROAD",half=15,cars=4,knots={{-3760,-1800,0},{-3772,-1960,0},{-3760,-2200,0},{-3690,-2500,0},{-3540,-2780,0},{-3330,-3010,0},{-3130,-3240,0},{-2940,-3470,0},{-2780,-3650,0},{-2620,-3720,0},{-2470,-3660,0},{-2400,-3500,0},{-2392,-3200,0},{-2430,-2850,0},{-2470,-2520,0},{-2425,-2180,0},{-2400,-1960,0},{-2400,-1800,0}}},
     {name="BATTERY DRIVE",half=15,cars=6,knots={{-2010,4250,0},{-2010,4360,0},{-2010,4520,0},{-1970,4660,0},{-1850,4775,0},{-1640,4840,0},{-1300,4880,0},{-700,4920,0},{0,4938,0},{700,4920,0},{1300,4880,0},{1540,4840,0},{1700,4775,0},{1805,4660,0},{1840,4520,0},{1840,4360,0},{1840,4250,0}}},
     -- R165: DUNE ROAD: out of QUEENS to the ocean in the north-east and back past the old village (module Hamptons)
-    {name="DUNE ROAD",half=15,cars=6,knots={{5240,-1800,0},{5246,-1960,0},{5160,-2120,0},{4960,-2260,0},{4700,-2470,0},{4490,-2700,0},{4230,-2930,0},{3950,-3130,0},{3680,-3340,0},{3380,-3510,0},{3040,-3620,0},{2740,-3610,0},{2540,-3480,0},{2450,-3250,0},{2430,-2950,0},{2450,-2600,0},{2470,-2280,0},{2432,-2000,0},{2420,-1800,0}}}}
+    {name="DUNE ROAD",half=15,cars=6,knots={{5240,-1800,0},{5246,-1960,0},{5160,-2120,0},{4960,-2260,0},{4700,-2470,0},{4490,-2700,0},{4230,-2930,0},{3950,-3130,0},{3680,-3340,0},{3380,-3510,0},{3040,-3620,0},{2740,-3610,0},{2540,-3480,0},{2450,-3250,0},{2430,-2950,0},{2450,-2600,0},{2470,-2280,0},{2432,-2000,0},{2420,-1800,0}}},
+    -- R176: HARBOR EXPRESSWAY: four lanes each way on pillars off the shore, once round the whole island, and the seven roads that lead on to it (spur; it ends in the middle of the highway)
+    {name="HARBOR EXPRESSWAY",half=51,deck=true,cars=46,lanes={9.8,20.2,30.6,41},knots={{-700,-4690,15},{0,-4690,15},{800,-4690,15},{1600,-4690,15},{2420,-4672,15},{3080,-4520,15},{3720,-4200,15},{4330,-3770,15},{4880,-3290,15},{5380,-2830,15},{5860,-2390,15},{6290,-1900,15},{6620,-1340,15},{6830,-720,15},{6935,-80,15},{7100,560,15},{7285,1210,15},{7340,1880,15},{7340,2560,15},{7315,3220,15},{7190,3800,15},{6880,4230,15},{6420,4450,15},{5900,4500,15},{5400,4500,15},{4900,4500,15},{4400,4530,16},{3920,4640,26},{3440,4810,36},{2960,4990,29},{2480,5150,19},{1960,5280,15},{1400,5370,15},{800,5425,15},{170,5440,15},{-500,5430,15},{-1150,5385,15},{-1800,5290,15},{-2430,5130,15},{-2960,4880,15},{-3340,4540,15},{-3580,4130,15},{-3860,3790,15},{-4240,3590,15},{-4600,3340,15},{-4820,2960,15},{-4885,2480,15},{-4888,2000,15},{-4885,1475,15},{-4885,950,15},{-4885,400,15},{-4870,-50,15},{-4795,-470,15},{-4700,-880,15},{-4610,-1320,15},{-4495,-1800,15},{-4370,-2280,15},{-4220,-2760,15},{-3990,-3180,15},{-3700,-3560,15},{-3420,-3900,15},{-3080,-4220,15},{-2640,-4470,15},{-2100,-4620,15},{-1400,-4690,15},{-700,-4690,15}}},
+    {name="RIVERDALE",half=17.5,deck=true,spur={"RIVERDALE","UPPER WEST SIDE"},knots={{-3760,-70,0},{-3900,-70,0},{-4100,-70,0},{-4300,-70,2},{-4480,-70,8},{-4640,-70,13.8},{-4740,-70,15},{-4866,-70,15}}},
+    {name="REDWATER",half=17.5,deck=true,spur={"REDWATER","LUNA PARK  •  ПОРТ"},knots={{-4386,660,0},{-4460,660,0},{-4580,660,5.4},{-4690,660,12.6},{-4770,660,15},{-4820,660,15},{-4885,660,15}}},
+    {name="BATTERY PARK",half=17.5,deck=true,spur={"МАНХЭТТЕН","BATTERY PARK  •  ЦЕНТР"},knots={{170,4938,0},{170,5000,0},{170,5110,3},{170,5230,9.5},{170,5330,14.3},{170,5385,15},{170,5440,15}}},
+    {name="LIBERTY FIELD",half=17.5,deck=true,spur={"LIBERTY FIELD","АЭРОПОРТ"},knots={{5400,3988,0},{5400,4050,0},{5400,4160,3},{5400,4290,10},{5400,4390,14.6},{5400,4440,15},{5400,4500,15}}},
+    {name="NORTHERN BOULEVARD",half=17.5,deck=true,spur={"QUEENS","CORAL BAY  •  ASTORIA"},knots={{5900,-80,0},{6200,-80,0},{6420,-80,2},{6600,-80,9},{6740,-80,14.2},{6830,-80,15},{6935,-80,15}}},
+    {name="THE HAMPTONS",half=17.5,deck=true,spur={"THE HAMPTONS","DUNE ROAD"},knots={{2540,-3480,0},{2470,-3640,0},{2430,-3850,0},{2420,-4080,2},{2420,-4280,9},{2420,-4450,14.4},{2420,-4560,15},{2420,-4672,15}}},
+    {name="RIVER ROAD",half=17.5,deck=true,spur={"RIVER ROAD","MAPLE HILLS  •  SKYLINE DRIVE"},knots={{-2940,-3470,0},{-3050,-3568,0},{-3170,-3675,4},{-3280,-3774,12.6},{-3350,-3837,15},{-3420,-3900,15}}}}
 -- BATTERY PARK: the green end of the city: an old round fort, a round place with flags, a promenade at the harbour
 Land.FORT={x=-760,z=4716,r=66,h=15} Land.PLAZA={x=170,z=4716,r=62}
 Land.SOUTH={-2010,1840} -- where the drive leaves 34th Street and goes through the wall of the old quay
@@ -86,15 +96,26 @@ local RB=64 local lanes={}
 local function put(q,r) for i=floor((min(q.a.x,q.b.x)-r)/RB),floor((max(q.a.x,q.b.x)+r)/RB) do for j=floor((min(q.a.z,q.b.z)-r)/RB),floor((max(q.a.z,q.b.z)+r)/RB) do local k=key(i,j) local t=lanes[k] if not t then t={} lanes[k]=t end t[#t+1]=q end end end
 local function span(a,b,half,walk) local q={a=a,b=b,half=half,walk=walk,dx=b.x-a.x,dz=b.z-a.z} q.l2=q.dx*q.dx+q.dz*q.dz put(q,half+40) end
 for _,q in ipairs(Land.STREETS) do span({x=q[1],z=q[2],y=0},{x=q[3],z=q[4],y=0},Land.HALF,true) end
-for _,way in ipairs(Land.PATHS) do -- a spline through the knots, a point every eleven studs
+for _,way in ipairs(Land.PATHS) do -- a spline through the knots, a point every eleven studs (the highway: 22)
     local K=way.knots local n=#K local fine={} local function knot(i) return K[max(1,min(n,i))] end
     for i=1,n-1 do local a,b,c,d=knot(i-1),K[i],K[i+1],knot(i+2) for j=0,11 do local t=j/12 local p={} for k=1,3 do p[k]=b[k]+.5*t*(c[k]-a[k]+t*(2*a[k]-5*b[k]+4*c[k]-d[k]+t*(3*(b[k]-c[k])+d[k]-a[k]))) end fine[#fine+1]=p end end fine[#fine+1]=K[n]
-    local at={0} for i=2,#fine do at[i]=at[i-1]+sqrt((fine[i][1]-fine[i-1][1])^2+(fine[i][2]-fine[i-1][2])^2) end
-    local len=at[#at] local count=floor(len/11) local step=len/count local P={} local k=1
+    local at={0} local STEP=way.deck and 22 or 11 for i=2,#fine do at[i]=at[i-1]+sqrt((fine[i][1]-fine[i-1][1])^2+(fine[i][2]-fine[i-1][2])^2) end
+    local len=at[#at] local count=floor(len/STEP) local step=len/count local P={} local k=1
     for i=0,count do local s=i*step while k<#fine-1 and at[k+1]<s do k+=1 end local t=(s-at[k])/max(1e-4,at[k+1]-at[k]) local a,b=fine[k],fine[k+1] local y=a[3]+(b[3]-a[3])*t P[#P+1]={x=a[1]+(b[1]-a[1])*t,z=a[2]+(b[2]-a[2])*t,y=y>.05 and y or 0,s=s} end
     for i,p in ipairs(P) do local a,b=P[max(1,i-1)],P[min(#P,i+1)] local dx,dz=b.x-a.x,b.z-a.z local l=sqrt(dx*dx+dz*dz) p.fx,p.fz=dx/l,dz/l end
-    way.path,way.len=P,len
+    way.path,way.len=P,len way.step=step if way.spur then P[#P].fx,P[#P].fz=P[#P-1].fx,P[#P-1].fz end
     for i=1,#P-1,2 do span(P[i],P[min(#P,i+2)],way.half) end
+end
+-- a place along a path: x, z, y, direction
+function Land.along(way,s) local P=way.path local i=min(#P-1,max(1,floor(s/way.step)+1)) local a,b=P[i],P[i+1] local t=(s-a.s)/max(1e-4,b.s-a.s) local fx,fz=a.fx+(b.fx-a.fx)*t,a.fz+(b.fz-a.fz)*t local l=sqrt(fx*fx+fz*fz) return a.x+(b.x-a.x)*t,a.z+(b.z-a.z)*t,a.y+(b.y-a.y)*t,fx/l,fz/l end
+-- the junctions of the highway in the order one passes them: s along it, the road that joins. GAP: half the opening in its walls, APRON: how far the plate before a junction reaches, from the middle of the highway
+Land.GAP,Land.APRON=54,92
+Land.EXITS={} for _,w in ipairs(Land.PATHS) do if w.deck and not w.spur then Land.HIGHWAY=w end end
+for _,w in ipairs(Land.PATHS) do if w.spur then local e=w.path[#w.path] local best,bd for _,p in ipairs(Land.HIGHWAY.path) do local d=(p.x-e.x)^2+(p.z-e.z)^2 if not bd or d<bd then best,bd=p,d end end local s=best.s+(e.x-best.x)*best.fx+(e.z-best.z)*best.fz Land.EXITS[#Land.EXITS+1]={s=s,way=w,name=w.spur[1],sub=w.spur[2]} end end
+table.sort(Land.EXITS,function(a,b) return a.s<b.s end) for i,e in ipairs(Land.EXITS) do e.n=i end
+-- pieces of a way on pillars between two places, short where it bends or climbs: f(s0,s1)
+function Land.pieces(way,from,to,f)
+    local s=from while s<to-.5 do local _,_,y0,fx,fz=Land.along(way,s) local step=132 while step>33 do local e=min(to,s+step) local _,_,y1,gx,gz=Land.along(way,e) local _,_,ym=Land.along(way,(s+e)/2) if fx*gx+fz*gz>.9985 and abs(ym-(y0+y1)/2)<.09 then break end step/=2 end local e=min(to,s+step) if to-e<12 then e=to end f(s,e) s=e end
 end
 -- R166: two homes for sale on DUNE ROAD (modules Region, Hamptons): their floor lies a hand above the lawn, where a car stands, the front looks at the road. s: along the road, set: from its middle
 Land.HOMES={dunehouse={s=940,set=104,box={-48,-51,48,36}},montauk={s=3170,set=226,box={-102,-50,56,40}}}
@@ -109,7 +130,7 @@ function Land.road(x,z)
 end
 -- what a car stands on where nobody laid a part: height, kind
 function Land.ground(x,z)
-    local d,y,walk=Land.road(x,z) if d then if d<=.6 then return y,"asphalt" end if walk and d<8 and not own(x,z,HILLS) then return .4,"paving" end end
+    local d,y,walk=Land.road(x,z) if d then if d<=.6 and not (y>9 and Land.at and Land.at()<y-9) then return y,"asphalt" end if walk and d<8 and not own(x,z,HILLS) then return .4,"paving" end end
     if own(x,z) then return nil end
     local h=Land.soil(x,z) if h<-4 then if h>-17 then return h,"sea" end return nil end return h,"grass"
 end
@@ -173,7 +194,20 @@ function Land.pour(X,breathe)
 end
 -- the bridge over the bay is the only road that people must be held by; everywhere else the lawn does it
 function Land.deck(emit)
-    for _,way in ipairs(Land.PATHS) do local P=way.path for i=1,#P-1,3 do local a,b=P[i],P[min(#P,i+3)] if a.y>.2 or b.y>.2 then
+    for _,way in ipairs(Land.PATHS) do if way.deck then -- R176: the highway: plates, a wall on both sides and one in the middle, open where a road joins
+        local h,ring=way.half,not way.spur local to=ring and way.len or way.len-Land.HIGHWAY.half+2 local first=0 if not ring then while first<to and way.path[floor(first/way.step)+1].y<=.2 do first+=way.step end first=max(0,first-way.step) end
+        local function bar(kind,s0,s1,off,w,t) local x,z,y,fx,fz=Land.along(way,s0) local u,v,k,gx,gz=Land.along(way,s1) local p,q=V(x-fz*off,y,z+fx*off),V(u-gz*off,k,v+gx*off) emit(kind,CFrame.lookAt((p+q)/2,q)*C(0,kind=="Road" and -t/2 or 1.5,0),V(w,t,(q-p).Magnitude+(kind=="Road" and 3 or .4))) end
+        Land.pieces(way,first,to,function(a,b) bar("Road",a,b,0,h*2,2) end)
+        local function wall(a,b,off) Land.pieces(way,a,b,function(c,d) bar("Rail",c,d,off,1.2,3.4) end) end
+        if ring then wall(0,way.len,-h-.1) local s=0 for _,e in ipairs(Land.EXITS) do wall(s,e.s-Land.GAP,h+.1) wall(s,e.s-Land.GAP,0) s=e.s+Land.GAP
+                local S=e.way.path local p=S[#S] local f=CFrame.lookAt(V(p.x,p.y,p.z),V(p.x+p.fx,p.y,p.z+p.fz)) local A,G_=Land.APRON,Land.GAP -- seen by who comes up: the highway lies ahead of him
+                emit("Road",f*C(0,-1.02,(h+A)/2-5),V(G_*2,2,A-h+10)) local function far(v,u) local x,z=p.x-p.fx*v-p.fz*u,p.z-p.fz*v+p.fx*u local best=1e9 for s=e.s-90,e.s+90,6 do local a,b=Land.along(way,s%way.len) best=min(best,(a-x)^2+(b-z)^2) end return sqrt(best) end
+                for _,k in ipairs({-1,1}) do local at,b=h-20,A for _=1,9 do local m=(at+b)/2 if far(m,k*G_)<h then at=m else b=m end end -- where the line of a side wall meets the edge of the highway: the ramp does not reach it quite square
+                    emit("Rail",f*C(k*G_,1.5,(at+A)/2),V(1.2,3.4,A-at)) emit("Rail",f*C(k*(G_+18)/2,1.5,A),V(G_-18,3.4,1.2)) end end
+            wall(s,way.len,h+.1) wall(s,way.len,0)
+        else for _,k in ipairs({-1,1}) do wall(first,way.len-Land.APRON,k*(h+.1)) end end
+    end end
+    for _,way in ipairs(Land.PATHS) do local P=way.deck and {} or way.path for i=1,#P-1,3 do local a,b=P[i],P[min(#P,i+3)] if a.y>.2 or b.y>.2 then
         local p,q=V(a.x,a.y,a.z),V(b.x,b.y,b.z) local f=CFrame.lookAt((p+q)/2,q) local l=(q-p).Magnitude+.3 emit("Road",f*C(0,-1,0),V(way.half*2,2,l)) for _,s in ipairs({-1,1}) do emit("Rail",f*C(s*(way.half+.1),1.5,0),V(1.2,3.4,l)) end end end end
     for _,way in ipairs(Land.PATHS) do local P=way.path for i=1,#P-1,2 do local a,b=P[i],P[min(#P,i+2)] if a.y<=.2 and b.y<=.2 and (own(a.x,a.z) or own(b.x,b.z)) then -- on the ground of another district the road is a slab as its streets are
         local p,q=V(a.x,0,a.z),V(b.x,0,b.z) emit("Street",CFrame.lookAt((p+q)/2,q)*C(0,-1,0),V(way.half*2,2,(q-p).Magnitude+2)) end end end

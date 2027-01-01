@@ -127,7 +127,7 @@ function Stock.lists(store,winter,all)
     for _,a in ipairs(need("Kerb").ASSETS) do add(a) end -- R126
     for _,a in ipairs(need("Luna").ASSETS) do add(a) end -- R97
     for _,n in ipairs({"RedwaterData","ParkData","BoroughData","UptownData","EdgeData","FortData","CaperData","HamptonsData"}) do for _,d in pairs(need(n)) do if (d.asset or 0)>0 and not CAR_ASSETS[d.model] then CAR_ASSETS[d.model]=true add({d.model,d.asset}) end end end -- R149, R153, R158: a house used in two quarters is fetched once
-    add({"hills_roads",need("Hills").ROADS}) add({"house_far",need("Hills").FAR}) add({"land_mesh",need("Land").ASSET}) -- R107
+    add({"hills_roads",need("Hills").ROADS}) add({"house_far",need("Hills").FAR}) add({"land_mesh",need("Land").ASSET}) add({"highway_mesh",need("Land").DECK}) -- R107
     for _,a in ipairs(need("Copter").assets) do add(a) end
     for _,a in ipairs(need("Guns").ASSETS) do add(a) end
     -- Keep the starting car first; the three small fashion models must not queue behind dozens of vehicles.

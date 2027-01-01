@@ -189,7 +189,7 @@ do
         while i<#P do local j=i+1 -- one piece as long as the road runs straight and level
             while j<#P and j-i<(P[j].y==P[i].y and 18 or 4) and P[i].fx*P[j+1].fx+P[i].fz*P[j+1].fz>.9992 and (P[j+1].y==P[i].y or j-i<3) do j+=1 end if j-i<3 and i+3<=#P and P[i].fx*P[i+3].fx+P[i].fz*P[i+3].fz>.985 then j=i+3 end
             local a,b=P[i],P[j] local e=segment({x=R.origin+a.x,z=a.z,y=a.y},{x=R.origin+b.x,z=b.z,y=b.y},4,way.half,s) e.zone=way.name e.way=way.half e.airport=true segs[#segs+1]=e s+=e.len i=j end
-        R.paths[#R.paths+1]={segs=segs,len=s,name=way.name,cars=way.cars,lanes=way.half>16 and {5,13} or {5.4,9.6}} end
+        R.paths[#R.paths+1]={segs=segs,len=s,name=way.name,cars=way.cars,lanes=way.lanes or way.half>16 and {5,13} or {5.4,9.6},fast=way.deck and not way.spur or nil,spur=way.spur and true or nil} end
 end
 function R.lift(x,z) -- the height of the ground where a car of the police or a guard is set down
     if z and math.abs(z-2600)>60 then local d,y=Land.road(x-R.origin,z) if d and d<=1 then return y end if z<-1560 and math.abs(x-R.origin)<2320 then local h=Hills.ground(x-R.origin,z) return h or 0 end local h=Land.ground(x-R.origin,z) return h or 0 end return (R.viaduct(x))

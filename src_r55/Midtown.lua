@@ -2048,9 +2048,17 @@ function NY.build(G,R,folder,progress)
     local asphalt=0x434549 -- R125: measured in tools/eye against the owner's examples
     -- was 0x55575B -- R118: the new surface is darker by itself than the engine's; R119: neutral and darker, the lines stand out
     local loop=R.roads[3]
+    -- R176: roads were a smooth grey plate that mirrored the sun. Now the asphalt is dull, and on it lies what years leave behind: oil in the middle of the lanes, seams and cracks
+    -- closed with tar, patches, covers, tyre marks, a red lane for buses (tools/mat/road.py). Every picture is as wide as the part it lies on.
+    local WEAR={lane17={70880749374382,62},lanebus={87970426846308,124},lane31={79170160502345,66},ring38={129507954352167,70},ring32={89544065457287,70},ring23={109137325268908,70},a={112637114356472,112},b={139120166649499,118},w={128488701286680,130}}
+    local function wear(part,lanes,marks,k)
+        for z,name in ipairs({lanes,marks}) do if z==1 or (G.quality or 3)>=2 then local e=WEAR[name]
+            local t=Instance.new("Texture") t.Name="NYDWear" t.Face=Enum.NormalId.Top t.Texture="rbxassetid://"..string.format("%.0f",e[1]) t.StudsPerTileU=part.Size.X t.StudsPerTileV=e[2] t.OffsetStudsV=(k or 0)*37%e[2] t.ZIndex=z t.Parent=part end end
+        return part
+    end
     for _,x in ipairs({-640,170,810}) do
         local f=C(X+x,0,222.5)
-        roads[#roads+1]=P(folder,f*C(0,-.64,0),48,1.24,445,asphalt,M.Asphalt,.066)
+        roads[#roads+1]=P(folder,f*C(0,-.64,0),48,1.24,445,asphalt,M.Asphalt) wear(roads[#roads],"lane17",x<0 and "a" or "b",x)
         if G.wetRoad then G.wetRoad(roads[#roads]) end
         P(folder,f*C(0,.016,0),.44,.05,378,0xF5C265)
         for _,z in ipairs({-168,168}) do
@@ -2188,7 +2196,7 @@ function NY.build(G,R,folder,progress)
         if a.post<=3 or (a.post>=24 and a.post<=27) then
             for _,x in ipairs({-640,170,810}) do if abs(cf.Position.X-X-x)<h*.5+28 then crossing=true end end
         end
-        roads[#roads+1]=P(folder,cf*C(0,-1.05,0),2*w+1,2.1,h+1+1.47*w*abs(a.fx*b.fz-b.fx*a.fz),asphalt,M.Asphalt,.129)
+        roads[#roads+1]=P(folder,cf*C(0,-1.05,0),2*w+1,2.1,h+1+1.47*w*abs(a.fx*b.fz-b.fx*a.fz),asphalt,M.Asphalt) wear(roads[#roads],w==38 and "ring38" or w==23 and "ring23" or "ring32","w",j)
         if G.wetRoad then G.wetRoad(roads[#roads]) end
         if w==38 and a.x>X+2500 and (abs(a.z-1100)<155 or abs(a.z-1850)<155 or abs(a.z-2600)<155) then crossing=true end
         if not join then
@@ -2235,7 +2243,7 @@ function NY.build(G,R,folder,progress)
         local h=e.len/spans
         for k=1,spans do
             local t=cf*C(0,0,(k-.5-spans*.5)*h)
-            roads[#roads+1]=P(folder,t*C(0,-1.05-i*.001,0),2*w+.8,2.1,h+.25,asphalt,M.Asphalt,.05)
+            roads[#roads+1]=P(folder,t*C(0,-1.05-i*.001,0),2*w+.8,2.1,h+.25,asphalt,M.Asphalt) wear(roads[#roads],e.curb>30 and "lane31" or (e.zone=="FIFTH AVENUE" or e.zone=="THIRD AVENUE") and "lanebus" or "lane17",e.curb>30 and "w" or (i+k)%2==0 and "a" or "b",i*3+k)
             if G.wetRoad then G.wetRoad(roads[#roads]) end
             local curb=e.curb
             local lane=curb>30 and 15 or 8.9
@@ -2323,6 +2331,18 @@ function NY.build(G,R,folder,progress)
         if i%7==0 then task.wait() end
     end
     avenues()
+    -- R176: the painted arrows before the big crossings and the white grid that keeps them free
+    local function bar(m,cf,x,z,len,turn) P(m,cf*C(x,.036,z)*A(0,turn or 0,0),.42,.03,len,0xCFCDC4) end
+    local function arrow(m,cf,right) -- its nose looks to -Z
+        bar(m,cf,0,1,8.4) for _,s in ipairs({-1,1}) do bar(m,cf,s*.82,-2.5,2.5,s*.72) end
+        if right then bar(m,cf,1.5,1.2,3,pi/2) for _,s in ipairs({-1,1}) do bar(m,cf,2.3,1.2+s*.72,2,s*.9+pi/2) end end
+    end
+    for _,x in ipairs({-2010,-640,170,810,1200,1840}) do for _,z in ipairs({1100,1850,2600}) do
+        cell(C(X+x,0,z),470,function(m,q)
+            if x>-2000 and z>1100 then local grid=P(m,C(X+x,.012,z),33,.03,33,0xFFFFFF) grid.Transparency=1 local d=Instance.new("Decal") d.Face=Enum.NormalId.Top d.Texture="rbxassetid://"..string.format("%.0f",138500461269689) d.Transparency=.12 d.Parent=grid end
+            if q>=2 then for k=0,3 do local cf=C(X+x,0,z)*A(0,k*pi/2,0) for _,far in ipairs({47,108}) do arrow(m,cf*C(4.6,0,far),false) arrow(m,cf*C(13,0,far),true) end end end
+        end)
+    end end
     local infillLots={
         {-2210,1580,150,145,228},
         {2580,1510,150,145,102},
@@ -2733,7 +2753,7 @@ function NY.build(G,R,folder,progress)
                 -- changed physical material. The authored colour map is already dark asphalt.
                 part.Material=M.Asphalt
                 part.MaterialVariant=variant
-                part.Reflectance=variant~="" and 0 or .025
+                part.Reflectance=0 -- R176: dry roads do not shine
                 part.Color=G.color(variant~="" and 0xFFFFFF or wet and 0x3B3D40 or asphalt)
             end
         end

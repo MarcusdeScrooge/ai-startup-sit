@@ -227,6 +227,7 @@ function Life.spots(R)
     add("liberty","airport","Аэропорт","LIBERTY FIELD  ·  Высадка у терминала",V(X+5600,0,2588))
     add("jetline","airport","JETLINE","Частные джеты, чартерные рейсы и билеты на остров CAYO SOLARA. Вход пешком",V(X+6560,0,2400))
     add("solara","airport","CAYO SOLARA","Остров в открытом море: пляж, бунгало, бар, свой аэропорт. На джете, по билету JETLINE или на вертолёте",V(X+25040,0,1630)) add("solarabar","park","БАР НА ПЛЯЖЕ","CAYO SOLARA: кокосовый сок и шезлонги у воды",V(X+25118,0,1962)) add("solaraski","park","ПИРС SOLARA","Водный мотоцикл у конца пирса",V(X+25330,0,2355))
+    add("highway","park","HARBOR EXPRESSWAY","Восемь полос по морю вокруг всего острова. Въезды: BATTERY PARK, REDWATER, RIVERDALE, RIVER ROAD, THE HAMPTONS, QUEENS и аэропорт",V(X+170,0,4992))
     add("skyline","heli","SKYLINE HELI","Салон вертолётов в аэропорту. Вход пешком",V(X+6415,0,3075))
     add("fence1","fence","ПОРТ • ПИРС 36","Скупка угнанных машин. Без розыска и лучше с новыми номерами",V(X+3010,0,1990),{pier=true})
     -- R115: the houses that can be burgled; far away one sign stands for all of them
@@ -7902,7 +7903,7 @@ local DEED={
 local TOUR={ -- three places a day
     {"times","terminal","river"},{"broadway","park","port"},{"rink","empire","hudson"},{"cathedral","spire","bellevue"},{"bryant","p432","murray"},{"south","third","s34"},{"stage","madison","tanks"},
 }
-Career.NEWS=175 -- the last number of the page «НОВОЕ» in the phone (Phone.lua); whoever has not read it is told once
+Career.NEWS=176 -- the last number of the page «НОВОЕ» in the phone (Phone.lua); whoever has not read it is told once
 Career.ALL={cash=2500,xp=250,step=250,week=10000}
 local placeBy={} for i,p in ipairs(Career.places) do placeBy[p[1]]=i end
 Career.placeBy=placeBy
@@ -8690,7 +8691,7 @@ function Chase.graph(R)
         local way={path=true,hill=true,len=0,seg={}} for _,e in ipairs(R.skyline.segs) do way.seg[#way.seg+1]={x=e.a.x,z=e.a.z,dx=e.dx,dz=e.dz,len=e.len,s=way.len,half=e.curb,y=e.a.y,g=e.grade} owner[e]={way,way.len} way.len+=e.len end roads[#roads+1]=way
     end
     for _,p in ipairs(R.paths or {}) do -- R154: the parkway and its kind
-        local way={path=true,len=0,seg={},lanes=p.lanes,cars=p.cars,name=p.name} for _,e in ipairs(p.segs) do way.seg[#way.seg+1]={x=e.a.x,z=e.a.z,dx=e.dx,dz=e.dz,len=e.len,s=way.len,half=e.curb,y=e.a.y,g=e.grade} owner[e]={way,way.len} way.len+=e.len end roads[#roads+1]=way
+        local way={path=true,len=0,seg={},lanes=p.lanes,cars=p.cars,name=p.name,fast=p.fast,spur=p.spur} for _,e in ipairs(p.segs) do way.seg[#way.seg+1]={x=e.a.x,z=e.a.z,dx=e.dx,dz=e.dz,len=e.len,s=way.len,half=e.curb,y=e.a.y,g=e.grade} owner[e]={way,way.len} way.len+=e.len end roads[#roads+1]=way
     end
     for _,e in ipairs(R.edges) do if not owner[e] then
         local r={len=e.len,seg={{x=e.a.x,z=e.a.z,dx=e.dx,dz=e.dz,len=e.len,s=0,half=e.curb}},cross=e.cross}
@@ -11026,6 +11027,8 @@ function Phone.client(c)
     local function show(id) return function() K.close() local L=G.life local s=L and L.byId and L.byId[id] local who=id=="plates" and G.plates or id=="list" and G.port or id=="scrap" and G.scrap or id=="spray" and G.spray or id=="museum" and G.museum or id=="finds" and G.hamptons or (id=="caper" or id=="flight") and G.caper if who then local out={} who.pins(out) local q=out[id=="flight" and 2 or 1] s=q and {kind="story",icon="◆",name=q.name or "НОМЕРА",p=Vector3.new(q.x,0,q.z)} end if s then L.go(s,true) tell({kind="feed",title=s.name,text="отмечено на карте"}) end end end
     local function people(key) return function() page="people" sub.people=key draw() end end
     local NEWS={
+        {"HARBOR EXPRESSWAY","Хайвей вокруг всего острова: по четыре полосы в каждую сторону, плотный поток и подвесной мост. Семь въездов и ни одного светофора",0xF0A04E,"НА КАРТУ",show("highway")},
+        {"ДОРОГИ БЕЗ БЛЕСКА","Сухой асфальт больше не отражает солнце. На нём следы шин, трещины, заплатки и люки, на FIFTH AVENUE и THIRD AVENUE красные автобусные полосы",0x9AA3AD},
         {"ЧАСЫ ЗАНОВО","Все шестнадцать моделей CORONEX пересобраны: полированный металл, огранённые камни, настоящие ушки и браслет из звеньев. Ваши часы уже новые",0xE0BB74,"НА КАРТУ",show("boutique_time")},
         {"ВОДА В БАССЕЙНАХ","В HORIZON PENTHOUSE, GLASS RIDGE, THE ALDEN HOUSE и DUNE HOUSE теперь можно плавать. В аквариуме плавают живые рыбы, купели на крышах кипят",0x46C4D6},
         {"CAYO SOLARA НА КАРТЕ","Остров появился на большой карте и на радаре: полоса, пляж, бунгало, пирс. Маршрут ведёт к джетам JETLINE, дальше пунктир над морем",0x2C7F92,"НА КАРТУ",show("solara")},
@@ -19854,8 +19857,8 @@ local function id(n) return "rbxassetid://"..string.format("%.0f",n) end
 Atlas.X0,Atlas.Z0,Atlas.W,Atlas.H=-5000,-4800,12400,10400 -- what the picture shows, in studs from the city's zero point
 Atlas.WATER=0x173A52
 Atlas.ICONS=95412304926220
-Atlas.ALL=135081041003802
-Atlas.TILES={["11"]=136121975033904,["12"]=133845071564939,["13"]=103315079142813,["14"]=140427937340538,["15"]=139270565220442,["21"]=114930290973998,["22"]=109514802014438,["23"]=132792125389767,["24"]=74315783844808,["25"]=120012928935441,["31"]=124325724682443,["32"]=104505823941163,["33"]=111843027592537,["34"]=135386368106888,["35"]=95973519431041,["41"]=125707960957188,["42"]=126658810136374,["43"]=88914467544967,["44"]=104760768787305,["45"]=125685495936319,["51"]=123701573196189,["52"]=77399415003737,["53"]=102548387394907,["54"]=86406212933356,["55"]=118874394747323,["62"]=130329004713651,["63"]=100306881516185,["64"]=78472411145269,["65"]=137869271617514}
+Atlas.ALL=107090650467909
+Atlas.TILES={["61"]=122714035463276,["11"]=105606645119899,["12"]=89132718690602,["13"]=110782968400831,["14"]=136210982102195,["15"]=113003340418182,["21"]=91986186673735,["22"]=109514802014438,["23"]=132792125389767,["24"]=74315783844808,["25"]=109887230316932,["31"]=120900111008444,["32"]=104505823941163,["33"]=111843027592537,["34"]=135386368106888,["35"]=140623557800746,["41"]=136551477073267,["42"]=126658810136374,["43"]=88914467544967,["44"]=104760768787305,["45"]=86670954152374,["51"]=99851502396349,["52"]=77399415003737,["53"]=102548387394907,["54"]=86406212933356,["55"]=91144938457524,["62"]=128449889756142,["63"]=98872836057581,["64"]=102767490505352,["65"]=104992544342536}
 Atlas.COLS,Atlas.ROWS=6,5
 -- R174: CAYO SOLARA lies 25,000 studs out at sea. On the big map it stands in the empty water east of the city, a little smaller; on the small one it lies where it is.
 -- box: of the picture (tools/map/solara.py), studs from the middle of the island; x, z, k: where its middle stands on the big map and how large
@@ -33377,7 +33380,8 @@ local Land={}
 local C,V=CFrame.new,Vector3.new
 local M=Enum.Material
 local pi,sin,cos,abs,min,max,floor,ceil,clamp,sqrt=math.pi,math.sin,math.cos,math.abs,math.min,math.max,math.floor,math.ceil,math.clamp,math.sqrt
-Land.ASSET=88529054253961 -- roads and squares of wood (tools/land/mesh.py)
+Land.ASSET=71661897141536 -- roads and squares of wood (tools/land/mesh.py)
+Land.DECK=100596691738654 -- HARBOR EXPRESSWAY (tools/highway/mesh.py)
 Land.TOP=-.3 -- the level lawn; roads lie at 0
 Land.SEA=-6
 Land.BANK=74 -- how wide a shore is
@@ -33447,7 +33451,16 @@ Land.PATHS={
     {name="RIVER ROAD",half=15,cars=4,knots={{-3760,-1800,0},{-3772,-1960,0},{-3760,-2200,0},{-3690,-2500,0},{-3540,-2780,0},{-3330,-3010,0},{-3130,-3240,0},{-2940,-3470,0},{-2780,-3650,0},{-2620,-3720,0},{-2470,-3660,0},{-2400,-3500,0},{-2392,-3200,0},{-2430,-2850,0},{-2470,-2520,0},{-2425,-2180,0},{-2400,-1960,0},{-2400,-1800,0}}},
     {name="BATTERY DRIVE",half=15,cars=6,knots={{-2010,4250,0},{-2010,4360,0},{-2010,4520,0},{-1970,4660,0},{-1850,4775,0},{-1640,4840,0},{-1300,4880,0},{-700,4920,0},{0,4938,0},{700,4920,0},{1300,4880,0},{1540,4840,0},{1700,4775,0},{1805,4660,0},{1840,4520,0},{1840,4360,0},{1840,4250,0}}},
     -- R165: DUNE ROAD: out of QUEENS to the ocean in the north-east and back past the old village (module Hamptons)
-    {name="DUNE ROAD",half=15,cars=6,knots={{5240,-1800,0},{5246,-1960,0},{5160,-2120,0},{4960,-2260,0},{4700,-2470,0},{4490,-2700,0},{4230,-2930,0},{3950,-3130,0},{3680,-3340,0},{3380,-3510,0},{3040,-3620,0},{2740,-3610,0},{2540,-3480,0},{2450,-3250,0},{2430,-2950,0},{2450,-2600,0},{2470,-2280,0},{2432,-2000,0},{2420,-1800,0}}}}
+    {name="DUNE ROAD",half=15,cars=6,knots={{5240,-1800,0},{5246,-1960,0},{5160,-2120,0},{4960,-2260,0},{4700,-2470,0},{4490,-2700,0},{4230,-2930,0},{3950,-3130,0},{3680,-3340,0},{3380,-3510,0},{3040,-3620,0},{2740,-3610,0},{2540,-3480,0},{2450,-3250,0},{2430,-2950,0},{2450,-2600,0},{2470,-2280,0},{2432,-2000,0},{2420,-1800,0}}},
+    -- R176: HARBOR EXPRESSWAY: four lanes each way on pillars off the shore, once round the whole island, and the seven roads that lead on to it (spur; it ends in the middle of the highway)
+    {name="HARBOR EXPRESSWAY",half=51,deck=true,cars=46,lanes={9.8,20.2,30.6,41},knots={{-700,-4690,15},{0,-4690,15},{800,-4690,15},{1600,-4690,15},{2420,-4672,15},{3080,-4520,15},{3720,-4200,15},{4330,-3770,15},{4880,-3290,15},{5380,-2830,15},{5860,-2390,15},{6290,-1900,15},{6620,-1340,15},{6830,-720,15},{6935,-80,15},{7100,560,15},{7285,1210,15},{7340,1880,15},{7340,2560,15},{7315,3220,15},{7190,3800,15},{6880,4230,15},{6420,4450,15},{5900,4500,15},{5400,4500,15},{4900,4500,15},{4400,4530,16},{3920,4640,26},{3440,4810,36},{2960,4990,29},{2480,5150,19},{1960,5280,15},{1400,5370,15},{800,5425,15},{170,5440,15},{-500,5430,15},{-1150,5385,15},{-1800,5290,15},{-2430,5130,15},{-2960,4880,15},{-3340,4540,15},{-3580,4130,15},{-3860,3790,15},{-4240,3590,15},{-4600,3340,15},{-4820,2960,15},{-4885,2480,15},{-4888,2000,15},{-4885,1475,15},{-4885,950,15},{-4885,400,15},{-4870,-50,15},{-4795,-470,15},{-4700,-880,15},{-4610,-1320,15},{-4495,-1800,15},{-4370,-2280,15},{-4220,-2760,15},{-3990,-3180,15},{-3700,-3560,15},{-3420,-3900,15},{-3080,-4220,15},{-2640,-4470,15},{-2100,-4620,15},{-1400,-4690,15},{-700,-4690,15}}},
+    {name="RIVERDALE",half=17.5,deck=true,spur={"RIVERDALE","UPPER WEST SIDE"},knots={{-3760,-70,0},{-3900,-70,0},{-4100,-70,0},{-4300,-70,2},{-4480,-70,8},{-4640,-70,13.8},{-4740,-70,15},{-4866,-70,15}}},
+    {name="REDWATER",half=17.5,deck=true,spur={"REDWATER","LUNA PARK  •  ПОРТ"},knots={{-4386,660,0},{-4460,660,0},{-4580,660,5.4},{-4690,660,12.6},{-4770,660,15},{-4820,660,15},{-4885,660,15}}},
+    {name="BATTERY PARK",half=17.5,deck=true,spur={"МАНХЭТТЕН","BATTERY PARK  •  ЦЕНТР"},knots={{170,4938,0},{170,5000,0},{170,5110,3},{170,5230,9.5},{170,5330,14.3},{170,5385,15},{170,5440,15}}},
+    {name="LIBERTY FIELD",half=17.5,deck=true,spur={"LIBERTY FIELD","АЭРОПОРТ"},knots={{5400,3988,0},{5400,4050,0},{5400,4160,3},{5400,4290,10},{5400,4390,14.6},{5400,4440,15},{5400,4500,15}}},
+    {name="NORTHERN BOULEVARD",half=17.5,deck=true,spur={"QUEENS","CORAL BAY  •  ASTORIA"},knots={{5900,-80,0},{6200,-80,0},{6420,-80,2},{6600,-80,9},{6740,-80,14.2},{6830,-80,15},{6935,-80,15}}},
+    {name="THE HAMPTONS",half=17.5,deck=true,spur={"THE HAMPTONS","DUNE ROAD"},knots={{2540,-3480,0},{2470,-3640,0},{2430,-3850,0},{2420,-4080,2},{2420,-4280,9},{2420,-4450,14.4},{2420,-4560,15},{2420,-4672,15}}},
+    {name="RIVER ROAD",half=17.5,deck=true,spur={"RIVER ROAD","MAPLE HILLS  •  SKYLINE DRIVE"},knots={{-2940,-3470,0},{-3050,-3568,0},{-3170,-3675,4},{-3280,-3774,12.6},{-3350,-3837,15},{-3420,-3900,15}}}}
 -- BATTERY PARK: the green end of the city: an old round fort, a round place with flags, a promenade at the harbour
 Land.FORT={x=-760,z=4716,r=66,h=15} Land.PLAZA={x=170,z=4716,r=62}
 Land.SOUTH={-2010,1840} -- where the drive leaves 34th Street and goes through the wall of the old quay
@@ -33455,15 +33468,26 @@ local RB=64 local lanes={}
 local function put(q,r) for i=floor((min(q.a.x,q.b.x)-r)/RB),floor((max(q.a.x,q.b.x)+r)/RB) do for j=floor((min(q.a.z,q.b.z)-r)/RB),floor((max(q.a.z,q.b.z)+r)/RB) do local k=key(i,j) local t=lanes[k] if not t then t={} lanes[k]=t end t[#t+1]=q end end end
 local function span(a,b,half,walk) local q={a=a,b=b,half=half,walk=walk,dx=b.x-a.x,dz=b.z-a.z} q.l2=q.dx*q.dx+q.dz*q.dz put(q,half+40) end
 for _,q in ipairs(Land.STREETS) do span({x=q[1],z=q[2],y=0},{x=q[3],z=q[4],y=0},Land.HALF,true) end
-for _,way in ipairs(Land.PATHS) do -- a spline through the knots, a point every eleven studs
+for _,way in ipairs(Land.PATHS) do -- a spline through the knots, a point every eleven studs (the highway: 22)
     local K=way.knots local n=#K local fine={} local function knot(i) return K[max(1,min(n,i))] end
     for i=1,n-1 do local a,b,c,d=knot(i-1),K[i],K[i+1],knot(i+2) for j=0,11 do local t=j/12 local p={} for k=1,3 do p[k]=b[k]+.5*t*(c[k]-a[k]+t*(2*a[k]-5*b[k]+4*c[k]-d[k]+t*(3*(b[k]-c[k])+d[k]-a[k]))) end fine[#fine+1]=p end end fine[#fine+1]=K[n]
-    local at={0} for i=2,#fine do at[i]=at[i-1]+sqrt((fine[i][1]-fine[i-1][1])^2+(fine[i][2]-fine[i-1][2])^2) end
-    local len=at[#at] local count=floor(len/11) local step=len/count local P={} local k=1
+    local at={0} local STEP=way.deck and 22 or 11 for i=2,#fine do at[i]=at[i-1]+sqrt((fine[i][1]-fine[i-1][1])^2+(fine[i][2]-fine[i-1][2])^2) end
+    local len=at[#at] local count=floor(len/STEP) local step=len/count local P={} local k=1
     for i=0,count do local s=i*step while k<#fine-1 and at[k+1]<s do k+=1 end local t=(s-at[k])/max(1e-4,at[k+1]-at[k]) local a,b=fine[k],fine[k+1] local y=a[3]+(b[3]-a[3])*t P[#P+1]={x=a[1]+(b[1]-a[1])*t,z=a[2]+(b[2]-a[2])*t,y=y>.05 and y or 0,s=s} end
     for i,p in ipairs(P) do local a,b=P[max(1,i-1)],P[min(#P,i+1)] local dx,dz=b.x-a.x,b.z-a.z local l=sqrt(dx*dx+dz*dz) p.fx,p.fz=dx/l,dz/l end
-    way.path,way.len=P,len
+    way.path,way.len=P,len way.step=step if way.spur then P[#P].fx,P[#P].fz=P[#P-1].fx,P[#P-1].fz end
     for i=1,#P-1,2 do span(P[i],P[min(#P,i+2)],way.half) end
+end
+-- a place along a path: x, z, y, direction
+function Land.along(way,s) local P=way.path local i=min(#P-1,max(1,floor(s/way.step)+1)) local a,b=P[i],P[i+1] local t=(s-a.s)/max(1e-4,b.s-a.s) local fx,fz=a.fx+(b.fx-a.fx)*t,a.fz+(b.fz-a.fz)*t local l=sqrt(fx*fx+fz*fz) return a.x+(b.x-a.x)*t,a.z+(b.z-a.z)*t,a.y+(b.y-a.y)*t,fx/l,fz/l end
+-- the junctions of the highway in the order one passes them: s along it, the road that joins. GAP: half the opening in its walls, APRON: how far the plate before a junction reaches, from the middle of the highway
+Land.GAP,Land.APRON=54,92
+Land.EXITS={} for _,w in ipairs(Land.PATHS) do if w.deck and not w.spur then Land.HIGHWAY=w end end
+for _,w in ipairs(Land.PATHS) do if w.spur then local e=w.path[#w.path] local best,bd for _,p in ipairs(Land.HIGHWAY.path) do local d=(p.x-e.x)^2+(p.z-e.z)^2 if not bd or d<bd then best,bd=p,d end end local s=best.s+(e.x-best.x)*best.fx+(e.z-best.z)*best.fz Land.EXITS[#Land.EXITS+1]={s=s,way=w,name=w.spur[1],sub=w.spur[2]} end end
+table.sort(Land.EXITS,function(a,b) return a.s<b.s end) for i,e in ipairs(Land.EXITS) do e.n=i end
+-- pieces of a way on pillars between two places, short where it bends or climbs: f(s0,s1)
+function Land.pieces(way,from,to,f)
+    local s=from while s<to-.5 do local _,_,y0,fx,fz=Land.along(way,s) local step=132 while step>33 do local e=min(to,s+step) local _,_,y1,gx,gz=Land.along(way,e) local _,_,ym=Land.along(way,(s+e)/2) if fx*gx+fz*gz>.9985 and abs(ym-(y0+y1)/2)<.09 then break end step/=2 end local e=min(to,s+step) if to-e<12 then e=to end f(s,e) s=e end
 end
 -- R166: two homes for sale on DUNE ROAD (modules Region, Hamptons): their floor lies a hand above the lawn, where a car stands, the front looks at the road. s: along the road, set: from its middle
 Land.HOMES={dunehouse={s=940,set=104,box={-48,-51,48,36}},montauk={s=3170,set=226,box={-102,-50,56,40}}}
@@ -33478,7 +33502,7 @@ function Land.road(x,z)
 end
 -- what a car stands on where nobody laid a part: height, kind
 function Land.ground(x,z)
-    local d,y,walk=Land.road(x,z) if d then if d<=.6 then return y,"asphalt" end if walk and d<8 and not own(x,z,HILLS) then return .4,"paving" end end
+    local d,y,walk=Land.road(x,z) if d then if d<=.6 and not (y>9 and Land.at and Land.at()<y-9) then return y,"asphalt" end if walk and d<8 and not own(x,z,HILLS) then return .4,"paving" end end
     if own(x,z) then return nil end
     local h=Land.soil(x,z) if h<-4 then if h>-17 then return h,"sea" end return nil end return h,"grass"
 end
@@ -33542,7 +33566,20 @@ function Land.pour(X,breathe)
 end
 -- the bridge over the bay is the only road that people must be held by; everywhere else the lawn does it
 function Land.deck(emit)
-    for _,way in ipairs(Land.PATHS) do local P=way.path for i=1,#P-1,3 do local a,b=P[i],P[min(#P,i+3)] if a.y>.2 or b.y>.2 then
+    for _,way in ipairs(Land.PATHS) do if way.deck then -- R176: the highway: plates, a wall on both sides and one in the middle, open where a road joins
+        local h,ring=way.half,not way.spur local to=ring and way.len or way.len-Land.HIGHWAY.half+2 local first=0 if not ring then while first<to and way.path[floor(first/way.step)+1].y<=.2 do first+=way.step end first=max(0,first-way.step) end
+        local function bar(kind,s0,s1,off,w,t) local x,z,y,fx,fz=Land.along(way,s0) local u,v,k,gx,gz=Land.along(way,s1) local p,q=V(x-fz*off,y,z+fx*off),V(u-gz*off,k,v+gx*off) emit(kind,CFrame.lookAt((p+q)/2,q)*C(0,kind=="Road" and -t/2 or 1.5,0),V(w,t,(q-p).Magnitude+(kind=="Road" and 3 or .4))) end
+        Land.pieces(way,first,to,function(a,b) bar("Road",a,b,0,h*2,2) end)
+        local function wall(a,b,off) Land.pieces(way,a,b,function(c,d) bar("Rail",c,d,off,1.2,3.4) end) end
+        if ring then wall(0,way.len,-h-.1) local s=0 for _,e in ipairs(Land.EXITS) do wall(s,e.s-Land.GAP,h+.1) wall(s,e.s-Land.GAP,0) s=e.s+Land.GAP
+                local S=e.way.path local p=S[#S] local f=CFrame.lookAt(V(p.x,p.y,p.z),V(p.x+p.fx,p.y,p.z+p.fz)) local A,G_=Land.APRON,Land.GAP -- seen by who comes up: the highway lies ahead of him
+                emit("Road",f*C(0,-1.02,(h+A)/2-5),V(G_*2,2,A-h+10)) local function far(v,u) local x,z=p.x-p.fx*v-p.fz*u,p.z-p.fz*v+p.fx*u local best=1e9 for s=e.s-90,e.s+90,6 do local a,b=Land.along(way,s%way.len) best=min(best,(a-x)^2+(b-z)^2) end return sqrt(best) end
+                for _,k in ipairs({-1,1}) do local at,b=h-20,A for _=1,9 do local m=(at+b)/2 if far(m,k*G_)<h then at=m else b=m end end -- where the line of a side wall meets the edge of the highway: the ramp does not reach it quite square
+                    emit("Rail",f*C(k*G_,1.5,(at+A)/2),V(1.2,3.4,A-at)) emit("Rail",f*C(k*(G_+18)/2,1.5,A),V(G_-18,3.4,1.2)) end end
+            wall(s,way.len,h+.1) wall(s,way.len,0)
+        else for _,k in ipairs({-1,1}) do wall(first,way.len-Land.APRON,k*(h+.1)) end end
+    end end
+    for _,way in ipairs(Land.PATHS) do local P=way.deck and {} or way.path for i=1,#P-1,3 do local a,b=P[i],P[min(#P,i+3)] if a.y>.2 or b.y>.2 then
         local p,q=V(a.x,a.y,a.z),V(b.x,b.y,b.z) local f=CFrame.lookAt((p+q)/2,q) local l=(q-p).Magnitude+.3 emit("Road",f*C(0,-1,0),V(way.half*2,2,l)) for _,s in ipairs({-1,1}) do emit("Rail",f*C(s*(way.half+.1),1.5,0),V(1.2,3.4,l)) end end end end
     for _,way in ipairs(Land.PATHS) do local P=way.path for i=1,#P-1,2 do local a,b=P[i],P[min(#P,i+2)] if a.y<=.2 and b.y<=.2 and (own(a.x,a.z) or own(b.x,b.z)) then -- on the ground of another district the road is a slab as its streets are
         local p,q=V(a.x,0,a.z),V(b.x,0,b.z) emit("Street",CFrame.lookAt((p+q)/2,q)*C(0,-1,0),V(way.half*2,2,(q-p).Magnitude+2)) end end end
@@ -33623,6 +33660,17 @@ function View.client(c)
             local g=q.Name:match("^grove(%d)") if g then p.Name="LandWood" squares[tonumber(g)]={part=p,cf=cf} else p.CFrame=O*cf p.Name="LandRoad" p.Parent=top n+=1 end end end
         K.roads=n return n>0
     end
+    -- R176: HARBOR EXPRESSWAY (tools/highway/mesh.py): the deck in pieces of a thousand studs, the towers and cables of the bridge; lamps, beads on the cables and the red beacons shine after dark
+    local glowing={} local function highway()
+        local src=shelf and shelf:FindFirstChild("highway_mesh") local ref=src and src:FindFirstChild("REF",true) if not ref or ref.Size.Y<=0 then return false end
+        local k=4/ref.Size.Y local turn=A(0,pi,0) local n=0 local f=Instance.new("Folder") f.Name="Highway"
+        for _,q in ipairs(src:GetDescendants()) do if q:IsA("MeshPart") and not q.Name:find("REF",1,true) then
+            local rel=ref.CFrame:ToObjectSpace(q.CFrame) local p=q:Clone() p.Size=q.Size*k p.CFrame=O*turn*C(rel.Position*k)*rel.Rotation p.Anchored=true p.CanCollide=false p.CanTouch=false p.CanQuery=false p.CastShadow=false p.Color=Color3.new(1,1,1) p.Material=M.SmoothPlastic
+            local glow=q.Name:find("^lamp") and 0xFFE3B4 or q.Name:find("^red") and 0xFF3A26 if glow then p.Name="HighwayGlow" glowing[#glowing+1]={p,glow} p.Color=rgb(0xB9BCBE) else p.Name="HighwayRoad" p.CastShadow=qual()>=4 and q.Name:find("^road")~=nil end
+            p.Parent=f n+=1 end end
+        f.Parent=top K.highway=n return n>0
+    end
+    local function dusk() local on=G.lightsOn==true if K.dusk==on then return end K.dusk=on for _,e in ipairs(glowing) do e[1].Material=on and M.Neon or M.SmoothPlastic e[1].Color=rgb(on and e[2] or 0xB9BCBE) end end
     -- ===== squares of green: which of them are whole woods is found out once, a few at a time
     local function key(i,j) return i*1000+j end
     local function bare(x,z,m) -- nothing grows there
@@ -33649,10 +33697,15 @@ function View.client(c)
         for _,q in ipairs(Land.STREETS) do local along=q[1]~=q[3] local a,b=along and q[1] or q[2],along and q[3] or q[4] if a>b then a,b=b,a end local line=along and q[2] or q[1] local n=0
             for u=a+24,b-20,48 do n+=1 for _,s in ipairs({-1,1}) do local lamp=n%2==0 and (floor(n/2)%2==0)==(s==1) local off=lamp and Land.HALF+1.6 or Land.HALF+12.6
                 local x,z=along and u or line+s*off,along and line+s*off or u if not near_(x,z,q[5]) and not drive(x,z) then post(x,z,{lamp=lamp,s=s,along=along,n=n,city=x>-2936 and x<2936 and z>-1572}) end end end c.breathe() end
-        for w,way in ipairs(Land.PATHS) do local P=way.path local n=0 for i=5,#P-3,10 do n+=1 local p=P[i] local s=n%2==0 and 1 or -1 local off=p.y>.8 and way.half+.5 or way.half+3 local x,z=p.x-p.fz*s*off,p.z+p.fx*s*off
+        for w,way in ipairs(Land.PATHS) do local P=way.path local n=0 if way.deck then continue end for i=5,#P-3,10 do n+=1 local p=P[i] local s=n%2==0 and 1 or -1 local off=p.y>.8 and way.half+.5 or way.half+3 local x,z=p.x-p.fz*s*off,p.z+p.fx*s*off
             if not near_(x,z,way.name) then post(x,z,{lamp=true,way=true,s=s,n=n,y=p.y,fx=p.fx,fz=p.fz}) end
             if w==3 then local q=P[i+4] local o=way.half+15 local bx,bz=q.x-q.fz*o,q.z+q.fx*o if q.z>4600 then post(bx,bz,{bench=true,fx=q.fx,fz=q.fz}) end end end c.breathe() end
         for _,q in ipairs(SIGNS) do local way=Land.PATHS[q[1]] local P=way.path local p=P[min(#P,max(1,floor(q[2]/way.len*#P)))] post(p.x,p.z,{sign=q,fx=p.fx,fz=p.fz,y=p.y,half=way.half}) end
+        do -- R176: the light of the highway's lamps (the lamps themselves are in its mesh), green boards over it before every junction, and where its roads leave the city
+            local way=Land.HIGHWAY local gaps=floor(way.len/132+.5) for i=0,gaps-1 do local s=i*way.len/gaps local free=true for _,e in ipairs(Land.EXITS) do if abs(s-e.s)<Land.GAP+3 then free=false end end if free then local x,z,y,fx,fz=Land.along(way,s) post(x,z,{beam=true,y=y,fx=fx,fz=fz,n=i}) end end
+            for i,e in ipairs(Land.EXITS) do for _,dir in ipairs({1,-1}) do local after=Land.EXITS[(i-1+dir)%#Land.EXITS+1] for _,far in ipairs({760,150}) do local x,z,y,fx,fz=Land.along(way,(e.s-dir*far)%way.len) post(x,z,{board=e,after=after,far=far,y=y,fx=fx*dir,fz=fz*dir}) end end
+                local w=e.way local x,z,y,fx,fz=Land.along(w,26) post(x,z,{entry=e,y=y,fx=fx,fz=fz,half=w.half}) end
+        end
         K.planned=true
     end
     local STEEL,DARK=0x7D858C,0x3A3F46
@@ -33663,6 +33716,18 @@ function View.client(c)
             local s=o.way and o.s or o.s -- the arm reaches over the road
             local tall=o.way and 26 or 21 part(f,cf*C(0,tall/2,0),V(.5,tall,.5),o.way and STEEL or DARK,M.Metal) part(f,cf*C(-s*4,tall,0),V(8.4,.34,.4),o.way and STEEL or DARK,M.Metal)
             local l=part(f,cf*C(-s*7.4,tall-.2,0),V(2.6,.3,1),0xFFE9C4,M.Neon) if q>=3 or o.n%2==0 then night(l,54,1.25) end
+        elseif o.beam then
+            local cf=O*CFrame.lookAt(V(o.x,o.y,o.z),V(o.x+o.fx,o.y,o.z+o.fz)) for _,s in ipairs({-1,1}) do local l=part(f,cf*C(s*9.6,32,0),V(.2,.2,.2),0xFFE3B4) l.Transparency=1 if q>=3 or o.n%2==0 then night(l,60,1.5) end end
+        elseif o.board then -- across the half of the highway that leads to the junction
+            local cf=O*CFrame.lookAt(V(o.x,o.y,o.z),V(o.x+o.fx,o.y,o.z+o.fz)) local e=o.board local H_=Land.HIGHWAY.half
+            for _,x in ipairs({H_+1.6,0}) do part(f,cf*C(x,14,0),V(1.1,28,1.1),STEEL,M.Metal) end for _,y in ipairs({27.4,24.6}) do part(f,cf*C(H_/2+.8,y,0),V(H_+2.6,.7,.7),STEEL,M.Metal) end
+            local shore=(o.fx*select(4,Land.along(Land.HIGHWAY,e.s))+o.fz*select(5,Land.along(Land.HIGHWAY,e.s)))>0 -- the junction lies on the right only for one of the two directions
+            local function plate(x,w,h,words,tone) local b=part(f,cf*C(x,26,.9),V(w,h,.35),tone,M.Metal) text(b,N.Back,words,0xF4F7F5,Enum.Font.GothamBold) return b end
+            plate(H_*.74,22,9.4,"ВЫЕЗД "..e.n.."   "..(shore and "→" or "←").."\n"..e.name..(o.far>400 and "\n760 м" or "\n"..e.sub),0x1E6B45)
+            plate(H_*.27,20,7.4,"↑   HARBOR EXPRESSWAY\n"..o.after.name,0x1E6B45)
+        elseif o.entry then
+            local cf=O*CFrame.lookAt(V(o.x,o.y,o.z),V(o.x+o.fx,o.y,o.z+o.fz)) local x=o.half+4.6 for _,s in ipairs({-1,1}) do part(f,cf*C(x+s*6,7,0),V(.5,14,.5),STEEL,M.Metal) end
+            local b=part(f,cf*C(x,12.6,.4),V(15,6.4,.3),0x1F4E9A,M.Metal) text(b,N.Back,"HARBOR EXPRESSWAY\nВОКРУГ ВСЕГО ОСТРОВА",0xF4F7F5,Enum.Font.GothamBold) R.space.add(cf*C(x-6,5,0),V(1.2,10,1.2),M.Metal,nil,(function() local l=solid[f] or {} solid[f]=l return l end)(),true)
         elseif o.bench then
             local cf=O*CFrame.lookAt(V(o.x,Land.TOP+.25,o.z),V(o.x+o.fx,Land.TOP+.25,o.z+o.fz))*A(0,-pi/2,0) -- it looks at the sea
             part(f,cf*C(0,1.7,0),V(9,.35,2.2),0x7A5A3C,M.WoodPlanks) part(f,cf*C(0,3,1),V(9,1.6,.3),0x7A5A3C,M.WoodPlanks) for _,s in ipairs({-1,1}) do part(f,cf*C(s*3.6,.8,0),V(.4,1.7,2),DARK,M.Metal) end
@@ -33678,7 +33743,8 @@ function View.client(c)
         part(f,O*C(q.x,1.4,q.z)*A(0,0,pi/2),V(3.4,18,18),stone,M.Granite,{shape=Enum.PartType.Cylinder}) part(f,O*C(q.x,9,q.z),V(5,13,5),stone,M.Granite) local ball=part(f,O*C(q.x,19.6,q.z),V(9,9,9),0xB08B4A,M.Metal,{shape=Enum.PartType.Ball,shadow=true}) ball.Reflectance=.18
         for _,l in ipairs({{q.x,4520,q.x,q.z-q.r+2,16},{q.x,q.z+q.r-2,q.x,4920,16},{w.x+w.r+2,w.z,q.x-q.r+2,q.z,14},{w.x,4520,w.x,w.z-w.r-2,14},{-1620,4520,-1620,4822,12},{1100,4520,1100,4884,12},{q.x+q.r-2,q.z,1100,q.z,12}}) do local dx,dz=l[3]-l[1],l[4]-l[2] part(f,O*C((l[1]+l[3])/2,Land.TOP-.04,(l[2]+l[4])/2),V(max(abs(dx),l[5]),.5,max(abs(dz),l[5])),paving,M.Pavement) end
         part(f,O*C(w.x,Land.TOP,w.z)*A(0,0,pi/2),V(.5,w.r*2,w.r*2),0x8A8272,M.Cobblestone,{shape=Enum.PartType.Cylinder})
-        local P=Land.PATHS[3].path local o=Land.PATHS[3].half+15 for i=1,#P-4,4 do local a,b=P[i],P[i+4] if a.z>4600 and b.z>4600 then local u,v=V(X+a.x-a.fz*o,Land.TOP,a.z+a.fx*o),V(X+b.x-b.fz*o,Land.TOP,b.z+b.fx*o) part(f,CFrame.lookAt((u+v)/2,v)*C(0,-.02+i%8*.004,0),V(15,.5,(v-u).Magnitude+.8),0x8F6B4A,M.WoodPlanks) end end
+        local P=Land.PATHS[3].path local o=Land.PATHS[3].half+15 for i=1,#P-4,4 do local a,b=P[i],P[i+4] if a.z>4600 and b.z>4600 and abs((a.x+b.x)/2-170)>50 then -- R176: open where the road to the highway crosses
+             local u,v=V(X+a.x-a.fz*o,Land.TOP,a.z+a.fx*o),V(X+b.x-b.fz*o,Land.TOP,b.z+b.fx*o) part(f,CFrame.lookAt((u+v)/2,v)*C(0,-.02+i%8*.004,0),V(15,.5,(v-u).Magnitude+.8),0x8F6B4A,M.WoodPlanks) end end
     end
     -- ===== a square near the player
     local function build(i,j)
@@ -33692,7 +33758,7 @@ function View.client(c)
     local frame=0
     function K.tick(eye)
         frame+=1 local x,z=eye.X-X,eye.Z
-        if not K.roads and frame%30==0 then roads() end
+        if not K.roads and frame%30==0 then roads() elseif K.roads and not K.highway and frame%30==15 then highway() end if frame%60==7 then dusk() end
         if not K.mapping then K.mapping=true task.spawn(function() local ok,e=pcall(function() plan() forests() end) if not ok then warn("[NYD] land: "..tostring(e)) end end) end
         if not K.planned then return end
         if frame%12==9 then local q=qual() local r=NEAR[q] local a,b,n=floor(x/CELL),floor(z/CELL),ceil(r/CELL)
@@ -37616,7 +37682,7 @@ function Stock.lists(store,winter,all)
     for _,a in ipairs(need("Kerb").ASSETS) do add(a) end -- R126
     for _,a in ipairs(need("Luna").ASSETS) do add(a) end -- R97
     for _,n in ipairs({"RedwaterData","ParkData","BoroughData","UptownData","EdgeData","FortData","CaperData","HamptonsData"}) do for _,d in pairs(need(n)) do if (d.asset or 0)>0 and not CAR_ASSETS[d.model] then CAR_ASSETS[d.model]=true add({d.model,d.asset}) end end end -- R149, R153, R158: a house used in two quarters is fetched once
-    add({"hills_roads",need("Hills").ROADS}) add({"house_far",need("Hills").FAR}) add({"land_mesh",need("Land").ASSET}) -- R107
+    add({"hills_roads",need("Hills").ROADS}) add({"house_far",need("Hills").FAR}) add({"land_mesh",need("Land").ASSET}) add({"highway_mesh",need("Land").DECK}) -- R107
     for _,a in ipairs(need("Copter").assets) do add(a) end
     for _,a in ipairs(need("Guns").ASSETS) do add(a) end
     -- Keep the starting car first; the three small fashion models must not queue behind dozens of vehicles.
@@ -38379,7 +38445,7 @@ do
         while i<#P do local j=i+1 -- one piece as long as the road runs straight and level
             while j<#P and j-i<(P[j].y==P[i].y and 18 or 4) and P[i].fx*P[j+1].fx+P[i].fz*P[j+1].fz>.9992 and (P[j+1].y==P[i].y or j-i<3) do j+=1 end if j-i<3 and i+3<=#P and P[i].fx*P[i+3].fx+P[i].fz*P[i+3].fz>.985 then j=i+3 end
             local a,b=P[i],P[j] local e=segment({x=R.origin+a.x,z=a.z,y=a.y},{x=R.origin+b.x,z=b.z,y=b.y},4,way.half,s) e.zone=way.name e.way=way.half e.airport=true segs[#segs+1]=e s+=e.len i=j end
-        R.paths[#R.paths+1]={segs=segs,len=s,name=way.name,cars=way.cars,lanes=way.half>16 and {5,13} or {5.4,9.6}} end
+        R.paths[#R.paths+1]={segs=segs,len=s,name=way.name,cars=way.cars,lanes=way.lanes or way.half>16 and {5,13} or {5.4,9.6},fast=way.deck and not way.spur or nil,spur=way.spur and true or nil} end
 end
 function R.lift(x,z) -- the height of the ground where a car of the police or a guard is set down
     if z and math.abs(z-2600)>60 then local d,y=Land.road(x-R.origin,z) if d and d<=1 then return y end if z<-1560 and math.abs(x-R.origin)<2320 then local h=Hills.ground(x-R.origin,z) return h or 0 end local h=Land.ground(x-R.origin,z) return h or 0 end return (R.viaduct(x))
@@ -49215,9 +49281,17 @@ function NY.build(G,R,folder,progress)
     local asphalt=0x434549 -- R125: measured in tools/eye against the owner's examples
     -- was 0x55575B -- R118: the new surface is darker by itself than the engine's; R119: neutral and darker, the lines stand out
     local loop=R.roads[3]
+    -- R176: roads were a smooth grey plate that mirrored the sun. Now the asphalt is dull, and on it lies what years leave behind: oil in the middle of the lanes, seams and cracks
+    -- closed with tar, patches, covers, tyre marks, a red lane for buses (tools/mat/road.py). Every picture is as wide as the part it lies on.
+    local WEAR={lane17={70880749374382,62},lanebus={87970426846308,124},lane31={79170160502345,66},ring38={129507954352167,70},ring32={89544065457287,70},ring23={109137325268908,70},a={112637114356472,112},b={139120166649499,118},w={128488701286680,130}}
+    local function wear(part,lanes,marks,k)
+        for z,name in ipairs({lanes,marks}) do if z==1 or (G.quality or 3)>=2 then local e=WEAR[name]
+            local t=Instance.new("Texture") t.Name="NYDWear" t.Face=Enum.NormalId.Top t.Texture="rbxassetid://"..string.format("%.0f",e[1]) t.StudsPerTileU=part.Size.X t.StudsPerTileV=e[2] t.OffsetStudsV=(k or 0)*37%e[2] t.ZIndex=z t.Parent=part end end
+        return part
+    end
     for _,x in ipairs({-640,170,810}) do
         local f=C(X+x,0,222.5)
-        roads[#roads+1]=P(folder,f*C(0,-.64,0),48,1.24,445,asphalt,M.Asphalt,.066)
+        roads[#roads+1]=P(folder,f*C(0,-.64,0),48,1.24,445,asphalt,M.Asphalt) wear(roads[#roads],"lane17",x<0 and "a" or "b",x)
         if G.wetRoad then G.wetRoad(roads[#roads]) end
         P(folder,f*C(0,.016,0),.44,.05,378,0xF5C265)
         for _,z in ipairs({-168,168}) do
@@ -49355,7 +49429,7 @@ function NY.build(G,R,folder,progress)
         if a.post<=3 or (a.post>=24 and a.post<=27) then
             for _,x in ipairs({-640,170,810}) do if abs(cf.Position.X-X-x)<h*.5+28 then crossing=true end end
         end
-        roads[#roads+1]=P(folder,cf*C(0,-1.05,0),2*w+1,2.1,h+1+1.47*w*abs(a.fx*b.fz-b.fx*a.fz),asphalt,M.Asphalt,.129)
+        roads[#roads+1]=P(folder,cf*C(0,-1.05,0),2*w+1,2.1,h+1+1.47*w*abs(a.fx*b.fz-b.fx*a.fz),asphalt,M.Asphalt) wear(roads[#roads],w==38 and "ring38" or w==23 and "ring23" or "ring32","w",j)
         if G.wetRoad then G.wetRoad(roads[#roads]) end
         if w==38 and a.x>X+2500 and (abs(a.z-1100)<155 or abs(a.z-1850)<155 or abs(a.z-2600)<155) then crossing=true end
         if not join then
@@ -49402,7 +49476,7 @@ function NY.build(G,R,folder,progress)
         local h=e.len/spans
         for k=1,spans do
             local t=cf*C(0,0,(k-.5-spans*.5)*h)
-            roads[#roads+1]=P(folder,t*C(0,-1.05-i*.001,0),2*w+.8,2.1,h+.25,asphalt,M.Asphalt,.05)
+            roads[#roads+1]=P(folder,t*C(0,-1.05-i*.001,0),2*w+.8,2.1,h+.25,asphalt,M.Asphalt) wear(roads[#roads],e.curb>30 and "lane31" or (e.zone=="FIFTH AVENUE" or e.zone=="THIRD AVENUE") and "lanebus" or "lane17",e.curb>30 and "w" or (i+k)%2==0 and "a" or "b",i*3+k)
             if G.wetRoad then G.wetRoad(roads[#roads]) end
             local curb=e.curb
             local lane=curb>30 and 15 or 8.9
@@ -49490,6 +49564,18 @@ function NY.build(G,R,folder,progress)
         if i%7==0 then task.wait() end
     end
     avenues()
+    -- R176: the painted arrows before the big crossings and the white grid that keeps them free
+    local function bar(m,cf,x,z,len,turn) P(m,cf*C(x,.036,z)*A(0,turn or 0,0),.42,.03,len,0xCFCDC4) end
+    local function arrow(m,cf,right) -- its nose looks to -Z
+        bar(m,cf,0,1,8.4) for _,s in ipairs({-1,1}) do bar(m,cf,s*.82,-2.5,2.5,s*.72) end
+        if right then bar(m,cf,1.5,1.2,3,pi/2) for _,s in ipairs({-1,1}) do bar(m,cf,2.3,1.2+s*.72,2,s*.9+pi/2) end end
+    end
+    for _,x in ipairs({-2010,-640,170,810,1200,1840}) do for _,z in ipairs({1100,1850,2600}) do
+        cell(C(X+x,0,z),470,function(m,q)
+            if x>-2000 and z>1100 then local grid=P(m,C(X+x,.012,z),33,.03,33,0xFFFFFF) grid.Transparency=1 local d=Instance.new("Decal") d.Face=Enum.NormalId.Top d.Texture="rbxassetid://"..string.format("%.0f",138500461269689) d.Transparency=.12 d.Parent=grid end
+            if q>=2 then for k=0,3 do local cf=C(X+x,0,z)*A(0,k*pi/2,0) for _,far in ipairs({47,108}) do arrow(m,cf*C(4.6,0,far),false) arrow(m,cf*C(13,0,far),true) end end end
+        end)
+    end end
     local infillLots={
         {-2210,1580,150,145,228},
         {2580,1510,150,145,102},
@@ -49900,7 +49986,7 @@ function NY.build(G,R,folder,progress)
                 -- changed physical material. The authored colour map is already dark asphalt.
                 part.Material=M.Asphalt
                 part.MaterialVariant=variant
-                part.Reflectance=variant~="" and 0 or .025
+                part.Reflectance=0 -- R176: dry roads do not shine
                 part.Color=G.color(variant~="" and 0xFFFFFF or wet and 0x3B3D40 or asphalt)
             end
         end
@@ -51394,8 +51480,8 @@ table.insert(flow.cars,{id=id,style=style,driver=Flow.driver(id,style),driverSta
             end
         end
     end
-    local function lanesOf(road,s)
-        if road.closed then return {8,19} end if road.path then return road.lanes or {5.4,9.6} end
+    local function lanesOf(road,id)
+        if road.closed then return {8,19} end if road.fast then local L=road.lanes local i=1+(id or 0)%(#L-1) return {L[i],L[i+1]} end if road.path then return road.lanes or {5.4,9.6} end -- R176: on the highway a car keeps to two of the four lanes
         return road.seg[1].half>30 and {8,22} or {4.6,13}
     end
     local chance=Random.new(607)
@@ -51424,6 +51510,12 @@ table.insert(flow.cars,{id=id,style=style,driver=Flow.driver(id,style),driverSta
     local function settle(a) if a.pass then a.pass.n.inside[a]=nil a.pass=nil end a.exitLane=nil end
     local function choose(a,avoid)
         local e=a.e local n=a.sign>0 and e.b or e.a
+        if a.road.fast then -- R176: round and round the island, past every junction
+            for _,m in ipairs(n.arms) do if m.road==a.road and m.out==a.sign then
+                for _,f in ipairs(n.arms) do if f.e==e and f.out==-a.sign then a.node,a.from,a.to,a.way,a.on=n,f,m,0,true return true end end
+            end end
+            return false
+        end
         local from for _,m in ipairs(n.arms) do if m.e==e and m.out==-a.sign then from=m end end
         local list,sum={},0
         for _,m in ipairs(n.arms) do
@@ -51435,7 +51527,7 @@ table.insert(flow.cars,{id=id,style=style,driver=Flow.driver(id,style),driverSta
                 if avoid and (cos<-.8 or way~=0 and math.abs(a.lane-a.lanes[way>0 and 2 or 1])>1.3) then continue end
                 local w=(way==0 and 3 or cos<-.8 and .02 or way>0 and 1.1 or .9)*math.exp(-1.2*m.e.count[m.out]*260/m.e.len)
                 if (a.extra or 0)>1.9 and way~=0 then w*=.5 end
-                if m.road.path and a.road~=m.road then w*=a.extra>0 and 0 or m.road.cars and .8 or .22 end -- R107: few go up the hills
+                if m.road.path and a.road~=m.road then w*=(a.extra>0 or m.road.spur or m.road.fast) and 0 or m.road.cars and .8 or .22 end -- R107: few go up the hills
                 list[#list+1]={m,way,w} sum+=w
             end
         end
@@ -51459,9 +51551,10 @@ table.insert(flow.cars,{id=id,style=style,driver=Flow.driver(id,style),driverSta
         if a.e then a.e.count[a.sign]-=1 end
         a.e,a.sign,a.road=e,sign,e.road e.count[sign]+=1
         a.s=sign>0 and e.s0+u or e.s0+e.len-u
-        a.lanes=lanesOf(e.road) a.kind=e.road.closed and 6 or 7
+        a.lanes=lanesOf(e.road,a.id) a.kind=e.road.closed and 6 or 7
         a.exitLane=nil
         a.cruise=(e.road.closed and 53+a.id%4*5 or 39+a.id%6*3)*((a.extra or 0)>0 and .73 or 1)*(a.driver and a.driver.speed or 1)
+        if e.road.fast then a.cruise=(88+a.id*7%5*9)*((a.extra or 0)>0 and .86 or 1)*(a.driver and .5+.5*a.driver.speed or 1) end
         choose(a)
     end
     -- the curve across the junction, from the lane the car is in to the lane it needs; ext more studs of the road behind it
@@ -51553,7 +51646,7 @@ a.driverState="alive"a.spilled=nil a.driverEpoch=(a.driverEpoch or 0)+1 a.driver
         end
     end
     for _,road in ipairs(graph.roads) do if road.path and road.cars then for k=1,road.cars do -- R154: the parkway
-        add(7,(k-.5)*road.len/road.cars,k%2==0 and 1 or -1,road.lanes[1+math.floor(k/2)%2],47+k%5*4,{way=road,len=road.len}) flow.cars[#flow.cars].lanes=road.lanes
+        add(7,(k-.5)*road.len/road.cars,k%2==0 and 1 or -1,lanesOf(road,#flow.cars+1)[1+math.floor(k/2)%2],47+k%5*4,{way=road,len=road.len}) flow.cars[#flow.cars].lanes=lanesOf(road,#flow.cars)
     end end end
     for _,a in ipairs(flow.cars) do -- from "somewhere on a road" to a piece of the graph
         local road,at
@@ -51735,11 +51828,18 @@ a.driverState="alive"a.spilled=nil a.driverEpoch=(a.driverEpoch or 0)+1 a.driver
     end
     -- to another street, out of sight
     function move(self,a,v,seen,far)
-        local edges=graph.edges
+        local edges=graph.edges local ride=far and self.ride
         for _=1,far and 26 or 14 do
-            local e=edges[chance:NextInteger(1,#edges)] local sign=chance:NextInteger(0,1)*2-1
-            if chance:NextNumber()<e.len/900*math.exp(-1.2*e.count[sign]*260/e.len) then
-                local u=chance:NextNumber(70,e.len-90)
+            local e=edges[chance:NextInteger(1,#edges)] local sign=chance:NextInteger(0,1)*2-1 local near
+            if ride and chance:NextNumber()<.9 then -- R176: whoever drives on the highway finds the next cars on the highway, ahead of him; if he dawdles, those of his direction come from behind
+                sign=chance:NextNumber()<.62 and ride.dir or -ride.dir
+                local way=(sign==ride.dir and math.abs(v.speed or 0)<80 and -1 or 1)*ride.dir
+                local s=(ride.s+way*chance:NextNumber(math.max(seen*1.1,690),far))%ride.road.len
+                for _,p in ipairs(ride.road.pieces) do if s>=p.s0 and s<p.s0+p.len then e=p near=sign>0 and s-p.s0 or p.s0+p.len-s break end end
+                if near and (near<20 or near>e.len-20) then near=nil end
+            end
+            if near or chance:NextNumber()<e.len/900*math.exp(-1.2*e.count[sign]*260/e.len) then
+                local u=near or chance:NextNumber(70,e.len-90)
                 local x,z=spot(e.road,sign>0 and e.s0+u or e.s0+e.len-u,0)
                 local d=(x-v.x)^2+(z-v.z)^2
                 if d>(seen*1.06)^2 and d<(far or 1900)^2 then
@@ -52283,7 +52383,7 @@ end
                 elseif (a.stuck or 0)>2.5 and not c.moved and a.to and c.len-a.u<=7 then
                     a.stuck=0 tailLane(a,near,D)
                 end
-            elseif left<230 then
+            elseif left<230 and not a.road.fast then
                 local n,f=a.node,a.from
                 if not a.on then target=math.min(target,math.sqrt(bend*bend+56*math.max(0,left-f.reach-reachOut(a)))) end
                 if a.pass and a.pass.n~=n then settle(a) end
@@ -52468,7 +52568,7 @@ if b.kind~=0 and a.e and b.e==a.e and b.sign~=a.sign and not b.curve and not a.f
                     else a.round=nil a.desired=lane a.blink=flow.time+2.2 end
                 else target=math.min(target,26) if block then a.round=flow.time+1.6 end end
             elseif block and (a.waited or 0)>2 and a.lanes and not a.curve then
-                for _,lane in ipairs({a.lanes[2],a.lanes[1],-a.lanes[1]-1,-a.lanes[2]}) do
+                for _,lane in ipairs(a.road.fast and a.lanes or {a.lanes[2],a.lanes[1],-a.lanes[1]-1,-a.lanes[2]}) do
                     if math.abs(lane-block.lat)>block.span+.6 and math.abs(lane-a.lane)>2 then
                         local ok=true
                         for _,b in ipairs(near) do if b~=a then
@@ -52495,7 +52595,7 @@ if b.kind~=0 and a.e and b.e==a.e and b.sign~=a.sign and not b.curve and not a.f
             if a.shift then
                 if free and not a.round and a.lanes and flow.time>a.blink then a.desired=a.shift a.blink=flow.time+2.4 a.nextShift=flow.time+5 end
                 a.shift=nil
-            elseif left>150 and follow<driver.passGap and free and flow.time>a.nextShift and not a.taxi and not yield and (aroundWreck or a.kind==6 and a.extra==0 and a.z>690 and a.z<3100) then
+            elseif left>150 and follow<driver.passGap and free and flow.time>a.nextShift and not a.taxi and not yield and (aroundWreck or a.kind==6 and a.extra==0 and a.z>690 and a.z<3100 or a.road.fast and a.extra==0 and voluntaryFree) then
                 a.desired=other a.nextShift=flow.time+7 a.blink=flow.time+2.2
             elseif a.e and not a.curve and not a.pass and not a.round and not a.taxi and not yield and a.extra==0
                 and left>230 and a.e.len-left>80 and free and voluntaryFree and math.abs(a.lane-a.desired)<.5
@@ -53046,7 +53146,9 @@ pilotX,pilotZ=v.x,v.z
         end
         -- the streets around the player are the busiest ones: cars from the other end of town come to the next blocks, unseen
         if self.time>(self.fillAt or 0) and not self.test and not garage then
-            self.fillAt=self.time+(self.time<(self.fill or 0) and .02 or .3)
+            self.ride=nil
+            if R.land and R.land.HIGHWAY and not self.footMode then local d,y=R.land.road(v.x-R.origin,v.z) if d and d<-10 and y>6 then local e,t,dx,dz=graph.locate(v.x,v.z) if e and e.road.fast then self.ride={road=e.road,s=e.s0+t,dir=math.sin(v.yaw)*dx-math.cos(v.yaw)*dz>0 and 1 or -1} end end end
+            self.fillAt=self.time+(self.time<(self.fill or 0) and .02 or self.ride and .09 or .3)
             local n,far=0,nil
             for _,a in ipairs(self.cars) do if a.e and a.x and not (a.hidden and self.time<a.hidden) then
                 local d=(a.x-v.x)^2+(a.z-v.z)^2
@@ -53155,6 +53257,7 @@ local roll=unavailable(a)and 0 or math.min(1,a.velocity/22)*(a.kind==9 and 2.4 o
                 offer(a.obj,self.footMode==true and dist<30^2 and math.abs(a.velocity)<30 and not a.wreck,"Угнать","Машина")
             end
             if a.kind==9 then dist=math.min(dist,(seen-1)^2) if a.wreck and self.time>(a.wreckUntil or 0)-19 then a.wreck=nil end end
+            local open=self.ride and a.e and a.road.fast and a.kind~=9 if open then seen=math.max(seen,640) end -- R176: on the highway there is no corner to come from: cars appear as dots far ahead
             seen*=self.reach
             local fill=self.time<(self.fill or 0) or garage
 if retireDriver(self,a,v,dist,seen)then dist=1e12
@@ -53168,7 +53271,7 @@ if a.obj and a.e and(a.idle or 0)>(dist<190^2 and 150 or 38) and not obstruction
                 -- bypass could put a new car 380 studs directly in front of the player.
                 local look=false
                 if not garage and self.time>=(self.arrivalUntil or 0) then look=looking(self,a,dist) end
-if look==false then on=true elseif look and not unavailable(a)then move(self,a,v,seen)end
+if look==false or open and dist>(seen*.7)^2 then on=true elseif look and not unavailable(a)then move(self,a,v,seen)end
             elseif on and dist>(seen*1.12)^2 then
                 -- Contraction of the pool reach must not remove a body currently visible
                 -- to the player. Keep only the existing body in the R60 425-stud envelope;
@@ -59274,7 +59377,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-18) versionTag.TextSize=9 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R175" versionTag.Parent=hud
+versionTag.Text="NYD R176" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -60518,7 +60621,7 @@ do local ok,res=pcall(function() return module("CoralView").client({G=G,R=R,play
 if G.winter then task.spawn(function() local ok,res=pcall(function() return module("Newyear").client({G=G,R=R,player=player,street=street,Park=module("LunaPark"),store=root,ask=G.ask2,say=function(a,b,s,k) if street.on then arms.say(a,b,s,k) else ui:message(b and a.."  •  "..b or a,s or 3,now) end end,chime=function() mix:chime() end,go=function(q) if G.life then pcall(G.life.go,q,q~=nil) end end}) end) if ok then G.newyear=res else warn("[NYD] newyear: "..tostring(res)) end end) end -- R113
 do local ok,res=pcall(function() return module("HillsView").client({G=G,R=R,player=player,street=street,Park=module("LunaPark"),Rooms=module("Rooms"),store=root,input=input,say=function(a,b,s,k) if street.on then arms.say(a,b,s,k) else ui:message(b and a.."  •  "..b or a,s or 3,now) end end,chime=function() mix:chime() end}) end) if ok then G.hills=res else warn("[NYD] hills: "..tostring(res)) end end -- R107
 do local ok,res=pcall(function() return module("Walkin").client({G=G,R=R,player=player,street=street,Park=module("LunaPark"),Rooms=module("Rooms"),Motors=Motors,net=function() return G.estateNet end,owned=function(id) return string.find(player:GetAttribute("Owned") or "",'"'..id..'"',1,true)~=nil end,say=function(a,b,s,k) if street.on then arms.say(a,b,s,k) else ui:message(b and a.."  •  "..b or a,s or 3,now) end end,
-    car=function() if player:GetAttribute("NoCar") or player:GetAttribute("OnFoot") or G.limbo then return nil end return v end,model=function() return index end}) end) module("Hills").at=function() if street.on or G.copter and G.copter.flying then return camera.CFrame.Position.Y end return v and v.y or 1e9 end if ok then G.walkin=res else warn("[NYD] walkin: "..tostring(res)) end end -- R109
+    car=function() if player:GetAttribute("NoCar") or player:GetAttribute("OnFoot") or G.limbo then return nil end return v end,model=function() return index end}) end) module("Hills").at=function() if street.on or G.copter and G.copter.flying then return camera.CFrame.Position.Y end return v and v.y or 1e9 end module("Land").at=module("Hills").at if ok then G.walkin=res else warn("[NYD] walkin: "..tostring(res)) end end -- R109
 do local ok,res=pcall(function() return module("Garage").client({G=G,R=R,player=player,street=street,Motors=Motors,palette=palette,Walk=module("Walkin"),freeze=G.freeze,chime=function() mix:chime() end,net=function() return G.estateNet end,garage=function() return G.estate and G.estate.garage() or {} end,
     look=function(id) return G.estate and (G.estate.look(id)) or 1 end,mods=function(id) return G.works and G.works.mine(id) or nil end,veil=function(on,t) if G.estate then G.estate.veil(on,t) end end,beach=function() return G.estate and G.estate.beachBays() end,
     bay=function(f,k) local E=module("Estate") return E.room(f)*E.bay(k) end}) end) if ok then G.garage=res else warn("[NYD] garage: "..tostring(res)) end end -- R116
@@ -61455,5 +61558,10 @@ print("[NYD] Ready",#R.edges,"road segments",#Motors,"cars")
 
 
 
-<Item class="MaterialService" referent="NYDMATSERVICE"><Properties><string name="Name">MaterialService</string><string name="AsphaltName">NYDAsphalt</string><string name="PavementName">NYDSlabs</string><string name="ConcreteName">NYDConcrete</string><string name="BrickName">NYDBrick</string><string name="LimestoneName">NYDAshlar</string><string name="GraniteName">NYDGranite</string><string name="CobblestoneName">NYDSetts</string><string name="PlasterName">NYDPlaster</string><string name="WoodPlanksName">NYDPlanks</string><string name="WoodName">NYDWood</string><string name="SlateName">NYDSlate</string><string name="CeramicTilesName">NYDTiles</string></Properties><Item class="MaterialVariant" referent="NYDMATNYDAsphalt"><Properties><string name="Name">NYDAsphalt</string><token name="BaseMaterial">1376</token><token name="MaterialPattern">1</token><Content name="ColorMap"><url>rbxassetid://75428990192334</url></Content><Content name="NormalMap"><url>rbxassetid://109599159012749</url></Content><Content name="RoughnessMap"><url>rbxassetid://71538535320148</url></Content><float name="StudsPerTile">14</float></Properties></Item><Item class="MaterialVariant" referent="NYDMATNYDSlabs"><Properties><string name="Name">NYDSlabs</string><token name="BaseMaterial">836</token><token name="MaterialPattern">0</token><Content name="ColorMap"><url>rbxassetid://123424131046575</url></Content><Content name="NormalMap"><url>rbxassetid://106160093704568</url></Content><Content name="RoughnessMap"><url>rbxassetid://129143888996601</url></Content><float name="StudsPerTile">11.4</float></Properties></Item><Item class="MaterialVariant" referent="NYDMATNYDConcrete"><Properties><string name="Name">NYDConcrete</string><token name="BaseMaterial">816</token><token name="MaterialPattern">1</token><Content name="ColorMap"><url>rbxassetid://90047612522147</url></Content><Content name="NormalMap"><url>rbxassetid://120759534110510</url></Content><Content name="RoughnessMap"><url>rbxassetid://132690188223297</url></Content><float name="StudsPerTile">13</float></Properties></Item><Item class="MaterialVariant" referent="NYDMATNYDBrick"><Properties><string name="Name">NYDBrick</string><token name="BaseMaterial">848</token><token name="MaterialPattern">0</token><Content name="ColorMap"><url>rbxassetid://115122874627800</url></Content><Content name="NormalMap"><url>rbxassetid://74399487039737</url></Content><Content name="RoughnessMap"><url>rbxassetid://72450308217301</url></Content><float name="StudsPerTile">6.5</float></Properties></Item><Item class="MaterialVariant" referent="NYDMATNYDAshlar"><Properties><string name="Name">NYDAshlar</string><token name="BaseMaterial">820</token><token name="MaterialPattern">0</token><Content name="ColorMap"><url>rbxassetid://111282058232353</url></Content><Content name="NormalMap"><url>rbxassetid://131271254870472</url></Content><Content name="RoughnessMap"><url>rbxassetid://112595318514716</url></Content><float name="StudsPerTile">11</float></Properties></Item><Item class="MaterialVariant" referent="NYDMATNYDGranite"><Properties><string name="Name">NYDGranite</string><token name="BaseMaterial">832</token><token name="MaterialPattern">1</token><Content name="ColorMap"><url>rbxassetid://81266670149508</url></Content><Content name="NormalMap"><url>rbxassetid://82205943457113</url></Content><Content name="RoughnessMap"><url>rbxassetid://70529278948981</url></Content><float name="StudsPerTile">7</float></Properties></Item><Item class="MaterialVariant" referent="NYDMATNYDSetts"><Properties><string name="Name">NYDSetts</string><token name="BaseMaterial">880</token><token name="MaterialPattern">0</token><Content name="ColorMap"><url>rbxassetid://78773515031203</url></Content><Content name="NormalMap"><url>rbxassetid://112832921220324</url></Content><Content name="RoughnessMap"><url>rbxassetid://90110847410045</url></Content><float name="StudsPerTile">7.5</float></Properties></Item><Item class="MaterialVariant" referent="NYDMATNYDPlaster"><Properties><string name="Name">NYDPlaster</string><token name="BaseMaterial">2310</token><token name="MaterialPattern">1</token><Content name="ColorMap"><url>rbxassetid://113702173686865</url></Content><Content name="NormalMap"><url>rbxassetid://80660247854313</url></Content><Content name="RoughnessMap"><url>rbxassetid://79968897223564</url></Content><float name="StudsPerTile">10</float></Properties></Item><Item class="MaterialVariant" referent="NYDMATNYDPlanks"><Properties><string name="Name">NYDPlanks</string><token name="BaseMaterial">528</token><token name="MaterialPattern">0</token><Content name="ColorMap"><url>rbxassetid://108447021231194</url></Content><Content name="NormalMap"><url>rbxassetid://117802439283747</url></Content><Content name="RoughnessMap"><url>rbxassetid://90999021256928</url></Content><float name="StudsPerTile">6</float></Properties></Item><Item class="MaterialVariant" referent="NYDMATNYDWood"><Properties><string name="Name">NYDWood</string><token name="BaseMaterial">512</token><token name="MaterialPattern">0</token><Content name="ColorMap"><url>rbxassetid://134320784998491</url></Content><Content name="NormalMap"><url>rbxassetid://122494297854879</url></Content><Content name="RoughnessMap"><url>rbxassetid://86977906788146</url></Content><float name="StudsPerTile">5</float></Properties></Item><Item class="MaterialVariant" referent="NYDMATNYDSlate"><Properties><string name="Name">NYDSlate</string><token name="BaseMaterial">800</token><token name="MaterialPattern">0</token><Content name="ColorMap"><url>rbxassetid://129848336042497</url></Content><Content name="NormalMap"><url>rbxassetid://98844239079607</url></Content><Content name="RoughnessMap"><url>rbxassetid://74250666955323</url></Content><float name="StudsPerTile">13</float></Properties></Item><Item class="MaterialVariant" referent="NYDMATNYDTiles"><Properties><string name="Name">NYDTiles</string><token name="BaseMaterial">2306</token><token name="MaterialPattern">0</token><Content name="ColorMap"><url>rbxassetid://118588005912677</url></Content><Content name="NormalMap"><url>rbxassetid://103502011460255</url></Content><Content name="RoughnessMap"><url>rbxassetid://139402144934153</url></Content><float name="StudsPerTile">4.8</float></Properties></Item><Item class="MaterialVariant" referent="NYDMATNYDCarPaint"><Properties><string name="Name">NYDCarPaint</string><token name="BaseMaterial">272</token><Content name="ColorMap"><url>rbxassetid://128020600085051</url></Content><Content name="MetalnessMap"><url>rbxassetid://132543563656133</url></Content><Content name="RoughnessMap"><url>rbxassetid://108296575424769</url></Content><float name="StudsPerTile">9</float></Properties></Item><Item class="MaterialVariant" referent="NYDMATNYDChrome"><Properties><string name="Name">NYDChrome</string><token name="BaseMaterial">1088</token><Content name="ColorMap"><url>rbxassetid://128020600085051</url></Content><Content name="MetalnessMap"><url>rbxassetid://107173142512235</url></Content><Content name="RoughnessMap"><url>rbxassetid://108399650201479</url></Content><float name="StudsPerTile">4</float></Properties></Item><Item class="MaterialVariant" referent="NYDMATNYDRim"><Properties><string name="Name">NYDRim</string><token name="BaseMaterial">1088</token><Content name="ColorMap"><url>rbxassetid://101301020284410</url></Content><Content name="MetalnessMap"><url>rbxassetid://138400475564825</url></Content><Content name="RoughnessMap"><url>rbxassetid://111640676580498</url></Content><float name="StudsPerTile">3</float></Properties></Item><Item class="MaterialVariant" referent="NYDMATNYDRubber"><Properties><string name="Name">NYDRubber</string><token name="BaseMaterial">256</token><Content name="ColorMap"><url>rbxassetid://101301020284410</url></Content><Content name="MetalnessMap"><url>rbxassetid://103262397903255</url></Content><Content name="NormalMap"><url>rbxassetid://108826833970268</url></Content><Content name="RoughnessMap"><url>rbxassetid://107423412335670</url></Content><float name="StudsPerTile">1.5</float></Properties></Item><Item class="MaterialVariant" referent="NYDMATNYDTrim"><Properties><string name="Name">NYDTrim</string><token name="BaseMaterial">256</token><Content name="ColorMap"><url>rbxassetid://101301020284410</url></Content><Content name="MetalnessMap"><url>rbxassetid://103262397903255</url></Content><Content name="RoughnessMap"><url>rbxassetid://127134730127991</url></Content><float name="StudsPerTile">3</float></Properties></Item><Item class="MaterialVariant" referent="NYDMATNYDForged"><Properties><string name="Name">NYDForged</string><token name="BaseMaterial">272</token><Content name="ColorMap"><url>rbxassetid://78788706059130</url></Content><Content name="MetalnessMap"><url>rbxassetid://132543563656133</url></Content><Content name="RoughnessMap"><url>rbxassetid://108296575424769</url></Content><float name="StudsPerTile">2.3</float></Properties></Item><Item class="MaterialVariant" referent="NYDMATNYDTwill"><Properties><string name="Name">NYDTwill</string><token name="BaseMaterial">272</token><Content name="ColorMap"><url>rbxassetid://86080358433627</url></Content><Content name="MetalnessMap"><url>rbxassetid://132543563656133</url></Content><Content name="RoughnessMap"><url>rbxassetid://108296575424769</url></Content><float name="StudsPerTile">1.15</float></Properties></Item><Item class="MaterialVariant" referent="NYDMATNYDWetAsphalt"><Properties><string name="Name">NYDWetAsphalt</string><token name="BaseMaterial">1376</token><Content name="ColorMap"><url>rbxassetid://100415570896626</url></Content><Content name="NormalMap"><url>rbxassetid://115040780840020</url></Content><Content name="RoughnessMap"><url>rbxassetid://77744021674985</url></Content><float name="StudsPerTile">12</float></Properties></Item><!--nyd-materials--></Item>
+
+
+
+
+
+<Item class="MaterialService" referent="NYDMATSERVICE"><Properties><string name="Name">MaterialService</string><string name="AsphaltName">NYDAsphalt</string><string name="PavementName">NYDSlabs</string><string name="ConcreteName">NYDConcrete</string><string name="BrickName">NYDBrick</string><string name="LimestoneName">NYDAshlar</string><string name="GraniteName">NYDGranite</string><string name="CobblestoneName">NYDSetts</string><string name="PlasterName">NYDPlaster</string><string name="WoodPlanksName">NYDPlanks</string><string name="WoodName">NYDWood</string><string name="SlateName">NYDSlate</string><string name="CeramicTilesName">NYDTiles</string></Properties><Item class="MaterialVariant" referent="NYDMATNYDAsphalt"><Properties><string name="Name">NYDAsphalt</string><token name="BaseMaterial">1376</token><token name="MaterialPattern">1</token><Content name="ColorMap"><url>rbxassetid://73249863171612</url></Content><Content name="NormalMap"><url>rbxassetid://94600234473154</url></Content><Content name="RoughnessMap"><url>rbxassetid://134558264713578</url></Content><float name="StudsPerTile">17</float></Properties></Item><Item class="MaterialVariant" referent="NYDMATNYDSlabs"><Properties><string name="Name">NYDSlabs</string><token name="BaseMaterial">836</token><token name="MaterialPattern">0</token><Content name="ColorMap"><url>rbxassetid://123424131046575</url></Content><Content name="NormalMap"><url>rbxassetid://106160093704568</url></Content><Content name="RoughnessMap"><url>rbxassetid://129143888996601</url></Content><float name="StudsPerTile">11.4</float></Properties></Item><Item class="MaterialVariant" referent="NYDMATNYDConcrete"><Properties><string name="Name">NYDConcrete</string><token name="BaseMaterial">816</token><token name="MaterialPattern">1</token><Content name="ColorMap"><url>rbxassetid://90047612522147</url></Content><Content name="NormalMap"><url>rbxassetid://120759534110510</url></Content><Content name="RoughnessMap"><url>rbxassetid://132690188223297</url></Content><float name="StudsPerTile">13</float></Properties></Item><Item class="MaterialVariant" referent="NYDMATNYDBrick"><Properties><string name="Name">NYDBrick</string><token name="BaseMaterial">848</token><token name="MaterialPattern">0</token><Content name="ColorMap"><url>rbxassetid://115122874627800</url></Content><Content name="NormalMap"><url>rbxassetid://74399487039737</url></Content><Content name="RoughnessMap"><url>rbxassetid://72450308217301</url></Content><float name="StudsPerTile">6.5</float></Properties></Item><Item class="MaterialVariant" referent="NYDMATNYDAshlar"><Properties><string name="Name">NYDAshlar</string><token name="BaseMaterial">820</token><token name="MaterialPattern">0</token><Content name="ColorMap"><url>rbxassetid://111282058232353</url></Content><Content name="NormalMap"><url>rbxassetid://131271254870472</url></Content><Content name="RoughnessMap"><url>rbxassetid://112595318514716</url></Content><float name="StudsPerTile">11</float></Properties></Item><Item class="MaterialVariant" referent="NYDMATNYDGranite"><Properties><string name="Name">NYDGranite</string><token name="BaseMaterial">832</token><token name="MaterialPattern">1</token><Content name="ColorMap"><url>rbxassetid://81266670149508</url></Content><Content name="NormalMap"><url>rbxassetid://82205943457113</url></Content><Content name="RoughnessMap"><url>rbxassetid://70529278948981</url></Content><float name="StudsPerTile">7</float></Properties></Item><Item class="MaterialVariant" referent="NYDMATNYDSetts"><Properties><string name="Name">NYDSetts</string><token name="BaseMaterial">880</token><token name="MaterialPattern">0</token><Content name="ColorMap"><url>rbxassetid://78773515031203</url></Content><Content name="NormalMap"><url>rbxassetid://112832921220324</url></Content><Content name="RoughnessMap"><url>rbxassetid://90110847410045</url></Content><float name="StudsPerTile">7.5</float></Properties></Item><Item class="MaterialVariant" referent="NYDMATNYDPlaster"><Properties><string name="Name">NYDPlaster</string><token name="BaseMaterial">2310</token><token name="MaterialPattern">1</token><Content name="ColorMap"><url>rbxassetid://113702173686865</url></Content><Content name="NormalMap"><url>rbxassetid://80660247854313</url></Content><Content name="RoughnessMap"><url>rbxassetid://79968897223564</url></Content><float name="StudsPerTile">10</float></Properties></Item><Item class="MaterialVariant" referent="NYDMATNYDPlanks"><Properties><string name="Name">NYDPlanks</string><token name="BaseMaterial">528</token><token name="MaterialPattern">0</token><Content name="ColorMap"><url>rbxassetid://108447021231194</url></Content><Content name="NormalMap"><url>rbxassetid://117802439283747</url></Content><Content name="RoughnessMap"><url>rbxassetid://90999021256928</url></Content><float name="StudsPerTile">6</float></Properties></Item><Item class="MaterialVariant" referent="NYDMATNYDWood"><Properties><string name="Name">NYDWood</string><token name="BaseMaterial">512</token><token name="MaterialPattern">0</token><Content name="ColorMap"><url>rbxassetid://134320784998491</url></Content><Content name="NormalMap"><url>rbxassetid://122494297854879</url></Content><Content name="RoughnessMap"><url>rbxassetid://86977906788146</url></Content><float name="StudsPerTile">5</float></Properties></Item><Item class="MaterialVariant" referent="NYDMATNYDSlate"><Properties><string name="Name">NYDSlate</string><token name="BaseMaterial">800</token><token name="MaterialPattern">0</token><Content name="ColorMap"><url>rbxassetid://129848336042497</url></Content><Content name="NormalMap"><url>rbxassetid://98844239079607</url></Content><Content name="RoughnessMap"><url>rbxassetid://74250666955323</url></Content><float name="StudsPerTile">13</float></Properties></Item><Item class="MaterialVariant" referent="NYDMATNYDTiles"><Properties><string name="Name">NYDTiles</string><token name="BaseMaterial">2306</token><token name="MaterialPattern">0</token><Content name="ColorMap"><url>rbxassetid://118588005912677</url></Content><Content name="NormalMap"><url>rbxassetid://103502011460255</url></Content><Content name="RoughnessMap"><url>rbxassetid://139402144934153</url></Content><float name="StudsPerTile">4.8</float></Properties></Item><Item class="MaterialVariant" referent="NYDMATNYDCarPaint"><Properties><string name="Name">NYDCarPaint</string><token name="BaseMaterial">272</token><Content name="ColorMap"><url>rbxassetid://128020600085051</url></Content><Content name="MetalnessMap"><url>rbxassetid://132543563656133</url></Content><Content name="RoughnessMap"><url>rbxassetid://108296575424769</url></Content><float name="StudsPerTile">9</float></Properties></Item><Item class="MaterialVariant" referent="NYDMATNYDChrome"><Properties><string name="Name">NYDChrome</string><token name="BaseMaterial">1088</token><Content name="ColorMap"><url>rbxassetid://128020600085051</url></Content><Content name="MetalnessMap"><url>rbxassetid://107173142512235</url></Content><Content name="RoughnessMap"><url>rbxassetid://108399650201479</url></Content><float name="StudsPerTile">4</float></Properties></Item><Item class="MaterialVariant" referent="NYDMATNYDRim"><Properties><string name="Name">NYDRim</string><token name="BaseMaterial">1088</token><Content name="ColorMap"><url>rbxassetid://101301020284410</url></Content><Content name="MetalnessMap"><url>rbxassetid://138400475564825</url></Content><Content name="RoughnessMap"><url>rbxassetid://111640676580498</url></Content><float name="StudsPerTile">3</float></Properties></Item><Item class="MaterialVariant" referent="NYDMATNYDRubber"><Properties><string name="Name">NYDRubber</string><token name="BaseMaterial">256</token><Content name="ColorMap"><url>rbxassetid://101301020284410</url></Content><Content name="MetalnessMap"><url>rbxassetid://103262397903255</url></Content><Content name="NormalMap"><url>rbxassetid://108826833970268</url></Content><Content name="RoughnessMap"><url>rbxassetid://107423412335670</url></Content><float name="StudsPerTile">1.5</float></Properties></Item><Item class="MaterialVariant" referent="NYDMATNYDTrim"><Properties><string name="Name">NYDTrim</string><token name="BaseMaterial">256</token><Content name="ColorMap"><url>rbxassetid://101301020284410</url></Content><Content name="MetalnessMap"><url>rbxassetid://103262397903255</url></Content><Content name="RoughnessMap"><url>rbxassetid://127134730127991</url></Content><float name="StudsPerTile">3</float></Properties></Item><Item class="MaterialVariant" referent="NYDMATNYDForged"><Properties><string name="Name">NYDForged</string><token name="BaseMaterial">272</token><Content name="ColorMap"><url>rbxassetid://78788706059130</url></Content><Content name="MetalnessMap"><url>rbxassetid://132543563656133</url></Content><Content name="RoughnessMap"><url>rbxassetid://108296575424769</url></Content><float name="StudsPerTile">2.3</float></Properties></Item><Item class="MaterialVariant" referent="NYDMATNYDTwill"><Properties><string name="Name">NYDTwill</string><token name="BaseMaterial">272</token><Content name="ColorMap"><url>rbxassetid://86080358433627</url></Content><Content name="MetalnessMap"><url>rbxassetid://132543563656133</url></Content><Content name="RoughnessMap"><url>rbxassetid://108296575424769</url></Content><float name="StudsPerTile">1.15</float></Properties></Item><Item class="MaterialVariant" referent="NYDMATNYDWetAsphalt"><Properties><string name="Name">NYDWetAsphalt</string><token name="BaseMaterial">1376</token><Content name="ColorMap"><url>rbxassetid://100415570896626</url></Content><Content name="NormalMap"><url>rbxassetid://115040780840020</url></Content><Content name="RoughnessMap"><url>rbxassetid://77744021674985</url></Content><float name="StudsPerTile">12</float></Properties></Item><!--nyd-materials--></Item>
 </roblox>

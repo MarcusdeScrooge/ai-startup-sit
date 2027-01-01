@@ -28,6 +28,7 @@ def thin(P): # keep a point only where the road bends or climbs
         if a[3]*b[3]+a[4]*b[4] < .9994 or abs(b[2]-a[2]) > .35 or i-keep[-1] >= 24: keep.append(i)
     return P[keep+[len(P)-1]]
 for w in J['paths']:
+    if w.get('deck'): continue # the highway has its own file (tools/highway)
     P = np.array(w['p'], float); h = w['half']; full = P; P = thin(P); s = 0.; k = 0; n0 = len(M)
     while k < len(P)-1:
         e = k+1
@@ -124,7 +125,7 @@ for g in range(3):
     for x, z in pts:
         fir = rng.random() < .3; h = rng.uniform(24, 38) if fir else rng.uniform(20, 31); r = h*(.24 if fir else .43); V, f, n, uv = crown(x, z, h, fir, r); vs.append(V); fs.append(f+o); ns.append(n); ts.append(uv); o += len(V); row.append([round(x), round(z), round(h, 1), int(fir)])
     M.append(('grove%d' % (g+1), np.concatenate(vs)/20, np.concatenate(fs), np.concatenate(ns), np.concatenate(ts), 1)); plan.append(row)
-K3.write(sys.argv[2], M, {0: im, 1: wood}, q=88)
+sys.path.insert(0, here+'/../highway'); import glb; dull = lambda v: np.full((128, 128), v, np.uint8); glb.write(sys.argv[2], M, {0: (im, dull(238), None), 1: (wood, dull(245), None)}, q=88) # R176: with a map of roughness: without one every surface shines a little
 if len(sys.argv) > 3: K3.write(sys.argv[3]+'r154_land.glb', M[:nr], {0: im}, q=88); [K3.write(sys.argv[3]+'r154_%s.glb' % m[0], [m[:5]+(0,)], {0: wood}, q=88) for m in M[nr:]]
 for m in M: s_ = np.ptp(m[1], 0)*20; print(m[0], len(m[2]), s_.round(), 'TOO LONG' if s_.max() > 2048 else '')
 print(len(M), 'pieces', sum(len(m[2]) for m in M), 'triangles; crossings', len(X), os.path.getsize(sys.argv[2]))

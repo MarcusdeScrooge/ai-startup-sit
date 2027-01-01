@@ -44,6 +44,17 @@ function View.client(c)
             local g=q.Name:match("^grove(%d)") if g then p.Name="LandWood" squares[tonumber(g)]={part=p,cf=cf} else p.CFrame=O*cf p.Name="LandRoad" p.Parent=top n+=1 end end end
         K.roads=n return n>0
     end
+    -- R176: HARBOR EXPRESSWAY (tools/highway/mesh.py): the deck in pieces of a thousand studs, the towers and cables of the bridge; lamps, beads on the cables and the red beacons shine after dark
+    local glowing={} local function highway()
+        local src=shelf and shelf:FindFirstChild("highway_mesh") local ref=src and src:FindFirstChild("REF",true) if not ref or ref.Size.Y<=0 then return false end
+        local k=4/ref.Size.Y local turn=A(0,pi,0) local n=0 local f=Instance.new("Folder") f.Name="Highway"
+        for _,q in ipairs(src:GetDescendants()) do if q:IsA("MeshPart") and not q.Name:find("REF",1,true) then
+            local rel=ref.CFrame:ToObjectSpace(q.CFrame) local p=q:Clone() p.Size=q.Size*k p.CFrame=O*turn*C(rel.Position*k)*rel.Rotation p.Anchored=true p.CanCollide=false p.CanTouch=false p.CanQuery=false p.CastShadow=false p.Color=Color3.new(1,1,1) p.Material=M.SmoothPlastic
+            local glow=q.Name:find("^lamp") and 0xFFE3B4 or q.Name:find("^red") and 0xFF3A26 if glow then p.Name="HighwayGlow" glowing[#glowing+1]={p,glow} p.Color=rgb(0xB9BCBE) else p.Name="HighwayRoad" p.CastShadow=qual()>=4 and q.Name:find("^road")~=nil end
+            p.Parent=f n+=1 end end
+        f.Parent=top K.highway=n return n>0
+    end
+    local function dusk() local on=G.lightsOn==true if K.dusk==on then return end K.dusk=on for _,e in ipairs(glowing) do e[1].Material=on and M.Neon or M.SmoothPlastic e[1].Color=rgb(on and e[2] or 0xB9BCBE) end end
     -- ===== squares of green: which of them are whole woods is found out once, a few at a time
     local function key(i,j) return i*1000+j end
     local function bare(x,z,m) -- nothing grows there
@@ -70,10 +81,15 @@ function View.client(c)
         for _,q in ipairs(Land.STREETS) do local along=q[1]~=q[3] local a,b=along and q[1] or q[2],along and q[3] or q[4] if a>b then a,b=b,a end local line=along and q[2] or q[1] local n=0
             for u=a+24,b-20,48 do n+=1 for _,s in ipairs({-1,1}) do local lamp=n%2==0 and (floor(n/2)%2==0)==(s==1) local off=lamp and Land.HALF+1.6 or Land.HALF+12.6
                 local x,z=along and u or line+s*off,along and line+s*off or u if not near_(x,z,q[5]) and not drive(x,z) then post(x,z,{lamp=lamp,s=s,along=along,n=n,city=x>-2936 and x<2936 and z>-1572}) end end end c.breathe() end
-        for w,way in ipairs(Land.PATHS) do local P=way.path local n=0 for i=5,#P-3,10 do n+=1 local p=P[i] local s=n%2==0 and 1 or -1 local off=p.y>.8 and way.half+.5 or way.half+3 local x,z=p.x-p.fz*s*off,p.z+p.fx*s*off
+        for w,way in ipairs(Land.PATHS) do local P=way.path local n=0 if way.deck then continue end for i=5,#P-3,10 do n+=1 local p=P[i] local s=n%2==0 and 1 or -1 local off=p.y>.8 and way.half+.5 or way.half+3 local x,z=p.x-p.fz*s*off,p.z+p.fx*s*off
             if not near_(x,z,way.name) then post(x,z,{lamp=true,way=true,s=s,n=n,y=p.y,fx=p.fx,fz=p.fz}) end
             if w==3 then local q=P[i+4] local o=way.half+15 local bx,bz=q.x-q.fz*o,q.z+q.fx*o if q.z>4600 then post(bx,bz,{bench=true,fx=q.fx,fz=q.fz}) end end end c.breathe() end
         for _,q in ipairs(SIGNS) do local way=Land.PATHS[q[1]] local P=way.path local p=P[min(#P,max(1,floor(q[2]/way.len*#P)))] post(p.x,p.z,{sign=q,fx=p.fx,fz=p.fz,y=p.y,half=way.half}) end
+        do -- R176: the light of the highway's lamps (the lamps themselves are in its mesh), green boards over it before every junction, and where its roads leave the city
+            local way=Land.HIGHWAY local gaps=floor(way.len/132+.5) for i=0,gaps-1 do local s=i*way.len/gaps local free=true for _,e in ipairs(Land.EXITS) do if abs(s-e.s)<Land.GAP+3 then free=false end end if free then local x,z,y,fx,fz=Land.along(way,s) post(x,z,{beam=true,y=y,fx=fx,fz=fz,n=i}) end end
+            for i,e in ipairs(Land.EXITS) do for _,dir in ipairs({1,-1}) do local after=Land.EXITS[(i-1+dir)%#Land.EXITS+1] for _,far in ipairs({760,150}) do local x,z,y,fx,fz=Land.along(way,(e.s-dir*far)%way.len) post(x,z,{board=e,after=after,far=far,y=y,fx=fx*dir,fz=fz*dir}) end end
+                local w=e.way local x,z,y,fx,fz=Land.along(w,26) post(x,z,{entry=e,y=y,fx=fx,fz=fz,half=w.half}) end
+        end
         K.planned=true
     end
     local STEEL,DARK=0x7D858C,0x3A3F46
@@ -84,6 +100,18 @@ function View.client(c)
             local s=o.way and o.s or o.s -- the arm reaches over the road
             local tall=o.way and 26 or 21 part(f,cf*C(0,tall/2,0),V(.5,tall,.5),o.way and STEEL or DARK,M.Metal) part(f,cf*C(-s*4,tall,0),V(8.4,.34,.4),o.way and STEEL or DARK,M.Metal)
             local l=part(f,cf*C(-s*7.4,tall-.2,0),V(2.6,.3,1),0xFFE9C4,M.Neon) if q>=3 or o.n%2==0 then night(l,54,1.25) end
+        elseif o.beam then
+            local cf=O*CFrame.lookAt(V(o.x,o.y,o.z),V(o.x+o.fx,o.y,o.z+o.fz)) for _,s in ipairs({-1,1}) do local l=part(f,cf*C(s*9.6,32,0),V(.2,.2,.2),0xFFE3B4) l.Transparency=1 if q>=3 or o.n%2==0 then night(l,60,1.5) end end
+        elseif o.board then -- across the half of the highway that leads to the junction
+            local cf=O*CFrame.lookAt(V(o.x,o.y,o.z),V(o.x+o.fx,o.y,o.z+o.fz)) local e=o.board local H_=Land.HIGHWAY.half
+            for _,x in ipairs({H_+1.6,0}) do part(f,cf*C(x,14,0),V(1.1,28,1.1),STEEL,M.Metal) end for _,y in ipairs({27.4,24.6}) do part(f,cf*C(H_/2+.8,y,0),V(H_+2.6,.7,.7),STEEL,M.Metal) end
+            local shore=(o.fx*select(4,Land.along(Land.HIGHWAY,e.s))+o.fz*select(5,Land.along(Land.HIGHWAY,e.s)))>0 -- the junction lies on the right only for one of the two directions
+            local function plate(x,w,h,words,tone) local b=part(f,cf*C(x,26,.9),V(w,h,.35),tone,M.Metal) text(b,N.Back,words,0xF4F7F5,Enum.Font.GothamBold) return b end
+            plate(H_*.74,22,9.4,"ВЫЕЗД "..e.n.."   "..(shore and "→" or "←").."\n"..e.name..(o.far>400 and "\n760 м" or "\n"..e.sub),0x1E6B45)
+            plate(H_*.27,20,7.4,"↑   HARBOR EXPRESSWAY\n"..o.after.name,0x1E6B45)
+        elseif o.entry then
+            local cf=O*CFrame.lookAt(V(o.x,o.y,o.z),V(o.x+o.fx,o.y,o.z+o.fz)) local x=o.half+4.6 for _,s in ipairs({-1,1}) do part(f,cf*C(x+s*6,7,0),V(.5,14,.5),STEEL,M.Metal) end
+            local b=part(f,cf*C(x,12.6,.4),V(15,6.4,.3),0x1F4E9A,M.Metal) text(b,N.Back,"HARBOR EXPRESSWAY\nВОКРУГ ВСЕГО ОСТРОВА",0xF4F7F5,Enum.Font.GothamBold) R.space.add(cf*C(x-6,5,0),V(1.2,10,1.2),M.Metal,nil,(function() local l=solid[f] or {} solid[f]=l return l end)(),true)
         elseif o.bench then
             local cf=O*CFrame.lookAt(V(o.x,Land.TOP+.25,o.z),V(o.x+o.fx,Land.TOP+.25,o.z+o.fz))*A(0,-pi/2,0) -- it looks at the sea
             part(f,cf*C(0,1.7,0),V(9,.35,2.2),0x7A5A3C,M.WoodPlanks) part(f,cf*C(0,3,1),V(9,1.6,.3),0x7A5A3C,M.WoodPlanks) for _,s in ipairs({-1,1}) do part(f,cf*C(s*3.6,.8,0),V(.4,1.7,2),DARK,M.Metal) end
@@ -99,7 +127,8 @@ function View.client(c)
         part(f,O*C(q.x,1.4,q.z)*A(0,0,pi/2),V(3.4,18,18),stone,M.Granite,{shape=Enum.PartType.Cylinder}) part(f,O*C(q.x,9,q.z),V(5,13,5),stone,M.Granite) local ball=part(f,O*C(q.x,19.6,q.z),V(9,9,9),0xB08B4A,M.Metal,{shape=Enum.PartType.Ball,shadow=true}) ball.Reflectance=.18
         for _,l in ipairs({{q.x,4520,q.x,q.z-q.r+2,16},{q.x,q.z+q.r-2,q.x,4920,16},{w.x+w.r+2,w.z,q.x-q.r+2,q.z,14},{w.x,4520,w.x,w.z-w.r-2,14},{-1620,4520,-1620,4822,12},{1100,4520,1100,4884,12},{q.x+q.r-2,q.z,1100,q.z,12}}) do local dx,dz=l[3]-l[1],l[4]-l[2] part(f,O*C((l[1]+l[3])/2,Land.TOP-.04,(l[2]+l[4])/2),V(max(abs(dx),l[5]),.5,max(abs(dz),l[5])),paving,M.Pavement) end
         part(f,O*C(w.x,Land.TOP,w.z)*A(0,0,pi/2),V(.5,w.r*2,w.r*2),0x8A8272,M.Cobblestone,{shape=Enum.PartType.Cylinder})
-        local P=Land.PATHS[3].path local o=Land.PATHS[3].half+15 for i=1,#P-4,4 do local a,b=P[i],P[i+4] if a.z>4600 and b.z>4600 then local u,v=V(X+a.x-a.fz*o,Land.TOP,a.z+a.fx*o),V(X+b.x-b.fz*o,Land.TOP,b.z+b.fx*o) part(f,CFrame.lookAt((u+v)/2,v)*C(0,-.02+i%8*.004,0),V(15,.5,(v-u).Magnitude+.8),0x8F6B4A,M.WoodPlanks) end end
+        local P=Land.PATHS[3].path local o=Land.PATHS[3].half+15 for i=1,#P-4,4 do local a,b=P[i],P[i+4] if a.z>4600 and b.z>4600 and abs((a.x+b.x)/2-170)>50 then -- R176: open where the road to the highway crosses
+             local u,v=V(X+a.x-a.fz*o,Land.TOP,a.z+a.fx*o),V(X+b.x-b.fz*o,Land.TOP,b.z+b.fx*o) part(f,CFrame.lookAt((u+v)/2,v)*C(0,-.02+i%8*.004,0),V(15,.5,(v-u).Magnitude+.8),0x8F6B4A,M.WoodPlanks) end end
     end
     -- ===== a square near the player
     local function build(i,j)
@@ -113,7 +142,7 @@ function View.client(c)
     local frame=0
     function K.tick(eye)
         frame+=1 local x,z=eye.X-X,eye.Z
-        if not K.roads and frame%30==0 then roads() end
+        if not K.roads and frame%30==0 then roads() elseif K.roads and not K.highway and frame%30==15 then highway() end if frame%60==7 then dusk() end
         if not K.mapping then K.mapping=true task.spawn(function() local ok,e=pcall(function() plan() forests() end) if not ok then warn("[NYD] land: "..tostring(e)) end end) end
         if not K.planned then return end
         if frame%12==9 then local q=qual() local r=NEAR[q] local a,b,n=floor(x/CELL),floor(z/CELL),ceil(r/CELL)

@@ -467,8 +467,8 @@ table.insert(flow.cars,{id=id,style=style,driver=Flow.driver(id,style),driverSta
             end
         end
     end
-    local function lanesOf(road,s)
-        if road.closed then return {8,19} end if road.path then return road.lanes or {5.4,9.6} end
+    local function lanesOf(road,id)
+        if road.closed then return {8,19} end if road.fast then local L=road.lanes local i=1+(id or 0)%(#L-1) return {L[i],L[i+1]} end if road.path then return road.lanes or {5.4,9.6} end -- R176: on the highway a car keeps to two of the four lanes
         return road.seg[1].half>30 and {8,22} or {4.6,13}
     end
     local chance=Random.new(607)
@@ -497,6 +497,12 @@ table.insert(flow.cars,{id=id,style=style,driver=Flow.driver(id,style),driverSta
     local function settle(a) if a.pass then a.pass.n.inside[a]=nil a.pass=nil end a.exitLane=nil end
     local function choose(a,avoid)
         local e=a.e local n=a.sign>0 and e.b or e.a
+        if a.road.fast then -- R176: round and round the island, past every junction
+            for _,m in ipairs(n.arms) do if m.road==a.road and m.out==a.sign then
+                for _,f in ipairs(n.arms) do if f.e==e and f.out==-a.sign then a.node,a.from,a.to,a.way,a.on=n,f,m,0,true return true end end
+            end end
+            return false
+        end
         local from for _,m in ipairs(n.arms) do if m.e==e and m.out==-a.sign then from=m end end
         local list,sum={},0
         for _,m in ipairs(n.arms) do
@@ -508,7 +514,7 @@ table.insert(flow.cars,{id=id,style=style,driver=Flow.driver(id,style),driverSta
                 if avoid and (cos<-.8 or way~=0 and math.abs(a.lane-a.lanes[way>0 and 2 or 1])>1.3) then continue end
                 local w=(way==0 and 3 or cos<-.8 and .02 or way>0 and 1.1 or .9)*math.exp(-1.2*m.e.count[m.out]*260/m.e.len)
                 if (a.extra or 0)>1.9 and way~=0 then w*=.5 end
-                if m.road.path and a.road~=m.road then w*=a.extra>0 and 0 or m.road.cars and .8 or .22 end -- R107: few go up the hills
+                if m.road.path and a.road~=m.road then w*=(a.extra>0 or m.road.spur or m.road.fast) and 0 or m.road.cars and .8 or .22 end -- R107: few go up the hills
                 list[#list+1]={m,way,w} sum+=w
             end
         end
@@ -532,9 +538,10 @@ table.insert(flow.cars,{id=id,style=style,driver=Flow.driver(id,style),driverSta
         if a.e then a.e.count[a.sign]-=1 end
         a.e,a.sign,a.road=e,sign,e.road e.count[sign]+=1
         a.s=sign>0 and e.s0+u or e.s0+e.len-u
-        a.lanes=lanesOf(e.road) a.kind=e.road.closed and 6 or 7
+        a.lanes=lanesOf(e.road,a.id) a.kind=e.road.closed and 6 or 7
         a.exitLane=nil
         a.cruise=(e.road.closed and 53+a.id%4*5 or 39+a.id%6*3)*((a.extra or 0)>0 and .73 or 1)*(a.driver and a.driver.speed or 1)
+        if e.road.fast then a.cruise=(88+a.id*7%5*9)*((a.extra or 0)>0 and .86 or 1)*(a.driver and .5+.5*a.driver.speed or 1) end
         choose(a)
     end
     -- the curve across the junction, from the lane the car is in to the lane it needs; ext more studs of the road behind it
@@ -626,7 +633,7 @@ a.driverState="alive"a.spilled=nil a.driverEpoch=(a.driverEpoch or 0)+1 a.driver
         end
     end
     for _,road in ipairs(graph.roads) do if road.path and road.cars then for k=1,road.cars do -- R154: the parkway
-        add(7,(k-.5)*road.len/road.cars,k%2==0 and 1 or -1,road.lanes[1+math.floor(k/2)%2],47+k%5*4,{way=road,len=road.len}) flow.cars[#flow.cars].lanes=road.lanes
+        add(7,(k-.5)*road.len/road.cars,k%2==0 and 1 or -1,lanesOf(road,#flow.cars+1)[1+math.floor(k/2)%2],47+k%5*4,{way=road,len=road.len}) flow.cars[#flow.cars].lanes=lanesOf(road,#flow.cars)
     end end end
     for _,a in ipairs(flow.cars) do -- from "somewhere on a road" to a piece of the graph
         local road,at
@@ -808,11 +815,18 @@ a.driverState="alive"a.spilled=nil a.driverEpoch=(a.driverEpoch or 0)+1 a.driver
     end
     -- to another street, out of sight
     function move(self,a,v,seen,far)
-        local edges=graph.edges
+        local edges=graph.edges local ride=far and self.ride
         for _=1,far and 26 or 14 do
-            local e=edges[chance:NextInteger(1,#edges)] local sign=chance:NextInteger(0,1)*2-1
-            if chance:NextNumber()<e.len/900*math.exp(-1.2*e.count[sign]*260/e.len) then
-                local u=chance:NextNumber(70,e.len-90)
+            local e=edges[chance:NextInteger(1,#edges)] local sign=chance:NextInteger(0,1)*2-1 local near
+            if ride and chance:NextNumber()<.9 then -- R176: whoever drives on the highway finds the next cars on the highway, ahead of him; if he dawdles, those of his direction come from behind
+                sign=chance:NextNumber()<.62 and ride.dir or -ride.dir
+                local way=(sign==ride.dir and math.abs(v.speed or 0)<80 and -1 or 1)*ride.dir
+                local s=(ride.s+way*chance:NextNumber(math.max(seen*1.1,690),far))%ride.road.len
+                for _,p in ipairs(ride.road.pieces) do if s>=p.s0 and s<p.s0+p.len then e=p near=sign>0 and s-p.s0 or p.s0+p.len-s break end end
+                if near and (near<20 or near>e.len-20) then near=nil end
+            end
+            if near or chance:NextNumber()<e.len/900*math.exp(-1.2*e.count[sign]*260/e.len) then
+                local u=near or chance:NextNumber(70,e.len-90)
                 local x,z=spot(e.road,sign>0 and e.s0+u or e.s0+e.len-u,0)
                 local d=(x-v.x)^2+(z-v.z)^2
                 if d>(seen*1.06)^2 and d<(far or 1900)^2 then
@@ -1356,7 +1370,7 @@ end
                 elseif (a.stuck or 0)>2.5 and not c.moved and a.to and c.len-a.u<=7 then
                     a.stuck=0 tailLane(a,near,D)
                 end
-            elseif left<230 then
+            elseif left<230 and not a.road.fast then
                 local n,f=a.node,a.from
                 if not a.on then target=math.min(target,math.sqrt(bend*bend+56*math.max(0,left-f.reach-reachOut(a)))) end
                 if a.pass and a.pass.n~=n then settle(a) end
@@ -1541,7 +1555,7 @@ if b.kind~=0 and a.e and b.e==a.e and b.sign~=a.sign and not b.curve and not a.f
                     else a.round=nil a.desired=lane a.blink=flow.time+2.2 end
                 else target=math.min(target,26) if block then a.round=flow.time+1.6 end end
             elseif block and (a.waited or 0)>2 and a.lanes and not a.curve then
-                for _,lane in ipairs({a.lanes[2],a.lanes[1],-a.lanes[1]-1,-a.lanes[2]}) do
+                for _,lane in ipairs(a.road.fast and a.lanes or {a.lanes[2],a.lanes[1],-a.lanes[1]-1,-a.lanes[2]}) do
                     if math.abs(lane-block.lat)>block.span+.6 and math.abs(lane-a.lane)>2 then
                         local ok=true
                         for _,b in ipairs(near) do if b~=a then
@@ -1568,7 +1582,7 @@ if b.kind~=0 and a.e and b.e==a.e and b.sign~=a.sign and not b.curve and not a.f
             if a.shift then
                 if free and not a.round and a.lanes and flow.time>a.blink then a.desired=a.shift a.blink=flow.time+2.4 a.nextShift=flow.time+5 end
                 a.shift=nil
-            elseif left>150 and follow<driver.passGap and free and flow.time>a.nextShift and not a.taxi and not yield and (aroundWreck or a.kind==6 and a.extra==0 and a.z>690 and a.z<3100) then
+            elseif left>150 and follow<driver.passGap and free and flow.time>a.nextShift and not a.taxi and not yield and (aroundWreck or a.kind==6 and a.extra==0 and a.z>690 and a.z<3100 or a.road.fast and a.extra==0 and voluntaryFree) then
                 a.desired=other a.nextShift=flow.time+7 a.blink=flow.time+2.2
             elseif a.e and not a.curve and not a.pass and not a.round and not a.taxi and not yield and a.extra==0
                 and left>230 and a.e.len-left>80 and free and voluntaryFree and math.abs(a.lane-a.desired)<.5
@@ -2119,7 +2133,9 @@ pilotX,pilotZ=v.x,v.z
         end
         -- the streets around the player are the busiest ones: cars from the other end of town come to the next blocks, unseen
         if self.time>(self.fillAt or 0) and not self.test and not garage then
-            self.fillAt=self.time+(self.time<(self.fill or 0) and .02 or .3)
+            self.ride=nil
+            if R.land and R.land.HIGHWAY and not self.footMode then local d,y=R.land.road(v.x-R.origin,v.z) if d and d<-10 and y>6 then local e,t,dx,dz=graph.locate(v.x,v.z) if e and e.road.fast then self.ride={road=e.road,s=e.s0+t,dir=math.sin(v.yaw)*dx-math.cos(v.yaw)*dz>0 and 1 or -1} end end end
+            self.fillAt=self.time+(self.time<(self.fill or 0) and .02 or self.ride and .09 or .3)
             local n,far=0,nil
             for _,a in ipairs(self.cars) do if a.e and a.x and not (a.hidden and self.time<a.hidden) then
                 local d=(a.x-v.x)^2+(a.z-v.z)^2
@@ -2228,6 +2244,7 @@ local roll=unavailable(a)and 0 or math.min(1,a.velocity/22)*(a.kind==9 and 2.4 o
                 offer(a.obj,self.footMode==true and dist<30^2 and math.abs(a.velocity)<30 and not a.wreck,"Угнать","Машина")
             end
             if a.kind==9 then dist=math.min(dist,(seen-1)^2) if a.wreck and self.time>(a.wreckUntil or 0)-19 then a.wreck=nil end end
+            local open=self.ride and a.e and a.road.fast and a.kind~=9 if open then seen=math.max(seen,640) end -- R176: on the highway there is no corner to come from: cars appear as dots far ahead
             seen*=self.reach
             local fill=self.time<(self.fill or 0) or garage
 if retireDriver(self,a,v,dist,seen)then dist=1e12
@@ -2241,7 +2258,7 @@ if a.obj and a.e and(a.idle or 0)>(dist<190^2 and 150 or 38) and not obstruction
                 -- bypass could put a new car 380 studs directly in front of the player.
                 local look=false
                 if not garage and self.time>=(self.arrivalUntil or 0) then look=looking(self,a,dist) end
-if look==false then on=true elseif look and not unavailable(a)then move(self,a,v,seen)end
+if look==false or open and dist>(seen*.7)^2 then on=true elseif look and not unavailable(a)then move(self,a,v,seen)end
             elseif on and dist>(seen*1.12)^2 then
                 -- Contraction of the pool reach must not remove a body currently visible
                 -- to the player. Keep only the existing body in the R60 425-stud envelope;
