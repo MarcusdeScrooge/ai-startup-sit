@@ -25,7 +25,7 @@ local function verify(data, binary)
             count += 1
         end
     end
-    assert(count == (binary and 180 or 179), "Incomplete game scripts "..count)
+    assert(count == (binary and 181 or 180), "Incomplete game scripts "..count)
     -- R57: the car materials must travel in the file: a running game may not write their maps
     local shelf=place:GetService("MaterialService")
     for _,n in ipairs({"NYDCarPaint","NYDChrome","NYDRim","NYDRubber","NYDTrim","NYDForged","NYDTwill"}) do

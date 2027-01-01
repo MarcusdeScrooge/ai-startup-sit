@@ -1228,7 +1228,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-18) versionTag.TextSize=9 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R174" versionTag.Parent=hud
+versionTag.Text="NYD R175" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -2476,6 +2476,8 @@ do local ok,res=pcall(function() return module("Walkin").client({G=G,R=R,player=
 do local ok,res=pcall(function() return module("Garage").client({G=G,R=R,player=player,street=street,Motors=Motors,palette=palette,Walk=module("Walkin"),freeze=G.freeze,chime=function() mix:chime() end,net=function() return G.estateNet end,garage=function() return G.estate and G.estate.garage() or {} end,
     look=function(id) return G.estate and (G.estate.look(id)) or 1 end,mods=function(id) return G.works and G.works.mine(id) or nil end,veil=function(on,t) if G.estate then G.estate.veil(on,t) end end,beach=function() return G.estate and G.estate.beachBays() end,
     bay=function(f,k) local E=module("Estate") return E.room(f)*E.bay(k) end}) end) if ok then G.garage=res else warn("[NYD] garage: "..tostring(res)) end end -- R116
+do local ok,res=pcall(function() -- R175: water one can swim in
+    return module("Pools").client({G=G,player=player,street=street,sound=function(id,volume,rate) if mix.muted then return end local s=Instance.new("Sound") s.SoundId=id s.Volume=volume s.PlaybackSpeed=rate s.Parent=game:GetService("SoundService") s:Play() game:GetService("Debris"):AddItem(s,4) end}) end) if ok then G.pools=res else warn("[NYD] pools: "..tostring(res)) end end
 do local ok,res=pcall(function() -- R172: the town houses beside the park
     return module("Stoops").client({G=G,R=R,player=player,street=street,store=root,input=input,Rooms=module("Rooms"),Park=module("LunaPark"),Peds=module("Peds"),chime=function() mix:chime() end,go=function(q) if G.life then pcall(G.life.go,q,q~=nil) end end,
         say=function(a,b,s,k) if street.on then arms.say(a,b,s,k) else ui:message(b and a.."  •  "..b or a,s or 3,now) end end}) end) if not ok then warn("[NYD] stoops: "..tostring(res)) end end

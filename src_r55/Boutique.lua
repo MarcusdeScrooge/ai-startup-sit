@@ -7,7 +7,7 @@ local M=Enum.Material
 local function rgb(h) return Color3.fromRGB(math.floor(h/65536)%256,math.floor(h/256)%256,h%256) end
 local Cast=require(script.Parent:WaitForChild("Cast"))
 -- R167: one kit holds the whole line of CORONEX (tools/fashion/watches.py), fine for the hand and the shop, light for the street.
-B.ASSETS={{"r167_watch",117312121806413},{"r167_watch_world",94131723397326},{"r167_watchcase",89427351715858},{"r87_wear",95197593769464},Cast.KIT}
+B.ASSETS={{"r167_watch",90001333242863},{"r167_watch_world",80181572063775},{"r167_watchcase",89427351715858},{"r87_wear",95197593769464},Cast.KIT}
 -- pictures: clothes drawn by tools/fashion/clothes.py, dials and bezels by tools/fashion/dials.py
 B.TEXTURES={relic_knit=104371715430841,relic_jacket=120129579638080,relic_ivory=139199838038587,relic_scarlet=90332842059502,relic_jeans=82649085399923,relic_trouser=85649710156264,relic_wash=130131048001763,look_1_1=118238002919914,look_1_2=114494141154729,look_1_3=137232186039026,look_1_4=91534274127432,look_1_5=129112150790843,look_1_6=117916810690264,look_1_7=108193321646531,look_2_1=137470038496551,look_2_2=85285115390306,look_2_3=77360874049045,look_2_4=120139714117547,gr_denim=129222593932817,gr_ember=127522618387961,gr_emberjeans=119897261674710,gr_joggers=113963689185854,gr_moth=111238717099420,gr_puffer=88394459739790,gr_reliquary=71354031618098,gr_shorts=111857098960572,gr_varsity=84952647374870,look_1_10=113721354735330,look_1_11=92732563800896,look_1_8=86301243086236,look_1_9=73191308348787,look_2_5=126530645561989,look_2_6=92098962326181}
 for id,s in pairs(Cast.SUITS) do B.TEXTURES["crowe_"..id]=s[1] B.TEXTURES["crowe_"..id.."_p"]=s[2] end -- R144: jackets and trousers of CARDINAL & CROWE

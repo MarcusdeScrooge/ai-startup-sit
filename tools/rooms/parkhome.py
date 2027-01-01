@@ -102,7 +102,9 @@ def outside(H, name, o_, p, ald):
     for i, x in enumerate(np.arange(-25, 26, 3.6)): bush_(r, (x, 2.6, D+1.4), 2.1, ['3f6236', '4a6d3a', '35582f'][i % 3])
     [lounger(r, O.at(x, .03, -Z-27.4, RY(pi)), 'f4efe4') for x in (-20.4, -15.6)]
     if ald:
-        px0, px1, pz0, pz1 = -8., 16., -Z-25., -Z-12.; [(r.block(O.at(*c), w, .5, d, 'poly', 'f1eadb', tex='ph:Marble014:7:0:.25', skip='b', dens=.7), r.solid(O.at(*c), w, .6, d)) for c, w, d in (((4, .25, pz0-.7), 26.8, 1.4), ((4, .25, pz1+.7), 26.8, 1.4), ((px0-.7, .25, -Z-18.5), 1.4, 13.), ((px1+.7, .25, -Z-18.5), 1.4, 13.))]; r.flat(UP(O.at(4, .1, -Z-18.5)), 24, 13, 'poly', '4fc4d4', tex=pooltile_(), dens=.8); r.mark('pool', (4, .2, -Z-18.5), 0.); r.mark('poolsize', (24, .36, 13), 0.); [r.bulb((x, 1.4, -Z-18.5), '8fe8f4', 18, .8, night=True) for x in (-2, 10)]
+        # R175: a wall of marble 1.9 high round the water (one could not even wet one's feet in it), three steps up; the game fills it (module Pools)
+        px0, px1, pz0, pz1 = -8., 16., -Z-25., -Z-12.; PH = 1.9; [(r.block(O.at(*c), w, PH, d, 'poly', 'f1eadb', tex='ph:Marble014:7:0:.25', skip='b', dens=.7), r.solid(O.at(*c), w, PH, d)) for c, w, d in (((4, PH/2, pz0-.7), 26.8, 1.4), ((4, PH/2, pz1+.7), 26.8, 1.4), ((px0-.7, PH/2, -Z-18.5), 1.4, 13.), ((px1+.7, PH/2, -Z-18.5), 1.4, 13.))]; r.flat(UP(O.at(4, .1, -Z-18.5)), 24, 13, 'poly', 'ffffff', tex=mosaic_(), dens=.9); r.mark('pool', (4, (PH-.14)/2+.05, -Z-18.5), 0.); r.mark('poolsize', (24, PH-.24, 13), 0.); [r.bulb((x, 1., -Z-18.5), '8fe8f4', 18, .8, night=True) for x in (-2, 10)]
+        for k in range(3): h_ = PH-.475*(k+1); c_ = O.at(4, h_/2, pz1+1.4+.5+k*1.); r.block(c_, 7., h_, 1.02, 'poly', 'f1eadb', tex='ph:Marble014:7:0:.25', skip='b', dens=.7); r.solid(c_, 7., h_, 1.02)
         for x in (-25.6, 25.6): r.box(O.at(x, 1.1, -Z-6), 3.2, 2.2, 3.2, .1, 'poly', 'e6dcc6', dens=.6); r.solid(O.at(x, 1.1, -Z-6), 3.2, 2.2, 3.2); [bush_(r, (x, 3.+k*2.1, -Z-6), 1.9-.45*k, '35582f') for k in range(3)]
     else:
         FI = O.at(6, .05, -Z-16); r.lathe(UPZ(FI), [(2.4, 0), (2.4, 1.3), (1.9, 1.4), (1.8, 1.), (0, 1.)], 'poly', '4a4d50', tex=CO, n=30); r.solid(FI.at(0, .7, 0), 4.2, 1.4, 4.2); r.mark('fire', FI([0, 1.4, 0]), 0.); [(r.box(FI.at(math.sin(a)*6., .75, math.cos(a)*6., RY(a)), 6., 1.5, 2.2, .3, 'poly', p['sofa'], q=3, tex='ph:Fabric066:1.6:0:0'), r.solid(FI.at(math.sin(a)*6., .75, math.cos(a)*6., RY(a)), 6., 1.5, 2.2)) for a in (-pi/2, pi/2, pi)]
@@ -119,6 +121,9 @@ def outside(H, name, o_, p, ald):
     for x, z, w, d in ((12, -19.6, 16, 2.4), (-9, -19.6, 10, 2.4), (-26.2, 2, 2.4, 14), (18.4, 7, 2.4, 9)):
         r.box(O.at(x, YR+.9, z), w, 1.8, d, .1, 'poly' if ald else 'wood', 'e6dcc6' if ald else '6a4528', tex=None if ald else OAK, dens=.6); r.solid(O.at(x, YR+.9, z), w, 1.8, d); n = int(max(w, d)/2); [bush_(r, (x+((k+.5)/n-.5)*(w if w > d else 0), YR+2.6+.25*(k % 2), z+((k+.5)/n-.5)*(d if d > w else 0)), 1.25, ['3f6236', '55803f', 'e8b9c0' if ald else 'd98a4a', '4a6d3a'][k % 4]) for k in range(n)]
 def deck_(col='b39a78', w=.9): return boards(col, w, False, .05)
+def mosaic_():
+    def t(X, Y, c, w, h): u, v = X*c['W']/.5, Y*c['H']/.5; a, b = np.floor(u), np.floor(v); n = np.modf(np.abs(np.sin(a*12.9+b*78.2)*437.5))[0]; im = np.array([.50, .80, .84])*(.80+.34*n)[..., None]; g = (np.minimum(u % 1, v % 1) < .09); return np.clip(np.where(g[..., None], np.array([.80, .90, .90]), im), 0, 1)
+    return t
 def pooltile_():
     def t(X_, Y_, c, w, h): x, y = X_*c['W'], Y_*c['H']; im = np.ones((h, w, 3))*hexc('45b9cc'); im *= (1+.1*np.sin(x*2.1+1.3*np.sin(y*1.7))+.08*np.sin(y*2.9+x))[..., None]; return np.clip(np.where(((x/.8 % 1 < .06) | (y/.8 % 1 < .06))[..., None], im*1.18, im), 0, 1)
     return t

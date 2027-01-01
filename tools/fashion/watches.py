@@ -8,28 +8,51 @@ from room import *
 pi = math.pi; HEX = lambda *a: [hexc(x) for x in a]
 # ---- metals and light ------------------------------------------------------------------------------------------------
 STEEL, GOLD, ROSE, BLACK, WHITE, BLUED = 'c9ced4', 'e3b25a', 'd9946c', '4c5059', 'e9edf1', '27406e'
-def env(d): # the studio a watch is photographed in: a big soft box above, a strip on the right, a dark table line
-    x, y, z = d[..., 0], d[..., 1], d[..., 2]; g = lambda v, m, s: np.exp(-((v-m)/s)**2)
-    a = np.clip(-.35*x+.82*y+.45*z, -1, 1); e = .20+.20*np.clip(y*.5+.5, 0, 1)+1.25*np.exp(-((1-a)/.10)**1.4)+.75*g(x, .80, .13)*(np.abs(y) < .75)+.45*g(x, -.90, .10)+.28*g(y, -.85, .2)+.42*np.exp(-((1-np.clip(z, -1, 1))/.22)**2); return e*(1-.5*g(y, -.10, .15)*np.clip((.93-z)*9, 0, 1))
-def refl(N): v = np.array([0, 0, 1.]); return 2*(N @ v)[..., None]*N-v
+# R175: the owner: "the watches are badly made". A window of the shop has no sky that metal could mirror: polished steel came out as grey plaster. Now the studio is painted into
+# the picture: every point looks from the camera over the surface into a room with soft boxes and black cards, so a flat link has its own gradient and an edge its bright line.
+EYE = np.array([0, -9., 31.])
+ss = lambda a, b, x: (lambda t: t*t*(3-2*t))(np.clip((x-a)/(b-a), 0, 1))
+def _card(d, c, up, hw, hh, soft_=.05): # a soft box: middle, which way is up, half width and height as tangents
+    c = unit(np.array(c, float)); u = unit(np.cross(up, c)); v = np.cross(c, u); k = np.maximum(d @ c, 1e-4); a, b = (d @ u)/k, (d @ v)/k; return ss(hw+soft_, hw-soft_, np.abs(a))*ss(hh+soft_, hh-soft_, np.abs(b))*(d @ c > 0)
+def env(d):
+    x, y, z = d[..., 0], d[..., 1], d[..., 2]; e = .21+.38*ss(-.60, .55, y)+.20*ss(.3, 1., z)*ss(-.35, .5, y)
+    e = e*(1-.62*ss(.16, .05, np.abs(y+.13))*ss(.90, .70, z)) # the black card: a dark line along every edge
+    e = e+1.75*_card(d, (-.32, .80, .62), (0, 0, 1), .62, .20)+1.25*_card(d, (.88, .10, .42), (0, 1, 0), .10, .75)+.75*_card(d, (-.90, -.30, .34), (0, 1, 0), .08, .55)+.40*_card(d, (.1, -.86, .5), (0, 0, 1), .5, .09); return e
+def off(P, c): return np.array(AWAY.get(c['p'].get('part'), (0, 0, 0)))
+def refl(N, P=None):
+    v = np.array([0, 0, 1.]) if P is None else unit(EYE-P); return 2*(N*v).sum(-1)[..., None]*N-v
 def h2(a, b): q = np.sin(a*12.9898+b*78.233)*43758.5453; return q-np.floor(q)
-def pave(X, Y, s, base, rim): # tiny stones in a honeycomb, each with its facets
-    r3 = math.sqrt(3)/2; j = np.floor(Y/(s*r3)); u = X/s-.5*(j % 2); i = np.floor(u); fx, fy = (u-i-.5), Y/(s*r3)-j-.5; d = np.hypot(fx, fy); a = np.arctan2(fy, fx); k = np.floor((a+pi)/(pi/4)); b = .45+.85*h2(i*7+k, j*3+k*5)**1.6; tb = d < .2; b = np.where(tb, .72+.5*h2(i, j), b); c = base*b[..., None]; return np.where((d < .46)[..., None], c, rim*.55)
+def metal_(base, e): # colour of polished metal under this much light, in numbers of light; the brightest lights lose the colour
+    c = lin(base)*(e*1.18)[..., None]; w_ = np.clip(e-1.05, 0, 1.2)[..., None]; return np.clip(c*(1-.45*np.clip(w_, 0, 1))+.42*w_, 0, 1.0)**(1/2.2)
+def pave(X, Y, s, base, rim): # round stones in a honeycomb: a table split into light and shade, eight kites round it, beads of metal between
+    r3 = math.sqrt(3)/2; j = np.floor(Y/(s*r3)); u = X/s-.5*(j % 2); i = np.floor(u); fx, fy = (u-i-.5), (Y/(s*r3)-j-.5)*r3; d = np.hypot(fx, fy); a = np.arctan2(fy, fx)+6.283*h2(i, j); k = np.floor(a/(pi/4)); m = np.floor(a/(pi/8))
+    kite = .40+.98*h2(k+i*3, j*5+k)**1.2; star = .45+.9*h2(m+i*7, j*3+m*2); tab = np.where(np.cos(a) > .15, 1.30, .62)+.25*(h2(i*2, j*9)-.5); b = np.where(d < .17, tab, np.where(d < .30, star, kite)); b = b*(1-.55*ss(.40, .475, d)); fire = np.stack([1+.10*np.sin(k*2.1+i), np.ones_like(d), 1+.12*np.cos(k*1.7+j)], -1)
+    c = base*b[..., None]*fire+np.clip(b-1, 0, 1)[..., None]*.6; gx, gy = X/s-.5*(j % 2), Y/(s*r3); bead = np.exp(-((np.abs(d-.56))/.035)**2); g = rim*(.20+.95*bead)[..., None]; return np.where((d < .475)[..., None], c, g)
+def steps(X, Y, W, H, base, seed): # an emerald or baguette cut seen from above: frames within frames, each side a mirror of its own
+    a, b = np.minimum(X, W-X), np.minimum(Y, H-Y); t = np.minimum(a, b)/(min(W, H)/2+1e-6); k = np.floor(t*3.3); side = np.where(a < b, np.where(X < W/2, 0, 1), np.where(Y < H/2, 2, 3)); v = .22+1.25*h2(side*3.1+k*1.7+seed, k*5.3+seed*2.7)**1.15; lg = (Y/H if H > W else X/W); v = np.where(k >= 3, .55+.75*ss(.25, .8, (lg*1.6+h2(seed, 3.)) % 1), v); line_ = 1-.35*np.exp(-(((t*3.3) % 1)/.07)**2)
+    c = base*(v*line_)[..., None]; return c+np.clip(v-1.02, 0, 1)[..., None]*.9
 _p0 = R.paint
 def paint(c, P, N, w, h):
     q = c['p'].get('mk')
     if q is None: return _p0(c, P, N, w, h)
-    kind, base = q[0], hexc(q[1]); X, Y = np.meshgrid((np.arange(w)+.5)/w*c['W'], (np.arange(h)+.5)/h*c['H'])
-    if kind == 'pol': e = env(refl(unit(N))); return np.clip(base*(.42+.62*e)[..., None], 0, 1)
-    if kind == 'bru': n = unit(N); e = .5*env(refl(n))+.5*env(refl(unit(n+np.array([0, .35, 0])))); g = K3.nsample(X*.03, Y, .12, 5, .06); return np.clip(base*((.50+.42*e)*(1+.045*g))[..., None], 0, 1)
-    if kind == 'pave': return np.clip(pave(X, Y, q[2], hexc(q[1]), hexc(q[3])), 0, 1)
-    if kind == 'gem': e = env(refl(unit(N))); f = .55+.9*h2(np.full(1, round(float(N[0, 0, 0]), 2)*31), np.full(1, round(float(N[0, 0, 1]), 2)*17))[0]; return np.clip(base*f*(.55+.55*e)[..., None]+.18*np.clip(e-.9, 0, 1)[..., None], 0, 1)
-    if kind == 'cer': e = env(refl(unit(N))); return np.clip(base*(.8+.25*e)[..., None]+.10*np.clip(e-.7, 0, 1)[..., None], 0, 1)
-    if kind == 'lea': g = K3.nsample(X, Y, .35, 9, .3); im = base*(1+.13*g)[..., None]; e = c['W']; s = (np.abs(X-.42) < .07) | (np.abs(X-(e-.42)) < .07); im = np.where((s & ((Y/.42) % 1 < .62))[..., None], hexc(q[2]), im); return np.clip(im, 0, 1)
-    if kind == 'rub': return np.clip(base*(1-.35*((((Y/.75) % 1) < .28) & (np.abs(X/c['W']-.5) < .34)))[..., None], 0, 1)
+    kind, base = q[0], hexc(q[1]); X, Y = np.meshgrid((np.arange(w)+.5)/w*c['W'], (np.arange(h)+.5)/h*c['H']); P = np.asarray(P, float)-off(P, c); N = unit(np.asarray(N, float))
+    if kind == 'pol': return metal_(base, env(refl(N, P)))
+    if kind == 'bru':
+        e = sum(k*env(refl(unit(N+np.array([x_, y_, 0])), P)) for x_, y_, k in ((0, 0, .2), (0, .22, .16), (0, -.22, .16), (0, .45, .12), (0, -.45, .12), (.10, 0, .12), (-.10, 0, .12))); g = K3.nsample(X*.03, Y, .09, 5, .06); g2 = K3.nsample(X*.02, Y, .03, 9, .05); return metal_(base, e*(1+.045*g+.05*g2))
+    if kind == 'pave': return np.clip(pave(X, Y, q[2], hexc(q[1]), hexc(q[3]))*(.72+.42*env(refl(N, P)))[..., None], 0, 1)
+    if kind == 'gem':
+        sd = float(h2(P.mean((0, 1))[0]*3.1, P.mean((0, 1))[1]*2.3))*40; e = env(refl(N, P)); im = steps(X, Y, c['W'], c['H'], base, sd) if c['W']*c['H'] > .08 else np.broadcast_to(base*(.25+1.1*h2(sd, 1.)), (h, w, 3)); return np.clip(im*(.62+.5*e)[..., None]+.30*np.clip(e-1.1, 0, 1)[..., None], 0, 1)
+    if kind == 'cer': e = env(refl(N, P)); return np.clip(base*(.72+.45*e)[..., None]+.34*np.clip(e-.75, 0, 1.2)[..., None], 0, 1)
+    if kind == 'lea':
+        g = K3.nsample(X, Y, .35, 9, .3); e_ = c['W']; im = base*(1+.16*g)[..., None]*(.72+.5*np.sin(np.clip(X/e_, 0, 1)*pi)**.5)[..., None]; im = im*(1-.30*np.exp(-(((Y/.9) % 1)-.5)**2/.004)*(np.abs(X/e_-.5) < .36))[..., None]; s = (np.abs(X-.42) < .07) | (np.abs(X-(e_-.42)) < .07); return np.clip(np.where((s & ((Y/.42) % 1 < .62))[..., None], hexc(q[2]), im), 0, 1)
+    if kind == 'rub': return np.clip(base*((1-.35*((((Y/.75) % 1) < .28) & (np.abs(X/c['W']-.5) < .34)))*(.8+.35*np.sin(np.clip(X/c['W'], 0, 1)*pi)))[..., None], 0, 1)
     return np.clip(np.broadcast_to(base, (h, w, 3)), 0, 1)
 R.paint = paint
-def packn(C, d, size, keep): # one page, a skyline: the shelves of the rooms left half of it empty
+def packn(C, d, size, keep): # the head has one page, the bracelets another: a skyline each
+    A_, B_ = [c for c in C if c['p'].get('part') not in ('band', 'cuff')], [c for c in C if c['p'].get('part') in ('band', 'cuff')]
+    if not B_: return pack1(A_, d, size, keep, 0)
+    w_ = lambda l: sum(c['H']*c['W']*c['p']['dens']**2 for c in l); k = math.sqrt(w_(A_)/w_(B_))*.97; return max(pack1(A_, d, size, keep, 0), pack1(B_, d*k, size, keep, 1))
+def pack1(C, d, size, keep, pg):
     L = []
     for c in C: q = c['p']['dens']; L.append((min(max(int(math.ceil(c['H']*d*q)), 2), size-4), min(max(int(math.ceil(c['W']*d*q)), 2), size-4), c))
     L.sort(key=lambda t: (-t[0], -t[1])); sky = [[0, size, 1]] # x, width, y
@@ -43,7 +66,7 @@ def packn(C, d, size, keep): # one page, a skyline: the shelves of the rooms lef
             if y+h+2 <= size and (best is None or y < best[0]): best = (y, x, i)
         if best is None: return 99
         y, x, i = best
-        if keep: c['rect'] = (x+1, y, w, h); c['pg'] = 0
+        if keep: c['rect'] = (x+1, y, w, h); c['pg'] = pg
         new = [x, W, y+h+2]; end = x+W; out = sky[:i]+[new]
         for s in sky[i:]:
             e = s[0]+s[1]
@@ -52,10 +75,10 @@ def packn(C, d, size, keep): # one page, a skyline: the shelves of the rooms lef
         for s in out[1:]:
             if s[2] == sky[-1][2]: sky[-1][1] += s[1]
             else: sky.append(s)
-    return 1
+    return 2
 R.packn = packn
 AWAY = dict(band=(0, 60, 0), cuff=(0, 120, 0)) # while the light is computed the two bracelets lie apart
-MR = dict(pol=(.17, .5), bru=(.36, .45), pave=(.13, .3), gem=(.06, .15), cer=(.12, .1), lea=(.8, 0), rub=(.6, 0)) # gloss and metal of every stuff; half a metal: in a room with little to mirror it still shows its colour
+MR = dict(pol=(.22, .12), bru=(.42, .10), pave=(.15, .05), gem=(.10, 0), cer=(.16, 0), lea=(.8, 0), rub=(.6, 0)) # gloss and metal: the mirror is in the picture already, the engine only adds the glint of its lamps
 # ---- outlines: a case is a radius over the angle ------------------------------------------------------------------------
 def outline(sh): # returns f(angle) for a half width of 1
     k = sh[0]
@@ -80,7 +103,7 @@ class Watch(Room):
 def picture(img, R_, mr=(.34, 0.)): # colour of a point of the dial; img covers the square of half side R_
     im = np.asarray(img, np.float32)
     class Pic:
-        def color(s, P, N): h, w = im.shape[:2]; x = np.clip((P[:, 0]/R_*.5+.5)*w-.5, 0, w-1.01).astype(np.float32); y = np.clip((.5-P[:, 1]/R_*.5)*h-.5, 0, h-1.01).astype(np.float32); return np.concatenate([cv2.remap(im, x[None, k:k+30000], y[None, k:k+30000], cv2.INTER_LINEAR)[0] for k in range(0, len(x), 30000)])
+        def color(s, P, N): h, w = im.shape[:2]; x = np.clip((P[:, 0]/R_*.5+.5)*w-.5, 0, w-1.01).astype(np.float32); y = np.clip((.5-P[:, 1]/R_*.5)*h-.5, 0, h-1.01).astype(np.float32); o = np.concatenate([cv2.remap(im, x[None, k:k+30000], y[None, k:k+30000], cv2.INTER_LINEAR)[0] for k in range(0, len(x), 30000)]); q = np.stack([P[:, 0]/R_, P[:, 1]/R_], 1); e = env(refl(unit(np.c_[q*(.30 if mr[0] > .2 else .42), np.ones(len(q))]), np.c_[P[:, :2], np.full(len(P), 2.)])); g_ = (.09 if mr[0] > .2 else .15)*np.clip(e-.5, 0, 1.6); return np.clip(o*(1-.4*g_[:, None])+g_[:, None]*np.array([.94, .98, 1.]), 0, 1)
     p = Pic(); p.mr = mr; p.turn = None; return p
 # rawcharts of the room kit ask the frame for .turn: a plain function will do
 class Id:
@@ -131,7 +154,7 @@ def bezel(w, kind, metal, r0, r1, z, h=.55, col=None, nums=None):
         w.turn([(r1, z-.1, .009), (r1, z+h*.55, .009), (r1*.965, z+h*.9)], ('pol', metal), n=240, wave=lambda a: np.clip(np.sin(a*48)*1.6, -1, 1), crease=40, dens=.6); w.turn([(r0, z+h*.62), (r0*.985, z+h*.3), (r0*.985, z-.6)], ('pol', metal), crease=30, out=(0, 0, 900))
         n = 72 if w.lod == 0 else 32; a = np.linspace(0, 2*pi, n, endpoint=False); i_, o_ = r0, r1*.967; v = np.r_[np.stack([i_*np.cos(a), i_*np.sin(a), np.full(n, z+h*.62)], 1), np.stack([o_*np.cos(a), o_*np.sin(a), np.full(n, z+h*.9)], 1)]; t = np.concatenate([[[k, n+k, n+(k+1) % n], [k, n+(k+1) % n, (k+1) % n]] for k in range(n)]); w.rawmesh(v, t, np.tile([0, 0, 1.], (len(v), 1)), 'poly', 'ffffff', dens=1.9); w.P[-1]['skin'] = (picture(col, r1, (.12, .1)), Id(), 1.); w.P[-1]['part'] = w.part; w.P[-1]['mr'] = (.12, .1)
     if kind in ('baguette', 'stones'):
-        w.turn([(r1, z-.1), (r1, z+h*.35), (r1*.985, z+h*.45), (r0, z+h*.45), (r0, z-.5)], ('pol', metal), crease=30); n = 44 if kind == 'baguette' else 40
+        w.turn([(r1, z-.1), (r1, z+h*.35), (r1*.985, z+h*.45), (r0*1.01, z+h*.45), (r0, z+h*.30), (r0, z-.6)], ('pol', metal), crease=30, out=(0, 0, 900)); n = 44 if kind == 'baguette' else 40
         if w.lod: n = n//2
         for i in range(n):
             a = (i+.5)/n*2*pi; f = float(w.sh(np.array([a]))[0]); c = col[int(i/n*len(col)) % len(col)] if isinstance(col, (list, tuple)) else col; F = Frame((m*f*math.cos(a), m*f*math.sin(a), z+h*.42), RZ(a)); wd, hg = (r1-r0)*(.92 if kind == 'baguette' else .82), 2*pi*m*f/n*.90
@@ -142,13 +165,19 @@ def stone(w, F, a, b, d, col, tab, n=4): # table and crown of a cut stone
     else: q = np.arange(n)/n*2*pi+pi/n; o = np.stack([np.cos(q)*a/2, np.sin(q)*b/2], 1)
     i = o*tab if n != 4 else np.sign(o)*(np.abs(o)-min(a, b)*(1-tab)*.5); lo, up = F(np.c_[o, np.zeros(len(o))]), F(np.c_[i, np.full(len(o), d)]); w.rawmesh(np.r_[up], np.array([[0, k, k+1] for k in range(1, len(o)-1)]), np.tile(F.R[:, 2], (len(o), 1)), 'poly', 'ffffff', dens=.7); w.put(('gem', col))
     for k in range(len(o)): j = (k+1) % len(o); P = np.array([lo[[k, j]], up[[k, j]]]); m = P.mean((0, 1)); w.add(P, 'poly', 'ffffff', out=m+(m-F([0, 0, -d]))*90, dens=.7, crease=4); w.put(('gem', col))
-def lugs(w, metal, band=5.2, r=5., drop=2.2, L=1.75, thick=1.0): # four horns that bend down to the bracelet, the end link between them
+def lugs(w, metal, band=5.2, r=5., style='three', metal2=None, col=None, horns=True): # four broad horns with a bright edge, and between them the end link the bracelet begins with
     for sy in (-1, 1):
-        for sx in (-1, 1):
-            x = sx*(band/2+.55); y0 = math.sqrt(max(r*r-x*x, 4))*.93; path = np.array([[x, sy*y0, 1.25], [x, sy*(y0+L*.55), 1.05], [x, sy*(y0+L), .35], [x, sy*(y0+L*1.12), -.45]]); path = cr(path, 7 if w.lod == 0 else 4); prof = np.array([(-.5, -.45), (.5, -.45), (.5, .25), (.3, .5), (-.3, .5), (-.5, .25), (-.5, -.45)])*[1., thick]
-            rows = []
-            for i, p in enumerate(path): t = unit(path[min(i+1, len(path)-1)]-path[max(i-1, 0)])*sy; nn = unit(np.cross([1, 0, 0], t)); k = 1-.25*i/(len(path)-1); rows.append(p+prof[:, :1]*k*np.array([1, 0, 0])+prof[:, 1:]*k*nn)
-            rows = [np.repeat(rows[0].mean(0)[None], 7, 0)]+rows+[np.repeat(rows[-1].mean(0)[None], 7, 0)]; w.add(np.array(rows), 'steel', 'ffffff', crease=30); w.put(('bru', metal))
+        for sx in (-1, 1) if horns else ():
+            x = sx*(band/2+.57); y0 = math.sqrt(max(r*r-x*x, 4))*.84; path = cr(np.array([[x*1.02, sy*y0, 1.30], [x*1.01, sy*(y0+1.0), 1.28], [x, sy*(y0+1.9), .98], [x*.99, sy*(y0+2.55), .42], [x*.985, sy*(y0+2.75), .05]]), 9 if w.lod == 0 else 4)
+            a_ = np.array([(-.60, -.55), (.60, -.55), (.60, .30), (.44, .50), (-.44, .50), (-.60, .30), (-.60, -.55)]); rows = []
+            for i, p in enumerate(path): t = unit(path[min(i+1, len(path)-1)]-path[max(i-1, 0)])*sy; nn = unit(np.cross([1, 0, 0], t)); u = i/(len(path)-1); k = 1-.22*u; rows.append(p+a_[:, :1]*k*np.array([1, 0, 0])+a_[:, 1:]*(1.05-.35*u)*nn)
+            rows = np.array(rows)
+            for q0, q1, stuff in ((3, 4, 'bru'), (2, 3, 'pol'), (4, 5, 'pol'), (1, 2, 'pol'), (5, 6, 'pol'), (0, 1, 'flat')): pr = rows[:, [q0, q1]]; m = pr.mean((0, 1)); cn = path.mean(0); w.add(pr, 'steel', 'ffffff', out=cn+(m-cn)*90, crease=40, dens=.9 if stuff != 'flat' else .3); w.put((stuff, metal if stuff != 'flat' else '2a2c30'))
+            e = rows[-1]; v = np.r_[[e[:6].mean(0)], e[:6]]; d_ = np.tile([0, sy*1., 0], (7, 1)); t = np.array([[0, 1+k, 1+(k+1) % 6] for k in range(6)]); w.rawmesh(v, t if sy*sx < 0 else t[:, ::-1], d_, 'poly', 'ffffff', dens=.6); w.put(('pol', metal))
+        c_ = {'three': ((0, .40, 'pol'), (-.30, .29, 'bru'), (.30, .29, 'bru')), 'five': tuple(((k-2)*.2, .185, 'pol' if k % 2 else 'bru') for k in range(5)), 'ice': ((0, .98, 'ice'),)}.get(style, ((0, .98, style),)); pts = cr(np.array([[sy*4.1, 1.38], [sy*4.9, 1.36], [sy*5.7, 1.20], [sy*6.5, .98]]), 8 if w.lod == 0 else 3); W = band+.06
+        for cx, cw, st in c_:
+            x0, x1 = (cx-cw/2)*W, (cx+cw/2)*W; b_ = .10; z_ = .03 if st == 'pol' else 0; top = np.array([[[x0, y, z-b_+z_], [x0+b_, y, z+z_], [x1-b_, y, z+z_], [x1, y, z-b_+z_]] for y, z in pts]); stuff = ('pave', col or 'f0f6fc', .47, metal) if st == 'ice' else (st, (metal2 or metal) if st == 'pol' else metal) if st in ('pol', 'bru') else st; w.add(top, 'steel', 'ffffff', out=(0, 0, 900), crease=30, dens=1.0 if st != 'ice' else 1.5); w.put(stuff)
+            w.add(np.array([[[x, pts[-1][0], pts[-1][1]-.1] for x in (x0, x1)], [[x, pts[-1][0]-sy*.12, pts[-1][1]-.42] for x in (x0, x1)]]), 'steel', 'ffffff', out=(0, sy*900, 0), dens=.4); w.put(('bru', metal) if st in ('pol', 'bru', 'ice') else st)
 def crown(w, metal, x=5., z=1.15, r=.62, L=.95, push=None):
     F = Frame((x, 0, z), RY(pi/2)); n = 20
     def cyl(F, r, L, wave=0, stuff=('pol', metal)):
@@ -193,19 +222,23 @@ def bracelet(w, style, metal, metal2=None, w0=5.2, w1=4., col='2a1d16', st='c9b2
             for q, e in ((side1, -1), (side2, 1)): w.add(np.array(q), 'poly', 'ffffff', out=(e*900, 0, 0), dens=s*.5); w.put(('flat', col))
             F = fr(.5).at(0, 0, t); w.slab(F, wid(.5)+.7, 1.5, .28, ('pol', metal), .08, s)
         else:
-            N = int(round(L/1.25)) if w.lod == 0 else int(round(L/2.4))
+            N = int(round(L/1.18)) if w.lod == 0 else int(round(L/2.4)); rows = np.array([F_(np.array([[-wid(u)*.47, 0, t*.45], [wid(u)*.47, 0, t*.45]])) for u in np.linspace(0, 1, 61 if w.lod == 0 else 25) for F_ in (fr(u),)]); w.add(rows, 'poly', 'ffffff', out=None, dens=s*.35, crease=80); w.put(('flat', '1c1e22'))
             for i in range(N):
                 u = (i+.5)/N; F = fr(u); W = wid(u); p = L/N
-                if style == 'three': c = W*.40; sd = (W-c)/2; w.slab(F.at(0, 0, .02), c, p*.90, t, ('pol', metal2 or metal), .10, s*1.25); [w.slab(F.at(e*(c/2+sd/2), 0, 0), sd*.95, p*.90, t*.94, ('bru', metal), .10, s) for e in (-1, 1)]
-                if style == 'five': c = W/5; [w.slab(F.at((k-2)*c, 0, .02 if k % 2 else 0), c*.92, p*.88, t, ('pol' if k % 2 else 'bru', (metal2 or metal) if k % 2 else metal), .09, s) for k in range(5)]
-                if style == 'plate': w.slab(F, W, p*.70, t, ('bru', metal), .14, s); [w.slab(F.at(e*W*.17, p*.5, -.04), W*.24, p*.42, t*.8, ('pol', metal2 or metal), .08, s) for e in (-1, 1)]
-                if style == 'ice': w.slab(F, W, p*.92, t, ('pave', col, .36, metal), .12, s*1.7)
+                if style == 'three': c = W*.40; sd = (W-c)/2; w.slab(F.at(0, 0, .02), c, p*.955, t, ('pol', metal2 or metal), .15, s*1.25); [w.slab(F.at(e*(c/2+sd/2), 0, 0), sd*.97, p*.955, t*.94, ('bru', metal), .13, s) for e in (-1, 1)]
+                if style == 'five': c = W/5; [w.slab(F.at((k-2)*c, 0, .02 if k % 2 else 0), c*.95, p*.94, t, ('pol' if k % 2 else 'bru', (metal2 or metal) if k % 2 else metal), .13, s) for k in range(5)]
+                if style == 'plate': w.slab(F, W, p*.78, t, ('bru', metal), .16, s); [w.slab(F.at(e*W*.17, p*.5, -.04), W*.24, p*.42, t*.8, ('pol', metal2 or metal), .08, s) for e in (-1, 1)]
+                if style == 'ice': w.slab(F, W, p*.965, t, ('pave', col, .47, metal), .12, s*1.5)
         w.part = 'body'
 def finish_(w, dens): # light of a photo studio, then colour, gloss and metal of every surface in the same places
-    [p.__setitem__('cast', False) for p in w.P if p.get('part') in ('hour', 'minute', 'second')]; w.sky = (.95, .97, 1.02); w.panel(Frame((-6, 14, 16), look((0, 0, 0), unit(np.array([-6, 14, 16.])*-1)).R), 14, 9, 'fff6ea', 7., show=False); w.bake(dens=dens, pages=1, rays=48 if w.lod else 80, bounces=2, expo=1.05, size=256 if w.lod else 1024)
-    im = w.pages[0].astype(np.float32)/255; mr = np.zeros(im.shape, np.float32); mr[...] = (1, .5, 0)
-    for c in w.C: X, Y, a, b = c['rect']; p = c['p']; q = MR.get((p.get('mk') or ('',))[0]) if p.get('mk') else p.get('mr'); q = q or (.45, 0); mr[max(Y-1, 0):Y+b+1, max(X-1, 0):X+a+1] = (1, q[0], q[1])
-    w.mr = (mr*255+.5).astype(np.uint8)
+    [p.__setitem__('cast', False) for p in w.P if p.get('part') in ('hour', 'minute', 'second')]; w.sky = (1., 1., 1.); w.bake(dens=dens, pages=2, rays=40 if w.lod else 90, bounces=1, expo=1.0, size=256 if w.lod else 1024)
+    w.mr = []
+    for g in (0, 1):
+        z_ = w.pages[g].shape[0]; mr = np.zeros((z_, z_, 3), np.float32); mr[...] = (1, .5, 0)
+        for c in w.C:
+            if c['pg'] != g: continue
+            X, Y, a, b = c['rect']; p = c['p']; q = MR.get((p.get('mk') or ('',))[0]) if p.get('mk') else p.get('mr'); q = q or (.45, 0); mr[max(Y-1, 0):Y+b+1, max(X-1, 0):X+a+1] = (1, q[0], q[1])
+        w.mr.append(cv2.resize((mr*255+.5).astype(np.uint8), (z_//2, z_//2), interpolation=cv2.INTER_AREA))
 def parts(w): # name -> mesh; hands turn about their own middle, which is the middle of the dial
     G = {}; T = RZ(-pi/2)/10.
     for p in w.P:
@@ -226,8 +259,9 @@ def write(out, watches): # one file, every watch with its two pictures; names: i
     def mesh(nm, v, f, n, uv, m):
         at = {'POSITION': acc(v.astype(np.float32), 34962, 5126, 'VEC3', True), 'NORMAL': acc(n.astype(np.float32), 34962, 5126, 'VEC3'), 'TEXCOORD_0': acc(uv.astype(np.float32), 34962, 5126, 'VEC2')}; gl['meshes'].append({'name': nm, 'primitives': [{'attributes': at, 'indices': acc(f.astype(np.uint32).reshape(-1), 34963, 5125, 'SCALAR'), 'material': m}]}); gl['nodes'].append({'name': nm, 'mesh': len(gl['meshes'])-1}); gl['scenes'][0]['nodes'].append(len(gl['nodes'])-1)
     for w in watches:
-        c = tex(w.pages[0], '.jpg', w.name+'_color', [cv2.IMWRITE_JPEG_QUALITY, 93]); m = tex(w.mr, '.png', w.name+'_mr', []); gl['materials'].append({'name': w.name, 'pbrMetallicRoughness': {'baseColorTexture': {'index': c}, 'metallicRoughnessTexture': {'index': m}, 'metallicFactor': 1, 'roughnessFactor': 1}}); k = len(gl['materials'])-1
-        for nm, (v, f, n, uv) in parts(w).items(): mesh(w.name+'__'+nm, v, f, n, uv, k)
+        k = []
+        for g in (0, 1): c = tex(w.pages[g], '.jpg', w.name+f'_color{g}', [cv2.IMWRITE_JPEG_QUALITY, 92]); m = tex(w.mr[g], '.png', w.name+f'_mr{g}', []); gl['materials'].append({'name': w.name+str(g), 'pbrMetallicRoughness': {'baseColorTexture': {'index': c}, 'metallicRoughnessTexture': {'index': m}, 'metallicFactor': 1, 'roughnessFactor': 1}}); k.append(len(gl['materials'])-1)
+        for nm, (v, f, n, uv) in parts(w).items(): mesh(w.name+'__'+nm, v, f, n, uv, k[nm in ('band', 'cuff')])
     gl['materials'].append({'name': 'plain', 'pbrMetallicRoughness': {'baseColorFactor': [1, 1, 1, 1], 'metallicFactor': 0, 'roughnessFactor': .6}}); o = .1; rv = np.array([[o, 0, 0], [-o, 0, 0], [0, o, 0], [0, -o, 0], [0, 0, o], [0, 0, -o]], float); rf = np.array([[0, 2, 4], [2, 1, 4], [1, 3, 4], [3, 0, 4], [2, 0, 5], [1, 2, 5], [3, 1, 5], [0, 3, 5]]); mesh('REF', rv, rf, rv/o, np.zeros((6, 2)), len(gl['materials'])-1)
     while len(blob) % 4: blob.append(0)
     gl['buffers'] = [{'byteLength': len(blob)}]; js = json.dumps(gl, separators=(',', ':')).encode()
@@ -242,7 +276,8 @@ def shot(w, eye, to=(0, 0, 0), fov=30, W=640, H=640, hands=(10, 9, 32), show=('b
         v, f, n, uv, pg = p['fin']; v = v-np.array(AWAY.get(k, (0, 0, 0))); M = RZ(A[k]) if k in A else np.eye(3); T.append((v @ M.T*(.72 if k not in ('band', 'cuff') else np.array([.72, 1, 1])))[f].reshape(-1, 9)); U_.append(uv[f]); N_.append((n @ M.T)[f])
     T, U_, N_ = c32(np.concatenate(T)), np.concatenate(U_), np.concatenate(N_); sc = L_.rt_new(T.ctypes.data, len(T), None); eye, to = np.asarray(eye, float), np.asarray(to, float); z = unit(to-eye); x = unit(np.cross(z, [0, 1, 0])); y = np.cross(x, z); t = math.tan(math.radians(fov/2)); u, v = np.meshgrid((np.arange(W*2)+.5)/W-1, 1-(np.arange(H*2)+.5)/H); d = unit(z+x*(u*t*W/H)[..., None]+y*(v*t)[..., None]).reshape(-1, 3)
     o = c32(np.broadcast_to(eye, d.shape)); dd = c32(d); i = np.empty(len(d), np.int32); tt = np.empty(len(d), F32); uv = np.empty((len(d), 2), F32); L_.rt_trace(sc, o.ctypes.data, dd.ctypes.data, None, len(d), 0, i.ctypes.data, tt.ctypes.data, uv.ctypes.data); ok = i >= 0; j = i[ok]; q = uv[ok]; W3 = np.stack([1-q[:, 0]-q[:, 1], q[:, 0], q[:, 1]], 1)[..., None]; m = (U_[j]*W3).sum(1); n = unit((N_[j]*W3).sum(1)); n = np.where(((n*d[ok]).sum(1) > 0)[:, None], -n, n); S_ = w.pages[0].shape[0]; a, b = (m[:, 0]*S_-.5).astype(np.float32), (m[:, 1]*S_-.5).astype(np.float32)
-    get = lambda im: np.concatenate([cv2.remap(im.astype(np.float32), a[None, k:k+30000], b[None, k:k+30000], cv2.INTER_LINEAR)[0] for k in range(0, len(a), 30000)]); col = (get(w.pages[0])/255)**2.2; mr = get(w.mr)/255; r = d[ok]-2*(d[ok]*n).sum(1)[:, None]*n; e = env(r)[:, None]; F0 = .04*(1-mr[:, 2:3])+mr[:, 2:3]*col; k = 1-mr[:, 1:2]; c = col*(1-mr[:, 2:3])*1.05+F0*(.35+1.35*e*k+.5*(1-k))+(1-mr[:, 2:3])*.05*e*k; im = np.tile(np.array(bg)**2.2, (len(d), 1)); im[ok] = c; L_.rt_free(sc); return cv2.resize((np.clip(im, 0, 1)**(1/2.2)*255).astype(np.uint8).reshape(H*2, W*2, 3), (W, H), interpolation=cv2.INTER_AREA)
+    im_ = np.concatenate([w.pages[0], w.pages[1]], 0).astype(np.float32); pgv = np.concatenate([np.full(len(p['fin'][1]), 1 if p.get('part') in ('band', 'cuff') else 0) for p in w.P if p.get('part', 'body') in show])[j]; b2 = b+pgv*S_; col = np.concatenate([cv2.remap(im_, a[None, k:k+30000].astype(np.float32), b2[None, k:k+30000].astype(np.float32), cv2.INTER_LINEAR)[0] for k in range(0, len(a), 30000)])/255
+    c = col*(.86+.33*np.clip(n @ unit(np.array([-.3, .5, 1.])), 0, 1))[:, None]; im = np.tile(np.array(bg), (len(d), 1)); im[ok] = c; L_.rt_free(sc); return cv2.resize((np.clip(im, 0, 1)*255).astype(np.uint8).reshape(H*2, W*2, 3), (W, H), interpolation=cv2.INTER_AREA)
 # ---- the collection ----------------------------------------------------------------------------------------------------------
 def bezelring(col, split=None, inkc='f2f4f6', nums=('▲', '10', '20', '30', '40', '50'), n60=True):
     im = plain(col, 0); x, y, r, a = grid()
@@ -251,15 +286,15 @@ def bezelring(col, split=None, inkc='f2f4f6', nums=('▲', '10', '20', '30', '40
     return around(im, nums, .905, .10, inkc, 'Jost:Bold')
 RAINBOW = ['e2333a', 'f0592a', 'f58f1f', 'f7c325', 'c8d92c', '5cc043', '1fae62', '19b3a0', '1c9ad6', '2563d4', '4a3fc8', '7a35c4', 'b030b4', 'e0307e']
 def diver(id, lod, metal, face, bez, two=None, split=None, nums=None, dialink='f4f6f7', hands=None, date=True, model='MARINE 200', gmt=None, stones=None, pav=False):
-    w = Watch(id, ('round',), lod); case(w, metal); lugs(w, metal); crown(w, two or metal); im = face
-    im = ticks(im, 60, .90, .955, .005, dialink); im = brand(im, dialink, model=model) if not pav else text(im, [('CORONEX', 0, .42, .10, '101216', 'Cinzel:Black')])
+    w = Watch(id, ('round',), lod); case(w, metal); lugs(w, metal, style='ice' if pav else 'three', metal2=two); crown(w, two or metal); im = face
+    im = ticks(im, 60, .90, .955, .005, dialink); im = brand(im, dialink, model=model) if not pav else text(ink(im, (np.abs(grid()[0]) < .30) & (np.abs(grid()[1]-.42) < .078), '14161b'), [('CORONEX', 0, .42, .088, 'f4f8fc', 'Cinzel:Bold')])
     if date: x, y, r, a = grid(); im = ink(im, (np.abs(x-.66) < .105) & (np.abs(y) < .075), 'f6f6f2'); im = text(im, [('31', .66, 0, .12, '15171a', 'Jost:Bold')])
     w.disc(4.05, 1.72, picture(im, 4.05)); w.P[-1]['skin'] = (w.P[-1]['skin'][0], Id(), 1.)
     if stones: bezel(w, 'baguette', two or metal, 3.95, 5.05, 2.0, col=stones)
     else: bezel(w, 'ceramic', two or metal, 3.95, 5.05, 2.0, col=bezelring(bez, split, nums=nums or ('▲', '10', '20', '30', '40', '50')))
-    marks(w, 'gem' if pav else 'dot', 3.05, 1.72, two or metal, col='dfe9f2', skip=(3,) if date else ()); h_ = hands or two or metal; hand(w, 'hour', 'bar', 2.0, 1.95, h_, 'f2f5ea', .52); hand(w, 'minute', 'bar', 2.95, 2.12, h_, 'f2f5ea', .42); hand(w, 'second', 'sec', 3.2, 2.30, gmt or two or metal); bracelet(w, 'ice' if pav else 'three', metal, two, **(dict(col='e4eef6') if pav else {})); return w
+    marks(w, 'gem' if pav else 'dot', 3.05, 1.72, two or metal, col='dfe9f2', skip=(3,) if date else ()); h_ = hands or two or metal; hand(w, 'hour', 'bar', 2.0, 1.95, h_, 'f2f5ea', .52); hand(w, 'minute', 'bar', 2.95, 2.12, h_, 'f2f5ea', .42); hand(w, 'second', 'sec', 3.2, 2.30, gmt or two or metal); bracelet(w, 'ice' if pav else 'three', metal, two, **(dict(col='f0f6fc') if pav else {})); return w
 def chrono(id, lod, sh, metal, face, reg, regink, dialink, bez, band, hands, two=None, bezc=None, model='CHRONOMASTER', bandkw={}, marks_='baton', gem=None, sec='c8382e', plate='bru', regrim=None, pav=None, lug=True, bezr=(3.95, 5.05)):
-    w = Watch(id, sh, lod); case(w, metal, side=plate); lugs(w, metal) if lug else None; crown(w, two or metal, x=5.*float(w.sh(np.array([0.]))[0]), push=(.52, -.52)); im = face; im = ticks(im, 60, .91, .955, .0045, dialink); nm = (['60', '20', '40'], ['30', '10', '20'], ['12', '3', '6', '9'])
+    w = Watch(id, sh, lod); case(w, metal, side=plate); lugs(w, metal, band=bandkw.get('w0', 5.2), style=band if band != 'plate' else 'bru', metal2=two, col=bandkw.get('col'), horns=lug); crown(w, two or metal, x=5.*float(w.sh(np.array([0.]))[0]), push=(.52, -.52)); im = face; im = ticks(im, 60, .91, .955, .0045, dialink); nm = (['60', '20', '40'], ['30', '10', '20'], ['12', '3', '6', '9'])
     for (cx, cy), n, a in zip(((-.44, 0), (.44, 0), (0, -.44)), nm, (.9, 4.2, 2.4)): im = register(im, cx, cy, .255, reg, regink, n, sec if sec in ('c8382e', 'e8762c') else regink, a, regrim)
     im = brand(im, dialink, y=.40, model='', s=.10); im = text(im, [(model, 0, .29, .045, dialink, 'Jost:SemiBold')]); w.disc(4.05, 1.72, picture(im, 4.05)); w.P[-1]['skin'] = (w.P[-1]['skin'][0], Id(), 1.); bezel(w, bez, two or metal, *bezr, 2.0, col=bezc); marks(w, marks_, 3.3, 1.72, two or metal, col=gem, skip=(3, 6, 9)); hand(w, 'hour', 'bar' if hands == 'bar' else 'leaf', 2.1, 1.95, two or metal, 'f2f5ea', .5); hand(w, 'minute', 'bar' if hands == 'bar' else 'leaf', 3.1, 2.12, two or metal, 'f2f5ea', .42); hand(w, 'second', 'sec', 3.3, 2.30, sec); bracelet(w, band, metal, two, **bandkw); return w
 def stars(im, n=420, seed=3):
@@ -267,7 +302,7 @@ def stars(im, n=420, seed=3):
     for _ in range(n): a, r = q.uniform(0, 2*pi), math.sqrt(q.uniform(0, 1))*.97; s = q.choice([1.6, 2.6, 4.2], p=[.5, .36, .14]); x, y = (r*math.cos(a)*.5+.5)*S, (.5-r*math.sin(a)*.5)*S; c = int(q.uniform(150, 255)); d.ellipse((x-s, y-s, x+s, y+s), fill=(c, c, min(255, c+12)))
     return np.asarray(p)/255.
 def orbita(lod):
-    w = Watch('orbita', ('round',), lod); case(w, ROSE, side='pol'); lugs(w, ROSE); crown(w, ROSE, r=.7); x, y, r, a = grid(); im = stars(sunray('14245c', .3, .5)); 
+    w = Watch('orbita', ('round',), lod); case(w, ROSE, side='pol'); lugs(w, ROSE, style=('lea', '1b2546', 'd8b48c')); crown(w, ROSE, r=.7); x, y, r, a = grid(); im = stars(sunray('14245c', .3, .5)); 
     for q in (.30, .44, .58, .72): im = ringl(im, q, .0035, 'c98a62')
     g = np.exp(-(r/.10)**2); im = im+(np.array([1., .74, .25])*g[..., None]*1.2); im = ink(im, np.clip((.065*(1+.35*np.cos(a*12))-r)*S/2, 0, 1), 'f7c65a')
     for q, an, s, c in ((.30, 1.9, .028, 'd9d2c4'), (.44, .4, .04, 'e2a24e'), (.58, 3.9, .044, '5aa8e0'), (.72, 5.4, .036, 'd8553a')): im = ink(im, np.clip((s-np.hypot(x-q*math.cos(an), y-q*math.sin(an)))*S/2, 0, 1), c); im = ink(im, .45*np.clip((s*.8-np.hypot(x-q*math.cos(an)-s*.35, y-q*math.sin(an)+s*.35))*S/2, 0, 1), '101224')
@@ -281,13 +316,13 @@ def skeleton(lod): # a barrel of carbon, the works of bronze behind the hands
     im = text(im, [('CORONEX', 0, .66, .085, 'ffffff', 'Oswald:SemiBold')]); f = w.sh(np.arctan2(y, x)); im = np.where((r > .92*f/1.16)[..., None], hexc('1a1d21'), im)
     w.disc(3.7, 1.72, picture(im, 3.7*1.16)); w.P[-1]['skin'] = (w.P[-1]['skin'][0], Id(), 1.); bezel(w, 'step', CB, 3.6, 5.05, 2.0, .7); w.turn([(4.5, 2.71), (4.36, 2.72)], ('flat', '1f9bff'), out=(0, 0, 900))
     for i in range(6): an = pi/6+i*pi/3; f_ = float(w.sh(np.array([an]))[0]); F = Frame((4.62*f_*math.cos(an), 4.62*f_*math.sin(an), 2.68)); w.slab(F, .5, .5, .12, ('pol', 'c9ced4'), .1)
-    crown(w, 'c9ced4', x=5., r=.8, L=.9); marks(w, 'baton', 3.15, 1.8, 'f3f6f8'); hand(w, 'hour', 'bar', 2.0, 1.95, 'e8ecef', '1f9bff', .56); hand(w, 'minute', 'bar', 3.0, 2.12, 'e8ecef', '1f9bff', .44); hand(w, 'second', 'sec', 3.2, 2.3, 'e8762c'); bracelet(w, 'rubber', 'c9ced4', col='1767b8', w0=6.4, w1=4.6, t=.8); return w
+    lugs(w, CB, band=6.4, style=('rub', '1767b8'), horns=False); crown(w, 'c9ced4', x=5., r=.8, L=.9); marks(w, 'baton', 3.15, 1.8, 'f3f6f8'); hand(w, 'hour', 'bar', 2.0, 1.95, 'e8ecef', '1f9bff', .56); hand(w, 'minute', 'bar', 3.0, 2.12, 'e8ecef', '1f9bff', .44); hand(w, 'second', 'sec', 3.2, 2.3, 'e8762c'); bracelet(w, 'rubber', 'c9ced4', col='1767b8', w0=6.4, w1=4.6, t=.8); return w
 def deco(lod): # a tall rectangle, roman figures, blued hands
     w = Watch('palais', ('super', 1.22, 9.), lod); case(w, GOLD, side='bru'); x, y, r, a = grid(); f = w.sh(np.arctan2(y, x))/1.22; im = plain('f3ecdb', .12); im = im*(1-.03*np.sin(x*120)*np.sin(y*120))[..., None]
     for k in (.60, .66): im = ink(im, soft(r-k*f, .0045), '2a2622')
     n = 60; q = np.round((pi/2-a)/(2*pi/n)); d = r*np.sin((pi/2-a)-q*2*pi/n); im = ink(im, soft(d, .004)*(r > .60*f)*(r < .66*f), '2a2622'); p = im
     for i, t in enumerate(('XII', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI')): b = pi/2-i*pi/6; k = float(w.sh(np.array([b]))[0])/1.22*.79; p = text(p, [(t, k*math.cos(b), k*math.sin(b), .16 if len(t) < 4 else .118, '1c1a18', 'Playfair Display:Bold')])
-    im = text(p, [('CORONEX', 0, .32, .085, '1c1a18', 'Cinzel:Bold'), ('GENEVA STREET, NEW YORK', 0, -.33, .034, '1c1a18', 'Jost:SemiBold')]); w.disc(3.98, 1.72, picture(im, 3.98*1.22)); w.P[-1]['skin'] = (w.P[-1]['skin'][0], Id(), 1.); bezel(w, 'smooth', GOLD, 3.9, 5.05, 2.0, .5); crown(w, GOLD, r=.55); F = Frame((5.95, 0, 1.15), RY(pi/2)); stone(w, F, .8, .8, .4, '2f5fd0', .5, 8); hand(w, 'hour', 'leaf', 1.9, 1.95, BLUED, wd=.5); hand(w, 'minute', 'leaf', 2.9, 2.12, BLUED, wd=.42); hand(w, 'second', 'sec', 2.4, 2.3, BLUED); bracelet(w, 'leather', GOLD, col='4a2418', st='d0a070', w0=6.6, w1=5.); return w
+    im = text(p, [('CORONEX', 0, .32, .085, '1c1a18', 'Cinzel:Bold'), ('GENEVA STREET, NEW YORK', 0, -.33, .034, '1c1a18', 'Jost:SemiBold')]); w.disc(3.98, 1.72, picture(im, 3.98*1.22)); w.P[-1]['skin'] = (w.P[-1]['skin'][0], Id(), 1.); bezel(w, 'smooth', GOLD, 3.9, 5.05, 2.0, .5); lugs(w, GOLD, band=6.6, style=('lea', '4a2418', 'd0a070'), horns=False); crown(w, GOLD, r=.55); F = Frame((5.95, 0, 1.15), RY(pi/2)); stone(w, F, .8, .8, .4, '2f5fd0', .5, 8); hand(w, 'hour', 'leaf', 1.9, 1.95, BLUED, wd=.5); hand(w, 'minute', 'leaf', 2.9, 2.12, BLUED, wd=.42); hand(w, 'second', 'sec', 2.4, 2.3, BLUED); bracelet(w, 'leather', GOLD, col='4a2418', st='d0a070', w0=6.6, w1=5.); return w
 B4 = ('24', '4', '8', '12', '16', '20')
 LIST = dict(
     marine_black=lambda l: diver('marine_black', l, STEEL, sunray('16181b', .22), '131518'),
@@ -297,19 +332,19 @@ LIST = dict(
     vertige=lambda l: diver('vertige', l, STEEL, sunray('141619', .2), '14161a', split='a81f2d', nums=B4, model='GMT MERIDIAN', gmt='c8382e'),
     gmt_night=lambda l: diver('gmt_night', l, STEEL, sunray('162a5c', .5), '14161a', split='1d4f9e', nums=B4, model='GMT MERIDIAN', gmt='e8762c'),
     gmt_gold=lambda l: diver('gmt_gold', l, GOLD, sunray('6b4426', .5), '4a2c18', nums=B4, two=GOLD, model='GMT MERIDIAN', dialink='f3dfba'),
-    frost=lambda l: diver('frost', l, WHITE, sparkle(plain('dfe8f0', .1), 0, 1, .062, 'e9f2fa', '9fb0c0'), None, stones=['eef6fc', 'cfe2f2', 'ffffff', 'dcebf7'], date=False, pav=True),
+    frost=lambda l: diver('frost', l, WHITE, sparkle(plain('dfe8f0', .1), 0, 1, .083, 'f4f9ff', 'b9c6d2'), None, stones=['eef6fc', 'cfe2f2', 'ffffff', 'dcebf7'], date=False, pav=True),
     regatta=lambda l: chrono('regatta', l, ('round',), GOLD, sunray('eddcb4', .28, .2), '2b2119', 'f0dfba', '3a2a18', 'flute', 'three', 'bar', regrim='c79a4a', sec='c8382e'),
     bastion=lambda l: chrono('bastion', l, ('poly', 10, 46.), BLACK, sunray('1a1c20', .25), '5b1220', 'f2e4e4', 'e8eaec', 'step', 'plate', 'bar', model='BASTION', lug=False, bandkw=dict(w0=7.4, w1=4.8), regrim='8a2436'),
-    bastion_ice=lambda l: chrono('bastion_ice', l, ('poly', 10, 46.), BLACK, sparkle(plain('17181c', .1), 0, 1, .05, '3a3d46', '08090b'), '7c1c30', 'f7d5da', 'eef1f4', 'stones', 'ice', 'bar', model='BASTION', bezc=['f4f9ff', 'dfeaf6'], lug=False, bandkw=dict(w0=7.4, w1=4.8, col='4a4e5a'), regrim='d85a72', marks_='gem', gem='f3f8ff'),
+    bastion_ice=lambda l: chrono('bastion_ice', l, ('poly', 10, 46.), BLACK, sparkle(plain('17181c', .1), 0, 1, .066, '4a4e5a', '101114'), '7c1c30', 'f7d5da', 'eef1f4', 'stones', 'ice', 'bar', model='BASTION', bezc=['f4f9ff', 'dfeaf6'], lug=False, bandkw=dict(w0=7.4, w1=4.8, col='4a4e5a'), regrim='d85a72', marks_='gem', gem='f3f8ff'),
     spectrum=lambda l: spectrum(l), orbita=orbita, voltage=skeleton, palais=deco,
     vivant=lambda l: chrono('vivant', l, ('round',), ROSE, sunray('0f5b4c', .5), 'e9c9ae', '3a1f14', 'f2ddcc', 'smooth', 'five', 'leaf', model='VIVANT', regrim='d9946c', sec=ROSE))
 def spectrum(l):
-    w = Watch('spectrum', ('round',), l); case(w, GOLD); lugs(w, GOLD); crown(w, GOLD); im = sparkle(plain('b97a20', .1), 0, .80, .062, 'fbfdff', 'd8a23c'); im = ticks(im, 60, .87, .93, .006, '3a2408'); x, y, r, a = grid(); im = ink(im, (np.abs(x) < .29) & (np.abs(y-.40) < .075), '14161c'); im = text(im, [('CORONEX', 0, .40, .085, 'f6d68a', 'Cinzel:Bold')]); w.disc(4.05, 1.72, picture(im, 4.05)); w.P[-1]['skin'] = (w.P[-1]['skin'][0], Id(), 1.); bezel(w, 'baguette', GOLD, 3.95, 5.05, 2.0, col=RAINBOW); marks(w, 'gem', 3.3, 1.72, GOLD, col=[RAINBOW[int((((12-i) % 12+3) % 12)/12*14)] for i in range(12)]); hand(w, 'hour', 'leaf', 2.0, 1.95, GOLD, wd=.62); hand(w, 'minute', 'leaf', 3.0, 2.12, GOLD, wd=.5); hand(w, 'second', 'sec', 3.2, 2.3, GOLD); bracelet(w, 'five', GOLD); return w
+    w = Watch('spectrum', ('round',), l); case(w, GOLD); lugs(w, GOLD, style='five'); crown(w, GOLD); im = sparkle(plain('b97a20', .1), 0, .80, .083, 'fbfdff', 'e0ae4a'); im = ticks(im, 60, .87, .93, .006, '3a2408'); x, y, r, a = grid(); im = ink(im, (np.abs(x) < .29) & (np.abs(y-.40) < .075), '14161c'); im = text(im, [('CORONEX', 0, .40, .085, 'f6d68a', 'Cinzel:Bold')]); w.disc(4.05, 1.72, picture(im, 4.05)); w.P[-1]['skin'] = (w.P[-1]['skin'][0], Id(), 1.); bezel(w, 'baguette', GOLD, 3.95, 5.05, 2.0, col=RAINBOW); marks(w, 'gem', 3.3, 1.72, GOLD, col=[RAINBOW[int((((12-i) % 12+3) % 12)/12*14)] for i in range(12)]); hand(w, 'hour', 'leaf', 2.0, 1.95, GOLD, wd=.62); hand(w, 'minute', 'leaf', 3.0, 2.12, GOLD, wd=.5); hand(w, 'second', 'sec', 3.2, 2.3, GOLD); bracelet(w, 'five', GOLD); return w
 if __name__ == '__main__':
     lod = 1 if '--world' in ARGS else 0; ids = [a for a in ARGS if not a.startswith('-')] or list(LIST); out = []
     for id in ids: w = LIST[id](lod); finish_(w, 60 if lod else 95); out.append(w); print(id, sum(len(p['fin'][1]) for p in w.P), 'triangles', '%.0f px/unit' % w.px)
     if '--look' in ARGS:
         T = [np.concatenate([shot(w, (0, 0, 34), fov=20, W=460, H=460, show=('body', 'hour', 'minute', 'second')), shot(w, (-13, -13, 22), (0, 0, -2), 25, 460, 460)], 0) for w in out]; n = min(4, len(T)); T += [np.zeros_like(T[0])]*(-len(T) % n); cv2.imwrite('/home/claude/watch/look.jpg', np.concatenate([np.concatenate(T[i:i+n], 1) for i in range(0, len(T), n)])[..., ::-1])
     if '--portrait' in ARGS:
-        for w in out: cv2.imwrite(f'/home/claude/rooms/watch_{w.name}.png', np.clip(shot(w, (-7, -9, 17), (.6, 0, 0), 24, 1060, 700, bg=(.055, .05, .05))*(1 if shot(w, (0, 0, 34), W=8, H=8).max() > 2 else 255), 0, 255).astype(np.uint8)[..., ::-1])
+        for w in out: cv2.imwrite(f'/home/claude/watch/big_{w.name}.png', shot(w, (-4, -12, 21), (.3, -.4, 0), 24, 1000, 900, bg=(.10, .04, .05), show=('body', 'hour', 'minute', 'second', 'cuff'))[..., ::-1])
     if '--file' in ARGS: write('/home/claude/watch/r167_watch'+('_show' if '--show' in ARGS else '_world' if lod else '')+'.glb', out)

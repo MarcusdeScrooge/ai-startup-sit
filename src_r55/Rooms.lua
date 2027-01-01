@@ -3,6 +3,7 @@
 -- costs a phone nothing. The server raises the solid boxes at once; the picture comes when its model has arrived.
 local Rooms={}
 local V,C,A=Vector3.new,CFrame.new,CFrame.Angles
+local Pools=require(script.Parent:WaitForChild("Pools")) -- R175
 local Data=require(script.Parent:WaitForChild("RoomsData"))
 for k,d in pairs(require(script.Parent:WaitForChild("RoomsMore"))) do Data[k]=d end
 -- the file keeps a box that is not turned without its nine numbers, one that is turned about the vertical with its angle
@@ -27,6 +28,7 @@ function Rooms.dress(model,source,cf,rest) -- rest: called between two pieces, s
         p.Size=q.Size*k p.CFrame=cf*TURN*C(rel.Position*k)*rel.Rotation p.Anchored=true p.CanCollide=false p.CanTouch=false p.CanQuery=false p.CastShadow=false
         p.Material=Enum.Material.SmoothPlastic p.Color=Color3.new(1,1,1) p.Reflectance=0 p.Name="Baked" p.Parent=model n+=1
     end end
+    if n>0 then Pools.mark(model,source.Name,cf,Data[source.Name]) end
     return n
 end
 -- server: o.parent, o.ready(model) when the picture is there

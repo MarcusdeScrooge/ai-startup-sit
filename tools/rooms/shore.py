@@ -219,6 +219,9 @@ def reef(n=900, m=1000, seed=5): # the aquarium: light from above, corals below,
         cv2.circle(im, (int(cx+d*L*.33), int(cy-L*.04)), max(1, int(L*.05)), (.02, .02, .03), -1, cv2.LINE_AA)
     for i in range(60): cv2.circle(im, (int(q.uniform(0, n)), int(q.uniform(0, m))), int(q.uniform(1, 5)), (.85, .97, 1.), 1, cv2.LINE_AA)
     return np.clip(im, 0, 1)
+def mosaic(): # the tiles of a pool, seen through water
+    def t(X, Y, c, w, h): u, v = X*c['W']/.5, Y*c['H']/.5; a, b = np.floor(u), np.floor(v); n = np.modf(np.abs(np.sin(a*12.9+b*78.2)*437.5))[0]; im = np.array([.50, .80, .84])*(.80+.34*n)[..., None]; g = (np.minimum(u % 1, v % 1) < .09); return np.clip(np.where(g[..., None], np.array([.80, .90, .90]), im), 0, 1)
+    return t
 def water(col='2fb3c6'): # the bottom of a pool under moving light
     def t(X, Y, c, w, h):
         x, y = X*c['W'], Y*c['H']; a = np.sin(x*1.9+1.3*np.sin(y*1.1))+np.sin(y*2.3+1.1*np.sin(x*1.3+1)); im = np.ones((h, w, 3))*hexc(col); g = (np.minimum((x*1.0) % 1, (y*1.0) % 1) < .06); im[g] *= .82; return np.clip(im*(1+.34*np.clip(1-np.abs(a)*1.6, 0, 1))[..., None], 0, 1)
@@ -239,11 +242,15 @@ def horizon():
     n = 20; rise = F2/n; run = 1.02; r.solid(O.at((W/2+xs)/2, F2-.5, zb+dp/2), W/2-xs, 1., dp); r.solid(O.at(sx, F2-.5, D/2-bk/2), 5.2, 1., bk+.01)
     ST = Frame((sx, 0, D/2-3.2-n*run), RY(pi)); stairs(r, ST, n, rise, run, 4.6, tread=OAKC, steel='f1ede4'); glassrail(r, (xs, F2, zb+.2), (xs, F2, D/2-3.3), col=OAKC); glassrail(r, (xs, F2, zb+.2), (W/2-.2, F2, zb+.2), col=OAKC); a0, a1 = ST([-2.35, 0, 0]), ST([-2.35, n*rise, -n*run]); r.tube(np.array([a0+[0, 3., 0], a1+[0, 3., 0]]), .09, 'wood', OAKC, n=8, round=False, dens=.7); [r.tube(np.array([a0+(a1-a0)*t, a0+(a1-a0)*t+[0, 3., 0]]), .045, 'steel', 'e9e4d8', n=6, round=False, dens=.5) for t in np.linspace(.02, .98, 11)]
     # ---- the pool: a deck of stone at the glass, water up to its edge, two steps, loungers
-    PX, PZ, PW, PD = -14.5, -13.6, 30., 9.6; ph = 1.5; r.ring(UP(O.at(PX, 0, PZ)), PW, PD, .3, [(1.6, 0), (1.6, ph), (0, ph), (0, ph-.3)], 'poly', 'efe6d6', q=2, tex=TRV, dens=.9); r.flat(UP(O.at(PX, ph-.28, PZ)), PW+.1, PD+.1, 'poly', '2fb3c6', tex=water(), dens=1.1); r.P[-1]['emt'] = .34; r.panel(UP(O.at(PX, ph-.2, PZ)), PW-2, PD-2, '6fe4f2', .55, show=False)
-    r.solid(O.at(PX, ph/2-.1, PZ), PW+3.2, ph-.2, PD+3.2 if False else PD+3.2); STP = O.at(PX+PW/2+2.5, 0, PZ+1.); [r.block(STP.at(-.4+k*.9, (ph-.5-k*.5)/2+.0, 0), .95, ph-.5-k*.5, 5., 'poly', 'efe6d6', tex=TRV, skip='bl', dens=.9) for k in range(2)]; [r.solid(STP.at(-.4+k*.9, (ph-.5-k*.5)/2, 0), .95, ph-.5-k*.5, 5.) for k in range(2)]
+    # R175: a real basin: the deck is higher, its bottom lies on the floor, the water is put in by the game (module Pools); four steps lead up
+    PX, PZ, PW, PD = -14.5, -13.6, 30., 9.6; ph = 2.7; r.ring(UP(O.at(PX, 0, PZ)), PW, PD, .3, [(1.6, 0), (1.6, ph), (0, ph), (0, ph-.34)], 'poly', 'efe6d6', q=2, tex=TRV, dens=.9); [r.flat(Frame((PX, (ph-.24)/2, PZ+e*PD/2), RY(0 if e < 0 else pi)), PW, ph-.44, 'poly', 'ffffff', tex=mosaic(), dens=1.1) for e in (-1, 1)]; [r.flat(Frame((PX+e*PW/2, (ph-.24)/2, PZ), RY(pi/2 if e < 0 else -pi/2)), PD, ph-.44, 'poly', 'ffffff', tex=mosaic(), dens=1.1) for e in (-1, 1)]; r.flat(UP(O.at(PX, .12, PZ)), PW+.1, PD+.1, 'poly', 'ffffff', tex=mosaic(), dens=1.2); r.panel(UP(O.at(PX, .5, PZ)), PW-2, PD-2, '9feaf6', .42, show=False)
+    for z_ in (-1, 1): r.solid(O.at(PX, ph/2, PZ+z_*(PD/2+.8)), PW+3.2, ph, 1.6); r.solid(O.at(PX+z_*(PW/2+.8), ph/2, PZ), 1.6, ph, PD)
+    r.mark('pool', (PX, (ph-.16)/2+.06, PZ), 0.); r.mark('poolsize', (PW, ph-.16-.12, PD), 0.)
+    STP = O.at(-7., 0, PZ+PD/2+1.6)
+    for k in range(4): h_ = ph-.54*(k+1); c_ = STP.at(0, h_/2, .5+k*1.05); r.block(c_, 8., h_, 1.06, 'poly', 'efe6d6', tex=TRV, skip='b', dens=.9); r.solid(c_, 8., h_, 1.06)
     for s in (-1, 1): r.tube(np.array([[PX+PW/2-.4, ph-.6, PZ-2.6+s*.8], [PX+PW/2-.4, ph+1.5, PZ-2.6+s*.8], [PX+PW/2+.5, ph+1.9, PZ-2.6+s*.8], [PX+PW/2+1.2, ph+1.5, PZ-2.6+s*.8], [PX+PW/2+1.2, ph, PZ-2.6+s*.8]]), .07, 'steel', 'dfe4e8', n=9, dens=1.)
     # ---- a wall of living water between the pool side and the seats
-    AQ = O.at(5.4, 0, -12.2, RY(pi/2)); r.box(AQ.at(0, 1.1, 0), 12.4, 2.2, 3., .1, 'poly', CRM, skip='b', dens=.8); r.box(AQ.at(0, 13.0, 0), 12.4, 1.2, 3., .1, 'poly', CRM, dens=.8); im = reef()
+    AQ = O.at(5.4, 0, -12.2, RY(pi/2)); r.box(AQ.at(0, 1.1, 0), 12.4, 2.2, 3., .1, 'poly', CRM, skip='b', dens=.8); r.box(AQ.at(0, 13.0, 0), 12.4, 1.2, 3., .1, 'poly', CRM, dens=.8); im = __import__('reef').reef(); r.mark('tank', AQ([0, 7.3, 0]), pi/2); r.mark('tanksize', (11.9, 10.2, 2.72), 0.)
     for s in (-1, 1): G = Frame(AQ([0, 7.3, s*1.36]), AQ.R @ (np.eye(3) if s > 0 else RY(pi))); r.flat(G, 11.9, 10.2, 'poly', 'ffffff', tex=image(im if s > 0 else im[:, ::-1]), dens=1.5); r.P[-1]['emt'] = 1.25; r.panel(G.at(0, 1.5, .4), 10.6, 7., '7fdcf2', .95, show=False)
     [r.block(AQ.at(s*6.05, 7.3, 0), .3, 10.4, 2.9, 'poly', CRM, skip='tb', dens=.7) for s in (-1, 1)]; r.solid(AQ.at(0, 7, 0), 12.4, 14, 3.); r.panel(Frame(AQ([0, 13.7, 0]), RX(-pi/2)), 11, 1.6, 'bfeaf6', 2.4, show=False)
     # ---- the seats at the right: two sofas, a chair, the fire in the stone wall

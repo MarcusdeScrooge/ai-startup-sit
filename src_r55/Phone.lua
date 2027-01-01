@@ -258,6 +258,8 @@ function Phone.client(c)
     local function show(id) return function() K.close() local L=G.life local s=L and L.byId and L.byId[id] local who=id=="plates" and G.plates or id=="list" and G.port or id=="scrap" and G.scrap or id=="spray" and G.spray or id=="museum" and G.museum or id=="finds" and G.hamptons or (id=="caper" or id=="flight") and G.caper if who then local out={} who.pins(out) local q=out[id=="flight" and 2 or 1] s=q and {kind="story",icon="◆",name=q.name or "НОМЕРА",p=Vector3.new(q.x,0,q.z)} end if s then L.go(s,true) tell({kind="feed",title=s.name,text="отмечено на карте"}) end end end
     local function people(key) return function() page="people" sub.people=key draw() end end
     local NEWS={
+        {"ЧАСЫ ЗАНОВО","Все шестнадцать моделей CORONEX пересобраны: полированный металл, огранённые камни, настоящие ушки и браслет из звеньев. Ваши часы уже новые",0xE0BB74,"НА КАРТУ",show("boutique_time")},
+        {"ВОДА В БАССЕЙНАХ","В HORIZON PENTHOUSE, GLASS RIDGE, THE ALDEN HOUSE и DUNE HOUSE теперь можно плавать. В аквариуме плавают живые рыбы, купели на крышах кипят",0x46C4D6},
         {"CAYO SOLARA НА КАРТЕ","Остров появился на большой карте и на радаре: полоса, пляж, бунгало, пирс. Маршрут ведёт к джетам JETLINE, дальше пунктир над морем",0x2C7F92,"НА КАРТУ",show("solara")},
         {"НОВАЯ ЗАГРУЗКА","Кадры города вместо серого экрана, всё важное приходит до входа, а камера спускается с неба прямо к вам",0xE0B26A},
         {"THE ALDEN HOUSE","Особняк из светлого камня на E 72 STREET за $5,200,000: салон с роялем, бассейн в саду за стеной, терраса с купелью на крыше, гараж на четыре машины прямо с улицы",0xDCCFB4,"НА КАРТУ",show("home_alden")},

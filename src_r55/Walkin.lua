@@ -51,7 +51,7 @@ function Walk.build(K,f)
         for _,q in ipairs({{0,6.4,0xB7B2A8},{gx,17,0x9D9A92}}) do O.part(base*C(q[1],-.86,56),q[2],.5,24,q[3],M.Concrete,{soft=true}) O.part(base*C(q[1],-.52,48.4),q[2],.5,4.6,q[3],M.Concrete,{soft=true}) end end
     if d.marks.sign then local s=Walk.mark(f,"sign") O.part(s*C(0,2.4,0),.35,4.8,.35,0x2A2320,M.Wood) O.part(s*C(2.2,4.5,0),4.8,.3,.3,0x2A2320,M.Wood) for _,q in ipairs({-1,1}) do O.part(s*C(2.4+q*1.6,4.1,0),.08,.6,.08,0x1A1A1A,M.Metal,{ghost=true}) end
         local board=O.part(s*C(2.4,2.9,0),4.2,2.1,.22,0xF4EFE4,M.Wood) for _,n in ipairs({Enum.NormalId.Front,Enum.NormalId.Back}) do O.sign(board,n,f.title..(f.price>0 and "\n"..K.money(f.price) or ""),0x27433C,Enum.Font.GothamBold) end end
-    local pm,ps=Walk.mark(f,"pool"),d.marks.poolsize if pm then local w=O.part(pm,ps[1],ps[2],ps[3],0x4FC4D4,M.Glass,{alpha=.42,ghost=true,soft=true}) w.Reflectance=.12 w.Name="PoolWater" end
+    -- the water of a pool: module Pools (R175)
     local vm=Walk.mark(f,"vault",true) local vault if vm then local p=T.part(vm,1,1,1,0,nil,{alpha=1,ghost=true,soft=true}) vault=T.prompt(p,f.isle and "Забрать доход острова" or "Забрать доход семьи",f.isle and "Сейф" or "Семейный сейф",{key=Enum.KeyCode.E,dist=8}) end
     for i=1,48 do local cf=Walk.mark(f,"seat"..i,true) if not cf then break end K.seat(T,cf) end
     for i=1,16 do for _,k in ipairs({"bench","stool"}) do local cf=Walk.mark(f,k..i,k=="stool") if cf then K.seat(k=="stool" and T or O,cf) end end end if not f.garage then K.carGate(O,f.gate,4) end
