@@ -32,6 +32,8 @@ def one(path):
         s = call("GET", f"https://apis.roblox.com/cloud/v2/{p}")
         if s.get("state") in ("COMPLETE", "FAILED", "CANCELLED"): break
     print("state", s.get("state"), json.dumps(s.get("error"))[:600])
+    for r in ((s.get("output") or {}).get("results") or []):
+        if isinstance(r, str) and r.startswith("BAKE"): os.makedirs("out", exist_ok=True); open("out/" + r.split(":", 1)[0], "w").write(r); s["output"] = None # R174
     print("results", json.dumps(s.get("output"))[:3000])
     for r in ((s.get("output") or {}).get("results") or []):
         if isinstance(r, str) and len(r) > 3000:
