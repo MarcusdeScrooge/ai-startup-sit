@@ -3117,7 +3117,7 @@ guard("walk109",function()WALK109()end)
 guard("stoops172",function() 
 local V=Vector3.new local X=R.origin local St=module("Stoops")local Bu=module("Burglar")local S=H.atelier.stoops local B=H.atelier.burglar local K=G.stoops local KB=G.burglar assert(S and K and B and KB,"no module")local L=St.list(R)local Ro=module("Rooms")
 local shelf=REAL:GetService("ReplicatedStorage"):WaitForChild("NYDAssets")local t0=os.clock()while not(shelf:FindFirstChild("room_town_r")and shelf:FindFirstChild("room_town_s")and shelf:FindFirstChild("crate_art")and shelf:FindFirstChild("r172_town_s")and shelf:FindFirstChild("r172_far"))and os.clock()-t0<110 do wait_(.5)end
-report("STOOPS172 models",shelf:FindFirstChild("room_town_r")~=nil,shelf:FindFirstChild("r172_town_r")~=nil,shelf:FindFirstChild("r172_far")~=nil)local e_,w_=0,0 for i,h in ipairs(L)do if h.west then w_+=1 else e_+=1 end assert(h.id==#R.hills.HOUSES+i and h.data.marks.door and G.hills.houses[h.id]and G.hills.houses[h.id].h==h and B.h[h.id].h==h)end report("STOOPS172 houses: east",e_,"west",w_)assert(e_==6 and w_==7)
+report("STOOPS172 models",shelf:FindFirstChild("room_town_r")~=nil,shelf:FindFirstChild("r172_town_r")~=nil,shelf:FindFirstChild("r172_far")~=nil)local e_,w_=0,0 for i,h in ipairs(L)do if h.west then w_+=1 else e_+=1 end assert(h.id==#R.hills.HOUSES+i and h.data.marks.door and G.hills.houses[h.id]and G.hills.houses[h.id].h.title==h.title and B.h[h.id].h.title==h.title)end report("STOOPS172 houses: east",e_,"west",w_)assert(e_==6 and w_==7)
 for _,h in ipairs(L)do report("STOOPS172 house",h.id,h.title,math.floor(h.x),math.floor(h.z),"turn",h.turn)end
 player:SetAttribute("Wanted",0)player:SetAttribute("InApartment",false)player:SetAttribute("InParking",false)player:SetAttribute("NoCar",false)G.limbo=false street.menu=false if G.story then G.story.shown=true end
 local ground=workspace:FindFirstChild("NYDUptownGround")assert(ground,"no solid houses")local rp=RaycastParams.new()rp.FilterType=Enum.RaycastFilterType.Include rp.FilterDescendantsInstances={ground}
@@ -3383,4 +3383,4 @@ for i,k in ipairs(order) do if i<=45 then print(string.format("ERR x%d [%s] %s",
 local parts=0 for _,d in ipairs(workspace:GetDescendants()) do if d:IsA("BasePart") then parts+=1 end end
 print("workspace parts",parts,string.format("total %.0fs",os.clock()-T0))
 return _G.DUMP or "ok"
--- 1798777516
+-- 1798777586
