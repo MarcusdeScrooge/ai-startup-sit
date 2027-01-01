@@ -2,6 +2,7 @@ from props import *
 """CARDINAL & CROWE, tailors (R144): a panelled room above Fifth Avenue. Walnut, green velvet, brass, a wall of cloth, suits on figures."""
 pi = math.pi; quick = '--quick' in sys.argv; W, D, H = 42., 30., 14.; O = Frame(); g = np.random.default_rng(5)
 r = Room('room_crowe', eye=(0, 6, 0)); BR, WAL, DK, GRN, CRM = 'c9a25a', '6a4630', '1b1613', '1e3a30', 'e8dfcc'; wal, walv, mar = 'ph:Wood067:5:0:.35', 'ph:Wood066:5:1.5708:.3', 'ph:Marble006:6:0:.5'; vel = 'ph:Fabric066:2:0:0'
+stock('crowe', 'crowe_graphite', 'crowe_midnight', 'crowe_check', 'crowe_chester', 'crowe_tux', 'crowe_ivory', 'crowe_marine', 'crowe_don', 'crowe_velvet', 'crowe_violet', 'crowe_neon', 'crowe_general', 'crowe_royal', pants=('crowe_graphite_p', 'crowe_midnight_p', 'crowe_check_p', 'crowe_marine_p', 'crowe_don_p'))
 CLO = ['3b3f47', '1b2642', '6b4a33', '7c828b', '16171b', 'e9e1cd', '1d2a49', '6a1230', '4a2a72', '3d4630', '8a7a5e', '2f4a52', '54301f', 'b9b2a2']
 def herring(X, Y, c, w, h): # oak laid as a herringbone
     x, y = X*W, Y*D; u, v = (x+y)/1.4142, (x-y)/1.4142; L, B = 3.2, .62; k = np.floor(v/B); a = np.floor((u+k*B)/L); t = ((np.sin(k*12.9898+a*78.233)*43758.5453) % 1); im = hexc('7a5236')*(.72+.42*t)[..., None]; e = np.minimum((v/B) % 1, 1-(v/B) % 1)*B; f = ((u+k*B)/L) % 1; e2 = np.minimum(f, 1-f)*L; im = np.where((np.minimum(e, e2) < .022)[..., None], im*.35, im); gr = nsample(u, v*7, .7, 4, .1); return np.clip(im*(1+.10*gr)[..., None], 0, 1).astype(np.float32)
@@ -42,7 +43,7 @@ for s, F in ((0, L_), (1, R_)):
     for k, z in enumerate((-8.4, .4)):
         G = F.at(z, 0, 0); r.block(G.at(0, 5.5, .08), 7.6, 10.4, .14, 'poly', GRN, tex=vel, skip='k', dens=.8); r.block(G.at(0, 10.1, .95), 7.8, .3, 1.9, 'wood', '4a2e1e', tex=wal, skip='k'); r.panel(Frame(G([0, 9.9, 1.5]), G.R @ RX(pi/2) @ RX(.4)), 7.3, .12, 'ffe3b8', 34)
         for sx in (-1, 1): r.block(G.at(sx*3.9, 5.2, .95), .3, 10.4, 1.9, 'wood', '4a2e1e', tex=walv, skip='kb'); r.block(G.at(sx*3.9, 5.2, 1.92), .06, 10.0, .04, 'steel', BR, skip='k')
-        base = [CLO[(i*5+k*3+s*4) % 13] for i in range(15)]; rail(r, G.at(0, 1.9, 1.35), 7.0, 6.2, [(('coat', 'jacket', 'jacket', 'shirt', 'pants')[(i+k) % 5 if i % 3 else 1], base[i]) for i in range(14)], metal=BR, legs=False, seed=30+k+s*5)
+        base = [CLO[(i*5+k*3+s*4) % 13] for i in range(15)]; rail(r, G.at(0, 1.9, 1.35), 7.0, 6.2, [(('coat', 'jacket', 'jacket', 'shirt', 'pants')[(i+k) % 5 if i % 3 else 1], base[i]) for i in range(14)], metal=BR, legs=False, seed=30+k+s*5); [(hung(r, big(G.at(x, 8.0, 2.15), 1.2, 1.18, 1.3), n_, dens=2.6, seed=7+k), r.tube(np.array([G([x, 8.1, 1.35]), G([x, 8.1, 2.2])]), .04, 'steel', BR, n=7)) for x, n_ in zip((-2.2, 2.2), (('crowe_don', 'crowe_violet'), ('crowe_marine', 'crowe_velvet'), ('crowe_ivory', 'crowe_graphite'), ('crowe_royal', 'crowe_check'))[k+s*2])]
         r.box(G.at(0, .9, 1.1), 7.4, 1.6, 2.0, .05, 'wood', WAL, tex=wal, skip='bk'); [r.lathe(G.at(x, .95, 2.1), [(.09, 0), (.12, .06), (0, .12)], 'steel', BR, n=10) for x in (-2.4, 0, 2.4)]
         for i in range(4): sh = G.at(-2.7+i*1.8, 1.71, 1.2); [r.box(sh.at(sd*.24, .16, .05, RY(.12*sd)), .30, .26, .95, .10, 'poly', ('16130f', '5a2c17', '2a1810', '7a4a26')[(i+k) % 4], q=3, dens=2.0) for sd in (-1, 1)]; [r.box(sh.at(sd*.24, .34, -.22, RY(.12*sd)), .28, .28, .42, .08, 'poly', ('16130f', '5a2c17', '2a1810', '7a4a26')[(i+k) % 4], q=3, dens=2.0) for sd in (-1, 1)]
         r.solid(G.at(0, 5.2, .9), 8.0, 10.4, 1.9)
@@ -62,7 +63,7 @@ for sx in (-1, 1): chesterfield(r, O.at(sx*11.4, 0, 5.6, RY(-sx*pi/2)), 7., '1f3
 for sx in (-1, 1):
     T_ = O.at(sx*6.6, 0, -2.6); r.box(T_.at(0, 1.25, 0), 3.2, 2.5, 2.0, .08, 'wood', WAL, tex=wal, skip='b'); r.box(T_.at(0, 2.56, 0), 3.5, .14, 2.3, .05, 'poly', '2b2a2d', tex=mar); r.solid(T_.at(0, 1.3, 0), 3.5, 2.6, 2.3)
     for j in range(7): c = ('6d1626', '2d3e5c', 'b8902f', '2f4a3a', '4a2a72', '8a8f98', '16171b')[j]; q = T_.at(-1.35+j*.45, 2.66, 0); r.block(q.at(0, .02, .1), .22, .05, 1.35, 'poly', c, tex=vel, skip='b', dens=2.0); r.box(q.at(0, .09, -.62), .27, .18, .27, .07, 'poly', c, tex=vel, dens=2.0)
-    B = O.at(sx*15.6, 0, -11.4 if False else 11.6, RY(-sx*2.2)); bust_(B, 'cdbb9a'); garment(r, big(B.at(0, 5.42, 0)), 'coat', '1b2642' if sx < 0 else '6a1230', seed=3+sx, dens=1.4); r.solid(B.at(0, 3, 0), 1.6, 6, 1.4)
+    B = O.at(sx*15.6, 0, -11.4 if False else 11.6, RY(-sx*2.2)); bust_(B, 'cdbb9a'); hung(r, big(B.at(0, 5.70, .04), 1.66, 1.15, 2.75), 'crowe_chester' if sx < 0 else 'crowe_royal', seed=3+sx, dens=2.4); r.solid(B.at(0, 3, 0), 1.6, 6, 1.4)
 plant(r, O.at(-18.6, 0, 12.6), 5.4, 4, '2b2a2d', '3a6a42') if False else None
 # a chandelier: a ring of brass with candles of glass, lamps on the walls
 CH = O.at(0, 10.6, 1.0); a = np.linspace(0, 2*pi, 41)

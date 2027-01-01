@@ -112,7 +112,7 @@ function Watches.client(c)
         local camera=Instance.new("Camera") camera.FieldOfView=35 camera.Parent=view view.CurrentCamera=camera local world=Instance.new("WorldModel") world.Parent=view
         local shelf=game:GetService("ReplicatedStorage"):FindFirstChild("NYDAssets") local box=shelf and shelf:FindFirstChild("r167_watchcase") if box then c.Rooms.dress(world,box,C()) end
         local flashes={}
-        local function stand(i,fine) local id=Watches.ORDER[i] if models[i] then models[i]:Destroy() models[i]=nil end if data.owned[id] then models[i]=Boutique.watch(world,id,Watches.cushion(i),.94,.84,nil,not fine) end end
+        local function stand(i,fine) local id=Watches.ORDER[i] if models[i] then models[i]:Destroy() models[i]=nil end if data.owned[id] then models[i]=Boutique.watch(world,id,Watches.cushion(i),1.2,1.08,nil,not fine) end end
         local flash local function fill() flashes={} for i=1,16 do if models[i] then flashes[#flashes+1]={model=models[i],gems=Boutique.WATCH[Watches.ORDER[i]].gems} end end for _,x in ipairs(view:GetChildren()) do if x.Name=="Glint" then x:Destroy() end end flash=sparkle(view,camera,flashes,.085) end
         local own,worth=0,0 for i,id in ipairs(Watches.ORDER) do if data.owned[id] then own+=1 worth+=Boutique.byID[id].price end stand(i) end fill()
         local left=UDim2.new(0,20*U,0,46*U)

@@ -2,7 +2,8 @@ from props import *
 pi = math.pi; quick = '--quick' in sys.argv; W, D, H = 44., 30., 17.5; O = Frame(); g = np.random.default_rng(3)
 r = Room('room_relic', eye=(0, 6, 0)); SIL, BLK, EBO, RED = 'b9bcc3', '1a1b1f', '3a2f2b', '5a1416'; ebo = 'ph:Wood051:6:1.5708:.1'; ebh = 'ph:Wood051:6:0:.1'
 NX = 15.5; SPR = 9.6 # half width of the nave, springing of the vault
-stone = dict(tex='ph:Concrete034:10:0:.0')
+stone = dict(tex='ph:Concrete034:10:0:.0'); stock('relic', 'relic_jacket', 'relic_knit', 'gr_varsity', 'relic_ivory', 'gr_denim', 'gr_puffer', 'relic_scarlet', 'gr_ember', 'gr_moth', 'gr_reliquary', pants=('relic_jeans', 'relic_wash', 'relic_trouser', 'gr_emberjeans', 'gr_joggers'))
+def big(F, x=1.62, y=1.12, z=2.5): G = Frame(F([0, 0, 0]), F.R); G.R = G.R @ np.diag([x, y, z]); return G
 # ---- floor: dark stone slabs with fine silver joints, a woven runner to the altar
 r.flat(UP(O), W, D, 'poly', '4b4b50', tex='ph:Marble016:9:0:.35', dens=.95)
 for x in np.arange(-W/2+4, W/2, 4): r.flat(UP(O.at(x, .012, 0)), .05, D, 'steel', '8f9299', dens=.5)
@@ -52,10 +53,10 @@ C1 = [('jacket', '26262a', LEA), ('hoodie', '1f2024'), ('coat', '2a2a2e', LEA), 
 for sx, k, sd in ((-1, 0, 1), (-1, 3, 2), (1, 3, 3)): # rails with shelves over them
     F = chapel(sx, k); it = [C1[(i*3+sd*2) % len(C1)] for i in range(12)]; rail(r, F.at(0, 0, 2.3), 5.0, 5.4, it, metal='2b2c31', seed=sd); r.block(F.at(0, 6.7, .8), 5.0, .1, 1.5, 'steel', '2a2b30', skip='k')
     for i, x in enumerate((-1.7, -.4, .95)): folded(r, F.at(x, 6.76, .85), [['26262a', '4a4b52', '1d1e21'], ['c9c4b8', 'a9a59a'], ['5a1a1c', '26262a', '3a3b42']][(i+sd) % 3], seed=i)
-    r.thing(skin('hat', height=.55), F.at(2.0, 6.76, .85, RY(.4)), 900, dens=1.6)
+    r.thing(skin('hat', height=.55), F.at(2.0, 6.76, .85, RY(.4)), 900, dens=1.6); hung(r, big(F.at(0, 5.35, 3.35), 1.25, 1.2, 1.25), ('gr_puffer', 'gr_varsity', 'gr_ember')[sd-1], dens=2.6, seed=sd); r.tube(np.array([F([0, 5.45, 2.3]), F([0, 5.45, 3.4])]), .04, 'steel', '8f9299', n=7)
 # hero jacket on a bust, candles
 F = chapel(-1, 2); r.box(F.at(0, .7, 2.6), 3.6, 1.4, 3.0, .05, 'poly', '232428', tex='ph:Marble006:5:0:.5', skip='b'); r.block(F.at(0, 1.42, 2.6), 3.7, .06, 3.1, 'steel', SIL, skip='b'); r.solid(F.at(0, 2.5, 2.4), 4.2, 5, 3.6)
-r.lathe(UPZ(F.at(0, 1.45, 2.6)), [(0, 0), (.7, 0), (.7, .08), (.09, .14), (.08, 1.2), (0, 1.2)], 'steel', SIL, n=22); r.thing(skin('rock', height=3.5), F.at(0, 2.75, 2.6), 7000, dens=2.4); B_ = F.at(0, 5.7, 2.55); r.lathe(UPZ(B_), [(.34, 0), (.27, .3), (.26, .62), (.28, .66), (0, .68)], 'poly', '2f3036', n=18, tex='ph:Fabric066:2:0:0')
+r.lathe(UPZ(F.at(0, 1.45, 2.6)), [(0, 0), (.7, 0), (.7, .08), (.09, .14), (.08, 1.2), (0, 1.2)], 'steel', SIL, n=22); hung(r, big(F.at(0, 6.15, 2.6), 1.62, 1.28, 2.3), 'relic_jacket', dens=2.6); B_ = F.at(0, 5.7, 2.55); r.lathe(UPZ(B_), [(.34, 0), (.27, .3), (.26, .62), (.28, .66), (0, .68)], 'poly', '2f3036', n=18, tex='ph:Fabric066:2:0:0')
 for x, h_ in ((-2.2, 3.4), (2.2, 2.8)): r.thing(skin('candle', height=h_), F.at(x, .02, 4.3, RY(.3*x)), 4500, dens=1.8); [r.globe(F([x+dx*h_/3.4, h_*dy, 4.3]), 'ffb765', .7, .05) for dx, dy in ((0, 1.06), (-.95, .86), (.95, .86))]
 # plinths for the figures that wear the real clothes
 for i, (sx, k) in enumerate(((-1, 1), (1, 1), (1, 2))):
@@ -82,13 +83,13 @@ for i, (x, h_, y0) in enumerate(((-6.1, 7.4, 7.2), (0, 9.3, 7.2), (6.1, 7.4, 7.2
     r.panel(G.at(0, h_*.45, .5), 3.6, h_*.75, 'ffdca6', 1.5, show=False)
 XX, YY = np.meshgrid((np.arange(264)+.5)/264, (np.arange(600)+.5)/600); glass_.im = np.clip(glass_(XX, YY, None, 264, 600), 0, 1)
 r.block(AP.at(0, 5.55, .5), 17, 2.5, 1.0, 'wood', '2c2422', tex=ebh, skip='bk'); r.ring(AP.at(0, 5.55, 1.0), 16.6, 2.1, .02, [(.05, 0), (.05, .06), (-.05, .06), (-.05, 0)], 'steel', SIL, q=1, crease=20)
-wd = r.letters(AP.at(0, 5.05, 1.16), 'Sterling Saints', 'UnifrakturCook', 1.35, .14, 'steel', 'd7dae0', side=('steel', '8b8e96'), track=.08, dens=2.2); r.panel(Frame(AP([0, 5.7, 1.12]), RY(pi)), wd, .8, 'ffe6c8', 5, show=False)
+wd = r.letters(AP.at(0, 5.05, 1.16), 'Graven', 'UnifrakturCook', 1.9, .16, 'steel', 'd7dae0', side=('steel', '8b8e96'), track=.08, dens=2.2); r.panel(Frame(AP([0, 5.7, 1.12]), RY(pi)), wd, .8, 'ffe6c8', 5, show=False)
 for sx in (-1, 1): emblem(r, AP.at(sx*7.1, 5.6, 1.02), .8, .10, 'steel', 'd7dae0', dens=2)
 CT = O.at(0, 0, -10.4); r.box(CT.at(0, 1.75, 0), 11, 3.5, 2.6, .06, 'poly', '202125', tex='ph:Marble006:6:0:.55', skip='b', dens=1.1); r.box(CT.at(0, 3.62, 0), 11.6, .24, 3.1, .05, 'poly', '2b2c31', tex='ph:Marble006:6:0:.55'); r.block(CT.at(0, 3.44, 0), 11.3, .08, 2.9, 'steel', SIL, skip='tb'); r.solid(CT.at(0, 1.87, 0), 11.6, 3.74, 3.1)
 for x in (-4.1, 0, 4.1):
     moulding(r, CT.at(x, .35, 1.32), lancet(2.9, 2.75, 1.5, 7), [(.08, 0), (.03, .1), (-.05, .1), (-.1, 0)], 'steel', SIL, dens=1); emblem(r, CT.at(x, 1.6, 1.31), .72, .08, 'steel', SIL, dens=1.6)
 r.thing(skin('candle', height=2.6), CT.at(-4.6, 3.74, -.2), 5000, dens=2); [r.globe(CT([-4.6+dx, 3.74+dy, -.2]), 'ffb765', .6, .05) for dx, dy in ((0, 2.75), (-.72, 2.25), (.72, 2.25))]
-S_ = Frame(CT([3.6, 4.35, .15]), RX(-.22)); r.box(S_, 1.5, 1.05, .08, .03, 'steel', '202125'); r.flat(S_.at(0, 0, .05), 1.36, .9, 'poly', '14151a', tex=image(words(408, 270, '14151a', [('Sterling Saints', 204, 80, 52, 'd7dae0', 'UnifrakturCook'), ('КАТАЛОГ', 204, 190, 44, 'e9c27a', 'Inter:bold')])), dens=3); r.P[-1]['emt'] = .5; r.block(CT.at(3.6, 3.85, 0), .9, .1, .7, 'steel', '202125')
+S_ = Frame(CT([3.6, 4.35, .15]), RX(-.22)); r.box(S_, 1.5, 1.05, .08, .03, 'steel', '202125'); r.flat(S_.at(0, 0, .05), 1.36, .9, 'poly', '14151a', tex=image(words(408, 270, '14151a', [('Graven', 204, 80, 74, 'd7dae0', 'UnifrakturCook'), ('КАТАЛОГ', 204, 190, 44, 'e9c27a', 'Inter:bold')])), dens=3); r.P[-1]['emt'] = .5; r.block(CT.at(3.6, 3.85, 0), .9, .1, .7, 'steel', '202125')
 r.thing(skin('stack', height=.75), CT.at(.4, 3.75, .1), 900, dens=1.8); r.mark('terminal', CT([0, 4.4, .6])); r.mark('clerk', (0, 3.2, -12.5), pi)
 # ---- two cases on the way, leather to sit on
 for sx in (-1, 1):

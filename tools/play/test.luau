@@ -7115,7 +7115,7 @@ do
     pr.cash=100000 local cash=pr.cash local oldDaily=pr.daily pr.daily=math.floor(os.time()/86400)
     local career=pr.life and pr.life.career local oldFinds,oldBeen
     if career then oldFinds,oldBeen=career.finds,career.been local finds,been={},{} for _,q in ipairs(module("Career").places) do finds[q[1]]=1 been[q[1]]=1 end career.finds,career.been=finds,been end
-    local t=os.clock() repeat local cat=f(me,"catalog","relic") if type(cat)=="table" and #cat.items==11 then break end task.wait(.35) until os.clock()-t>20
+    local t=os.clock() repeat local cat=f(me,"catalog","relic") if type(cat)=="table" and #cat.items==20 then break end task.wait(.35) until os.clock()-t>20
     prompts[prompt](me) task.wait(.5) frames(4) assert(pg:FindFirstChild("NYDBoutique"),"real boutique UI not opened")
     assert(gp.select(A),"actual garment A unavailable")
     local first,old=f(me,"buy","relic",A) assert(first=="confirm","first actual confirmation missing") task.wait(.25)
@@ -7198,11 +7198,11 @@ do
     local before=pr.cash local cat
     for _=1,40 do
       cat=f(me,"catalog","relic")
-      local ready=type(cat)=="table" and #cat.items==11
+      local ready=type(cat)=="table" and #cat.items==20
       if ready then for _,i in ipairs(cat.items) do if not i.available then ready=false end end end
       if ready then break end task.wait(.3)
     end
-    assert(type(cat)=="table" and #cat.items==11,"the catalogue of the gothic house is incomplete")
+    assert(type(cat)=="table" and #cat.items==20,"the catalogue of the gothic house is incomplete")
     local known={} for _,i in ipairs(cat.items) do known[i.id]=true end
     for _,id in ipairs({"relic_knit","relic_jacket","relic_ivory","relic_jeans","relic_trouser"}) do assert(known[id],"clothing SKU missing "..id) end
     -- Stable IDs retain old wardrobe ownership and do not silently grant the new item.
@@ -7290,7 +7290,7 @@ do
       local world=preview:FindFirstChildWhichIsA("WorldModel")
       local avatar=world and world:FindFirstChildWhichIsA("Model")
       local shown=avatar and avatar:FindFirstChildOfClass("Shirt")
-      assert(shown and shown.ShirtTemplate=="rbxassetid://"..B.TEXTURES.relic_ivory,"preview does not use the real picture of the first shirt")
+      assert(shown and shown.ShirtTemplate=="rbxassetid://"..B.TEXTURES.gr_moth,"preview does not use the real picture of the first shirt")
       if shell.AbsoluteSize.X>4 and shell.AbsoluteSize.Y>4 then
         local lo=action.AbsolutePosition.Y
         local pb=preview.AbsolutePosition.Y+preview.AbsoluteSize.Y local lb=list.AbsolutePosition.Y+list.AbsoluteSize.Y
@@ -9076,6 +9076,17 @@ local flat=0
       G.watches.pick(15) live_(1.2) ok(g:FindFirstChild("Wear",true) and g:FindFirstChild("Wear",true).Text=="СНЯТЬ","no button") G.watches.pick(1) live_(.2) ok(g:FindFirstChild("Wear",true)==nil and g:FindFirstChild("Shop",true)~=nil,"a strange watch") end G.watches.close() live_(.1) ok(pg:FindFirstChild("NYDWatchCase")==nil and not street.menu,"did not close") end
     onFoot(V(R.origin-640+26,4,1500)) player:SetAttribute("BoutiqueWatch","spectrum") live_(.3) local okL,why=G.watches.look(1.5) ok(okL,"no look "..tostring(why)) live_(.9) local host=workspace:FindFirstChild("NYDWristLook") ok(host~=nil and host:FindFirstChild("NYDWristwatch")~=nil,"no wrist") if host and host:FindFirstChild("NYDWristwatch") then local m=host.NYDWristwatch local p=camera.CFrame:PointToObjectSpace(m.body.Position) local face=camera.CFrame:VectorToObjectSpace(B.face(m).ZVector) report("WATCH167 look at",tostring(p),"face",tostring(face),"parts",#host:GetChildren(),"fov",camera.FieldOfView) ok(p.Z<-.6 and p.Z>-3 and math.abs(p.X)<.3 and face.Z>.8,"wrong place") end live_(1.4) ok(workspace:FindFirstChild("NYDWristLook")==nil,"the wrist stays") 
     fix:Destroy() own({"spectrum","regatta","bastion_ice"},nil) pr.life.boutique.equipped.watch=nil player:SetAttribute("BoutiqueWatch","") report(#bad==0 and "WATCH167 PASS" or "WATCH167 FAIL "..table.concat(bad," | "):sub(1,1400))
+  end)
+  guard("clothes168",function() -- R168: GRAVEN and the new things: pictures there, sleeves seen on a body with a skin of its own, the old wardrobe whole
+    local B=module("Boutique") local bad={} local function ok(c,w) if not c then bad[#bad+1]=w end end local pr=H.profile[me]
+    local t0=os.clock() while B.texturesPending>0 and os.clock()-t0<60 do task.wait(.5) end local seen=table.clone(B.loadedTextures) for id in pairs(B.TEXTURES) do B.loadedTextures[id]=true end local n,miss=0,{} for _,i in ipairs(B.ITEMS) do if i.slot=="shirt" or i.slot=="pants" then n+=1 if not B.loadedTextures[i.id] then miss[#miss+1]=i.id end ok((B.TEXTURES[i.id] or 0)>0,"no picture "..i.id) end end report("CLOTHES168 things",n,"not loaded yet",#miss,table.concat(miss," ")) ok(#miss==0,"missing "..#miss)
+    for _,i in ipairs(B.ITEMS) do ok(not i.title:find("STERLING"),"old name "..i.id) end ok(R.boutiques[1].name=="GRAVEN","the sign "..tostring(R.boutiques[1].name))
+    for k,l in pairs(B.LOOKS) do for _,w in ipairs(l) do for _,id in ipairs(w) do ok(B.byID[id]~=nil,"figure wears nothing "..id) end end end
+    local rig=game:GetService("Players"):CreateHumanoidModelFromDescription(Instance.new("HumanoidDescription"),Enum.HumanoidRigType.R15) rig.Parent=workspace local arm=rig:FindFirstChild("LeftUpperArm") arm.TextureID="rbxassetid://86500054" local sa=Instance.new("SurfaceAppearance") sa.Name="Own" sa.Parent=arm
+    local p2={life={boutique={owned={gr_varsity=true,gr_shorts=true,relic_knit=true},equipped={shirt="gr_varsity",pants="gr_shorts"}}},gear={},owned={}} B.apply(p2,rig) local sh=rig:FindFirstChildOfClass("Shirt") ok(sh and sh.ShirtTemplate=="rbxassetid://"..B.TEXTURES.gr_varsity,"no jacket on") ok(arm.TextureID=="" and arm:FindFirstChildOfClass("SurfaceAppearance")==nil,"the sleeve is hidden by the skin")
+    B.state(p2).equipped={} B.apply(p2,rig) ok(arm.TextureID~="" and arm:FindFirstChildOfClass("SurfaceAppearance")~=nil and not arm:FindFirstChild("NYDOwnSkin"),"the skin did not come back") rig:Destroy()
+    for _,k in ipairs({"relic","palisade","crowe","time"}) do local m=workspace:FindFirstChild("NYDBoutiques") m=m and m:FindFirstChild("Boutique_"..k) local r1,r2=m and m:FindFirstChild("Room_front_"..k),m and m:FindFirstChild("Room_room_"..k) local t1=os.clock() while r1 and r2 and not (r1:GetAttribute("Baked") and r2:GetAttribute("Baked")) and os.clock()-t1<30 do task.wait(.5) end report("CLOTHES168 room",k,r1 and r1:GetAttribute("Baked"),r2 and r2:GetAttribute("Baked")) ok(r1 and r2 and r1:GetAttribute("Baked") and r2:GetAttribute("Baked"),"room "..k) end
+    report(#bad==0 and "CLOTHES168 PASS" or "CLOTHES168 FAIL "..table.concat(bad," | "):sub(1,900))
   end)
   guard("homes166",function() -- R166: DUNE HOUSE and MONTAUK LIGHT: everything of walk109, the turning plate, the lift in the tower, the colour of the beam
     local V=Vector3.new local X=R.origin local K=G.walkin local pr=H.profile[me] local bad={} local function ok(c,w) if not c then bad[#bad+1]=w end end

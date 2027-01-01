@@ -1,4 +1,4 @@
--- R63, R87: three shops: STERLING SAINTS (gothic clothes and silver), CORONEX (watches), PALISADE (street clothes). Each has a front on the street
+-- R63, R87: three shops: GRAVEN (gothic clothes and silver), CORONEX (watches), PALISADE (street clothes). Each has a front on the street
 -- and a room behind its door with light painted in (module Rooms, tools/rooms). All inventory is a server-owned, persistent subset of the wallet.
 -- Clothing is classic avatar UV artwork; wristwear is a licensed imported mesh, never a substitute made of parts.
 local B={}
@@ -9,7 +9,7 @@ local Cast=require(script.Parent:WaitForChild("Cast"))
 -- R167: one kit holds the whole line of CORONEX (tools/fashion/watches.py), fine for the hand and the shop, light for the street.
 B.ASSETS={{"r167_watch",117312121806413},{"r167_watch_world",94131723397326},{"r167_watchcase",89427351715858},{"r87_wear",95197593769464},Cast.KIT}
 -- pictures: clothes drawn by tools/fashion/clothes.py, dials and bezels by tools/fashion/dials.py
-B.TEXTURES={relic_knit=80787026568986,relic_jacket=86727358786661,relic_ivory=71235982658522,relic_scarlet=75600946098564,relic_jeans=101724284126310,relic_trouser=74875885529885,relic_wash=126356621415932,look_1_1=121830025860509,look_1_2=128130907731187,look_1_3=103431012643364,look_1_4=81936460414274,look_1_5=109036623625898,look_1_6=71208045949174,look_1_7=138806520710593,look_2_1=85766668678142,look_2_2=93480787744183,look_2_3=70660813461126,look_2_4=81569455896405}
+B.TEXTURES={relic_knit=104371715430841,relic_jacket=120129579638080,relic_ivory=139199838038587,relic_scarlet=90332842059502,relic_jeans=82649085399923,relic_trouser=85649710156264,relic_wash=130131048001763,look_1_1=118238002919914,look_1_2=114494141154729,look_1_3=137232186039026,look_1_4=91534274127432,look_1_5=129112150790843,look_1_6=117916810690264,look_1_7=108193321646531,look_2_1=137470038496551,look_2_2=85285115390306,look_2_3=77360874049045,look_2_4=120139714117547,gr_denim=129222593932817,gr_ember=127522618387961,gr_emberjeans=119897261674710,gr_joggers=113963689185854,gr_moth=111238717099420,gr_puffer=88394459739790,gr_reliquary=71354031618098,gr_shorts=111857098960572,gr_varsity=84952647374870,look_1_10=113721354735330,look_1_11=92732563800896,look_1_8=86301243086236,look_1_9=73191308348787,look_2_5=126530645561989,look_2_6=92098962326181}
 for id,s in pairs(Cast.SUITS) do B.TEXTURES["crowe_"..id]=s[1] B.TEXTURES["crowe_"..id.."_p"]=s[2] end -- R144: jackets and trousers of CARDINAL & CROWE
 B.loadedTextures={}
 B.texturesPending=0
@@ -20,21 +20,24 @@ B.ITEMS={}
 local function add(shop,house,slot,list)
     for _,q in ipairs(list) do B.ITEMS[#B.ITEMS+1]={id=q[1],shop=shop,slot=slot,title=house.." / "..q[2],desc=q[3],price=q[4],color=q[5],sign=q[6],frame=q[7],pair=q.pair,hidden=q.hidden,hat=q.hat,gear=shop=="palisade" and ({shirt="style1",pants="style2",cap="style3",glasses="style4"})[slot] or nil} end
 end
-local SAINTS,PALISADE,CORONEX="STERLING SAINTS","PALISADE","CORONEX"
-add("relic",SAINTS,"shirt",{{"relic_ivory","Лонгслив Chapel","Кремовый лонгслив: старые буквы, круг из крестов, кресты по рукавам",2800},{"relic_knit","Худи Nocturne","Чёрное худи, большой крест на спине, серебряные кресты по рукавам",4200},
-    {"relic_scarlet","Худи Scarlet","Багровое худи на молнии с чёрной готикой",4900},{"relic_jacket","Косуха Rider","Чёрная кожа, косая молния, заклёпки и крест на спине",6200}})
-add("relic",SAINTS,"pants",{{"relic_jeans","Деним Reliquary","Чёрный деним с нашитыми кожаными крестами",3500},{"relic_trouser","Карго Night","Чёрные карго с серебряными молниями",3900},{"relic_wash","Деним Washed","Голубой деним, чёрные кожаные кресты",5400}})
-add("relic",SAINTS,"chain",{{"relic_chain","Цепь с крестом","Крупное серебро, крест на груди",2400,0xD6D9DE},{"relic_gold","Цепь с крестом, золото","Жёлтое золото, крест на груди",9800,0xE2B65A}})
-add("relic",SAINTS,"cap",{{"relic_cap","Кепка Cross","Чёрная кепка с серебряным крестом",900,0x1B1C20,0xD6D9DE}})
-add("relic",SAINTS,"glasses",{{"relic_glasses","Очки Vesper","Серебряная оправа, чёрные стёкла",1600,0x101114,nil,0xC4C8CF}})
+local GRAVEN,PALISADE,CORONEX="GRAVEN","PALISADE","CORONEX"
+add("relic",GRAVEN,"shirt",{{"gr_moth","Футболка Moth","Варёный чёрный хлопок, мотылёк во всю грудь",1400},{"gr_reliquary","Футболка Reliquary","Белый хлопок, большой серебряный крест",1600},{"relic_ivory","Лонгслив Serpent","Кремовый лонгслив: змея на клинке, имя дома по рукавам",2800},
+    {"gr_ember","Свитшот Ember","Огонь поднимается от подола и от манжет",3400},{"relic_knit","Худи Seraph","Варёный чёрный футер, серебряные крылья и клинок на спине",4200},{"relic_scarlet","Худи Thorn","Багровое худи на молнии, звезда в колючей проволоке",4900},{"relic_jacket","Косуха Rider","Чёрная кожа, заклёпки на плечах, крылья на спине",6200},
+    {"gr_varsity","Бомбер Collegiate","Чёрная шерсть, рукава из кремовой кожи, буквы из шенилла",7800},{"gr_denim","Джинсовка Patchwork","Варёный деним с нашивками из чёрной кожи",8600},{"gr_puffer","Пуховик Eclipse","Чёрный глянец, на спине серебряная звезда в кольце",9800}})
+add("relic",GRAVEN,"pants",{{"gr_shorts","Шорты Mesh","Чёрная сетка, имя дома по бокам, белые носки",1900},{"gr_joggers","Джоггеры Seraph","Варёный чёрный футер, серебряные буквы по ноге",2900},{"relic_jeans","Деним Reliquary","Чёрный варёный деним, кресты из светлой кожи",3500},{"relic_trouser","Карго Night","Чёрные карго с серебряными молниями",3900},
+    {"gr_emberjeans","Деним Ember","Чёрный деним, огонь от щиколоток до колен",4600},{"relic_wash","Деним Patchwork","Голубая варка, кресты из чёрной кожи",5400}})
+add("relic",GRAVEN,"chain",{{"relic_chain","Цепь с крестом","Крупное серебро, крест на груди",2400,0xD6D9DE},{"relic_gold","Цепь с крестом, золото","Жёлтое золото, крест на груди",9800,0xE2B65A}})
+add("relic",GRAVEN,"cap",{{"relic_cap","Кепка Cross","Чёрная кепка с серебряным крестом",900,0x1B1C20,0xD6D9DE}})
+add("relic",GRAVEN,"glasses",{{"relic_glasses","Очки Vesper","Серебряная оправа, чёрные стёкла",1600,0x101114,nil,0xC4C8CF}})
 add("time",CORONEX,"watch",{{"marine_black","Marine 200, чёрные","Стальной дайвер. С него начинают",9500},{"cavalier","Marine 200, зелёный безель","Чёрный циферблат, зелёная керамика",18500},{"marine_royal","Marine 200 Royal","Сталь с золотом, синий солнечный циферблат",28500},
     {"vertige","GMT Meridian, чёрно-красные","Второй часовой пояс, двухцветный безель",34500},{"gmt_night","GMT Meridian Midnight","Синий циферблат, безель «день и ночь»",39000},{"marine_gold","Marine 200, золото","Корпус и браслет целиком из золота",85000},
     {"gmt_gold","GMT Meridian, золото","Золотой корпус, шоколадный циферблат",125000},{"palais","Palais, золото","Прямоугольный корпус, римские цифры, синий камень в заводной головке",145000},{"regatta","Regatta Chrono","Золотой хронограф, три чёрных счётчика, рубчатый безель",165000},
     {"vivant","Vivant Chrono","Розовое золото и изумрудный циферблат",175000},{"bastion","Bastion Chrono","Чёрная керамика о десяти гранях, винный безель счётчиков",195000},{"frost","GMT Meridian Frost","Белое золото, безель и циферблат в камнях",250000},
     {"orbita","Orbita","Планеты вокруг золотого солнца на ночном небе",320000},{"voltage","Voltage Skeleton","Карбон, открытый механизм, синий каучук",380000},{"spectrum","Spectrum","Безель из камней всех цветов радуги, жёлтое золото",450000},{"bastion_ice","Bastion Ice","Чёрная сталь, с браслета до стрелок в камнях. Самые дорогие часы города",600000}})
 add("palisade",PALISADE,"shirt",{{"look_1_6","Футболка Cliffs","Белая футболка: закат над рекой и мост",180},{"look_1_5","Худи Меланж","Серое худи с надписью дугой",320},{"look_1_1","Штормовка Арктика","Тёмная кокетка, карманы, яркая полоса",650},{"look_1_3","Бомбер Varsity","Хвойный, со светлыми рукавами и буквой P",750},
+    {"look_1_8","Джерси 87","Синяя сетка, оранжевые полосы, номер спереди и на спине",420},{"look_1_11","Свитер Bridge","Толстая вязка, мост через реку на груди",560},{"look_1_9","Худи Neon","Чёрное худи, силуэт города горит неоном",780},{"look_1_10","Олимпийка Velour","Бордовый велюр, золотая молния, три полосы по рукавам",900},
     {"look_1_2","Куртка Шеврон","Бордовая спортивная куртка с шевроном",850},{"look_1_7","Пуховик Block","Чёрный пуховик с оранжевой молнией",950},{"look_1_4","Бомбер After Dark","Чёрный бомбер с закатом над городом на спине",1150}})
-add("palisade",PALISADE,"pants",{{"look_2_2","Брюки Графит","Тонкая полоска, чёрные туфли",350},{"look_2_4","Спортивные Side","Чёрные с лампасом",380},{"look_2_1","Карго Песок","Накладные карманы, белые кроссовки",450},{"look_2_3","Деним Индиго","Джинсы с подворотом, коралловые кроссовки",550}})
+add("palisade",PALISADE,"pants",{{"look_2_6","Шорты Court","Синяя сетка, оранжевый лампас, высокие носки",280},{"look_2_2","Брюки Графит","Тонкая полоска, чёрные туфли",350},{"look_2_4","Спортивные Side","Чёрные с лампасом",380},{"look_2_5","Штаны Velour","Бордовый велюр к олимпийке, три полосы",600},{"look_2_1","Карго Песок","Накладные карманы, белые кроссовки",450},{"look_2_3","Деним Индиго","Джинсы с подворотом, коралловые кроссовки",550}})
 add("palisade",PALISADE,"cap",{{"look_3_1","Кепка Коралл","Шесть клиньев, буква P",240,0xE36151,0xF5EFE2},{"look_3_2","Кепка Молоко","Шесть клиньев, буква P",240,0xECE7DA,0xE36151},{"look_3_3","Кепка Тень","Чёрная, знак в тон",300,0x191C24,0x4A505E}})
 add("palisade",PALISADE,"glasses",{{"look_4_1","Очки Дым","Чёрная оправа, дымчатые стёкла",320,0x3A4252},{"look_4_2","Очки Янтарь","Чёрная оправа, янтарные стёкла",420,0x9B5736}})
 -- R144: a suit is one purchase: the jacket stands in the list, its trousers go with it (pair) and are not listed (hidden)
@@ -51,9 +54,9 @@ B.byID={}
 for _,i in ipairs(B.ITEMS) do B.byID[i.id]=i end
 -- the figures on the plinths of the rooms (marks look1..3 of the room): real avatars in real clothes
 B.LOOKS={
-    relic={{"relic_knit","relic_jeans","relic_chain"},{"relic_jacket","relic_wash","relic_glasses"},{"relic_ivory","relic_trouser","relic_cap"}},
+    relic={{"relic_knit","gr_joggers","relic_chain"},{"gr_denim","relic_wash","relic_glasses"},{"gr_varsity","relic_jeans","relic_cap"}},
     crowe={{"crowe_ivory","crowe_ivory_p"},{"crowe_don","crowe_don_p"},{"crowe_royal","crowe_royal_p"}},
-    palisade={{"look_1_5","look_2_4","look_3_3"},{"look_1_4","look_2_3","look_4_2"},{"look_1_3","look_2_1","look_3_2"}},
+    palisade={{"look_1_10","look_2_5","look_3_3"},{"look_1_9","look_2_4","look_4_2"},{"look_1_8","look_2_6","look_3_2"}},
 }
 local cached=setmetatable({},{__mode="k"})
 local function shelf() return game:GetService("ReplicatedStorage"):FindFirstChild("NYDAssets") end
@@ -263,7 +266,11 @@ local function bare(character,slot,on)
         if on then if p[property]~="" then p:SetAttribute(key,p[property]) p[property]="" end
         elseif p:GetAttribute(key) then if p[property]=="" then p[property]=p:GetAttribute(key) end p:SetAttribute(key,nil) end
     end
-    for _,name in ipairs(LIMBS[slot] or {}) do local p=character:FindFirstChild(name) if p and p:IsA("MeshPart") then pcall(own,p,"TextureID") end end
+    for _,name in ipairs(LIMBS[slot] or {}) do local p=character:FindFirstChild(name) if p and p:IsA("MeshPart") then pcall(own,p,"TextureID")
+        local box=p:FindFirstChild("NYDOwnSkin") -- R168: a body with a material of its own hid every sleeve: it waits in a folder while a shirt is worn
+        if on then local q=p:FindFirstChildOfClass("SurfaceAppearance") if q then if not box then box=Instance.new("Folder") box.Name="NYDOwnSkin" box.Parent=p end q.Parent=box end
+        elseif box then for _,q in ipairs(box:GetChildren()) do q.Parent=p end box:Destroy() end
+    end end
     if slot=="shirt" then for _,q in ipairs(character:GetChildren()) do if q:IsA("ShirtGraphic") then pcall(own,q,"Graphic") end end end
 end
 local function textile(character,slot,id)
@@ -472,7 +479,7 @@ function B.server(ctx)
             local clerk=src:Clone() clerk.Name="Продавец" local h=clerk:FindFirstChildOfClass("Humanoid") if not h then return end
             h.DisplayDistanceType=Enum.HumanoidDisplayDistanceType.None h.MaxHealth=1e9 h.Health=1e9 clerk.HumanoidRootPart.Anchored=true
             clerk:PivotTo(Rooms.mark("room_"..key,site.room,"clerk"))
-            for _,id in ipairs(key=="relic" and {"relic_scarlet","relic_trouser","relic_chain"} or key=="palisade" and {"look_1_6","look_2_3","look_3_1"} or key=="crowe" and {"crowe_chester","crowe_chester_p"} or {}) do local i=B.byID[id]
+            for _,id in ipairs(key=="relic" and {"relic_jacket","relic_jeans","relic_chain"} or key=="palisade" and {"look_1_6","look_2_3","look_3_1"} or key=="crowe" and {"crowe_chester","crowe_chester_p"} or {}) do local i=B.byID[id]
                 if PIECES[i.slot] then B.accessory(clerk,clerk,i,true) else textile(clerk,i.slot,id) end
             end
             clerk.Parent=model
@@ -627,7 +634,7 @@ function B.client(ctx)
     end
     -- R87: every house has its own colours and letters; one layout for a phone, a tablet and a wide screen, all in points of one scale
     local LOOK={
-        relic={base=0x111216,panel=0x1C1D23,on=0x33353F,ink=0xF1F2F5,sub=0x9A9DA8,accent=0xD3D6DC,press=0x15161B,view=0x2A2B33,font=Enum.Font.GrenzeGotisch,size=31,name="Sterling Saints"},
+        relic={base=0x111216,panel=0x1C1D23,on=0x33353F,ink=0xF1F2F5,sub=0x9A9DA8,accent=0xD3D6DC,press=0x15161B,view=0x2A2B33,font=Enum.Font.GrenzeGotisch,size=31,name="Graven"},
         time={base=0x10211B,panel=0x19312A,on=0x2A4B40,ink=0xF7F0E1,sub=0xA6B5A9,accent=0xE0BB74,press=0x14211B,view=0x24332D,font=Enum.Font.Bodoni,size=29},
         crowe={base=0x12231C,panel=0x1B3229,on=0x2F5243,ink=0xF6EFDF,sub=0xA9B8AC,accent=0xE0BD74,press=0x14211B,view=0x2A3C33,font=Enum.Font.Bodoni,size=24},
         palisade={base=0xF5EDE0,panel=0xE8DDCB,on=0xF6B69F,ink=0x24262A,sub=0x73695D,accent=0xDF5B39,press=0xFFF6E9,view=0xD5CCBD,font=Enum.Font.GothamBlack,size=24},

@@ -75,11 +75,71 @@ def rug(r, F, w, d, field='5a1d1a', border='1c2430', line='c9a86a', seed=1):
     for a, L, (x, z) in ((0, w, (0, d/2)), (math.pi/2, d, (w/2, 0)), (math.pi, w, (0, -d/2)), (-math.pi/2, d, (-w/2, 0))): r.flat(F.at(x, .025, z, RY(a)), L, .05, 'poly', border)
 SH = '/home/claude/work/shop/cand/m_'
 _s = {}
+class Proc: # R168: the files of some small things are gone; these are our own, drawn on the spot
+    def __init__(s, name, height=1.): s.name, s.h = name, height
+    def draw(s, r, F, dens=1.4, tint=None):
+        h, n = s.h, s.name; c = lambda d: hexc(d) if tint is None else np.clip(np.asarray(tint(hexc(d)[None]))[0], 0, 1); fab = 'ph:Fabric066:1.1:0:0'
+        if n in ('hat', 'beanie'):
+            R_ = h*.95; col = c('1b1c20'); r.lathe(UPZ(F), [(R_, 0), (R_*1.0, h*.35), (R_*.86, h*.72), (R_*.5, h*.96), (0, h)], 'poly', col, n=18, tex=fab, dens=dens)
+            if n == 'hat': a = np.linspace(-1.05, 1.05, 11); r.add(np.array([F(np.stack([R_*np.sin(a)*k, np.full(11, .06*h)-(k-1)*h*.16+(1-np.cos(a))*h*.1, R_*np.cos(a)*k+(k-1)*R_*.25], 1)) for k in (.97, 1.3, 1.62)]), 'poly', col*.9, tex=fab, dens=dens, out=F([0, 60, 0])); r.lathe(UPZ(F.at(0, h, 0)), [(R_*.1, 0), (0, h*.05)], 'poly', col, n=8)
+            else: r.lathe(UPZ(F), [(R_*1.03, 0), (R_*1.05, h*.3), (R_*.98, h*.33)], 'poly', col*1.2, n=18, tex=fab, dens=dens)
+        elif n in ('candle', 'chand'):
+            big = n == 'chand'; S_ = h/9.4 if big else h/3.4; ir = '24252a'
+            if big:
+                for R0, y in ((2.55, 1.05), (1.5, 2.2)): a = np.linspace(0, 2*math.pi, 49); r.sweep(F(np.stack([R0*np.cos(a), 0*a+y, R0*np.sin(a)], 1)), np.array([(-.05, -.13), (-.05, .13), (.05, .13), (.05, -.13), (-.05, -.13)]), 'steel', ir, closed=True, crease=30, dens=dens)
+                for k in range(8): a = k*math.pi/4; r.tube(F(np.array([[2.55*math.cos(a), 1.05, 2.55*math.sin(a)], [1.5*math.cos(a), 2.2, 1.5*math.sin(a)], [.12*math.cos(a), 4.2, .12*math.sin(a)]])), .05, 'steel', ir, n=6, dens=.8); r.lathe(UPZ(F.at(2.55*math.cos(a), 1.12, 2.55*math.sin(a))), [(0, 0), (.16, .02), (.18, .08), (.08, .1), (.07, .16), (0, .16)], 'steel', ir, n=10)
+                r.lathe(UPZ(F.at(0, 4.1, 0)), [(0, 0), (.16, .08), (.2, .2), (.1, .4), (0, .42)], 'steel', ir, n=12); [r.lathe(Frame(F([0, 4.55+k*.3, 0]), F.R @ RY(k*math.pi/2)), [(.10, -.03), (.16, -.03), (.16, .03), (.10, .03), (.10, -.03)], 'steel', ir, n=10, dens=.5) for k in range(int((h-4.6)/.3))]
+            else:
+                r.lathe(UPZ(F), [(0, 0), (.55*S_, 0), (.55*S_, .08*S_), (.2*S_, .2*S_), (.08*S_, .4*S_), (.07*S_, 2.0*S_), (.16*S_, 2.15*S_), (.06*S_, 2.3*S_), (.06*S_, 3.0*S_), (.18*S_, 3.05*S_), (.18*S_, 3.12*S_), (0, 3.12*S_)], 'steel', ir, n=16, dens=dens)
+                for e in (-1, 1): t = np.linspace(0, 1, 9); r.tube(F(np.stack([e*.95*S_*np.sin(t*math.pi/2), (2.15-.35*np.sin(t*math.pi)+.25*t)*S_, 0*t], 1)), .05*S_, 'steel', ir, n=7, dens=dens); r.lathe(UPZ(F.at(e*.95*S_, 2.38*S_, 0)), [(0, 0), (.17*S_, .03*S_), (.17*S_, .09*S_), (0, .09*S_)], 'steel', ir, n=12)
+                for x, y in ((0, 3.12), (-.95, 2.47), (.95, 2.47)): r.lathe(UPZ(F.at(x*S_, y*S_, 0)), [(.09*S_, 0), (.09*S_, .36*S_), (0, .38*S_)], 'poly', 'efe6d0', n=9); r.lathe(UPZ(F.at(x*S_, (y+.40)*S_, 0)), [(0, 0), (.05*S_, .07*S_), (.03*S_, .16*S_), (0, .26*S_)], 'poly', 'ffcf8a', n=8); r.P[-1]['em'] = np.array([1.2, .75, .3]); r.P[-1]['cast'] = False
+        elif n in ('bag1', 'bag3'): # a stiff bag of the shop with two cords
+            w, d = h*.78, h*.36; col = c('c9c9c9') if tint else c('26262b'); r.box(F.at(0, h*.40, 0), w, h*.80, d, .02, 'poly', col, q=1, skip='t', dens=dens); r.flat(UP(F.at(0, h*.70, 0)), w*.96, d*.94, 'poly', col*.35, dens=.6)
+            for e in (-1, 1): t = np.linspace(0, math.pi, 9); r.tube(F(np.stack([w*.22*np.cos(t), h*(.79+.20*np.sin(t)), np.full(9, e*d*.48)], 1)), .018, 'poly', col*.5, n=5, dens=.7)
+        elif n == 'stack': [r.box(F.at(.02*(i-1), h*(.17+.33*i), 0, RY(.16*i-.1)), 1.7-.1*i, h*.30, 1.2, .03, 'poly', c(q), q=1, tex='ph:Leather026:2:0:0', dens=dens) for i, q in enumerate(('1b1c20', '5a1416', '2b2c31'))]
+        elif n == 'stool': r.lathe(UPZ(F), [(0, 0), (.95, 0), (.95, .1), (.14, .18), (.12, h-.35), (.5, h-.3), (.95, h-.26), (.98, h-.1), (.85, h), (0, h)], 'steel', c('2a2b30'), n=24, dens=dens)
+        elif n == 'shades':
+            w = h*2.6
+            for e in (-1, 1): r.box(F.at(e*w*.27, h*.5, 0), w*.42, h*.8, h*.14, h*.06, 'poly', '15161a', q=2, dens=dens); r.flat(F.at(e*w*.27, h*.5, h*.08), w*.34, h*.6, 'steel', c('3a4252'), dens=dens); r.tube(F(np.array([[e*w*.48, h*.72, 0], [e*w*.48, h*.72, -w*.75], [e*w*.48, h*.45, -w*.95]])), h*.05, 'poly', '15161a', n=5, dens=.8)
+            r.tube(F(np.array([[-w*.06, h*.6, 0], [0, h*.68, 0], [w*.06, h*.6, 0]])), h*.05, 'poly', '15161a', n=5, dens=.8)
+        else: raise KeyError(n)
+_thing = Room.thing
+def _thing2(r, sk, F, target=2000, scale=1., dens=1., crease=50, tint=None, **k): return sk.draw(r, F, dens, tint) if isinstance(sk, Proc) else _thing(r, sk, F, target, scale, dens, crease, tint, **k)
+Room.thing = _thing2
+# ---- R168: on the hangers hangs what is sold: the pictures of tools/fashion/graven.py round a jacket with sleeves of its own, or a pair of trousers
+WEAR = '/home/claude/wear168/'; STOCK = {}; _w = {}
+def worn(id):
+    if id not in _w: im = cv2.imread(WEAR+id+'.png', cv2.IMREAD_UNCHANGED); assert im is not None, id; _w[id] = np.dstack([im[..., 2::-1], im[..., 3]]).astype(np.float32)/255
+    return _w[id]
+_P = dict(F=(231, 74, 128, 128), R=(165, 74, 64, 128), L=(361, 74, 64, 128), B=(427, 74, 128, 128), U=(231, 8, 128, 64)); _R = dict(F=(217, 355, 64, 128), R=(151, 355, 64, 128), B=(85, 355, 64, 128), L=(19, 355, 64, 128)); _L = dict(F=(308, 355, 64, 128), L=(374, 355, 64, 128), B=(440, 355, 64, 128), R=(506, 355, 64, 128))
+def _cut(im, r, x0=0, x1=None, y0=0, y1=None): x, y, w, h = r; return im[y+y0:y+(y1 or h), x+x0:x+(x1 or w), :3]
+def hung(r, F, id, dens=1.3, seed=0, L=2.45):
+    im = worn(id); g = np.random.default_rng(seed); ph = g.uniform(0, 6.28, 3); lite = dens < 1.6; nr = 9 if lite else 15 # on a rail fewer corners
+    r.tube(np.array([F([0, .02, 0]), F([.07, .05, 0]), F([.08, -.05, 0]), F([0, -.12, 0]), F([0, -.24, 0])]), .018, 'steel', 'b9bcc0', n=5, round=False, dens=.5)
+    def halves(rows, front, back, n=8 if lite else 12): # rows: (y, w, d)
+        for e, pic in ((1, front), (-1, back)):
+            a = np.linspace(math.pi, 0, n+1) if e > 0 else np.linspace(0, -math.pi, n+1); f = lambda t: 1+(.035*np.sin(4*a+ph[0])+.03*np.sin(7*a+ph[1]))*min(1, t*2)
+            r.add(np.array([F(np.stack([w*np.cos(a)*f(k/len(rows)), np.full(n+1, y)-.04*np.abs(np.cos(a))*(k < 4), d*np.sin(a)*f(k/len(rows))], 1)) for k, (y, w, d) in enumerate(rows)]), 'poly', 'ffffff', tex=image(pic), dens=dens, crease=179, out=F([0, rows[len(rows)//2][0], e*90]))
+    if id.startswith('look_2') or id.endswith('_p') or id in ('relic_jeans', 'relic_wash', 'relic_trouser', 'gr_emberjeans', 'gr_joggers', 'gr_shorts'):
+        r.block(F.at(0, -.28, 0), .95, .05, .10, 'wood', '3a2a1c', skip='kb', dens=.5); q = lambda a, b, c: np.hstack([_cut(im, _P[a], 32, 64, 78), _cut(im, _P[b], 0, 128, 78), _cut(im, _P[c], 0, 32, 78)])
+        halves([(-.28, .44, .07), (-.45, .46, .11), (-.72, .47, .13), (-1.0, .46, .14)], q('R', 'F', 'L'), q('L', 'B', 'R'), 7 if lite else 10); end = 62 if id in ('gr_shorts', 'look_2_6') else 109
+        for sx, A in ((-1, _R), (1, _L)):
+            pic = np.hstack([_cut(im, A[k], 0, 64, 0, end) for k in 'FLBR']); a = np.radians(np.linspace(135, -225, nr)); l = 1.75*end/109; r.add(np.array([F(np.stack([sx*.235+(.215-.03*t)*np.cos(a), np.full(nr, -.98-l*t), (.14-.03*t)*np.sin(a)], 1)) for t in np.linspace(0, 1, 6)]), 'poly', 'ffffff', tex=image(pic), dens=dens, crease=179, out=None); r.lathe(Frame(F([sx*.235, -.985-l, 0]), F.R @ RX(pi_/2)), [(.17, 0), (0, 0)], 'poly', '0c0c0e', n=10, dens=.4)
+        return
+    U = _P['U']; side = lambda r_, n_: np.repeat(_cut(im, r_, 0, None, 0, 4).mean(0, keepdims=True), n_, 0); fr = np.vstack([np.hstack([side(_P['R'], 30)[:, 32:], _cut(im, U, 0, 128, 34, 64), side(_P['L'], 30)[:, :32]]), np.hstack([_cut(im, _P['R'], 32, 64), _cut(im, _P['F']), _cut(im, _P['L'], 0, 32)])]); bk = np.vstack([np.hstack([side(_P['L'], 30)[:, 32:], _cut(im, U, 0, 128, 0, 30)[::-1, ::-1], side(_P['R'], 30)[:, :32]]), np.hstack([_cut(im, _P['L'], 32, 64), _cut(im, _P['B']), _cut(im, _P['R'], 0, 32)])])
+    puff = 1.25 if id in ('gr_puffer', 'look_1_7') else 1.; prof = [(0, .16, .11), (.03, .30, .14), (.07, .50, .17), (.12, .62, .20), (.20, .635, .215), (.34, .62, .22), (.5, .605, .22), (.68, .61, .215), (.85, .625, .21), (1., .64, .20)]; halves([(-.20-L*t, w, d*puff) for t, w, d in prof], fr, bk)
+    r.lathe(Frame(F([0, -.215-L, 0]), F.R @ RX(pi_/2) @ np.diag([1, .33, 1])), [(.62, 0), (0, 0)], 'poly', '0c0c0e', n=14, dens=.4)
+    for sx, A in ((-1, _R), (1, _L)):
+        al = im[A['F'][1]:A['F'][1]+128, A['F'][0]+32, 3]; end = int((al > .5).sum()) or 110; pic = np.hstack([_cut(im, A[k], 0, 64, 0, end) for k in 'FLBR']); a = np.radians(np.linspace(135, -225, nr)); l = 2.25*end/110; rows = []
+        for t in np.linspace(0, 1, 6 if lite else 9): rad = np.interp(t, [0, .06, .14, .55, 1], [.05, .135, .165, .15, .125])*puff; cx = sx*(.55+.17*min(1, t*2.2)**.7+.02*math.sin(t*4+ph[2])); rows.append(F(np.stack([cx+rad*.86*np.cos(a), np.full(nr, -.40-l*t)+.10*(1-min(1, t*7))*(-sx*np.cos(a)*.6), .03*math.sin(t*5+ph[2])+rad*1.12*np.sin(a)], 1)))
+        r.add(np.array(rows), 'poly', 'ffffff', tex=image(pic), dens=dens, crease=179, out=None); r.lathe(Frame(F([sx*.73, -.405-l, .03*math.sin(5+ph[2])]), F.R @ RX(pi_/2)), [(.11*puff, 0), (0, 0)], 'poly', '0c0c0e', n=10, dens=.4)
+pi_ = math.pi
+def stock(shop, *tops, pants=()): STOCK.clear(); STOCK.update(tops=list(tops), pants=list(pants), n=0)
 def skin(name, **k):
     q = (name, str(sorted(k.items(), key=str)))
     if q not in _s:
-        _s[q] = Skin(name if '/' in name else SH+name+'.glb', **k)
-        if name == 'rock': clean(_s[q])
+        f = name if '/' in name else SH+name+'.glb'; _s[q] = Skin(f, **k) if os.path.exists(f) else Proc(name, k.get('height', 1.))
+        if name == 'rock' and not isinstance(_s[q], Proc): clean(_s[q])
     return _s[q]
 def clean(q):
     """the rocker jacket of the file carries badges of real bands: the pins go, the patches become plain leather"""
@@ -106,6 +166,7 @@ def sneaker(r, F, L, col, acc='f1efe9', sole='f1efe9', lace='f6f4ee', dens=1.6, 
 # ---- clothes on hangers -------------------------------------------------------------------------------------------------
 def garment(r, F, kind, col, tex='ph:Fabric066:1.4:0:0', seed=0, dens=1.1, L=None, trim=None):
     """hangs from the rail at y=0 of F, its width along x of F"""
+    if STOCK: l = STOCK['pants'] if kind == 'pants' and STOCK['pants'] else STOCK['tops']; STOCK['n'] += 1; return hung(r, F, l[(STOCK['n']*5+seed) % len(l)] if not kind.startswith('=') else kind[1:], dens=max(dens, 1.3), seed=seed)
     g = np.random.default_rng(seed); n = 22; a = -np.linspace(0, 2*math.pi, n+1); ph = g.uniform(0, 6.28, 3)
     r.tube(np.array([F([0, .02, 0]), F([.07, .05, 0]), F([.08, -.05, 0]), F([0, -.12, 0]), F([0, -.24, 0])]), .018, 'steel', 'b9bcc0', n=5, round=False, dens=.5)
     if kind == 'pants':

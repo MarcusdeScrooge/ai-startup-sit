@@ -348,7 +348,7 @@ local function boutique(lot,x,z,side,key,name,deep,inner)
     R.boutiques[#R.boutiques+1]=site R.salons[#R.salons+1]=site R.byLot[lot]=site
     pinNY(name,"FIFTH AVENUE","Бутик   •   вход пешком",170+side*12,z+side*25,side==1 and 0 or 180)
 end
-boutique(47,198,814,1,"relic","STERLING SAINTS",104,{44,17.5,30})
+boutique(47,198,814,1,"relic","GRAVEN",104,{44,17.5,30})
 boutique(48,198,950,1,"time","CORONEX",76,{42,13.5,28})
 pinNY("Coral Bay","ИСТ-РИВЕР","Пляж, отели, гидроциклы и автосходка",3560,890,90)
 pinNY("Redwater","ГУДЗОН","Кирпичный район у воды: эстакада, ROYALE, площадка, доки",-3470,1850,270)

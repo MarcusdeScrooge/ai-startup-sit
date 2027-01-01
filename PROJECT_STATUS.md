@@ -1652,3 +1652,12 @@ Peds.route, Peds.crowd и Venues. Обычный шаг 4–6 студов/с, �
 - **Коробка и рука** (`Watches.lua`, `G.watches`): `open()`, `look()`, `stage()`; сервер отвечает на `BoutiqueNet` `case` и `wear` (только своё, только часы). Кнопка «МОИ ЧАСЫ» в телефоне.
 - Зал `room_time` запечён заново с новыми часами.
 - Проверки: sun167, drifts167, watch167, boutiquelod, boutiquepreview64, boutiquewatches, boutiqueavatar64, boutiques87, frame138.
+
+## R168 · одежда: дом GRAVEN вместо STERLING SAINTS, пиджаки с рукавами, магазины с настоящими вещами, 01.01.2027 (igor)
+
+- **Картинки** (`tools/fashion/graven.py`, 57 штук `textures/r168_*`): складки (`drape`), тень у проймы (`apart`), печать, серебро, кожа, шенилл (`put`). Старые id целы, новые: `gr_moth, gr_reliquary, gr_ember, gr_varsity, gr_denim, gr_puffer, gr_shorts, gr_joggers, gr_emberjeans, look_1_8…11, look_2_5, look_2_6`. Чужих марок и чужих рисунков нет.
+- **Имя**: `relic` теперь GRAVEN (вывеска, зал, каталог, карта). Код магазина прежний.
+- **Почему «без рукавов»**: тёмный рукав сливался с грудью; у части тел на руках лежит свой материал (`SurfaceAppearance`), он прятал рубашку. `Boutique.bare` убирает его в папку `NYDOwnSkin`, пока вещь надета.
+- **Залы и витрины**: `props.hung` вешает вещь с её же картинкой и рукавами, `props.stock` задаёт ассортимент зала. Запечены заново `room_relic/crowe/palisade`, `front_relic/crowe/palisade/time`. Потерянные модели мелочей заменены своими (`props.Proc`).
+- В коробке для часов часы крупнее.
+- Проверки: clothes168, boutiqueclothes, boutiquepreview64, boutiques87, watch167.

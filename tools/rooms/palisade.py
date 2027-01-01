@@ -1,6 +1,8 @@
 from props import *
 pi = math.pi; quick = '--quick' in sys.argv; W, D, H = 38., 27., 13.; O = Frame(); g = np.random.default_rng(3)
-r = Room('room_palisade', eye=(0, 6, 0)); BLK, OAK, COR, WHT = '24262a', 'c39a6b', 'e0603f', 'ece8e1'; oak, oakv = 'ph:Wood058:5:0:.2', 'ph:Wood058:5:0:.2'; pl = dict(tex='ph:Plaster001:9:0:0'); ter = 'ph:Terrazzo018:5:0:1'
+r = Room('room_palisade', eye=(0, 6, 0)); BLK, OAK, COR, WHT = '24262a', 'c39a6b', 'e0603f', 'ece8e1'; oak, oakv = 'ph:Wood051:5:0:.2', 'ph:Wood051:5:0:.2'; pl = dict(tex='ph:Plaster001:9:0:0'); ter = 'ph:Terrazzo018:5:0:1'
+stock('palisade', 'look_1_1', 'look_1_9', 'look_1_3', 'look_1_6', 'look_1_10', 'look_1_5', 'look_1_8', 'look_1_2', 'look_1_11', 'look_1_4', 'look_1_7', pants=('look_2_1', 'look_2_3', 'look_2_4', 'look_2_5', 'look_2_2'))
+def big(F, x=1.62, y=1.12, z=2.5): G = Frame(F([0, 0, 0]), F.R); G.R = G.R @ np.diag([x, y, z]); return G
 r.flat(UP(O), W, D, 'poly', 'c9c5bd', tex='ph:Concrete034:11:0:.1', dens=.95); r.flat(DN(O.at(0, H, 0)), W, D, 'poly', 'e9e6e0', dens=.5, **pl)
 # a rounded carpet the colour of the house, thick lines of light in the ceiling
 def slab(F, w, h, rad, d, col):
@@ -28,7 +30,7 @@ LW = Frame((-W/2, 0, 0), RY(pi/2)); r.flat(LW.at(0, H/2, 0), D, H, 'poly', WHT, 
 kinds = ['hoodie', 'jacket', 'tee', 'shirt', 'hoodie', 'coat', 'tee', 'jacket', 'pants']
 for k, z in enumerate((-8.2, 0, 8.2)):
     F = LW.at(z, 0, 0); r.block(F.at(0, 5.3, .06), 7.2, 9.6, .12, 'wood', OAK, tex=oak, skip='k', dens=.7); r.block(F.at(0, 9.0, .8), 7.2, .14, 1.6, 'wood', OAK, tex=oak, skip='k'); r.panel(Frame(F([0, 8.9, 1.35]), F.R @ RX(pi/2) @ RX(.45)), 6.9, .1, 'fff0dc', 16)
-    base = [PAL[(i*5+k*3) % 12] for i in range(16)]; its = [(kinds[(i*2+k) % 9], base[i]) for i in range(15)]; rail(r, F.at(0, .2, 1.5), 6.8, 7.4, its[:15], metal=BLK, legs=False, seed=20+k)
+    base = [PAL[(i*5+k*3) % 12] for i in range(16)]; its = [(kinds[(i*2+k) % 9], base[i]) for i in range(15)]; rail(r, F.at(0, .2, 1.5), 6.8, 7.4, its[:15], metal=BLK, legs=False, seed=20+k); [(hung(r, big(F.at(x, 7.5, 2.35), 1.25, 1.2, 1.3), n_, dens=2.6, seed=3+k), r.tube(np.array([F([x, 7.6, 1.5]), F([x, 7.6, 2.4])]), .04, 'steel', BLK, n=7)) for x, n_ in zip((-2.0, 2.0), (('look_1_8', 'look_1_9'), ('look_1_11', 'look_1_10'), ('look_1_3', 'look_1_4'))[k])]
     for sx in (-1, 1): r.block(F.at(sx*3.45, 8.2, .8), .08, 1.6, .08, 'steel', BLK)
     r.box(F.at(0, .75, 1.3), 7.2, 1.3, 2.2, .06, 'wood', OAK, tex=oak, skip='bk'); r.solid(F.at(0, 1.2, 1.2), 7.2, 2.4, 2.5)
     for i in range(4): folded(r, F.at(-2.5+i*1.65, 1.41, 1.4), [PAL[(i+k*2+j*3) % 12] for j in range(int(g.integers(2, 5)))], seed=i+k*7, w=1.3, d=1.05)

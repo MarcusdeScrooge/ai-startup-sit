@@ -1,9 +1,7 @@
 from props import *
 pi = math.pi; quick = '--quick' in sys.argv; W, D, H = 42., 28., 13.5; O = Frame(); g = np.random.default_rng(3)
 r = Room('room_time', eye=(0, 6, 0)); BRS, WAL, CRM, DRK = 'c2a26a', '74553c', 'e6ddcc', '2b2521'; wv, wh = 'ph:Wood066:6:1.5708:.1', 'ph:Wood066:6:0:.1'; plast = dict(tex='ph:Plaster001:9:0:.0'); trav = 'ph:Travertine009:9:0:.6'
-_r = {}
-def ref(nm, h): # R167: the new line of the house, tools/fashion/watches.py --show --file
-    return _r.setdefault((nm, h), Skin('/home/claude/watch/r167_watch_show.glb', turn=np.array([[0, -1, 0], [1, 0, 0], [0, 0, 1.]]), height=h, only=nm+'__'))
+from wskin import ref
 def watch(F, nm, h, dens=2.4, tilt=-.35, tri=7000, cushion=True):
     s = ref(nm, h)
     if cushion: r.lathe(UPZ(F), [(0, 0), (h*.55, 0), (h*.55, h*.12), (h*.40, h*.20), (0, h*.2)], 'poly', 'ece4d4', n=22, tex='ph:Leather026:1:0:0', dens=1.4); r.box(F.at(0, h*.52, -.12*h, RX(tilt)), h*.62, h*.78, h*.34, h*.15, 'poly', 'ddd2be', q=3, tex='ph:Leather026:1:0:0', dens=1.4)

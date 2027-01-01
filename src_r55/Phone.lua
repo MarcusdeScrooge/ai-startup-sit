@@ -258,6 +258,9 @@ function Phone.client(c)
     local function show(id) return function() K.close() local L=G.life local s=L and L.byId and L.byId[id] local who=id=="plates" and G.plates or id=="list" and G.port or id=="scrap" and G.scrap or id=="spray" and G.spray or id=="museum" and G.museum or id=="finds" and G.hamptons or (id=="caper" or id=="flight") and G.caper if who then local out={} who.pins(out) local q=out[id=="flight" and 2 or 1] s=q and {kind="story",icon="◆",name=q.name or "НОМЕРА",p=Vector3.new(q.x,0,q.z)} end if s then L.go(s,true) tell({kind="feed",title=s.name,text="отмечено на карте"}) end end end
     local function people(key) return function() page="people" sub.people=key draw() end end
     local NEWS={
+        {"МАГАЗИН GRAVEN","Готический дом на Пятой сменил имя и всю коллекцию: крылья и клинок из серебра, змея, мотылёк, огонь от подола. Двадцать вещей от $900",0xD3D6DC,"НА КАРТУ",show("boutique_relic")},
+        {"НОВОЕ В PALISADE","Джерси 87, свитер с мостом, неоновое худи и велюровый костюм. Шорты тоже есть",0xFF8E62,"НА КАРТУ",show("style")},
+        {"ПИДЖАКИ ПЕРЕШИТЫ","У CARDINAL & CROWE рукава, складки и запонки видно издалека. На вешалках и в витринах висит то, что продаётся",0x7CCBA0,"НА КАРТУ",show("boutique_crowe")},
         {"СОЛНЦЕ С ЛУЧАМИ","Зимнее солнце стоит низко над проспектами, вокруг него сияние и лучи. Если смотреть прямо на него, улица темнеет, как в жизни",0xFFC24A},
         {"СУГРОБЫ И СНЕГОВИКИ","Вдоль тротуаров лежат сугробы. Машина пробивает их насквозь, снег летит в стороны. Снеговики тоже долго не стоят",0xBFE3FF},
         {"ШЕСТНАДЦАТЬ НОВЫХ ЧАСОВ","CORONEX обновил всю витрину: хронографы, скелетон, радуга из камней. Стрелки показывают время города, камни блестят. От $9,500 до $600,000",0xE0BB74,"НА КАРТУ",show("boutique_time")},
